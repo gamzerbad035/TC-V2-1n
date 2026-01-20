@@ -243,19 +243,23 @@ export function LoansList({ loans, organizationId, userId }: LoansListProps) {
                   <div className="grid grid-cols-2 gap-3 text-sm">
                     <div>
                       <span className="text-muted-foreground">Name:</span>
-                      <p className="font-medium">{selectedLoan.members?.full_name}</p>
+                      <p className="font-medium">{selectedLoan.members?.full_name || "N/A"}</p>
                     </div>
                     <div>
                       <span className="text-muted-foreground">Member ID:</span>
-                      <p className="font-mono text-xs">{selectedLoan.members?.member_id}</p>
+                      <p className="font-mono text-xs">{selectedLoan.members?.member_id || selectedLoan.member_id}</p>
                     </div>
                     <div>
                       <span className="text-muted-foreground">Email:</span>
-                      <p>{selectedLoan.members?.email}</p>
+                      <p>{selectedLoan.members?.email || "N/A"}</p>
                     </div>
                     <div>
                       <span className="text-muted-foreground">Phone:</span>
-                      <p>{selectedLoan.members?.phone || "N/A"}</p>
+                      <p>{selectedLoan.members?.phone || selectedLoan.applicant_phone || "N/A"}</p>
+                    </div>
+                    <div className="col-span-2">
+                      <span className="text-muted-foreground">Address:</span>
+                      <p>{selectedLoan.applicant_address || "N/A"}</p>
                     </div>
                   </div>
                 </CardContent>
@@ -286,12 +290,18 @@ export function LoansList({ loans, organizationId, userId }: LoansListProps) {
                     </div>
                     <div>
                       <span className="text-muted-foreground">Total Repayment:</span>
-                      <p className="font-semibold">₦{Number(selectedLoan.total_repayment).toLocaleString()}</p>
+                      <p className="font-semibold">₦{Number(selectedLoan.total_amount).toLocaleString()}</p>
                     </div>
                     <div>
                       <span className="text-muted-foreground">Purpose:</span>
-                      <p>{selectedLoan.purpose}</p>
+                      <p>{selectedLoan.purpose || "N/A"}</p>
                     </div>
+                    {selectedLoan.additional_notes && (
+                      <div className="col-span-2">
+                        <span className="text-muted-foreground">Additional Notes:</span>
+                        <p>{selectedLoan.additional_notes}</p>
+                      </div>
+                    )}
                   </div>
                 </CardContent>
               </Card>
