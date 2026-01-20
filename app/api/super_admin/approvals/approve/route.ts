@@ -127,9 +127,10 @@ export async function POST(request: NextRequest) {
     console.log("[v0] Organization updated successfully")
 
     // Step 6: Create organization_admins entry
+    let adminError: any = null
     if (userId) {
       console.log("[v0] Creating organization_admins entry...")
-      const { error: adminError } = await supabase
+      const { error } = await supabase
         .from("organization_admins")
         .insert({
           organization_id: org.id,
@@ -138,23 +139,13 @@ export async function POST(request: NextRequest) {
           email: adminEmail,
           phone: org.phone,
           role: "admin",
-          permissions: {
-            manage_members: true,
-            manage_loans: true,
-            manage_savings: true,
-            view_reports: true,
-            manage_settings: true,
-            manage_staff: true
-          },
-          status: "active",
-          created_at: new Date().toISOString(),
-          updated_at: new Date().toISOString()
+          is_primary: true,
+          status: "active"
         })
-        .select()
-        .single()
 
-      if (adminError && !adminError.message.includes("duplicate")) {
-        console.error("[v0] Error creating admin entry:", adminError)
+      adminError = error
+      if (error && !error.message.includes("duplicate")) {
+        console.error("[v0] Error creating admin entry:", error)
         // Non-critical error, continue
       } else {
         console.log("[v0] Organization admin created")
@@ -163,23 +154,24 @@ export async function POST(request: NextRequest) {
 
     // Step 7: Initialize cooperative wallet
     console.log("[v0] Initializing cooperative wallet...")
-    let walletError: Error | null = null
+    let walletError: any = null
     try {
       const { error } = await supabase
         .from("cooperative_wallets")
         .insert({
           organization_id: org.id,
-          balance_kobo: 0,
-          total_deposits_kobo: 0,
-          total_withdrawals_kobo: 0,
-          status: "active"
+          balance: 0,
+          total_loans_disbursed: 0,
+          total_repayments_received: 0,
+          total_deposits: 0,
+          total_withdrawals: 0
         })
       walletError = error
     } catch (e) {
       walletError = e as Error
     }
 
-    if (walletError && !walletError.message.includes("duplicate")) {
+    if (walletError && !walletError.message?.includes("duplicate")) {
       console.error("[v0] Error creating wallet (non-critical):", walletError)
     } else {
       console.log("[v0] Cooperative wallet initialized")
@@ -205,26 +197,33 @@ export async function POST(request: NextRequest) {
       // Don't fail the approval if email fails
     }
 
-    // Step 9: Log activity
+    // Step 9: Log activity (optional - if table requires staff info, skip on error)
     console.log("[v0] Logging approval activity...")
-    await supabase.from("staff_activity_logs").insert({
-      organization_id: orgId,
-      action: "cooperative_approved",
-      action_category: "approval",
-      target_type: "organization",
-      target_id: orgId,
-      target_name: org.name,
-      details: { 
-        message: `Cooperative ${org.name} approved and activated`,
-        approvedBy: approvedBy || "super_admin",
-        credentialsSent: true,
-        walletInitialized: !walletError,
-        adminCreated: userId ? true : false,
-        subscriptionEndDate: subscriptionEndDate.toISOString()
-      },
-      is_platform_level: true,
-      created_at: new Date().toISOString(),
-    })
+    try {
+      await supabase.from("staff_activity_logs").insert({
+        organization_id: orgId,
+        staff_name: "Super Admin",
+        staff_email: "system@trustcoop.local",
+        staff_role: "super_admin",
+        action: "cooperative_approved",
+        action_category: "approval",
+        target_type: "organization",
+        target_id: orgId,
+        target_name: org.name,
+        details: { 
+          message: `Cooperative ${org.name} approved and activated`,
+          approvedBy: approvedBy || "super_admin",
+          credentialsSent: true,
+          walletInitialized: !walletError,
+          adminCreated: adminError ? false : true,
+          subscriptionEndDate: subscriptionEndDate.toISOString()
+        },
+        is_platform_level: true
+      })
+      console.log("[v0] Activity logged successfully")
+    } catch (logError) {
+      console.error("[v0] Activity logging failed (non-critical):", logError)
+    }
 
     console.log("[v0] Approval process completed successfully!")
 
