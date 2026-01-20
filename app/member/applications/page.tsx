@@ -1,0 +1,201 @@
+"use client"
+
+import { useEffect, useState } from "react"
+import { useRouter } from "next/navigation"
+import { MemberNav } from "@/components/member/member-nav"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Badge } from "@/components/ui/badge"
+import { Skeleton } from "@/components/ui/skeleton"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { FileText, Clock, CheckCircle2, XCircle } from "lucide-react"
+
+export default function MemberApplicationsPage() {
+  const router = useRouter()
+  const [loading, setLoading] = useState(true)
+  const [member, setMember] = useState<any>(null)
+  const [organization, setOrganization] = useState<any>(null)
+  const [applications, setApplications] = useState<any[]>([])
+
+  useEffect(() => {
+    fetchData()
+  }, [])
+
+  const fetchData = async () => {
+    try {
+      const res = await fetch("/api/member/applications", { credentials: "include" })
+      if (res.status === 401) {
+        router.push("/member/login")
+        return
+      }
+      const data = await res.json()
+      setMember(data.member)
+      setOrganization(data.organization)
+      setApplications(data.applications || [])
+    } catch (error) {
+      console.error("Error fetching applications:", error)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const getStatusBadge = (status: string) => {
+    switch (status) {
+      case "approved":
+        return <Badge className="bg-green-100 text-green-700">Approved</Badge>
+      case "pending":
+        return <Badge className="bg-yellow-100 text-yellow-700">Pending</Badge>
+      case "rejected":
+        return <Badge className="bg-red-100 text-red-700">Rejected</Badge>
+      default:
+        return <Badge variant="secondary">{status}</Badge>
+    }
+  }
+
+  const getStatusIcon = (status: string) => {
+    switch (status) {
+      case "approved":
+        return <CheckCircle2 className="h-5 w-5 text-green-500" />
+      case "pending":
+        return <Clock className="h-5 w-5 text-yellow-500" />
+      case "rejected":
+        return <XCircle className="h-5 w-5 text-red-500" />
+      default:
+        return <FileText className="h-5 w-5 text-gray-500" />
+    }
+  }
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-background">
+        <div className="container mx-auto px-4 py-8">
+          <Skeleton className="h-8 w-48 mb-8" />
+          <Skeleton className="h-64" />
+        </div>
+      </div>
+    )
+  }
+
+  if (!member) return null
+
+  const pendingApps = applications.filter((a) => a.status === "pending")
+  const approvedApps = applications.filter((a) => a.status === "approved")
+  const rejectedApps = applications.filter((a) => a.status === "rejected")
+
+  return (
+    <div className="min-h-screen bg-background">
+      <MemberNav member={member} organization={organization} />
+
+      <main className="container mx-auto px-4 py-6 md:py-8">
+        <div className="mb-6">
+          <h1 className="text-2xl font-bold text-foreground md:text-3xl">My Applications</h1>
+          <p className="text-sm text-muted-foreground">Track your service and loan applications</p>
+        </div>
+
+        {/* Summary */}
+        <div className="grid grid-cols-3 gap-4 mb-6">
+          <Card>
+            <CardHeader className="pb-2 p-4">
+              <CardDescription className="text-xs">Pending</CardDescription>
+              <CardTitle className="text-2xl text-yellow-600">{pendingApps.length}</CardTitle>
+            </CardHeader>
+          </Card>
+          <Card>
+            <CardHeader className="pb-2 p-4">
+              <CardDescription className="text-xs">Approved</CardDescription>
+              <CardTitle className="text-2xl text-green-600">{approvedApps.length}</CardTitle>
+            </CardHeader>
+          </Card>
+          <Card>
+            <CardHeader className="pb-2 p-4">
+              <CardDescription className="text-xs">Rejected</CardDescription>
+              <CardTitle className="text-2xl text-red-600">{rejectedApps.length}</CardTitle>
+            </CardHeader>
+          </Card>
+        </div>
+
+        <Tabs defaultValue="all">
+          <TabsList className="mb-4">
+            <TabsTrigger value="all">All</TabsTrigger>
+            <TabsTrigger value="pending">Pending</TabsTrigger>
+            <TabsTrigger value="approved">Approved</TabsTrigger>
+            <TabsTrigger value="rejected">Rejected</TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="all">
+            <ApplicationsList
+              applications={applications}
+              getStatusBadge={getStatusBadge}
+              getStatusIcon={getStatusIcon}
+            />
+          </TabsContent>
+          <TabsContent value="pending">
+            <ApplicationsList
+              applications={pendingApps}
+              getStatusBadge={getStatusBadge}
+              getStatusIcon={getStatusIcon}
+            />
+          </TabsContent>
+          <TabsContent value="approved">
+            <ApplicationsList
+              applications={approvedApps}
+              getStatusBadge={getStatusBadge}
+              getStatusIcon={getStatusIcon}
+            />
+          </TabsContent>
+          <TabsContent value="rejected">
+            <ApplicationsList
+              applications={rejectedApps}
+              getStatusBadge={getStatusBadge}
+              getStatusIcon={getStatusIcon}
+            />
+          </TabsContent>
+        </Tabs>
+      </main>
+    </div>
+  )
+}
+
+function ApplicationsList({ applications, getStatusBadge, getStatusIcon }: any) {
+  if (applications.length === 0) {
+    return (
+      <Card>
+        <CardContent className="py-12 text-center">
+          <FileText className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
+          <h3 className="text-lg font-medium">No applications found</h3>
+          <p className="text-sm text-muted-foreground">Your applications will appear here</p>
+        </CardContent>
+      </Card>
+    )
+  }
+
+  return (
+    <div className="space-y-4">
+      {applications.map((app: any) => (
+        <Card key={app.id}>
+          <CardContent className="p-4">
+            <div className="flex items-start gap-4">
+              <div className="p-2 bg-muted rounded-full">{getStatusIcon(app.status)}</div>
+              <div className="flex-1">
+                <div className="flex items-start justify-between">
+                  <div>
+                    <h3 className="font-semibold">
+                      {app.cooperative_services?.service_name || app.loan_types?.name || "Application"}
+                    </h3>
+                    <p className="text-sm text-muted-foreground">
+                      Applied: {new Date(app.application_date || app.created_at).toLocaleDateString()}
+                    </p>
+                  </div>
+                  {getStatusBadge(app.status)}
+                </div>
+                {app.notes && <p className="text-sm mt-2 p-2 bg-muted rounded">{app.notes}</p>}
+                {app.rejection_reason && (
+                  <p className="text-sm mt-2 p-2 bg-red-50 text-red-700 rounded">Reason: {app.rejection_reason}</p>
+                )}
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      ))}
+    </div>
+  )
+}

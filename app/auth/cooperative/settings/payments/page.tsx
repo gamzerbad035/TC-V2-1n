@@ -1,0 +1,48 @@
+import { cookies } from "next/headers"
+import { redirect } from "next/navigation"
+import { createClient } from "@/lib/supabase/server"
+import { OrgNav } from "@/components/org/org-nav"
+import { PaystackSettingsForm } from "@/components/cooperative/paystack-settings-form"
+
+export default async function PaymentSettingsPage() {
+  const cookieStore = await cookies()
+  const supabase = await createClient()
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+  if (!user) redirect("/auth/login")
+
+  // Get organization for the admin
+  const { data: orgAdmin } = await supabase
+    .from("organization_admins")
+    .select("organization_id, organizations(*)")
+    .eq("user_id", user.id)
+    .single()
+
+  if (!orgAdmin) redirect("/auth/login")
+
+  const organization = orgAdmin.organizations as any
+
+  // Get existing Paystack settings
+  const { data: paystackSettings } = await supabase
+    .from("paystack_settings")
+    .select("*")
+    .eq("organization_id", organization.id)
+    .single()
+
+  return (
+    <div className="min-h-screen bg-gray-50">
+      <OrgNav user={user} organization={organization} />
+
+      <main className="container mx-auto px-4 py-8">
+        <div className="mb-8">
+          <h1 className="text-3xl font-bold text-gray-900">Payment Settings</h1>
+          <p className="text-gray-600">Configure Paystack to receive payments from members</p>
+        </div>
+
+        <PaystackSettingsForm organizationId={organization.id} existingSettings={paystackSettings} />
+      </main>
+    </div>
+  )
+}

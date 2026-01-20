@@ -1,0 +1,247 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+:root {
+  /* TrustCoop brand - Navy Blue #000080 */
+  --background: oklch(0.985 0.002 247);
+  --foreground: oklch(0.13 0.028 261);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.13 0.028 261);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.13 0.028 261);
+  /* Primary color changed from emerald to navy blue (#000080) */
+  --primary: oklch(0.25 0.15 264);
+  --primary-foreground: oklch(1 0 0);
+  --secondary: oklch(0.97 0.001 247);
+  --secondary-foreground: oklch(0.13 0.028 261);
+  --muted: oklch(0.95 0.004 247);
+  --muted-foreground: oklch(0.45 0.015 261);
+  /* Accent changed from green to navy */
+  --accent: oklch(0.95 0.02 264);
+  --accent-foreground: oklch(0.25 0.15 264);
+  --destructive: oklch(0.55 0.22 25);
+  --destructive-foreground: oklch(1 0 0);
+  --border: oklch(0.91 0.004 247);
+  --input: oklch(0.91 0.004 247);
+  /* Ring color changed to navy */
+  --ring: oklch(0.25 0.15 264);
+  /* Chart colors updated to navy/blue theme */
+  --chart-1: oklch(0.25 0.15 264);
+  --chart-2: oklch(0.45 0.15 250);
+  --chart-3: oklch(0.5 0.1 260);
+  --chart-4: oklch(0.6 0.12 240);
+  --chart-5: oklch(0.35 0.18 270);
+  --radius: 0.75rem;
+  --sidebar: oklch(0.13 0.028 261);
+  --sidebar-foreground: oklch(0.95 0 0);
+  /* Sidebar primary changed to navy */
+  --sidebar-primary: oklch(0.25 0.15 264);
+  --sidebar-primary-foreground: oklch(1 0 0);
+  --sidebar-accent: oklch(0.2 0.02 261);
+  --sidebar-accent-foreground: oklch(0.95 0 0);
+  --sidebar-border: oklch(0.25 0.015 261);
+  --sidebar-ring: oklch(0.25 0.15 264);
+  /* Auth specific colors - navy theme */
+  --auth-bg: oklch(0.13 0.028 261);
+  --auth-card: oklch(0.17 0.02 261);
+  --auth-border: oklch(0.25 0.015 261);
+  --auth-muted: oklch(0.35 0.01 261);
+}
+
+.dark {
+  --background: oklch(0.13 0.028 261);
+  --foreground: oklch(0.95 0 0);
+  --card: oklch(0.17 0.02 261);
+  --card-foreground: oklch(0.95 0 0);
+  --popover: oklch(0.17 0.02 261);
+  --popover-foreground: oklch(0.95 0 0);
+  /* Dark mode primary changed to navy */
+  --primary: oklch(0.45 0.15 264);
+  --primary-foreground: oklch(0.13 0.028 261);
+  --secondary: oklch(0.2 0.015 261);
+  --secondary-foreground: oklch(0.95 0 0);
+  --muted: oklch(0.25 0.015 261);
+  --muted-foreground: oklch(0.65 0.01 261);
+  /* Dark accent changed to navy */
+  --accent: oklch(0.25 0.02 264);
+  --accent-foreground: oklch(0.6 0.12 264);
+  --destructive: oklch(0.5 0.2 25);
+  --destructive-foreground: oklch(0.95 0 0);
+  --border: oklch(0.25 0.015 261);
+  --input: oklch(0.25 0.015 261);
+  --ring: oklch(0.45 0.15 264);
+  --chart-1: oklch(0.45 0.15 264);
+  --chart-2: oklch(0.55 0.15 250);
+  --chart-3: oklch(0.55 0.1 260);
+  --chart-4: oklch(0.65 0.12 240);
+  --chart-5: oklch(0.5 0.18 270);
+}
+
+@theme inline {
+  --font-sans: "Inter", system-ui, sans-serif;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-auth-bg: var(--auth-bg);
+  --color-auth-card: var(--auth-card);
+  --color-auth-border: var(--auth-border);
+  --color-auth-muted: var(--auth-muted);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+}
+
+/* Auth page animations */
+@keyframes float {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-10px);
+  }
+}
+
+@keyframes pulse-glow {
+  0%,
+  100% {
+    opacity: 0.4;
+  }
+  50% {
+    opacity: 0.8;
+  }
+}
+
+.animate-float {
+  animation: float 6s ease-in-out infinite;
+}
+
+.animate-pulse-glow {
+  animation: pulse-glow 3s ease-in-out infinite;
+}
+
+/* Mobile Optimizations */
+@media (max-width: 768px) {
+  /* Improved touch targets */
+  button, 
+  a,
+  [role="button"] {
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  /* Better text readability on mobile */
+  body {
+    font-size: 16px;
+    line-height: 1.5;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
+  /* Prevent horizontal scroll */
+  body, html {
+    overflow-x: hidden;
+  }
+
+  /* Improve form inputs on mobile */
+  input,
+  textarea,
+  select {
+    font-size: 16px;
+    padding: 0.75rem;
+  }
+
+  /* Card spacing optimization */
+  [class*="card"] {
+    padding: 1rem;
+  }
+
+  /* Table responsive behavior */
+  table {
+    display: block;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* Dialog/Sheet mobile full screen */
+  [role="dialog"] {
+    max-width: 100% !important;
+    margin: 0 !important;
+  }
+
+  /* Improved mobile navigation */
+  nav {
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
+/* Safe area insets for notched devices */
+@supports (padding: max(0px)) {
+  body {
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+}
+
+/* Utility classes for mobile-specific layouts */
+.mobile-container {
+  @apply px-4 mx-auto w-full;
+}
+
+.mobile-padding {
+  @apply p-4 md:p-6;
+}
+
+.mobile-spacing {
+  @apply space-y-4 md:space-y-6;
+}
+
+.touch-target {
+  min-height: 44px;
+  min-width: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}

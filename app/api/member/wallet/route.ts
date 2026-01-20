@@ -1,0 +1,69 @@
+import { NextResponse } from "next/server"
+import { createAdminClient } from "@/lib/supabase/server"
+import { getMemberSession } from "@/lib/member-auth"
+
+export async function GET() {
+  try {
+    const session = await getMemberSession()
+
+    if (!session) {
+      return NextResponse.json({ error: "Not authenticated" }, { status: 401 })
+    }
+
+    const supabase = createAdminClient()
+
+    // Get member
+    const { data: member, error: memberError } = await supabase
+      .from("members")
+      .select("*")
+      .eq("id", session.memberId)
+      .single()
+
+    if (memberError || !member) {
+      return NextResponse.json({ error: "Member not found" }, { status: 404 })
+    }
+
+    // Get organization
+    const { data: organization } = await supabase
+      .from("organizations")
+      .select("*")
+      .eq("id", session.organizationId)
+      .single()
+
+    // Get or create wallet
+    let { data: wallet } = await supabase.from("member_wallets").select("*").eq("member_id", member.id).maybeSingle()
+
+    if (!wallet) {
+      const { data: newWallet } = await supabase
+        .from("member_wallets")
+        .insert({
+          member_id: member.id,
+          organization_id: session.organizationId,
+          balance: 0,
+          total_deposits: 0,
+          total_withdrawals: 0,
+        })
+        .select()
+        .single()
+      wallet = newWallet
+    }
+
+    // Get transactions
+    const { data: transactions } = await supabase
+      .from("transactions")
+      .select("*")
+      .eq("member_id", member.id)
+      .order("created_at", { ascending: false })
+      .limit(20)
+
+    return NextResponse.json({
+      member,
+      organization,
+      wallet,
+      transactions: transactions || [],
+    })
+  } catch (error) {
+    console.error("Wallet API error:", error)
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
+  }
+}

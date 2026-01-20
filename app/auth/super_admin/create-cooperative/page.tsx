@@ -1,0 +1,41 @@
+import { redirect } from "next/navigation"
+import { createClient } from "@/lib/supabase/server"
+import { CreateCooperativeForm } from "@/components/owner/create-cooperative-form"
+import { OwnerNav } from "@/components/owner/owner-nav"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+
+export default async function CreateCooperativePage() {
+  const supabase = await createClient()
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+
+  if (!user) redirect("/auth/login")
+
+  // Check if user is super admin
+  const { data: superAdmin } = await supabase.from("super_admins").select("*").eq("user_id", user.id).single()
+
+  if (!superAdmin) redirect("/auth/login")
+
+  return (
+    <div className="min-h-screen bg-background">
+      <OwnerNav user={user} />
+
+      <main className="container mx-auto p-6 max-w-3xl">
+        <Card>
+          <CardHeader>
+            <CardTitle>Create New Cooperative</CardTitle>
+            <CardDescription>
+              Add a new cooperative society to the system. A unique Cooperative ID will be generated and sent to their
+              email.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <CreateCooperativeForm />
+          </CardContent>
+        </Card>
+      </main>
+    </div>
+  )
+}
