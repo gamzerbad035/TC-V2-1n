@@ -470,6 +470,39 @@ export const emailTemplates = {
     ),
   }),
 
+  // Cooperative application rejected
+  cooperativeRejected: (data: {
+    cooperativeName: string
+    reason: string
+    contactEmail: string
+  }) => ({
+    subject: `[${BRAND_NAME}] Cooperative Application Update`,
+    html: emailWrapper(
+      `
+      <p style="margin: 0 0 20px 0; font-size: 16px;">Dear ${data.cooperativeName} Team,</p>
+      
+      <p style="margin: 0 0 20px 0;">Thank you for your interest in joining ${BRAND_NAME} as a cooperative partner.</p>
+      
+      <p style="margin: 0 0 20px 0;">After careful review, we regret to inform you that we are unable to approve your cooperative application at this time.</p>
+      
+      <div style="background: #fef3c7; padding: 20px; border-radius: 8px; border-left: 4px solid #f59e0b; margin: 20px 0;">
+        <h3 style="margin: 0 0 10px 0; color: #92400e;">Reason for Rejection</h3>
+        <p style="margin: 0; color: #92400e;">${data.reason}</p>
+      </div>
+      
+      <p style="margin: 20px 0;">If you believe this decision was made in error or if you would like to provide additional information, please feel free to contact us.</p>
+      
+      <div style="margin-top: 30px; text-align: center;">
+        <a href="mailto:${data.contactEmail}" style="display: inline-block; background: ${BRAND_COLOR}; color: white; padding: 14px 28px; text-decoration: none; border-radius: 8px; font-weight: 600;">Contact Support</a>
+      </div>
+      
+      <p style="margin: 30px 0 0 0; color: #6b7280; font-size: 14px;">We appreciate your interest in ${BRAND_NAME} and wish you the best in your cooperative endeavors.</p>
+    `,
+      "Application Update",
+      `${BRAND_NAME}`,
+    ),
+  }),
+
   // Password reset
   passwordReset: (data: {
     name: string
