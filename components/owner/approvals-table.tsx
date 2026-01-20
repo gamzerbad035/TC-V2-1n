@@ -49,8 +49,8 @@ export function ApprovalsTable({ organizations, status }: ApprovalsTableProps) {
       }
 
       toast({
-        title: "Approved",
-        description: "Cooperative has been approved. They can now login and make payment.",
+        title: "Cooperative Approved Successfully",
+        description: data.message || "Login credentials have been sent to the cooperative admin email.",
       })
 
       // Remove from local state immediately

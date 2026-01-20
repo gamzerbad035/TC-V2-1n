@@ -163,18 +163,21 @@ export async function POST(request: NextRequest) {
 
     // Step 7: Initialize cooperative wallet
     console.log("[v0] Initializing cooperative wallet...")
-    const { error: walletError } = await supabase
-      .from("cooperative_wallets")
-      .insert({
-        organization_id: org.id,
-        balance_kobo: 0,
-        balance_naira: 0,
-        total_deposits_kobo: 0,
-        total_withdrawals_kobo: 0,
-        status: "active",
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString()
-      })
+    let walletError: Error | null = null
+    try {
+      const { error } = await supabase
+        .from("cooperative_wallets")
+        .insert({
+          organization_id: org.id,
+          balance_kobo: 0,
+          total_deposits_kobo: 0,
+          total_withdrawals_kobo: 0,
+          status: "active"
+        })
+      walletError = error
+    } catch (e) {
+      walletError = e as Error
+    }
 
     if (walletError && !walletError.message.includes("duplicate")) {
       console.error("[v0] Error creating wallet (non-critical):", walletError)
