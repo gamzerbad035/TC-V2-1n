@@ -88,20 +88,26 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       })
     }
 
-    // Log the approval
-    await supabase.from("staff_activity_logs").insert({
-      organization_id: organizationId,
-      action: "member_approved",
-      action_category: "members",
-      target_type: "member",
-      target_id: memberId,
-      target_name: memberName,
-      details: {
-        member_email: member.email,
-        account_number: accountNumber,
-        approved_at: new Date().toISOString(),
-      },
-    })
+    // Log the approval (with required staff fields)
+    try {
+      await supabase.from("staff_activity_logs").insert({
+        organization_id: organizationId,
+        staff_name: approvedBy || "Cooperative Admin",
+        staff_role: "admin",
+        action: "member_approved",
+        action_category: "members",
+        target_type: "member",
+        target_id: memberId,
+        target_name: memberName,
+        details: {
+          member_email: member.email,
+          account_number: accountNumber,
+          approved_at: new Date().toISOString(),
+        },
+      })
+    } catch (logError) {
+      console.error("Activity log error (non-critical):", logError)
+    }
 
     // Get organization details
     const { data: org } = await supabase.from("organizations").select("name").eq("id", organizationId).single()

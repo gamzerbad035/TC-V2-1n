@@ -69,15 +69,14 @@ export async function POST(request: Request) {
         .update({
           public_key: publicKey,
           secret_key: secretKey,
-          webhook_secret: webhookSecret || null,
-          is_enabled: isEnabled ?? true,
+          is_active: isEnabled ?? true,
           updated_at: new Date().toISOString(),
         })
         .eq("id", existingSettings.id)
 
       if (updateError) {
         console.error("[v0] Failed to update Paystack settings:", updateError)
-        return NextResponse.json({ error: "Failed to update settings" }, { status: 500 })
+        return NextResponse.json({ error: "Failed to update settings: " + updateError.message }, { status: 500 })
       }
       console.log("[v0] Paystack settings updated successfully")
     } else {
@@ -86,13 +85,12 @@ export async function POST(request: Request) {
         organization_id: organizationId,
         public_key: publicKey,
         secret_key: secretKey,
-        webhook_secret: webhookSecret || null,
-        is_enabled: isEnabled ?? true,
+        is_active: isEnabled ?? true,
       })
 
       if (insertError) {
         console.error("[v0] Failed to create Paystack settings:", insertError)
-        return NextResponse.json({ error: "Failed to create settings" }, { status: 500 })
+        return NextResponse.json({ error: "Failed to create settings: " + insertError.message }, { status: 500 })
       }
       console.log("[v0] Paystack settings created successfully")
     }
@@ -119,9 +117,9 @@ export async function GET(request: Request) {
 
     const { data: settings, error } = await adminClient
       .from("paystack_settings")
-      .select("public_key, is_enabled")
+      .select("public_key, is_active")
       .eq("organization_id", organizationId)
-      .eq("is_enabled", true)
+      .eq("is_active", true)
       .maybeSingle()
 
     if (error) {

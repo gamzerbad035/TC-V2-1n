@@ -9,6 +9,8 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { MemberCustomFieldsInput } from "@/components/cooperative/member-custom-fields-input"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { CheckCircle, Copy } from "lucide-react"
 
 interface AddMemberFormProps {
   organizationId: string
@@ -16,11 +18,29 @@ interface AddMemberFormProps {
   customFields: any[]
 }
 
+interface CreatedMember {
+  id: string
+  member_id: string
+  email: string
+  tempPassword: string
+}
+
 export function AddMemberForm({ organizationId, cooperativeId, customFields }: AddMemberFormProps) {
   const router = useRouter()
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState("")
   const [customData, setCustomData] = useState<Record<string, any>>({})
+  const [createdMember, setCreatedMember] = useState<CreatedMember | null>(null)
+  const [copied, setCopied] = useState(false)
+
+  const copyCredentials = () => {
+    if (createdMember) {
+      const text = `Member ID: ${createdMember.member_id}\nEmail: ${createdMember.email}\nTemporary Password: ${createdMember.tempPassword}`
+      navigator.clipboard.writeText(text)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 2000)
+    }
+  }
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
@@ -44,18 +64,53 @@ export function AddMemberForm({ organizationId, cooperativeId, customFields }: A
         body: JSON.stringify(data),
       })
 
+      const result = await res.json()
+
       if (!res.ok) {
-        const errorData = await res.json()
-        throw new Error(errorData.error || "Failed to add member")
+        throw new Error(result.error || "Failed to add member")
       }
 
-      router.push("/auth/cooperative/members")
-      router.refresh()
+      // Show success with credentials
+      setCreatedMember(result.member)
     } catch (err: any) {
       setError(err.message)
     } finally {
       setLoading(false)
     }
+  }
+
+  // Show success screen with credentials
+  if (createdMember) {
+    return (
+      <Card className="max-w-md">
+        <CardHeader>
+          <div className="flex items-center gap-2">
+            <CheckCircle className="h-6 w-6 text-green-600" />
+            <CardTitle>Member Added Successfully</CardTitle>
+          </div>
+          <CardDescription>Share these credentials with the new member</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="p-4 bg-muted rounded-lg space-y-2 font-mono text-sm">
+            <div><span className="text-muted-foreground">Member ID:</span> {createdMember.member_id}</div>
+            <div><span className="text-muted-foreground">Email:</span> {createdMember.email}</div>
+            <div><span className="text-muted-foreground">Temp Password:</span> {createdMember.tempPassword}</div>
+          </div>
+          <div className="flex gap-2">
+            <Button onClick={copyCredentials} variant="outline" className="flex-1 bg-transparent">
+              <Copy className="h-4 w-4 mr-2" />
+              {copied ? "Copied!" : "Copy Credentials"}
+            </Button>
+            <Button onClick={() => router.push("/auth/cooperative/members")} className="flex-1">
+              View Members
+            </Button>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            The member will be required to change their password on first login.
+          </p>
+        </CardContent>
+      </Card>
+    )
   }
 
   return (
