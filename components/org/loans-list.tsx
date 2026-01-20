@@ -226,7 +226,7 @@ export function LoansList({ loans, organizationId, userId }: LoansListProps) {
         <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Loan Application Details</DialogTitle>
-            <DialogDescription>Application #{selectedLoan?.loan_number}</DialogDescription>
+            <DialogDescription>Application ID: {selectedLoan?.id?.slice(0, 8)}</DialogDescription>
           </DialogHeader>
 
           {selectedLoan && (
@@ -342,82 +342,50 @@ export function LoansList({ loans, organizationId, userId }: LoansListProps) {
                 </Card>
               )}
 
-              {/* Guarantors */}
-              {(selectedLoan.guarantor1_name || selectedLoan.guarantor2_name) && (
+              {/* Guarantor */}
+              {selectedLoan.guarantor_name && (
                 <Card>
                   <CardHeader className="py-3">
                     <CardTitle className="text-sm flex items-center gap-2">
                       <Users className="h-4 w-4" />
-                      Guarantors
+                      Guarantor Information
                     </CardTitle>
                   </CardHeader>
-                  <CardContent className="py-3 space-y-4">
-                    {selectedLoan.guarantor1_name && (
-                      <div className="p-3 bg-muted rounded-lg">
-                        <p className="font-medium text-sm mb-2">Guarantor 1</p>
-                        <div className="grid grid-cols-2 gap-2 text-sm">
-                          <div>
-                            <span className="text-muted-foreground">Name:</span> {selectedLoan.guarantor1_name}
-                          </div>
-                          <div>
-                            <span className="text-muted-foreground">Phone:</span> {selectedLoan.guarantor1_phone}
-                          </div>
-                          <div>
-                            <span className="text-muted-foreground">Relationship:</span>{" "}
-                            {selectedLoan.guarantor1_relationship}
-                          </div>
-                          {selectedLoan.guarantor1_occupation && (
-                            <div>
-                              <span className="text-muted-foreground">Occupation:</span>{" "}
-                              {selectedLoan.guarantor1_occupation}
-                            </div>
-                          )}
-                          {selectedLoan.guarantor1_email && (
-                            <div>
-                              <span className="text-muted-foreground">Email:</span> {selectedLoan.guarantor1_email}
-                            </div>
-                          )}
-                          {selectedLoan.guarantor1_address && (
-                            <div className="col-span-2">
-                              <span className="text-muted-foreground">Address:</span> {selectedLoan.guarantor1_address}
-                            </div>
-                          )}
-                        </div>
+                  <CardContent className="py-3">
+                    <div className="grid grid-cols-2 gap-3 text-sm">
+                      <div>
+                        <span className="text-muted-foreground">Name:</span>
+                        <p className="font-medium">{selectedLoan.guarantor_name}</p>
                       </div>
-                    )}
-                    {selectedLoan.guarantor2_name && (
-                      <div className="p-3 bg-muted rounded-lg">
-                        <p className="font-medium text-sm mb-2">Guarantor 2</p>
-                        <div className="grid grid-cols-2 gap-2 text-sm">
-                          <div>
-                            <span className="text-muted-foreground">Name:</span> {selectedLoan.guarantor2_name}
-                          </div>
-                          <div>
-                            <span className="text-muted-foreground">Phone:</span> {selectedLoan.guarantor2_phone}
-                          </div>
-                          <div>
-                            <span className="text-muted-foreground">Relationship:</span>{" "}
-                            {selectedLoan.guarantor2_relationship}
-                          </div>
-                          {selectedLoan.guarantor2_occupation && (
-                            <div>
-                              <span className="text-muted-foreground">Occupation:</span>{" "}
-                              {selectedLoan.guarantor2_occupation}
-                            </div>
-                          )}
-                          {selectedLoan.guarantor2_email && (
-                            <div>
-                              <span className="text-muted-foreground">Email:</span> {selectedLoan.guarantor2_email}
-                            </div>
-                          )}
-                          {selectedLoan.guarantor2_address && (
-                            <div className="col-span-2">
-                              <span className="text-muted-foreground">Address:</span> {selectedLoan.guarantor2_address}
-                            </div>
-                          )}
-                        </div>
+                      <div>
+                        <span className="text-muted-foreground">Phone:</span>
+                        <p>{selectedLoan.guarantor_phone || "N/A"}</p>
                       </div>
-                    )}
+                      {selectedLoan.guarantor_email && (
+                        <div>
+                          <span className="text-muted-foreground">Email:</span>
+                          <p>{selectedLoan.guarantor_email}</p>
+                        </div>
+                      )}
+                      {selectedLoan.guarantor_relationship && (
+                        <div>
+                          <span className="text-muted-foreground">Relationship:</span>
+                          <p className="capitalize">{selectedLoan.guarantor_relationship}</p>
+                        </div>
+                      )}
+                      {selectedLoan.guarantor_occupation && (
+                        <div>
+                          <span className="text-muted-foreground">Occupation:</span>
+                          <p>{selectedLoan.guarantor_occupation}</p>
+                        </div>
+                      )}
+                      {selectedLoan.guarantor_address && (
+                        <div className="col-span-2">
+                          <span className="text-muted-foreground">Address:</span>
+                          <p>{selectedLoan.guarantor_address}</p>
+                        </div>
+                      )}
+                    </div>
                   </CardContent>
                 </Card>
               )}
@@ -510,9 +478,9 @@ function LoanCard({
         <div className="flex-1">
           <div className="flex items-center gap-3 flex-wrap">
             <div>
-              <h3 className="font-semibold text-foreground">{loan.members?.full_name}</h3>
+              <h3 className="font-semibold text-foreground">{loan.members?.full_name || "N/A"}</h3>
               <div className="flex items-center gap-2 mt-1">
-                <p className="text-xs font-mono text-muted-foreground">{loan.loan_number}</p>
+                <p className="text-xs font-mono text-muted-foreground">{loan.id?.slice(0, 8)}</p>
                 {loan.loan_types?.code && (
                   <span className="text-xs font-semibold bg-blue-100 text-blue-700 px-2 py-0.5 rounded">
                     {loan.loan_types.code}
