@@ -14,7 +14,7 @@ export default async function LoansPage() {
 
   const { data: orgAdmin } = await adminClient
     .from("organization_admins")
-    .select("id, organization_id, full_name, email")
+    .select("organization_id, full_name, email")
     .eq("user_id", user.id)
     .maybeSingle()
 
@@ -69,7 +69,7 @@ export default async function LoansPage() {
 
   return (
     <div className="min-h-screen bg-background">
-      <CooperativeNav />
+      <CooperativeNav user={user} organization={organization} />
 
       <main className="container mx-auto p-6">
         <div className="mb-8">
@@ -82,7 +82,7 @@ export default async function LoansPage() {
           loanTypes={loanTypes || []}
           organizationId={organization.id}
           organizationSlug={organization.slug}
-          staffId={orgAdmin.id}
+          staffId={orgAdmin.organization_id}
           staffName={orgAdmin.full_name || "Admin"}
           cooperativeWallet={coopWallet}
           isAdmin={true}
