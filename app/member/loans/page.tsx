@@ -144,7 +144,10 @@ export default function MemberLoansPage() {
 
   const selectedLoanType = loanTypes.find((lt) => lt.id === formData.loanTypeId)
 
+  // Members can apply if they have a virtual account number (from wallet) OR bank details
+  const hasVirtualAccount = member?.virtual_account_number
   const hasBankDetails = member?.bank_account_number && member?.bank_account_name && member?.bank_code
+  const canApplyForLoan = hasVirtualAccount || hasBankDetails
 
   if (loading) {
     return (
@@ -185,14 +188,14 @@ export default function MemberLoansPage() {
                 <DialogDescription>Fill in the details to submit your loan application</DialogDescription>
               </DialogHeader>
 
-              {!hasBankDetails ? (
+              {!canApplyForLoan ? (
                 <>
                   <Alert variant="destructive" className="mt-4">
                     <AlertTriangle className="h-4 w-4" />
-                    <AlertTitle>Bank Details Required</AlertTitle>
+                    <AlertTitle>Account Setup Required</AlertTitle>
                     <AlertDescription>
-                      You must add your bank account details before applying for a loan. This is required for loan
-                      disbursement.
+                      Your account is being set up. Please wait for your virtual account to be generated or add bank
+                      details to apply for a loan.
                     </AlertDescription>
                   </Alert>
                   <DialogFooter className="mt-4">
@@ -200,7 +203,7 @@ export default function MemberLoansPage() {
                       Close
                     </Button>
                     <Button asChild>
-                      <Link href="/member/profile">Add Bank Details</Link>
+                      <Link href="/member/profile">Update Profile</Link>
                     </Button>
                   </DialogFooter>
                 </>
@@ -270,8 +273,18 @@ export default function MemberLoansPage() {
 
                     <div className="p-3 bg-green-50 rounded-lg text-sm border border-green-200">
                       <p className="font-medium text-green-800 mb-1">Disbursement Account</p>
-                      <p className="text-green-700">{member.bank_account_name}</p>
-                      <p className="text-green-700">{member.bank_account_number}</p>
+                      {hasVirtualAccount ? (
+                        <>
+                          <p className="text-green-700">TrustCoop Wallet</p>
+                          <p className="text-green-700 font-mono">{member.virtual_account_number}</p>
+                          <p className="text-xs text-green-600 mt-1">Funds will be credited to your wallet</p>
+                        </>
+                      ) : (
+                        <>
+                          <p className="text-green-700">{member.bank_account_name}</p>
+                          <p className="text-green-700">{member.bank_account_number}</p>
+                        </>
+                      )}
                     </div>
                   </div>
                   <DialogFooter className="mt-4">
@@ -295,12 +308,12 @@ export default function MemberLoansPage() {
           </Dialog>
         </div>
 
-        {!hasBankDetails && (
+        {!canApplyForLoan && (
           <Alert variant="destructive" className="mb-6">
             <AlertTriangle className="h-4 w-4" />
-            <AlertTitle>Bank Details Required</AlertTitle>
+            <AlertTitle>Account Setup Required</AlertTitle>
             <AlertDescription className="flex items-center justify-between">
-              <span>Please add your bank account details to apply for loans.</span>
+              <span>Your account is being set up. Please wait for approval or update your profile.</span>
               <Button asChild size="sm" variant="outline" className="ml-4 bg-transparent">
                 <Link href="/member/profile">Update Profile</Link>
               </Button>

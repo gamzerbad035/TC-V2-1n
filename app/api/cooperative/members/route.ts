@@ -19,6 +19,18 @@ function generateTempPassword(): string {
   return password
 }
 
+// Generate a 10-digit numeric account number
+function generateAccountNumber(organizationId: string): string {
+  const orgHash = organizationId
+    .replace(/-/g, "")
+    .split("")
+    .map((c) => c.charCodeAt(0) % 10)
+    .slice(0, 4)
+    .join("")
+  const timestamp = Date.now().toString().slice(-6)
+  return (orgHash + timestamp).padStart(10, "0").slice(0, 10)
+}
+
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json()
@@ -48,17 +60,20 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    // Generate member ID and temporary password
+    // Generate member ID, temporary password, and virtual account number
     const memberId = generateMemberId(organization_id)
     const tempPassword = generateTempPassword()
     const passwordHash = await bcrypt.hash(tempPassword, 10)
+    const accountNumber = generateAccountNumber(organization_id)
 
     // Parse full name into first and last names
     const nameParts = full_name.trim().split(" ")
     const firstName = nameParts[0] || ""
     const lastName = nameParts.slice(1).join(" ") || ""
 
-    // Create the member
+    console.log("[v0] Creating member with account number:", accountNumber)
+
+    // Create the member with virtual account number
     const { data: newMember, error: insertError } = await supabase
       .from("members")
       .insert({
@@ -76,6 +91,9 @@ export async function POST(request: NextRequest) {
         join_date: new Date().toISOString(),
         date_joined: new Date().toISOString(),
         custom_data: custom_data || {},
+        virtual_account_number: accountNumber,
+        virtual_account_bank: "TrustCoop Bank",
+        virtual_account_name: full_name.trim(),
       })
       .select()
       .single()
@@ -122,6 +140,7 @@ export async function POST(request: NextRequest) {
         member_id: memberId,
         email: email,
         tempPassword: tempPassword, // Return temp password so admin can share with member
+        accountNumber: accountNumber, // Return account number
       },
       message: "Member added successfully",
     })

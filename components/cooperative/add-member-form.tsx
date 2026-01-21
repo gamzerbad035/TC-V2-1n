@@ -23,6 +23,7 @@ interface CreatedMember {
   member_id: string
   email: string
   tempPassword: string
+  accountNumber: string
 }
 
 export function AddMemberForm({ organizationId, cooperativeId, customFields }: AddMemberFormProps) {
@@ -35,7 +36,7 @@ export function AddMemberForm({ organizationId, cooperativeId, customFields }: A
 
   const copyCredentials = () => {
     if (createdMember) {
-      const text = `Member ID: ${createdMember.member_id}\nEmail: ${createdMember.email}\nTemporary Password: ${createdMember.tempPassword}`
+      const text = `Member ID: ${createdMember.member_id}\nEmail: ${createdMember.email}\nAccount Number: ${createdMember.accountNumber}\nTemporary Password: ${createdMember.tempPassword}`
       navigator.clipboard.writeText(text)
       setCopied(true)
       setTimeout(() => setCopied(false), 2000)
@@ -94,6 +95,7 @@ export function AddMemberForm({ organizationId, cooperativeId, customFields }: A
           <div className="p-4 bg-muted rounded-lg space-y-2 font-mono text-sm">
             <div><span className="text-muted-foreground">Member ID:</span> {createdMember.member_id}</div>
             <div><span className="text-muted-foreground">Email:</span> {createdMember.email}</div>
+            <div><span className="text-muted-foreground">Account No:</span> {createdMember.accountNumber}</div>
             <div><span className="text-muted-foreground">Temp Password:</span> {createdMember.tempPassword}</div>
           </div>
           <div className="flex gap-2">
