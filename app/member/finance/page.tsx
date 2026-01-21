@@ -36,8 +36,10 @@ import {
   ChevronLeft,
   ChevronRight,
   CheckCircle2,
+  PiggyBank,
 } from "lucide-react"
 import { toast } from "sonner"
+import { MemberSavings } from "@/components/member/member-savings"
 
 const NIGERIAN_BANKS = [
   { code: "044", name: "Access Bank" },
@@ -995,12 +997,20 @@ export default function MemberFinancePage() {
           </CardContent>
         </Card>
 
-        {/* Tabs for Loans and Transactions */}
-        <Tabs defaultValue="loans">
+        {/* Tabs for Savings, Loans, and Transactions */}
+        <Tabs defaultValue="savings">
           <TabsList className="mb-4">
+            <TabsTrigger value="savings" className="flex items-center gap-1">
+              <PiggyBank className="h-4 w-4" />
+              Savings
+            </TabsTrigger>
             <TabsTrigger value="loans">My Loans</TabsTrigger>
             <TabsTrigger value="transactions">Transactions</TabsTrigger>
           </TabsList>
+
+          <TabsContent value="savings">
+            <MemberSavings walletBalance={wallet?.balance || 0} onWalletUpdate={fetchData} />
+          </TabsContent>
 
           <TabsContent value="loans">
             <div className="grid gap-4 md:grid-cols-3 mb-6">

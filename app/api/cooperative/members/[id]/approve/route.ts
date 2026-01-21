@@ -3,17 +3,17 @@ import { createAdminClient } from "@/lib/supabase/admin"
 import { sendSMS } from "@/lib/sms"
 import { sendEmail, emailTemplates } from "@/lib/email"
 
+// Generate a 10-digit numeric account number (no TC- prefix)
 function generateAccountNumber(organizationId: string): string {
-  const prefix = "TC"
-  const orgPart = organizationId
-    .substring(0, 4)
-    .toUpperCase()
-    .replace(/[^A-Z0-9]/g, "0")
+  // Use organization ID hash + timestamp for uniqueness
+  const orgHash = organizationId
+    .replace(/-/g, "")
+    .split("")
+    .map((c) => c.charCodeAt(0) % 10)
+    .slice(0, 4)
+    .join("")
   const timestamp = Date.now().toString().slice(-6)
-  const random = Math.floor(Math.random() * 10000)
-    .toString()
-    .padStart(4, "0")
-  return `${prefix}${orgPart}${timestamp}${random}`.substring(0, 10)
+  return (orgHash + timestamp).padStart(10, "0").slice(0, 10)
 }
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {

@@ -13,18 +13,17 @@ function generateMemberId(): string {
   return result
 }
 
+// Generate a 10-digit numeric account number (no prefix)
 function generateAccountNumber(organizationId: string): string {
-  // Generate a 10-digit account number starting with organization prefix
-  const prefix = "TC" // TrustCoop prefix
-  const orgPart = organizationId
-    .substring(0, 4)
-    .toUpperCase()
-    .replace(/[^A-Z0-9]/g, "0")
+  // Use organization ID hash + timestamp for uniqueness
+  const orgHash = organizationId
+    .replace(/-/g, "")
+    .split("")
+    .map((c) => c.charCodeAt(0) % 10)
+    .slice(0, 4)
+    .join("")
   const timestamp = Date.now().toString().slice(-6)
-  const random = Math.floor(Math.random() * 10000)
-    .toString()
-    .padStart(4, "0")
-  return `${prefix}${orgPart}${timestamp}${random}`.substring(0, 10)
+  return (orgHash + timestamp).padStart(10, "0").slice(0, 10)
 }
 
 export async function POST(request: NextRequest) {

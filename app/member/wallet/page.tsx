@@ -34,6 +34,7 @@ import {
 } from "lucide-react"
 import { PaystackButton } from "@/components/paystack-button"
 import { toast } from "sonner"
+import { GenerateAccountSection } from "@/components/member/generate-account-section"
 
 export default function MemberWalletPage() {
   const router = useRouter()
@@ -42,6 +43,8 @@ export default function MemberWalletPage() {
   const [organization, setOrganization] = useState<any>(null)
   const [wallet, setWallet] = useState<any>(null)
   const [transactions, setTransactions] = useState<any[]>([])
+  const [totalSavings, setTotalSavings] = useState(0)
+  const [activeSavingsPlans, setActiveSavingsPlans] = useState(0)
   const [copied, setCopied] = useState(false)
   const [depositAmount, setDepositAmount] = useState("")
   const [depositDialogOpen, setDepositDialogOpen] = useState(false)
@@ -66,6 +69,8 @@ export default function MemberWalletPage() {
       setOrganization(data.organization)
       setWallet(data.wallet)
       setTransactions(data.transactions || [])
+      setTotalSavings(data.totalSavings || 0)
+      setActiveSavingsPlans(data.activeSavingsPlans || 0)
 
       // Load Paystack key for this organization
       if (data.organization?.id) {
@@ -208,12 +213,12 @@ export default function MemberWalletPage() {
                       </Button>
                     </div>
                     <p className="text-xs text-muted-foreground mt-1">
-                      Paystack-powered account number
+                      10-digit virtual account
                     </p>
                   </div>
                   <div>
                     <p className="text-xs text-muted-foreground mb-1">Bank</p>
-                    <p className="font-semibold">{member.virtual_account_bank || "Paystack DVA"}</p>
+                    <p className="font-semibold">{member.virtual_account_bank || "TrustCoop"}</p>
                     <Badge variant="outline" className="mt-1 text-xs">
                       Virtual Account
                     </Badge>
@@ -226,31 +231,19 @@ export default function MemberWalletPage() {
                 <Alert className="bg-blue-100 border-blue-300">
                   <TrendingUp className="h-4 w-4 text-[#000080]" />
                   <AlertDescription className="text-[#000080] text-sm">
-                    This is your internal cooperative account. All loan disbursements, deposits, and withdrawals are
-                    recorded here. Your transaction history below shows all fund movements.
+                    This is your cooperative wallet account. Use it to receive funds, make deposits, and manage your savings.
+                    All transactions are recorded in your history below.
                   </AlertDescription>
                 </Alert>
               </div>
             ) : (
-              <div className="text-center py-4">
-                <Alert className="bg-yellow-50 border-yellow-200">
-                  <AlertCircle className="h-4 w-4 text-yellow-600" />
-                  <AlertDescription className="text-yellow-800">
-                    Your account number is being generated. Please refresh the page or contact your cooperative
-                    administrator if this persists.
-                  </AlertDescription>
-                </Alert>
-                <Button variant="outline" size="sm" onClick={fetchWalletData} className="mt-4 bg-transparent">
-                  <RefreshCw className="h-4 w-4 mr-2" />
-                  Refresh
-                </Button>
-              </div>
+              <GenerateAccountSection onAccountGenerated={fetchWalletData} />
             )}
           </CardContent>
         </Card>
 
         {/* Balance Cards */}
-        <div className="grid grid-cols-1 gap-4 mb-6 md:grid-cols-3 md:gap-6 md:mb-8">
+        <div className="grid grid-cols-1 gap-4 mb-6 md:grid-cols-4 md:gap-6 md:mb-8">
           <Card className="bg-gradient-to-br from-[#000080] to-[#1a0c5b] text-white">
             <CardHeader className="pb-2">
               <CardDescription className="text-blue-200">Available Balance</CardDescription>
@@ -345,6 +338,26 @@ export default function MemberWalletPage() {
             </CardHeader>
             <CardContent>
               <p className="text-xs text-muted-foreground">All-time withdrawals & payments</p>
+            </CardContent>
+          </Card>
+
+          <Card className="border-purple-200 bg-purple-50/50">
+            <CardHeader className="pb-2">
+              <CardDescription>Total Savings</CardDescription>
+              <CardTitle className="text-2xl text-purple-600">{formatCurrency(totalSavings)}</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p className="text-xs text-muted-foreground">
+                {activeSavingsPlans} active savings plan{activeSavingsPlans !== 1 ? "s" : ""}
+              </p>
+              <Button
+                variant="link"
+                size="sm"
+                className="p-0 h-auto text-purple-600"
+                onClick={() => router.push("/member/finance")}
+              >
+                Manage Savings
+              </Button>
             </CardContent>
           </Card>
         </div>
