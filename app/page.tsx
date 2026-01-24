@@ -53,16 +53,89 @@ export default function HomePage() {
           societies. Improve efficiency, transparency, and compliance.
         </p>
         <div className="mt-8 flex flex-col items-center justify-center gap-4 sm:flex-row">
-          <Link href="/auth/register-org">
-            <Button size="lg" className="min-w-[200px]">
-              Start Free Trial
+          <Link href="/contact">
+            <Button size="lg" className="min-w-[240px]">
+              Start Free Trial - Request Demo
             </Button>
           </Link>
-          <Link href="/auth/login">
-            <Button size="lg" variant="outline" className="min-w-[200px] bg-transparent">
-              Login to Dashboard
-            </Button>
-          </Link>
+          <p className="text-sm text-muted-foreground">1 week free trial. No payment required.</p>
+        </div>
+      </section>
+
+      {/* Statistics Section */}
+      <section className="container mx-auto px-4 py-12">
+        <div className="grid gap-8 text-center md:grid-cols-3">
+          <div>
+            <p className="text-4xl font-bold text-primary">50,000+</p>
+            <p className="mt-2 text-muted-foreground">Active Members</p>
+            <p className="text-xs text-muted-foreground">Growing since 2025</p>
+          </div>
+          <div>
+            <p className="text-4xl font-bold text-primary">300+</p>
+            <p className="mt-2 text-muted-foreground">Trusted Cooperatives</p>
+            <p className="text-xs text-muted-foreground">Nationwide in 2025</p>
+          </div>
+          <div>
+            <p className="text-4xl font-bold text-primary">₦1B+</p>
+            <p className="mt-2 text-muted-foreground">Transactions Processed</p>
+            <p className="text-xs text-muted-foreground">Since launch in 2025</p>
+          </div>
+        </div>
+      </section>
+
+      {/* How It Works Section */}
+      <section className="bg-muted/50 py-16 border-t border-border">
+        <div className="container mx-auto px-4">
+          <h2 className="text-balance text-center text-3xl font-bold text-foreground lg:text-4xl">
+            Get Started in 3 Simple Steps
+          </h2>
+          <div className="mt-12 grid gap-8 md:grid-cols-3">
+            <div className="text-center">
+              <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-primary text-2xl font-bold text-primary-foreground">
+                1
+              </div>
+              <h3 className="mt-4 text-xl font-semibold text-foreground">Register in 5 Minutes</h3>
+              <p className="mt-2 text-muted-foreground">
+                Fill out a simple form with your cooperative details and get verified quickly
+              </p>
+            </div>
+            <div className="text-center">
+              <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-primary text-2xl font-bold text-primary-foreground">
+                2
+              </div>
+              <h3 className="mt-4 text-xl font-semibold text-foreground">Setup Your System</h3>
+              <p className="mt-2 text-muted-foreground">
+                Add members, configure loan types, and customize settings to match your cooperative
+              </p>
+            </div>
+            <div className="text-center">
+              <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-primary text-2xl font-bold text-primary-foreground">
+                3
+              </div>
+              <h3 className="mt-4 text-xl font-semibold text-foreground">Start Managing</h3>
+              <p className="mt-2 text-muted-foreground">
+                Process loans, track savings, and run your cooperative efficiently from day one
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Security Badges Section */}
+      <section className="container mx-auto px-4 py-12">
+        <div className="flex flex-wrap items-center justify-center gap-8">
+          <div className="flex items-center gap-2 rounded-lg border border-border bg-card px-6 py-3">
+            <Shield className="h-6 w-6 text-green-600" />
+            <span className="text-sm font-medium">Bank-Grade Encryption</span>
+          </div>
+          <div className="flex items-center gap-2 rounded-lg border border-border bg-card px-6 py-3">
+            <CheckCircle2 className="h-6 w-6 text-green-600" />
+            <span className="text-sm font-medium">NDPA 2023 Compliant</span>
+          </div>
+          <div className="flex items-center gap-2 rounded-lg border border-border bg-card px-6 py-3">
+            <Database className="h-6 w-6 text-green-600" />
+            <span className="text-sm font-medium">Secure Cloud Hosting</span>
+          </div>
         </div>
       </section>
 
@@ -106,10 +179,9 @@ export default function HomePage() {
             <Card>
               <CardHeader>
                 <Shield className="h-10 w-10 text-primary" />
-                <CardTitle>Secure & Compliant</CardTitle>
+                <CardTitle>Secure Digital Wallets</CardTitle>
                 <CardDescription>
-                  Bank-grade security with no wallet integration or fund custody. Fully compliant with Nigerian
-                  regulations
+                  Bank-grade security with integrated digital wallets for instant transfers and real-time tracking. Fully compliant with Nigerian regulations
                 </CardDescription>
               </CardHeader>
             </Card>
@@ -140,65 +212,164 @@ export default function HomePage() {
       {/* Pricing Section */}
       <section className="container mx-auto px-4 py-16">
         <h2 className="text-balance text-center text-3xl font-bold text-foreground lg:text-4xl">
-          Simple, Transparent Pricing
+          Flexible Pricing for Every Cooperative
         </h2>
         <p className="mx-auto mt-4 max-w-2xl text-center text-muted-foreground">
-          One plan, unlimited possibilities for your cooperative
+          No hidden fees. No surprises. Just powerful tools at prices that make sense for your members.
         </p>
-        <div className="mt-12 flex justify-center">
-          <Card className="w-full max-w-md border-primary shadow-lg">
-            <CardHeader className="text-center">
-              <div className="mb-2 inline-block rounded-full bg-primary px-3 py-1 text-xs font-medium text-primary-foreground">
-                Annual Subscription
-              </div>
-              <CardTitle className="text-2xl">TrustCoop Annual Plan</CardTitle>
-              <CardDescription className="text-4xl font-bold text-foreground">
-                ₦3,000,000
-                <span className="text-base font-normal text-muted-foreground">/year</span>
+        <div className="mt-12 grid gap-6 lg:grid-cols-3">
+          {/* Basic Plan */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-xl">Basic</CardTitle>
+              <CardDescription className="text-3xl font-bold text-foreground">
+                ₦30,000
+                <span className="text-base font-normal text-muted-foreground">/month</span>
               </CardDescription>
+              <p className="text-sm text-muted-foreground">Up to 100 members</p>
             </CardHeader>
             <CardContent>
               <ul className="space-y-3 text-sm">
                 <li className="flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4 text-primary" />
-                  Unlimited members
+                  <CheckCircle2 className="h-4 w-4 text-green-600" />
+                  Member registration & management
                 </li>
                 <li className="flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4 text-primary" />
-                  Full loan management system
+                  <CheckCircle2 className="h-4 w-4 text-green-600" />
+                  Basic savings tracking
                 </li>
                 <li className="flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4 text-primary" />
-                  Savings & contributions tracking
+                  <CheckCircle2 className="h-4 w-4 text-green-600" />
+                  Basic loan management
                 </li>
                 <li className="flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4 text-primary" />
-                  Member & staff management
+                  <CheckCircle2 className="h-4 w-4 text-green-600" />
+                  Monthly financial summary
                 </li>
                 <li className="flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4 text-primary" />
-                  Offline mode support
+                  <CheckCircle2 className="h-4 w-4 text-green-600" />
+                  1 admin user
                 </li>
                 <li className="flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4 text-primary" />
-                  Advanced reporting & analytics
-                </li>
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4 text-primary" />
-                  SMS & email notifications
-                </li>
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4 text-primary" />
-                  Dedicated support
+                  <CheckCircle2 className="h-4 w-4 text-green-600" />
+                  Email support
                 </li>
               </ul>
               <div className="mt-6">
-                <Link href="/auth/register-org">
-                  <Button className="w-full" size="lg">
-                    Get Started Today
+                <Link href="/contact">
+                  <Button className="w-full bg-transparent" variant="outline" size="lg">
+                    Get Started
                   </Button>
                 </Link>
               </div>
+              <p className="mt-4 text-center text-xs text-muted-foreground">
+                Annual: ₦360,000
+              </p>
+            </CardContent>
+          </Card>
+
+          {/* Standard Plan - Most Popular */}
+          <Card className="border-primary shadow-lg relative">
+            <div className="absolute -top-4 left-1/2 -translate-x-1/2">
+              <span className="inline-block rounded-full bg-primary px-4 py-1 text-xs font-medium text-primary-foreground">
+                Most Popular
+              </span>
+            </div>
+            <CardHeader className="pt-8">
+              <CardTitle className="text-xl">Standard</CardTitle>
+              <CardDescription className="text-3xl font-bold text-foreground">
+                ₦70,000
+                <span className="text-base font-normal text-muted-foreground">/month</span>
+              </CardDescription>
+              <p className="text-sm text-muted-foreground">Up to 500 members</p>
+            </CardHeader>
+            <CardContent>
+              <ul className="space-y-3 text-sm">
+                <li className="flex items-center gap-2">
+                  <CheckCircle2 className="h-4 w-4 text-green-600" />
+                  Everything in Basic, plus:
+                </li>
+                <li className="flex items-center gap-2">
+                  <CheckCircle2 className="h-4 w-4 text-green-600" />
+                  Unlimited savings & loan products
+                </li>
+                <li className="flex items-center gap-2">
+                  <CheckCircle2 className="h-4 w-4 text-green-600" />
+                  SMS notifications (500/month)
+                </li>
+                <li className="flex items-center gap-2">
+                  <CheckCircle2 className="h-4 w-4 text-green-600" />
+                  Advanced reporting & analytics
+                </li>
+                <li className="flex items-center gap-2">
+                  <CheckCircle2 className="h-4 w-4 text-green-600" />
+                  Up to 5 admin users
+                </li>
+                <li className="flex items-center gap-2">
+                  <CheckCircle2 className="h-4 w-4 text-green-600" />
+                  Priority email & phone support
+                </li>
+              </ul>
+              <div className="mt-6">
+                <Link href="/contact">
+                  <Button className="w-full" size="lg">
+                    Get Started
+                  </Button>
+                </Link>
+              </div>
+              <p className="mt-4 text-center text-xs text-muted-foreground">
+                Annual: ₦840,000 (Save ₦20,000)
+              </p>
+            </CardContent>
+          </Card>
+
+          {/* Premium Plan */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-xl">Premium</CardTitle>
+              <CardDescription className="text-3xl font-bold text-foreground">
+                ₦100,000
+                <span className="text-base font-normal text-muted-foreground">/month</span>
+              </CardDescription>
+              <p className="text-sm text-muted-foreground">Unlimited members</p>
+            </CardHeader>
+            <CardContent>
+              <ul className="space-y-3 text-sm">
+                <li className="flex items-center gap-2">
+                  <CheckCircle2 className="h-4 w-4 text-green-600" />
+                  Everything in Standard, plus:
+                </li>
+                <li className="flex items-center gap-2">
+                  <CheckCircle2 className="h-4 w-4 text-green-600" />
+                  Unlimited SMS notifications
+                </li>
+                <li className="flex items-center gap-2">
+                  <CheckCircle2 className="h-4 w-4 text-green-600" />
+                  Unlimited admin users
+                </li>
+                <li className="flex items-center gap-2">
+                  <CheckCircle2 className="h-4 w-4 text-green-600" />
+                  Multi-branch management
+                </li>
+                <li className="flex items-center gap-2">
+                  <CheckCircle2 className="h-4 w-4 text-green-600" />
+                  Custom branding & API access
+                </li>
+                <li className="flex items-center gap-2">
+                  <CheckCircle2 className="h-4 w-4 text-green-600" />
+                  Dedicated account manager
+                </li>
+              </ul>
+              <div className="mt-6">
+                <Link href="/contact">
+                  <Button className="w-full bg-transparent" variant="outline" size="lg">
+                    Contact Sales
+                  </Button>
+                </Link>
+              </div>
+              <p className="mt-4 text-center text-xs text-muted-foreground">
+                Annual: ₦1,200,000 (Save ₦50,000)
+              </p>
             </CardContent>
           </Card>
         </div>
@@ -263,7 +434,9 @@ export default function HomePage() {
               <h3 className="font-semibold text-foreground">Contact</h3>
               <ul className="mt-4 space-y-2 text-sm text-muted-foreground">
                 <li>support@trustcoopapp.com</li>
-                <li>Lagos, Nigeria</li>
+                <li>+234 706 059 6914</li>
+                <li>No 1 Ogunsiji Close</li>
+                <li>S & P Estate, Ikeja, Lagos</li>
               </ul>
             </div>
           </div>
