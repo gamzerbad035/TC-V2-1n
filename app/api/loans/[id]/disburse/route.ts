@@ -227,6 +227,20 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       status: "completed",
     })
 
+    // Also record in wallet_transactions for member finance page tracking
+    await adminClient.from("wallet_transactions").insert({
+      member_id: loan.member_id,
+      organization_id: loan.organization_id,
+      transaction_type: "credit",
+      amount: loan.loan_amount,
+      balance_before: memberBalanceBefore,
+      balance_after: memberBalanceBefore + loan.loan_amount,
+      description: `Loan Disbursement - ${(loan.loan_types as any)?.code || "Loan"} #${loan.id.slice(0, 8)}`,
+      reference: `LOAN-${loan.id.slice(0, 8)}`,
+      source: "loan_disbursement",
+      status: "completed",
+    })
+
     await adminClient.from("staff_activity_logs").insert({
       organization_id: loan.organization_id,
       staff_name: authUser.fullName,
