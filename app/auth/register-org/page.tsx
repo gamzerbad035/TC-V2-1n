@@ -89,8 +89,17 @@ export default function RegisterOrgPage() {
         setError("Passwords do not match")
         return false
       }
-      if (formData.password.length < 6) {
-        setError("Password must be at least 6 characters")
+      // Enhanced password validation
+      if (formData.password.length < 8) {
+        setError("Password must be at least 8 characters")
+        return false
+      }
+      if (!/[A-Z]/.test(formData.password)) {
+        setError("Password must contain at least 1 uppercase letter")
+        return false
+      }
+      if (!/[0-9]/.test(formData.password)) {
+        setError("Password must contain at least 1 number")
         return false
       }
     }
@@ -259,7 +268,7 @@ export default function RegisterOrgPage() {
         <Card>
           <CardHeader>
             <CardTitle className="text-2xl">Register Your Cooperative</CardTitle>
-            <CardDescription>Complete the 3-step process to get started with TrustCoop (Register in 5 minutes)</CardDescription>
+            <CardDescription>Complete the 3-step process in 5 minutes to get started with TrustCoop</CardDescription>
 
             {/* Step Indicator - Now 3 steps */}
             <div className="mt-6 flex items-center justify-between">
@@ -540,7 +549,7 @@ export default function RegisterOrgPage() {
                         <Input
                           id="password"
                           type="password"
-                          placeholder="Min. 6 characters"
+                          placeholder="Min. 8 characters"
                           required
                           value={formData.password}
                           onChange={(e) => handleChange("password", e.target.value)}
@@ -559,6 +568,25 @@ export default function RegisterOrgPage() {
                           onChange={(e) => handleChange("confirmPassword", e.target.value)}
                         />
                       </div>
+                    </div>
+
+                    {/* Password Requirements */}
+                    <div className="rounded-lg border bg-muted/50 p-4">
+                      <p className="text-sm font-medium text-foreground mb-2">Password Requirements:</p>
+                      <ul className="space-y-1 text-sm text-muted-foreground">
+                        <li className="flex items-center gap-2">
+                          <CheckCircle2 className={`h-4 w-4 ${formData.password.length >= 8 ? 'text-green-600' : 'text-muted-foreground'}`} />
+                          At least 8 characters
+                        </li>
+                        <li className="flex items-center gap-2">
+                          <CheckCircle2 className={`h-4 w-4 ${/[A-Z]/.test(formData.password) ? 'text-green-600' : 'text-muted-foreground'}`} />
+                          At least 1 uppercase letter
+                        </li>
+                        <li className="flex items-center gap-2">
+                          <CheckCircle2 className={`h-4 w-4 ${/[0-9]/.test(formData.password) ? 'text-green-600' : 'text-muted-foreground'}`} />
+                          At least 1 number
+                        </li>
+                      </ul>
                     </div>
                   </div>
                 </div>

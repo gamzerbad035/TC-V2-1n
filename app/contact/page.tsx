@@ -1,37 +1,38 @@
-"use client"
+'use client'
 
 import Link from "next/link"
 import Image from "next/image"
+import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
-import { Mail, Phone, MapPin, Clock, MessageSquare, HelpCircle, Building2 } from "lucide-react"
-import { useState } from "react"
-import { useToast } from "@/hooks/use-toast"
+import { Alert, AlertDescription } from "@/components/ui/alert"
+import { Mail, Phone, MapPin, Clock, MessageSquare, HelpCircle, Building2, CheckCircle2 } from "lucide-react"
 
 export default function ContactPage() {
   const [isSubmitting, setIsSubmitting] = useState(false)
-  const { toast } = useToast()
+  const [submitSuccess, setSubmitSuccess] = useState(false)
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     setIsSubmitting(true)
-
+    
     // Simulate form submission
-    await new Promise((resolve) => setTimeout(resolve, 1000))
-
-    toast({
-      title: "Message sent successfully!",
-      description: "We'll get back to you within 24 hours.",
-    })
-
+    await new Promise(resolve => setTimeout(resolve, 1000))
+    
+    setIsSubmitting(false)
+    setSubmitSuccess(true)
+    
     // Reset form
     const form = e.target as HTMLFormElement
     form.reset()
-    setIsSubmitting(false)
+    
+    // Hide success message after 5 seconds
+    setTimeout(() => setSubmitSuccess(false), 5000)
   }
+
   return (
     <div className="min-h-screen bg-background">
       {/* Header */}
@@ -139,6 +140,15 @@ export default function ContactPage() {
                 </CardDescription>
               </CardHeader>
               <CardContent>
+                {submitSuccess && (
+                  <Alert className="mb-6 border-green-600 bg-green-50">
+                    <CheckCircle2 className="h-4 w-4 text-green-600" />
+                    <AlertDescription className="text-green-800">
+                      Thank you for contacting us! We've received your message and will get back to you within 24 hours.
+                    </AlertDescription>
+                  </Alert>
+                )}
+                
                 <form className="space-y-6" onSubmit={handleSubmit}>
                   <div className="grid gap-4 sm:grid-cols-2">
                     <div className="space-y-2">
@@ -176,7 +186,11 @@ export default function ContactPage() {
                     <Textarea id="message" placeholder="Tell us more about your inquiry..." rows={5} required />
                   </div>
 
-                  <Button type="submit" className="w-full bg-[#000080] hover:bg-[#000066]" disabled={isSubmitting}>
+                  <Button 
+                    type="submit" 
+                    className="w-full bg-[#000080] hover:bg-[#000066]"
+                    disabled={isSubmitting}
+                  >
                     {isSubmitting ? "Sending..." : "Send Message"}
                   </Button>
                 </form>

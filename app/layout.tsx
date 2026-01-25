@@ -5,7 +5,6 @@ import { Analytics } from "@vercel/analytics/next"
 import "./globals.css"
 import { OfflineIndicator } from "@/components/offline-indicator"
 import { PWAInstallPrompt } from "@/components/pwa-install-prompt"
-import { Toaster } from "@/components/ui/toaster"
 import Script from "next/script"
 
 const _geist = Geist({ subsets: ["latin"] })
@@ -45,7 +44,6 @@ export default function RootLayout({
         {children}
         <OfflineIndicator />
         <PWAInstallPrompt />
-        <Toaster />
         <Analytics />
         <Script id="register-sw" strategy="afterInteractive">
           {`
