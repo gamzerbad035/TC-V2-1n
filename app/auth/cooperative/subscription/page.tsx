@@ -2,15 +2,26 @@ import { redirect } from "next/navigation"
 import { createClient } from "@/lib/supabase/server"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
+import { Badge } from "@/components/ui/badge"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { OrgNav } from "@/components/org/org-nav"
-import { CheckCircle2, Calendar, CreditCard, AlertCircle } from "lucide-react"
+import { CheckCircle2, Calendar, CreditCard, AlertCircle, X } from "lucide-react"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { SUBSCRIPTION_PLANS } from "@/lib/utils/subscription"
 
-const SUBSCRIPTION_PRICE = {
-  amount: 3000000,
-  label: "₦3,000,000",
-  period: "1 Year",
-  description: "Annual Subscription",
+const PLANS = {
+  basic: {
+    monthly: SUBSCRIPTION_PLANS.basic_monthly,
+    annual: SUBSCRIPTION_PLANS.basic_annual,
+  },
+  standard: {
+    monthly: SUBSCRIPTION_PLANS.standard_monthly,
+    annual: SUBSCRIPTION_PLANS.standard_annual,
+  },
+  premium: {
+    monthly: SUBSCRIPTION_PLANS.premium_monthly,
+    annual: SUBSCRIPTION_PLANS.premium_annual,
+  },
 }
 
 function formatCurrency(amount: number): string {
@@ -127,54 +138,176 @@ export default async function SubscriptionPage() {
 
         <Card>
           <CardHeader>
-            <CardTitle>Subscription Plan</CardTitle>
-            <CardDescription>Renew your annual subscription to continue using TrustCoop</CardDescription>
+            <CardTitle>Choose Your Plan</CardTitle>
+            <CardDescription>Select the perfect plan for your cooperative</CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="max-w-md mx-auto">
-              <div className="rounded-lg border-2 border-primary p-6">
-                <div className="mb-2 inline-block rounded-full bg-primary px-3 py-1 text-xs font-medium text-primary-foreground">
-                  Annual Plan
+            <Tabs defaultValue="annual" className="w-full">
+              <TabsList className="grid w-full grid-cols-2 mb-8">
+                <TabsTrigger value="monthly">Monthly Billing</TabsTrigger>
+                <TabsTrigger value="annual">
+                  Annual Billing
+                  <Badge variant="secondary" className="ml-2">Save More</Badge>
+                </TabsTrigger>
+              </TabsList>
+
+              <TabsContent value="monthly" className="space-y-6">
+                <div className="grid gap-6 lg:grid-cols-3">
+                  {/* Basic Monthly */}
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="text-lg">Basic</CardTitle>
+                      <div className="text-3xl font-bold text-foreground">
+                        ₦{PLANS.basic.monthly.priceNaira.toLocaleString()}
+                        <span className="text-base font-normal text-muted-foreground">/month</span>
+                      </div>
+                      <p className="text-sm text-muted-foreground">Up to {PLANS.basic.monthly.maxMembers} members</p>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                      <ul className="space-y-2 text-sm">
+                        {PLANS.basic.monthly.features.slice(0, 6).map((feature, i) => (
+                          <li key={i} className="flex items-start gap-2">
+                            <CheckCircle2 className="h-4 w-4 text-green-600 mt-0.5 shrink-0" />
+                            <span>{feature}</span>
+                          </li>
+                        ))}
+                      </ul>
+                      <Button className="w-full" variant="outline">Select Basic</Button>
+                    </CardContent>
+                  </Card>
+
+                  {/* Standard Monthly */}
+                  <Card className="border-primary shadow-lg relative">
+                    <div className="absolute -top-3 left-1/2 -translate-x-1/2">
+                      <Badge className="bg-primary">Most Popular</Badge>
+                    </div>
+                    <CardHeader className="pt-8">
+                      <CardTitle className="text-lg">Standard</CardTitle>
+                      <div className="text-3xl font-bold text-foreground">
+                        ₦{PLANS.standard.monthly.priceNaira.toLocaleString()}
+                        <span className="text-base font-normal text-muted-foreground">/month</span>
+                      </div>
+                      <p className="text-sm text-muted-foreground">Up to {PLANS.standard.monthly.maxMembers} members</p>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                      <ul className="space-y-2 text-sm">
+                        {PLANS.standard.monthly.features.slice(0, 7).map((feature, i) => (
+                          <li key={i} className="flex items-start gap-2">
+                            <CheckCircle2 className="h-4 w-4 text-green-600 mt-0.5 shrink-0" />
+                            <span>{feature}</span>
+                          </li>
+                        ))}
+                      </ul>
+                      <Button className="w-full">Select Standard</Button>
+                    </CardContent>
+                  </Card>
+
+                  {/* Premium Monthly */}
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="text-lg">Premium</CardTitle>
+                      <div className="text-3xl font-bold text-foreground">
+                        ₦{PLANS.premium.monthly.priceNaira.toLocaleString()}
+                        <span className="text-base font-normal text-muted-foreground">/month</span>
+                      </div>
+                      <p className="text-sm text-muted-foreground">Unlimited members</p>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                      <ul className="space-y-2 text-sm">
+                        {PLANS.premium.monthly.features.slice(0, 7).map((feature, i) => (
+                          <li key={i} className="flex items-start gap-2">
+                            <CheckCircle2 className="h-4 w-4 text-green-600 mt-0.5 shrink-0" />
+                            <span>{feature}</span>
+                          </li>
+                        ))}
+                      </ul>
+                      <Button className="w-full" variant="outline">Contact Sales</Button>
+                    </CardContent>
+                  </Card>
                 </div>
-                <h3 className="text-lg font-semibold text-foreground">1 Year Subscription</h3>
-                <p className="mt-2 text-4xl font-bold text-foreground">{SUBSCRIPTION_PRICE.label}</p>
-                <p className="text-sm text-muted-foreground">per year</p>
-                <ul className="mt-6 space-y-3 text-sm">
-                  <li className="flex items-center gap-2">
-                    <CheckCircle2 className="h-4 w-4 text-primary" />
-                    All features included
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <CheckCircle2 className="h-4 w-4 text-primary" />
-                    Unlimited members
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <CheckCircle2 className="h-4 w-4 text-primary" />
-                    Unlimited staff accounts
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <CheckCircle2 className="h-4 w-4 text-primary" />
-                    Loan management system
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <CheckCircle2 className="h-4 w-4 text-primary" />
-                    Wallet & payments
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <CheckCircle2 className="h-4 w-4 text-primary" />
-                    SMS notifications
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <CheckCircle2 className="h-4 w-4 text-primary" />
-                    Premium support
-                  </li>
-                </ul>
-                <Button className="mt-6 w-full">Renew Subscription</Button>
-              </div>
-            </div>
+              </TabsContent>
+
+              <TabsContent value="annual" className="space-y-6">
+                <div className="grid gap-6 lg:grid-cols-3">
+                  {/* Basic Annual */}
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="text-lg">Basic</CardTitle>
+                      <div className="text-3xl font-bold text-foreground">
+                        ₦{PLANS.basic.annual.priceNaira.toLocaleString()}
+                        <span className="text-base font-normal text-muted-foreground">/year</span>
+                      </div>
+                      <p className="text-sm text-muted-foreground">Up to {PLANS.basic.annual.maxMembers} members</p>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                      <ul className="space-y-2 text-sm">
+                        {PLANS.basic.annual.features.slice(0, 6).map((feature, i) => (
+                          <li key={i} className="flex items-start gap-2">
+                            <CheckCircle2 className="h-4 w-4 text-green-600 mt-0.5 shrink-0" />
+                            <span>{feature}</span>
+                          </li>
+                        ))}
+                      </ul>
+                      <Button className="w-full" variant="outline">Select Basic</Button>
+                    </CardContent>
+                  </Card>
+
+                  {/* Standard Annual */}
+                  <Card className="border-primary shadow-lg relative">
+                    <div className="absolute -top-3 left-1/2 -translate-x-1/2">
+                      <Badge className="bg-primary">Most Popular</Badge>
+                    </div>
+                    <CardHeader className="pt-8">
+                      <CardTitle className="text-lg">Standard</CardTitle>
+                      <div className="text-3xl font-bold text-foreground">
+                        ₦{PLANS.standard.annual.priceNaira.toLocaleString()}
+                        <span className="text-base font-normal text-muted-foreground">/year</span>
+                      </div>
+                      <p className="text-sm text-green-600 font-medium">Save ₦{PLANS.standard.annual.savings?.toLocaleString()}!</p>
+                      <p className="text-sm text-muted-foreground">Up to {PLANS.standard.annual.maxMembers} members</p>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                      <ul className="space-y-2 text-sm">
+                        {PLANS.standard.annual.features.slice(0, 7).map((feature, i) => (
+                          <li key={i} className="flex items-start gap-2">
+                            <CheckCircle2 className="h-4 w-4 text-green-600 mt-0.5 shrink-0" />
+                            <span>{feature}</span>
+                          </li>
+                        ))}
+                      </ul>
+                      <Button className="w-full">Select Standard</Button>
+                    </CardContent>
+                  </Card>
+
+                  {/* Premium Annual */}
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="text-lg">Premium</CardTitle>
+                      <div className="text-3xl font-bold text-foreground">
+                        ₦{PLANS.premium.annual.priceNaira.toLocaleString()}
+                        <span className="text-base font-normal text-muted-foreground">/year</span>
+                      </div>
+                      <p className="text-sm text-green-600 font-medium">Save ₦{PLANS.premium.annual.savings?.toLocaleString()}!</p>
+                      <p className="text-sm text-muted-foreground">Unlimited members</p>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                      <ul className="space-y-2 text-sm">
+                        {PLANS.premium.annual.features.slice(0, 7).map((feature, i) => (
+                          <li key={i} className="flex items-start gap-2">
+                            <CheckCircle2 className="h-4 w-4 text-green-600 mt-0.5 shrink-0" />
+                            <span>{feature}</span>
+                          </li>
+                        ))}
+                      </ul>
+                      <Button className="w-full" variant="outline">Contact Sales</Button>
+                    </CardContent>
+                  </Card>
+                </div>
+              </TabsContent>
+            </Tabs>
 
             {/* Payment Instructions */}
-            <div className="mt-8 rounded-lg border bg-muted/50 p-6">
+            <div className="mt-12 rounded-lg border bg-muted/50 p-6">
               <h4 className="font-semibold mb-4">Payment Instructions</h4>
               <div className="space-y-4">
                 <div className="rounded-lg bg-background border p-4">
@@ -194,10 +327,8 @@ export default async function SubscriptionPage() {
                   </div>
                 </div>
                 <ol className="list-decimal list-inside text-sm text-muted-foreground space-y-2">
-                  <li>
-                    Make payment of <strong className="text-foreground">{SUBSCRIPTION_PRICE.label}</strong> to the
-                    account above
-                  </li>
+                  <li>Choose your preferred plan and billing cycle above</li>
+                  <li>Make payment to the account above</li>
                   <li>
                     Send proof of payment to <strong className="text-foreground">support@trustcoopapp.com</strong>
                   </li>

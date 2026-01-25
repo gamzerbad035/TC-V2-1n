@@ -2,7 +2,7 @@ import Link from "next/link"
 import Image from "next/image"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { CheckCircle2, Users, TrendingUp, Shield, Database, Globe } from "lucide-react"
+import { CheckCircle2, Users, TrendingUp, Shield, Database, Globe, X } from "lucide-react"
 
 export default function HomePage() {
   return (
@@ -547,6 +547,122 @@ export default function HomePage() {
               </p>
             </CardContent>
           </Card>
+        </div>
+
+        {/* Pricing Comparison Table */}
+        <div className="mt-16 overflow-x-auto">
+          <h3 className="text-center text-2xl font-bold text-foreground mb-8">Detailed Plan Comparison</h3>
+          <table className="w-full border-collapse">
+            <thead>
+              <tr className="border-b-2 border-border">
+                <th className="p-4 text-left font-semibold text-foreground">Feature</th>
+                <th className="p-4 text-center font-semibold text-foreground">Basic</th>
+                <th className="p-4 text-center font-semibold text-foreground bg-primary/5">
+                  Standard
+                  <span className="ml-2 inline-block text-xs rounded-full bg-primary px-2 py-0.5 text-primary-foreground">Popular</span>
+                </th>
+                <th className="p-4 text-center font-semibold text-foreground">Premium</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border">
+              <tr>
+                <td className="p-4 font-medium text-foreground">Price (Monthly)</td>
+                <td className="p-4 text-center text-muted-foreground">₦30,000</td>
+                <td className="p-4 text-center text-muted-foreground bg-primary/5">₦70,000</td>
+                <td className="p-4 text-center text-muted-foreground">₦100,000</td>
+              </tr>
+              <tr>
+                <td className="p-4 font-medium text-foreground">Price (Annual)</td>
+                <td className="p-4 text-center text-muted-foreground">₦360,000</td>
+                <td className="p-4 text-center text-muted-foreground bg-primary/5">₦840,000</td>
+                <td className="p-4 text-center text-muted-foreground">₦1,200,000</td>
+              </tr>
+              <tr>
+                <td className="p-4 font-medium text-foreground">Members</td>
+                <td className="p-4 text-center text-muted-foreground">Up to 100</td>
+                <td className="p-4 text-center text-muted-foreground bg-primary/5">Up to 500</td>
+                <td className="p-4 text-center text-muted-foreground">Unlimited</td>
+              </tr>
+              <tr>
+                <td className="p-4 font-medium text-foreground">Admin Users</td>
+                <td className="p-4 text-center text-muted-foreground">1</td>
+                <td className="p-4 text-center text-muted-foreground bg-primary/5">5</td>
+                <td className="p-4 text-center text-muted-foreground">Unlimited</td>
+              </tr>
+              <tr>
+                <td className="p-4 font-medium text-foreground">Member Management</td>
+                <td className="p-4 text-center"><CheckCircle2 className="h-5 w-5 text-green-600 mx-auto" /></td>
+                <td className="p-4 text-center bg-primary/5"><CheckCircle2 className="h-5 w-5 text-green-600 mx-auto" /></td>
+                <td className="p-4 text-center"><CheckCircle2 className="h-5 w-5 text-green-600 mx-auto" /></td>
+              </tr>
+              <tr>
+                <td className="p-4 font-medium text-foreground">Savings Tracking</td>
+                <td className="p-4 text-center text-muted-foreground">Basic</td>
+                <td className="p-4 text-center text-muted-foreground bg-primary/5">Full</td>
+                <td className="p-4 text-center text-muted-foreground">Full</td>
+              </tr>
+              <tr>
+                <td className="p-4 font-medium text-foreground">Loan Management</td>
+                <td className="p-4 text-center text-muted-foreground">Basic</td>
+                <td className="p-4 text-center text-muted-foreground bg-primary/5">Full</td>
+                <td className="p-4 text-center text-muted-foreground">Full</td>
+              </tr>
+              <tr>
+                <td className="p-4 font-medium text-foreground">SMS Notifications</td>
+                <td className="p-4 text-center"><X className="h-5 w-5 text-red-500 mx-auto" /></td>
+                <td className="p-4 text-center text-muted-foreground bg-primary/5">500/month</td>
+                <td className="p-4 text-center text-muted-foreground">Unlimited</td>
+              </tr>
+              <tr>
+                <td className="p-4 font-medium text-foreground">Offline Mode</td>
+                <td className="p-4 text-center text-muted-foreground">Basic</td>
+                <td className="p-4 text-center text-muted-foreground bg-primary/5">Full</td>
+                <td className="p-4 text-center text-muted-foreground">Full</td>
+              </tr>
+              <tr>
+                <td className="p-4 font-medium text-foreground">Reporting</td>
+                <td className="p-4 text-center text-muted-foreground">Basic</td>
+                <td className="p-4 text-center text-muted-foreground bg-primary/5">Advanced</td>
+                <td className="p-4 text-center text-muted-foreground">Custom</td>
+              </tr>
+              <tr>
+                <td className="p-4 font-medium text-foreground">Role-Based Access</td>
+                <td className="p-4 text-center"><X className="h-5 w-5 text-red-500 mx-auto" /></td>
+                <td className="p-4 text-center bg-primary/5"><CheckCircle2 className="h-5 w-5 text-green-600 mx-auto" /></td>
+                <td className="p-4 text-center"><CheckCircle2 className="h-5 w-5 text-green-600 mx-auto" /></td>
+              </tr>
+              <tr>
+                <td className="p-4 font-medium text-foreground">Audit Trail</td>
+                <td className="p-4 text-center"><X className="h-5 w-5 text-red-500 mx-auto" /></td>
+                <td className="p-4 text-center bg-primary/5"><CheckCircle2 className="h-5 w-5 text-green-600 mx-auto" /></td>
+                <td className="p-4 text-center text-muted-foreground">Advanced</td>
+              </tr>
+              <tr>
+                <td className="p-4 font-medium text-foreground">Support</td>
+                <td className="p-4 text-center text-muted-foreground">Email</td>
+                <td className="p-4 text-center text-muted-foreground bg-primary/5">Email + Phone</td>
+                <td className="p-4 text-center text-muted-foreground">Dedicated Manager</td>
+              </tr>
+              <tr>
+                <td className="p-4 font-medium text-foreground">Training</td>
+                <td className="p-4 text-center"><X className="h-5 w-5 text-red-500 mx-auto" /></td>
+                <td className="p-4 text-center bg-primary/5"><X className="h-5 w-5 text-red-500 mx-auto" /></td>
+                <td className="p-4 text-center"><CheckCircle2 className="h-5 w-5 text-green-600 mx-auto" /></td>
+              </tr>
+              <tr>
+                <td className="p-4 font-medium text-foreground">API Access</td>
+                <td className="p-4 text-center"><X className="h-5 w-5 text-red-500 mx-auto" /></td>
+                <td className="p-4 text-center bg-primary/5"><X className="h-5 w-5 text-red-500 mx-auto" /></td>
+                <td className="p-4 text-center"><CheckCircle2 className="h-5 w-5 text-green-600 mx-auto" /></td>
+              </tr>
+              <tr>
+                <td className="p-4 font-medium text-foreground">Custom Branding</td>
+                <td className="p-4 text-center"><X className="h-5 w-5 text-red-500 mx-auto" /></td>
+                <td className="p-4 text-center bg-primary/5"><X className="h-5 w-5 text-red-500 mx-auto" /></td>
+                <td className="p-4 text-center"><CheckCircle2 className="h-5 w-5 text-green-600 mx-auto" /></td>
+              </tr>
+            </tbody>
+          </table>
         </div>
       </section>
 
