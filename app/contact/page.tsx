@@ -1,3 +1,5 @@
+"use client"
+
 import Link from "next/link"
 import Image from "next/image"
 import { Button } from "@/components/ui/button"
@@ -6,8 +8,30 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Mail, Phone, MapPin, Clock, MessageSquare, HelpCircle, Building2 } from "lucide-react"
+import { useState } from "react"
+import { useToast } from "@/hooks/use-toast"
 
 export default function ContactPage() {
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const { toast } = useToast()
+
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault()
+    setIsSubmitting(true)
+
+    // Simulate form submission
+    await new Promise((resolve) => setTimeout(resolve, 1000))
+
+    toast({
+      title: "Message sent successfully!",
+      description: "We'll get back to you within 24 hours.",
+    })
+
+    // Reset form
+    const form = e.target as HTMLFormElement
+    form.reset()
+    setIsSubmitting(false)
+  }
   return (
     <div className="min-h-screen bg-background">
       {/* Header */}
@@ -70,7 +94,7 @@ export default function ContactPage() {
                   </div>
                   <div>
                     <h3 className="font-semibold text-foreground">Call Us</h3>
-                    <p className="text-muted-foreground">+234 XXX XXX XXXX</p>
+                    <p className="text-muted-foreground">+234 706 059 6914</p>
                     <p className="mt-1 text-sm text-muted-foreground">Monday - Friday, 9am - 5pm WAT</p>
                   </div>
                 </CardContent>
@@ -83,7 +107,8 @@ export default function ContactPage() {
                   </div>
                   <div>
                     <h3 className="font-semibold text-foreground">Location</h3>
-                    <p className="text-muted-foreground">Lagos, Nigeria</p>
+                    <p className="text-muted-foreground">No 1 Ogunsiji Close</p>
+                    <p className="text-muted-foreground">S & P Estate, Ikeja, Lagos</p>
                     <p className="mt-1 text-sm text-muted-foreground">Serving cooperatives nationwide</p>
                   </div>
                 </CardContent>
@@ -114,7 +139,7 @@ export default function ContactPage() {
                 </CardDescription>
               </CardHeader>
               <CardContent>
-                <form className="space-y-6">
+                <form className="space-y-6" onSubmit={handleSubmit}>
                   <div className="grid gap-4 sm:grid-cols-2">
                     <div className="space-y-2">
                       <Label htmlFor="firstName">First Name</Label>
@@ -151,8 +176,8 @@ export default function ContactPage() {
                     <Textarea id="message" placeholder="Tell us more about your inquiry..." rows={5} required />
                   </div>
 
-                  <Button type="submit" className="w-full bg-[#000080] hover:bg-[#000066]">
-                    Send Message
+                  <Button type="submit" className="w-full bg-[#000080] hover:bg-[#000066]" disabled={isSubmitting}>
+                    {isSubmitting ? "Sending..." : "Send Message"}
                   </Button>
                 </form>
               </CardContent>
@@ -277,7 +302,9 @@ export default function ContactPage() {
               <h3 className="font-semibold text-foreground">Contact</h3>
               <ul className="mt-4 space-y-2 text-sm text-muted-foreground">
                 <li>support@trustcoopapp.com</li>
-                <li>Lagos, Nigeria</li>
+                <li>+234 706 059 6914</li>
+                <li>No 1 Ogunsiji Close</li>
+                <li>S & P Estate, Ikeja, Lagos</li>
               </ul>
             </div>
           </div>

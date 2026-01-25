@@ -7,7 +7,7 @@ The database constraint only allows `'3_months'`, `'6_months'`, `'1_year'` but t
 
 ### Quick Solution (Copy-Paste into Supabase SQL Editor)
 
-```sql
+\`\`\`sql
 -- ========================================
 -- IMMEDIATE FIX: Update Subscription Constraints
 -- ========================================
@@ -50,7 +50,7 @@ SELECT
 FROM pg_constraint 
 WHERE conrelid = 'organizations'::regclass 
 AND conname LIKE '%subscription%';
-```
+\`\`\`
 
 **After running this, you can create cooperatives with the N3,000,000 annual plan.**
 
@@ -59,14 +59,14 @@ AND conname LIKE '%subscription%';
 ## 📊 Current Database State
 
 ### Actual Constraint (BEFORE FIX)
-```sql
+\`\`\`sql
 subscription_plan IN ('3_months', '6_months', '1_year')
-```
+\`\`\`
 
 ### What the Code Tries to Insert
-```typescript
+\`\`\`typescript
 subscription_plan: "annual"  // ❌ NOT in the constraint list!
-```
+\`\`\`
 
 ### Root Cause
 **Mismatch between database constraint and application code.**
@@ -91,7 +91,7 @@ subscription_plan: "annual"  // ❌ NOT in the constraint list!
 ## 🔍 Detailed Diagnostics
 
 ### Step 1: Check Current Constraint
-```sql
+\`\`\`sql
 -- View current subscription constraints
 SELECT 
     conname AS constraint_name,
@@ -99,10 +99,10 @@ SELECT
 FROM pg_constraint 
 WHERE conrelid = 'organizations'::regclass 
 AND conname LIKE '%subscription%';
-```
+\`\`\`
 
 ### Step 2: Check Existing Data
-```sql
+\`\`\`sql
 -- See what subscription plans are currently in use
 SELECT 
     subscription_plan,
@@ -113,10 +113,10 @@ SELECT
 FROM organizations 
 GROUP BY subscription_plan, subscription_status
 ORDER BY count DESC;
-```
+\`\`\`
 
 ### Step 3: Identify Problematic Values
-```sql
+\`\`\`sql
 -- Find any organizations with invalid subscription plans
 SELECT 
     id,
@@ -128,17 +128,17 @@ SELECT
 FROM organizations
 WHERE subscription_plan NOT IN ('3_months', '6_months', '1_year')
    OR subscription_plan IS NULL;
-```
+\`\`\`
 
 ### Step 4: Check API Code
 The create cooperative API (`/app/api/admin/create-cooperative/route.ts`) uses:
-```typescript
+\`\`\`typescript
 const orgData = {
   subscription_plan: "annual",  // This fails the constraint!
   subscription_status: "active",
   // ...
 }
-```
+\`\`\`
 
 ---
 
@@ -146,7 +146,7 @@ const orgData = {
 
 ### Part 1: Fix Database Constraints (Run in Supabase SQL Editor)
 
-```sql
+\`\`\`sql
 -- =====================================================
 -- PART 1: Fix Organizations Table Constraints
 -- =====================================================
@@ -202,11 +202,11 @@ SELECT
 FROM pg_constraint 
 WHERE conrelid = 'organizations'::regclass 
 AND conname LIKE '%subscription%';
-```
+\`\`\`
 
 ### Part 2: Create Subscription Plans Table
 
-```sql
+\`\`\`sql
 -- =====================================================
 -- PART 2: Create Subscription Plans Reference Table
 -- =====================================================
@@ -376,11 +376,11 @@ SELECT
     is_featured
 FROM subscription_plans
 ORDER BY display_order;
-```
+\`\`\`
 
 ### Part 3: Create Subscription Payments Table
 
-```sql
+\`\`\`sql
 -- =====================================================
 -- PART 3: Track Subscription Payments
 -- =====================================================
@@ -459,11 +459,11 @@ CREATE TRIGGER trigger_subscription_payments_updated_at
     BEFORE UPDATE ON subscription_payments
     FOR EACH ROW
     EXECUTE FUNCTION update_subscription_payments_updated_at();
-```
+\`\`\`
 
 ### Part 4: Create Super Admin System
 
-```sql
+\`\`\`sql
 -- =====================================================
 -- PART 4: Super Admin Management System
 -- =====================================================
@@ -531,11 +531,11 @@ BEGIN
     RETURN v_admin_id;
 END;
 $$ LANGUAGE plpgsql;
-```
+\`\`\`
 
 ### Part 5: Helper Functions
 
-```sql
+\`\`\`sql
 -- =====================================================
 -- PART 5: Subscription Management Functions
 -- =====================================================
@@ -663,7 +663,7 @@ BEGIN
     RETURN COALESCE(v_days, 0);
 END;
 $$ LANGUAGE plpgsql;
-```
+\`\`\`
 
 ---
 
@@ -678,7 +678,7 @@ $$ LANGUAGE plpgsql;
    - Copy the generated User ID (UUID)
 
 2. **Add to super_admins Table**
-```sql
+\`\`\`sql
 -- Replace with actual user ID from step 1
 SELECT add_super_admin(
     '00000000-0000-0000-0000-000000000000'::uuid,  -- user_id
@@ -686,11 +686,11 @@ SELECT add_super_admin(
     'admin@yourdomain.com',                        -- email
     '+2348012345678'                               -- phone (optional)
 );
-```
+\`\`\`
 
 ### Method 2: Direct SQL Insert
 
-```sql
+\`\`\`sql
 -- First, find your user ID
 SELECT id, email, created_at 
 FROM auth.users 
@@ -727,11 +727,11 @@ ON CONFLICT (user_id) DO UPDATE SET
     full_name = EXCLUDED.full_name,
     email = EXCLUDED.email,
     updated_at = NOW();
-```
+\`\`\`
 
 ### Verify Super Admin
 
-```sql
+\`\`\`sql
 -- Check super admin was added correctly
 SELECT 
     sa.id,
@@ -745,7 +745,7 @@ FROM super_admins sa
 JOIN auth.users u ON sa.user_id = u.id
 WHERE sa.status = 'active'
 ORDER BY sa.created_at DESC;
-```
+\`\`\`
 
 ---
 
@@ -753,7 +753,7 @@ ORDER BY sa.created_at DESC;
 
 ### Test 1: Create Test Organization (Will Rollback)
 
-```sql
+\`\`\`sql
 BEGIN;
 
 -- Test creating organization with annual plan
@@ -784,11 +784,11 @@ SELECT * FROM organizations WHERE cooperative_id = 'TEST_COOP_001';
 
 -- Rollback to remove test data
 ROLLBACK;
-```
+\`\`\`
 
 ### Test 2: Verify All Constraints
 
-```sql
+\`\`\`sql
 -- Check subscription_plan constraint
 SELECT 
     conname,
@@ -799,11 +799,11 @@ AND conname LIKE '%subscription%';
 
 -- Should show:
 -- subscription_plan IN ('trial', 'monthly', '3_months', '6_months', 'annual', '1_year')
-```
+\`\`\`
 
 ### Test 3: Verify Subscription Plans
 
-```sql
+\`\`\`sql
 -- View all available plans
 SELECT 
     code,
@@ -818,11 +818,11 @@ ORDER BY display_order;
 
 -- Expected to see:
 -- annual | Annual Subscription | ₦3,000,000.00 | 12 months | true | true
-```
+\`\`\`
 
 ### Test 4: Activate Subscription for Test Org
 
-```sql
+\`\`\`sql
 BEGIN;
 
 -- Create test organization
@@ -851,7 +851,7 @@ WHERE cooperative_id = 'TEST_999';
 
 -- Clean up
 ROLLBACK;
-```
+\`\`\`
 
 ---
 

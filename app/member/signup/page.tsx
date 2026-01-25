@@ -310,6 +310,9 @@ export default function MemberSignupPage() {
                 {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
               </button>
             </div>
+            <p className="text-xs text-gray-400">
+              Password must be at least 8 characters with 1 uppercase letter and 1 number
+            </p>
           </div>
 
           <div className="space-y-2">

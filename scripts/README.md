@@ -8,9 +8,9 @@ Utility scripts for TrustCoop system setup and maintenance.
 
 Generate all required secrets for super admin authentication.
 
-```bash
+\`\`\`bash
 node scripts/generate-secrets.js
-```
+\`\`\`
 
 This will output:
 - `SUPER_ADMIN_JWT_SECRET` - Required for super admin JWT tokens
@@ -18,7 +18,7 @@ This will output:
 - `SESSION_SECRET` - Optional additional encryption
 
 **Output Example:**
-```
+\`\`\`
 ======================================================================
   SUPER ADMIN AUTHENTICATION - SECRET GENERATOR
 ======================================================================
@@ -33,7 +33,7 @@ SUPER_ADMIN_MFA_ENABLED=false
 
 # Optional - MFA Secret (only needed if MFA is enabled)
 MFA_SECRET=def456...
-```
+\`\`\`
 
 ## Using the Generated Secrets
 
@@ -43,12 +43,12 @@ MFA_SECRET=def456...
 2. Paste the generated secrets
 3. Restart your development server
 
-```bash
+\`\`\`bash
 # .env.local
 SUPER_ADMIN_JWT_SECRET=your_generated_secret
 SUPER_ADMIN_MFA_ENABLED=false
 MFA_SECRET=your_generated_mfa_secret
-```
+\`\`\`
 
 ### For Production (Vercel)
 

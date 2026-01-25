@@ -13,16 +13,16 @@ The database constraint for `subscription_status` was missing values that the ap
 Updated the `organizations_subscription_status_check` constraint to include all required values.
 
 ### SQL Executed
-```sql
+\`\`\`sql
 ALTER TABLE organizations DROP CONSTRAINT IF EXISTS organizations_subscription_status_check;
 ALTER TABLE organizations ADD CONSTRAINT organizations_subscription_status_check 
 CHECK (subscription_status IN ('trial', 'active', 'expired', 'paused', 'suspended', 'pending_payment', 'cancelled'));
-```
+\`\`\`
 
 ## Current Constraint State
 
 ### Subscription Plan (✅ Working)
-```sql
+\`\`\`sql
 CHECK (subscription_plan IS NULL OR subscription_plan IN (
   'trial',
   'monthly', 
@@ -31,10 +31,10 @@ CHECK (subscription_plan IS NULL OR subscription_plan IN (
   'annual',      -- N3,000,000 per year
   '1_year'
 ))
-```
+\`\`\`
 
 ### Subscription Status (✅ Fixed)
-```sql
+\`\`\`sql
 CHECK (subscription_status IN (
   'trial',
   'active',
@@ -44,7 +44,7 @@ CHECK (subscription_status IN (
   'pending_payment',  -- ✅ Added
   'cancelled'         -- ✅ Added
 ))
-```
+\`\`\`
 
 ## Verification Test Results
 ✅ Test insert with `'annual'` plan and `'pending_payment'` status: **SUCCESS**
@@ -52,34 +52,34 @@ CHECK (subscription_status IN (
 ## How It Works Now
 
 ### Admin Creates Cooperative
-```typescript
+\`\`\`typescript
 // /app/api/admin/create-cooperative/route.ts
 subscription_plan: "annual",        // N3,000,000/year ✅
 subscription_status: "active"       // ✅ Allowed
-```
+\`\`\`
 
 ### Self-Registration
-```typescript
+\`\`\`typescript
 // /app/api/cooperative/register/route.ts
 subscription_plan: "annual",        // N3,000,000/year ✅
 subscription_status: "pending_payment"  // ✅ Now allowed
-```
+\`\`\`
 
 ### Super Admin Approval
-```typescript
+\`\`\`typescript
 // /app/api/super_admin/approvals/approve/route.ts
 subscription_status: "pending_payment"  // ✅ Now allowed
-```
+\`\`\`
 
 ## Application Status Flow
 
-```
+\`\`\`
 pending_payment → active → expired
                     ↓
               paused/suspended
                     ↓
                 cancelled
-```
+\`\`\`
 
 ### Status Meanings
 - **trial**: Free trial period (14 days)
@@ -100,7 +100,7 @@ pending_payment → active → expired
 5. **Expected:** ✅ Registration succeeds without constraint error
 
 ### Verify in Database
-```sql
+\`\`\`sql
 -- Check recent registrations
 SELECT 
     cooperative_id, 
@@ -111,7 +111,7 @@ SELECT
 FROM organizations 
 ORDER BY created_at DESC 
 LIMIT 5;
-```
+\`\`\`
 
 ## Related Code Files
 
@@ -143,7 +143,7 @@ LIMIT 5;
 To prevent similar issues in the future:
 
 1. **Use TypeScript types** from `/lib/types.ts`
-   ```typescript
+   \`\`\`typescript
    export type SubscriptionStatus = 
      | "trial" 
      | "active" 
@@ -152,7 +152,7 @@ To prevent similar issues in the future:
      | "suspended" 
      | "pending_payment" 
      | "cancelled"
-   ```
+   \`\`\`
 
 2. **Validate before insert** in API routes
 3. **Keep constraints in sync** with code

@@ -30,28 +30,28 @@ The cooperative approval workflow is now fully functional. All column name misma
 ### 2. API Executes 9-Step Process
 
 **Step 1: Validate Organization**
-```
+\`\`\`
 - Fetch org from database
 - Check if already approved/active
 - Return error if not found
-```
+\`\`\`
 
 **Step 2: Generate Credentials**
-```
+\`\`\`
 - Generate temporary 16-character password using crypto
 - Create auth user with email and temporary password
 - Auto-confirm email to allow immediate login
-```
+\`\`\`
 
 **Step 3: Calculate Subscription**
-```
+\`\`\`
 - Start date: Current date
 - End date: Current date + subscription duration (12 months for annual)
 - Used by subscription management system
-```
+\`\`\`
 
 **Step 4: Update Organization Status**
-```
+\`\`\`
 UPDATE organizations SET
   status = 'active'
   subscription_status = 'pending_payment'
@@ -60,10 +60,10 @@ UPDATE organizations SET
   subscription_start_date = NOW()
   subscription_end_date = NOW() + 1 year
   admin_created = true
-```
+\`\`\`
 
 **Step 5: Create Organization Admin**
-```
+\`\`\`
 INSERT INTO organization_admins (
   organization_id,
   user_id,
@@ -74,10 +74,10 @@ INSERT INTO organization_admins (
   is_primary = true,
   status = 'active'
 )
-```
+\`\`\`
 
 **Step 6: Initialize Wallet**
-```
+\`\`\`
 INSERT INTO cooperative_wallets (
   organization_id,
   balance = 0,
@@ -86,7 +86,7 @@ INSERT INTO cooperative_wallets (
   total_deposits = 0,
   total_withdrawals = 0
 )
-```
+\`\`\`
 
 **Step 7: Send Email**
 - Send approval email with login credentials to cooperative admin
@@ -99,7 +99,7 @@ INSERT INTO cooperative_wallets (
 - Non-critical: Doesn't fail approval if logging fails
 
 **Step 9: Return Success**
-```json
+\`\`\`json
 {
   "success": true,
   "data": { organization object },
@@ -109,7 +109,7 @@ INSERT INTO cooperative_wallets (
     "passwordSent": true
   }
 }
-```
+\`\`\`
 
 ### 3. Frontend Updates UI
 - Shows success toast: "Cooperative Approved Successfully"
@@ -119,7 +119,7 @@ INSERT INTO cooperative_wallets (
 ## Database Schema Verification
 
 ### organizations table (Approval Fields)
-```
+\`\`\`
 ✅ approved_at: TIMESTAMPTZ
 ✅ approved_by: TEXT
 ✅ admin_created: BOOLEAN
@@ -128,10 +128,10 @@ INSERT INTO cooperative_wallets (
 ✅ rejection_reason: TEXT
 ✅ status: TEXT CHECK (...'active'...)
 ✅ subscription_status: TEXT CHECK (...'pending_payment'...)
-```
+\`\`\`
 
 ### cooperative_wallets table (Correct Columns)
-```
+\`\`\`
 ✅ id: UUID PRIMARY KEY
 ✅ organization_id: UUID REFERENCES organizations(id)
 ✅ balance: NUMERIC
@@ -141,10 +141,10 @@ INSERT INTO cooperative_wallets (
 ✅ total_withdrawals: NUMERIC
 ✅ created_at: TIMESTAMPTZ
 ✅ updated_at: TIMESTAMPTZ
-```
+\`\`\`
 
 ### organization_admins table (Correct Columns)
-```
+\`\`\`
 ✅ id: UUID PRIMARY KEY
 ✅ organization_id: UUID REFERENCES organizations(id)
 ✅ user_id: UUID REFERENCES auth.users(id)
@@ -156,10 +156,10 @@ INSERT INTO cooperative_wallets (
 ✅ status: TEXT
 ✅ created_at: TIMESTAMPTZ
 ✅ updated_at: TIMESTAMPTZ
-```
+\`\`\`
 
 ### staff_activity_logs table (Required Fields)
-```
+\`\`\`
 ✅ id: UUID PRIMARY KEY
 ✅ organization_id: UUID
 ✅ staff_id: UUID
@@ -174,7 +174,7 @@ INSERT INTO cooperative_wallets (
 ✅ details: JSONB
 ✅ is_platform_level: BOOLEAN
 ✅ created_at: TIMESTAMPTZ
-```
+\`\`\`
 
 ## Expected Behavior After Approval
 
@@ -200,13 +200,13 @@ INSERT INTO cooperative_wallets (
 - ⏸ Make payments (after subscription payment)
 
 ### Subscription Status Flow
-```
+\`\`\`
 pending_payment
     ↓ (Payment received)
 active
     ↓ (Time expires or manual cancellation)
 expired / cancelled
-```
+\`\`\`
 
 ## Testing the Approval
 
@@ -223,7 +223,7 @@ expired / cancelled
    - Check organization_admins for new admin
 
 ### Database Test
-```sql
+\`\`\`sql
 -- Check organization was approved
 SELECT id, name, status, approved_at, approved_by, admin_created
 FROM organizations
@@ -244,7 +244,7 @@ FROM organization_admins
 WHERE organization_id = 'UUID_HERE';
 
 -- Should return: One row with role='admin', is_primary=true, status='active'
-```
+\`\`\`
 
 ## Error Handling
 

@@ -16,17 +16,17 @@ Get your super admin account up and running in 5 minutes.
 
 Run this command in your terminal:
 
-```bash
+\`\`\`bash
 node scripts/generate-secrets.js
-```
+\`\`\`
 
 You'll get output like:
 
-```
+\`\`\`
 SUPER_ADMIN_JWT_SECRET=abc123def456...
 SUPER_ADMIN_MFA_ENABLED=false
 MFA_SECRET=xyz789...
-```
+\`\`\`
 
 **Copy these - you'll need them in Step 2**
 
@@ -49,11 +49,11 @@ MFA_SECRET=xyz789...
 
 Create `.env.local` in project root:
 
-```bash
+\`\`\`bash
 # .env.local
 SUPER_ADMIN_JWT_SECRET=your_generated_secret_here
 SUPER_ADMIN_MFA_ENABLED=false
-```
+\`\`\`
 
 Restart your dev server: `npm run dev`
 
@@ -87,7 +87,7 @@ You should see: `SUCCESS: super_admins table created`
 
 Go back to **SQL Editor** and run:
 
-```sql
+\`\`\`sql
 -- Replace YOUR-USER-ID-HERE with the UUID from Part A
 INSERT INTO super_admins (user_id, full_name, email, phone, role, status)
 VALUES (
@@ -98,17 +98,17 @@ VALUES (
     'super_admin',
     'active'
 );
-```
+\`\`\`
 
 Or use the helper function:
 
-```sql
+\`\`\`sql
 SELECT * FROM create_super_admin_from_auth_user(
     'admin@yourdomain.com',
     'System Administrator',
     '+234800000000'
 );
-```
+\`\`\`
 
 ---
 
@@ -138,7 +138,7 @@ SELECT * FROM create_super_admin_from_auth_user(
 
 ### Create Additional Super Admins
 
-```sql
+\`\`\`sql
 -- Method 1: Using helper function (easier)
 SELECT * FROM create_super_admin_from_auth_user(
     'another@admin.com',
@@ -155,28 +155,28 @@ VALUES (
     'super_admin',
     'active'
 );
-```
+\`\`\`
 
 ### Enable MFA (Optional but Recommended)
 
 1. Set environment variable:
-   ```
+   \`\`\`
    SUPER_ADMIN_MFA_ENABLED=true
    MFA_SECRET=your_mfa_secret_from_step_1
-   ```
+   \`\`\`
 
 2. Enable for specific user:
-   ```sql
+   \`\`\`sql
    UPDATE super_admins
    SET mfa_enabled = true
    WHERE email = 'admin@yourdomain.com';
-   ```
+   \`\`\`
 
 3. On next login, user will be prompted to set up authenticator app
 
 ### View Audit Logs
 
-```sql
+\`\`\`sql
 -- Recent login attempts
 SELECT * FROM super_admin_audit_logs 
 WHERE action LIKE '%login%'
@@ -193,7 +193,7 @@ FROM super_admin_audit_logs sal
 JOIN super_admins sa ON sal.super_admin_id = sa.id
 ORDER BY sal.created_at DESC
 LIMIT 20;
-```
+\`\`\`
 
 ---
 
@@ -209,9 +209,9 @@ LIMIT 20;
 
 - Verify email exists in both `auth.users` and `super_admins` tables
 - Check account status is 'active':
-  ```sql
+  \`\`\`sql
   SELECT email, status FROM super_admins WHERE email = 'your@email.com';
-  ```
+  \`\`\`
 
 ### "User not found in auth.users"
 

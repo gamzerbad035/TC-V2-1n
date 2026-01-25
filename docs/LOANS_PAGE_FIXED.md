@@ -20,7 +20,7 @@ The component was trying to access database fields that don't exist or have diff
 5. **Member Information** - Added fallbacks to prevent null reference errors
 
 ### Database Schema (Actual Columns):
-```
+\`\`\`
 Loan Fields:
 - id (UUID) ✓
 - member_id
@@ -48,7 +48,7 @@ Loan Fields:
 - application_date
 - approval_date
 - disbursement_date
-```
+\`\`\`
 
 ## Files Modified
 - `/components/org/loans-list.tsx`

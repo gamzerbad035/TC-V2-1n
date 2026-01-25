@@ -159,10 +159,65 @@ export default function PrivacyPage() {
               We may update this Privacy Policy periodically. Changes will be posted on the Platform.
             </p>
 
-            <h2 className="mt-8 text-xl font-semibold text-foreground">12. Contact Us</h2>
+            <h2 className="mt-8 text-xl font-semibold text-foreground">12. TrustCoop Statutory Compliance</h2>
+            <p className="text-muted-foreground">
+              TrustCoop is engineered to be the digital custodian for Nigerian Cooperative Societies, ensuring that
+              automation strengthens rather than bypasses statutory requirements.
+            </p>
+            <p className="text-muted-foreground">
+              Our system is built to satisfy the following legal frameworks:
+            </p>
+
+            <h3 className="mt-4 text-lg font-medium text-foreground">
+              Nigerian Cooperative Societies Act (Cap N98, LFN 2004)
+            </h3>
+            <ul className="list-disc space-y-2 pl-6 text-muted-foreground">
+              <li>
+                <strong>Admissibility of Digital Records (Section 9):</strong> TrustCoop maintains high-integrity
+                transaction logs. Under Section 9(1) of the Act, digital entries "regularly kept in the course of
+                business" are admissible as prima facie evidence in legal proceedings.
+              </li>
+              <li>
+                <strong>Audit Readiness (Section 36):</strong> The system generates automated financial statements
+                (Income & Expenditure, Balance Sheets) in formats that satisfy the statutory annual audit requirements
+                mandated by the Director of Cooperatives.
+              </li>
+              <li>
+                <strong>Membership Integrity (Section 8):</strong> Our automated Register of Members satisfies the
+                legal requirement to maintain accurate dates of entry and cessation of membership for every individual.
+              </li>
+              <li>
+                <strong>Bye-Law Enforcement (Section 11):</strong> TrustCoop's core logic including interest rates,
+                loan ceilings, and contribution frequencies is customizable to mirror the specific Registered Bye-laws
+                of each society.
+              </li>
+            </ul>
+
+            <h3 className="mt-4 text-lg font-medium text-foreground">Nigeria Data Protection Act (NDPA) 2023</h3>
+            <ul className="list-disc space-y-2 pl-6 text-muted-foreground">
+              <li>
+                <strong>Data Sovereignty:</strong> As an automated processor, TrustCoop adheres to the Data
+                Minimization and Security principles of the NDPA. We ensure that sensitive financial data is encrypted
+                and only processed on a lawful basis (performance of the cooperative contract).
+              </li>
+              <li>
+                <strong>Compliance Audits:</strong> TrustCoop supports the annual Data Protection Compliance Audit
+                (DPCA) required for organizations processing significant volumes of personal data in Nigeria.
+              </li>
+            </ul>
+
+            <h2 className="mt-8 text-xl font-semibold text-foreground">13. Security Standards</h2>
+            <ul className="list-disc space-y-2 pl-6 text-muted-foreground">
+              <li>Session Timeout: Auto-logout after inactivity (15-30 minutes)</li>
+              <li>Email Verification: Required before full access (Implementation pending)</li>
+            </ul>
+
+            <h2 className="mt-8 text-xl font-semibold text-foreground">14. Contact Us</h2>
             <p className="text-muted-foreground">For privacy-related concerns or requests:</p>
             <ul className="list-disc space-y-2 pl-6 text-muted-foreground">
               <li>Email: support@trustcoopapp.com</li>
+              <li>Phone: +234 706 059 6914</li>
+              <li>Address: No 1 Ogunsiji Close, S & P Estate, Ikeja, Lagos</li>
               <li>Platform: TrustCoop</li>
             </ul>
           </CardContent>
@@ -228,7 +283,9 @@ export default function PrivacyPage() {
               <h3 className="font-semibold text-foreground">Contact</h3>
               <ul className="mt-4 space-y-2 text-sm text-muted-foreground">
                 <li>support@trustcoopapp.com</li>
-                <li>Lagos, Nigeria</li>
+                <li>+234 706 059 6914</li>
+                <li>No 1 Ogunsiji Close</li>
+                <li>S & P Estate, Ikeja, Lagos</li>
               </ul>
             </div>
           </div>

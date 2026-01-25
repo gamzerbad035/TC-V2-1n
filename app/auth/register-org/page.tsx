@@ -259,7 +259,7 @@ export default function RegisterOrgPage() {
         <Card>
           <CardHeader>
             <CardTitle className="text-2xl">Register Your Cooperative</CardTitle>
-            <CardDescription>Complete the 3-step process to get started with TrustCoop</CardDescription>
+            <CardDescription>Complete the 3-step process to get started with TrustCoop (Register in 5 minutes)</CardDescription>
 
             {/* Step Indicator - Now 3 steps */}
             <div className="mt-6 flex items-center justify-between">

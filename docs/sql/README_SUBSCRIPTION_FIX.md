@@ -3,9 +3,9 @@
 ## 🚨 The Problem
 
 When creating a cooperative, you get this error:
-```
+\`\`\`
 Error: violates check constraint "organizations_subscription_plan_check"
-```
+\`\`\`
 
 **Root Cause:** The database constraint only allows `'3_months'`, `'6_months'`, `'1_year'`, but the application code tries to insert `'annual'` for the N3,000,000 subscription plan.
 
@@ -22,11 +22,11 @@ Error: violates check constraint "organizations_subscription_plan_check"
 
 Paste this into Supabase SQL Editor:
 
-```sql
+\`\`\`sql
 ALTER TABLE organizations DROP CONSTRAINT IF EXISTS organizations_subscription_plan_check;
 ALTER TABLE organizations ADD CONSTRAINT organizations_subscription_plan_check 
 CHECK (subscription_plan IS NULL OR subscription_plan IN ('trial', 'monthly', '3_months', '6_months', 'annual', '1_year'));
-```
+\`\`\`
 
 ## 📚 Complete Documentation
 
@@ -62,12 +62,12 @@ After the fix, these plans are available:
 
 Run this in Supabase SQL Editor to confirm:
 
-```sql
+\`\`\`sql
 SELECT conname, pg_get_constraintdef(oid) 
 FROM pg_constraint 
 WHERE conrelid = 'organizations'::regclass 
 AND conname = 'organizations_subscription_plan_check';
-```
+\`\`\`
 
 You should see `'annual'` in the list of allowed values.
 

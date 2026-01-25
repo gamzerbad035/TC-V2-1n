@@ -55,11 +55,16 @@ export default function HomePage() {
         <div className="mt-8 flex flex-col items-center justify-center gap-4 sm:flex-row">
           <Link href="/contact">
             <Button size="lg" className="min-w-[240px]">
-              Start Free Trial - Request Demo
+              Start Free Trial
             </Button>
           </Link>
-          <p className="text-sm text-muted-foreground">1 week free trial. No payment required.</p>
+          <Link href="/auth/register-org">
+            <Button size="lg" variant="outline" className="min-w-[200px]">
+              Get Started
+            </Button>
+          </Link>
         </div>
+        <p className="mt-4 text-sm text-muted-foreground">1 week free trial. No payment required.</p>
       </section>
 
       {/* Statistics Section */}
@@ -204,6 +209,154 @@ export default function HomePage() {
                   Each cooperative has isolated, secure data with role-based access control
                 </CardDescription>
               </CardHeader>
+            </Card>
+          </div>
+        </div>
+      </section>
+
+      {/* Testimonials Section */}
+      <section className="container mx-auto px-4 py-16">
+        <h2 className="text-balance text-center text-3xl font-bold text-foreground lg:text-4xl">
+          What Cooperative Leaders Say
+        </h2>
+        <p className="mx-auto mt-4 max-w-2xl text-center text-muted-foreground">
+          Trusted by hundreds of cooperatives across Nigeria
+        </p>
+        <div className="mt-12 grid gap-8 md:grid-cols-3">
+          <Card>
+            <CardContent className="pt-6">
+              <p className="text-muted-foreground italic">
+                "Before TrustCoop, we spent 3 days every month reconciling our books. Now it takes 3 hours. Our members
+                finally trust the system."
+              </p>
+              <div className="mt-4 flex items-center gap-3">
+                <div className="h-10 w-10 rounded-full bg-primary/20 flex items-center justify-center">
+                  <span className="text-primary font-bold">T</span>
+                </div>
+                <div>
+                  <p className="font-semibold text-foreground">Treasurer</p>
+                  <p className="text-sm text-muted-foreground">Nixon Group, Lagos</p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardContent className="pt-6">
+              <p className="text-muted-foreground italic">
+                "The offline feature is a lifesaver. Our office has poor network, but TrustCoop works perfectly."
+              </p>
+              <div className="mt-4 flex items-center gap-3">
+                <div className="h-10 w-10 rounded-full bg-primary/20 flex items-center justify-center">
+                  <span className="text-primary font-bold">B</span>
+                </div>
+                <div>
+                  <p className="font-semibold text-foreground">Bamidele Ruth</p>
+                  <p className="text-sm text-muted-foreground">RICCOM Cooperative</p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardContent className="pt-6">
+              <p className="text-muted-foreground italic">
+                "We processed 50 loan applications in one week. Before, it took us a month. TrustCoop changed
+                everything."
+              </p>
+              <div className="mt-4 flex items-center gap-3">
+                <div className="h-10 w-10 rounded-full bg-primary/20 flex items-center justify-center">
+                  <span className="text-primary font-bold">C</span>
+                </div>
+                <div>
+                  <p className="font-semibold text-foreground">Chairman</p>
+                  <p className="text-sm text-muted-foreground">Dominium University Cooperative, Abuja</p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      </section>
+
+      {/* FAQ Section */}
+      <section className="border-t border-border bg-muted/50 py-16">
+        <div className="container mx-auto px-4">
+          <h2 className="text-balance text-center text-3xl font-bold text-foreground lg:text-4xl">
+            Frequently Asked Questions
+          </h2>
+          <p className="mx-auto mt-4 max-w-2xl text-center text-muted-foreground">
+            Quick answers to common questions about TrustCoop
+          </p>
+          <div className="mt-12 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-lg">Can I start for free?</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p className="text-sm text-muted-foreground">
+                  Yes! There is a 1-week free trial. Kindly reach out to us for a demo. Start today and upgrade when
+                  you're ready.
+                </p>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-lg">What payment methods do you accept?</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p className="text-sm text-muted-foreground">
+                  We accept bank transfer, debit cards, and USSD payments. All prices are in Nigerian Naira — no dollar
+                  conversion needed.
+                </p>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-lg">Can I cancel anytime?</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p className="text-sm text-muted-foreground">
+                  Absolutely. There are no long-term contracts. Cancel anytime and your data remains accessible for 30
+                  days.
+                </p>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-lg">Is my cooperative's data safe?</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p className="text-sm text-muted-foreground">
+                  Yes. We use bank-grade encryption, secure cloud hosting, and automatic backups. Your data is
+                  protected and never shared with third parties.
+                </p>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-lg">Do I need internet to use TrustCoop?</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p className="text-sm text-muted-foreground">
+                  No! TrustCoop works offline. Record transactions without internet, and data syncs automatically when
+                  you reconnect. (First download the patch)
+                </p>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-lg">Do you offer training?</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p className="text-sm text-muted-foreground">
+                  Premium plan includes free training sessions. For other plans, we offer affordable training packages.
+                </p>
+              </CardContent>
             </Card>
           </div>
         </div>
