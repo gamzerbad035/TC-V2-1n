@@ -32,10 +32,10 @@ Secure authentication system for TrustCoop platform super administrators with mu
 
 ### 🔐 Multi-Factor Authentication (MFA)
 **Enable MFA:**
-```env
+\`\`\`env
 SUPER_ADMIN_MFA_ENABLED=true
 MFA_SECRET=your-secret-key-here
-```
+\`\`\`
 
 **How it works:**
 1. Admin enters credentials
@@ -57,7 +57,7 @@ MFA_SECRET=your-secret-key-here
 - **Cookie Name:** `super_admin_session`
 
 **Session Data:**
-```typescript
+\`\`\`typescript
 {
   superAdminId: string    // Database ID
   userId: string          // Supabase Auth ID
@@ -66,7 +66,7 @@ MFA_SECRET=your-secret-key-here
   role: string           // 'super_admin', 'admin', 'support'
   expiresAt: number      // Unix timestamp
 }
-```
+\`\`\`
 
 ### 📋 Comprehensive Audit Logging
 All actions are logged to `staff_activity_logs` table:
@@ -81,7 +81,7 @@ All actions are logged to `staff_activity_logs` table:
 - 🚪 Logout events
 
 **Log Entry Example:**
-```javascript
+\`\`\`javascript
 {
   user_id: "uuid",
   staff_name: "John Admin",
@@ -96,7 +96,7 @@ All actions are logged to `staff_activity_logs` table:
   is_platform_level: true,
   created_at: "2024-01-20T10:30:00Z"
 }
-```
+\`\`\`
 
 ---
 
@@ -106,15 +106,15 @@ All actions are logged to `staff_activity_logs` table:
 Authenticate super admin and initiate session.
 
 **Request:**
-```json
+\`\`\`json
 {
   "email": "admin@trustcoopapp.com",
   "password": "SecurePassword123!"
 }
-```
+\`\`\`
 
 **Response (No MFA):**
-```json
+\`\`\`json
 {
   "success": true,
   "requiresMFA": false,
@@ -125,15 +125,15 @@ Authenticate super admin and initiate session.
     "role": "super_admin"
   }
 }
-```
+\`\`\`
 
 **Response (MFA Required):**
-```json
+\`\`\`json
 {
   "requiresMFA": true,
   "sessionToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
 }
-```
+\`\`\`
 
 **Error Responses:**
 - `401`: Invalid credentials
@@ -146,15 +146,15 @@ Authenticate super admin and initiate session.
 Verify MFA code and complete authentication.
 
 **Request:**
-```json
+\`\`\`json
 {
   "sessionToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
   "code": "123456"
 }
-```
+\`\`\`
 
 **Response:**
-```json
+\`\`\`json
 {
   "success": true,
   "superAdmin": {
@@ -164,7 +164,7 @@ Verify MFA code and complete authentication.
     "role": "super_admin"
   }
 }
-```
+\`\`\`
 
 **Error Responses:**
 - `400`: Missing session token or code
@@ -178,12 +178,12 @@ Verify MFA code and complete authentication.
 Logout super admin and clear session.
 
 **Response:**
-```json
+\`\`\`json
 {
   "success": true,
   "message": "Logged out successfully"
 }
-```
+\`\`\`
 
 ---
 
@@ -192,7 +192,7 @@ Logout super admin and clear session.
 ### `createSuperAdminSession(data)`
 Creates a new super admin session.
 
-```typescript
+\`\`\`typescript
 import { createSuperAdminSession } from "@/lib/super-admin-auth"
 
 await createSuperAdminSession({
@@ -202,12 +202,12 @@ await createSuperAdminSession({
   fullName: "John Admin",
   role: "super_admin"
 })
-```
+\`\`\`
 
 ### `getSuperAdminSession()`
 Retrieves current super admin session.
 
-```typescript
+\`\`\`typescript
 import { getSuperAdminSession } from "@/lib/super-admin-auth"
 
 const session = await getSuperAdminSession()
@@ -218,23 +218,23 @@ if (!session) {
 
 // Access session data
 console.log(session.email, session.role)
-```
+\`\`\`
 
 ### `clearSuperAdminSession()`
 Clears the super admin session.
 
-```typescript
+\`\`\`typescript
 import { clearSuperAdminSession } from "@/lib/super-admin-auth"
 
 await clearSuperAdminSession()
-```
+\`\`\`
 
 ---
 
 ## Protecting Routes & API Endpoints
 
 ### Server Components (Pages)
-```typescript
+\`\`\`typescript
 import { redirect } from "next/navigation"
 import { getSuperAdminSession } from "@/lib/super-admin-auth"
 
@@ -248,10 +248,10 @@ export default async function SuperAdminPage() {
   // Page content for authenticated super admin
   return <div>Welcome, {session.fullName}</div>
 }
-```
+\`\`\`
 
 ### API Routes
-```typescript
+\`\`\`typescript
 import { NextResponse } from "next/server"
 import { getSuperAdminSession } from "@/lib/super-admin-auth"
 
@@ -268,10 +268,10 @@ export async function POST(request: Request) {
   // Protected API logic
   return NextResponse.json({ success: true })
 }
-```
+\`\`\`
 
 ### Using Middleware
-```typescript
+\`\`\`typescript
 import { requireSuperAdmin } from "@/lib/middleware/super-admin"
 
 export async function POST(request: Request) {
@@ -281,14 +281,14 @@ export async function POST(request: Request) {
   // Protected API logic
   return NextResponse.json({ success: true })
 }
-```
+\`\`\`
 
 ---
 
 ## Database Schema
 
 ### `super_admins` Table
-```sql
+\`\`\`sql
 CREATE TABLE super_admins (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id UUID UNIQUE NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
@@ -309,10 +309,10 @@ CREATE TABLE super_admins (
   created_at TIMESTAMPTZ DEFAULT NOW(),
   updated_at TIMESTAMPTZ DEFAULT NOW()
 );
-```
+\`\`\`
 
 **Permissions Structure:**
-```json
+\`\`\`json
 {
   "manage_cooperatives": true,
   "manage_subscriptions": true,
@@ -321,7 +321,7 @@ CREATE TABLE super_admins (
   "send_broadcasts": true,
   "system_settings": true
 }
-```
+\`\`\`
 
 ---
 
@@ -335,7 +335,7 @@ CREATE TABLE super_admins (
 5. Note the generated User ID (UUID)
 
 ### Step 2: Add to super_admins Table
-```sql
+\`\`\`sql
 -- Insert new super admin
 INSERT INTO super_admins (
   user_id, 
@@ -352,10 +352,10 @@ INSERT INTO super_admins (
   'super_admin',
   'active'
 );
-```
+\`\`\`
 
 ### Step 3: Verify Setup
-```sql
+\`\`\`sql
 -- Verify super admin was created
 SELECT 
   sa.full_name,
@@ -367,54 +367,54 @@ SELECT
 FROM super_admins sa
 JOIN auth.users u ON sa.user_id = u.id
 WHERE sa.email = 'john@trustcoopapp.com';
-```
+\`\`\`
 
 ---
 
 ## Testing the System
 
 ### 1. Test Login (No MFA)
-```bash
+\`\`\`bash
 curl -X POST http://localhost:3000/api/super_admin/login \
   -H "Content-Type: application/json" \
   -d '{
     "email": "admin@trustcoopapp.com",
     "password": "YourPassword"
   }'
-```
+\`\`\`
 
 ### 2. Test Login (With MFA)
 **Step 1: Login**
-```bash
+\`\`\`bash
 curl -X POST http://localhost:3000/api/super_admin/login \
   -H "Content-Type: application/json" \
   -d '{
     "email": "admin@trustcoopapp.com",
     "password": "YourPassword"
   }'
-```
+\`\`\`
 
 **Step 2: Verify MFA**
-```bash
+\`\`\`bash
 curl -X POST http://localhost:3000/api/super_admin/verify-mfa \
   -H "Content-Type: application/json" \
   -d '{
     "sessionToken": "TOKEN_FROM_STEP_1",
     "code": "123456"
   }'
-```
+\`\`\`
 
 ### 3. Test Logout
-```bash
+\`\`\`bash
 curl -X POST http://localhost:3000/api/super_admin/logout \
   -H "Cookie: super_admin_session=YOUR_SESSION_COOKIE"
-```
+\`\`\`
 
 ---
 
 ## Environment Variables
 
-```env
+\`\`\`env
 # Required
 NEXT_PUBLIC_SUPABASE_URL=your-supabase-url
 NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
@@ -424,7 +424,7 @@ JWT_SECRET=your-jwt-secret-min-32-chars
 # Optional - MFA
 SUPER_ADMIN_MFA_ENABLED=true
 MFA_SECRET=your-mfa-secret-key
-```
+\`\`\`
 
 ---
 

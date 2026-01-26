@@ -1,5 +1,5 @@
 // Subscription plan types - must match database constraint
-export type SubscriptionPlan = "trial" | "monthly" | "3_months" | "6_months" | "annual" | "1_year"
+export type SubscriptionPlan = "trial" | "basic_monthly" | "basic_annual" | "standard_monthly" | "standard_annual" | "premium_monthly" | "premium_annual"
 
 export type SubscriptionStatus = 
   | "trial" 
@@ -15,55 +15,167 @@ export const SUBSCRIPTION_PLANS = {
   trial: {
     code: "trial",
     name: "Free Trial",
+    tier: "trial",
     priceKobo: 0,
     priceNaira: 0,
-    durationDays: 14,
+    durationDays: 7,
     durationMonths: 0,
+    maxMembers: 10,
+    maxAdmins: 1,
+    features: ["Basic member management", "Basic savings tracking", "Email support"],
   },
-  monthly: {
-    code: "monthly",
-    name: "Monthly",
-    priceKobo: 25000000, // N250,000
-    priceNaira: 250000,
+  basic_monthly: {
+    code: "basic_monthly",
+    name: "Basic - Monthly",
+    tier: "basic",
+    priceKobo: 3000000, // ₦30,000
+    priceNaira: 30000,
     durationDays: 30,
     durationMonths: 1,
+    maxMembers: 100,
+    maxAdmins: 1,
+    features: [
+      "Up to 100 members",
+      "Member registration & management",
+      "Basic savings tracking",
+      "Basic loan management",
+      "Monthly financial summary",
+      "1 admin user",
+      "Email support",
+    ],
   },
-  "3_months": {
-    code: "3_months",
-    name: "3 Months",
-    priceKobo: 75000000, // N750,000
-    priceNaira: 750000,
-    durationDays: 90,
-    durationMonths: 3,
-  },
-  "6_months": {
-    code: "6_months",
-    name: "6 Months",
-    priceKobo: 150000000, // N1,500,000
-    priceNaira: 1500000,
-    durationDays: 180,
-    durationMonths: 6,
-  },
-  annual: {
-    code: "annual",
-    name: "Annual Subscription",
-    priceKobo: 300000000, // N3,000,000
-    priceNaira: 3000000,
+  basic_annual: {
+    code: "basic_annual",
+    name: "Basic - Annual",
+    tier: "basic",
+    priceKobo: 36000000, // ₦360,000
+    priceNaira: 360000,
     durationDays: 365,
     durationMonths: 12,
+    maxMembers: 100,
+    maxAdmins: 1,
+    features: [
+      "Up to 100 members",
+      "Member registration & management",
+      "Basic savings tracking",
+      "Basic loan management",
+      "Monthly financial summary",
+      "1 admin user",
+      "Email support",
+    ],
   },
-  "1_year": {
-    code: "1_year",
-    name: "1 Year",
-    priceKobo: 300000000, // N3,000,000 (alias for annual)
-    priceNaira: 3000000,
+  standard_monthly: {
+    code: "standard_monthly",
+    name: "Standard - Monthly",
+    tier: "standard",
+    priceKobo: 7000000, // ₦70,000
+    priceNaira: 70000,
+    durationDays: 30,
+    durationMonths: 1,
+    maxMembers: 500,
+    maxAdmins: 5,
+    features: [
+      "Up to 500 members",
+      "Everything in Basic, plus:",
+      "Unlimited savings & loan products",
+      "SMS notifications (500 SMS/month)",
+      "Advanced reporting & analytics",
+      "Up to 5 admin users",
+      "Role-based access",
+      "Printable receipts & statements",
+      "Priority email & phone support",
+      "Data export (Excel, PDF)",
+      "Loan guarantor management",
+      "Contribution tracking",
+    ],
+  },
+  standard_annual: {
+    code: "standard_annual",
+    name: "Standard - Annual",
+    tier: "standard",
+    priceKobo: 84000000, // ₦840,000 (Save ₦20,000)
+    priceNaira: 840000,
     durationDays: 365,
     durationMonths: 12,
+    maxMembers: 500,
+    maxAdmins: 5,
+    savings: 20000,
+    features: [
+      "Up to 500 members",
+      "Everything in Basic, plus:",
+      "Unlimited savings & loan products",
+      "SMS notifications (500 SMS/month)",
+      "Advanced reporting & analytics",
+      "Up to 5 admin users",
+      "Role-based access",
+      "Printable receipts & statements",
+      "Priority email & phone support",
+      "Data export (Excel, PDF)",
+      "Loan guarantor management",
+      "Contribution tracking",
+    ],
+  },
+  premium_monthly: {
+    code: "premium_monthly",
+    name: "Premium - Monthly",
+    tier: "premium",
+    priceKobo: 10000000, // ₦100,000
+    priceNaira: 100000,
+    durationDays: 30,
+    durationMonths: 1,
+    maxMembers: null, // Unlimited
+    maxAdmins: null, // Unlimited
+    features: [
+      "Unlimited members",
+      "Everything in Standard, plus:",
+      "Unlimited SMS notifications",
+      "Unlimited admin users",
+      "Multi-branch/chapter management",
+      "Advanced audit trail",
+      "Custom reports",
+      "Regulatory compliance reports",
+      "Dedicated account manager",
+      "Priority phone & WhatsApp support",
+      "Training sessions (virtual)",
+      "API access for integrations",
+      "Custom branding (logo, colors)",
+      "Bank integration (where available)",
+      "Annual data backup to USB/drive",
+    ],
+  },
+  premium_annual: {
+    code: "premium_annual",
+    name: "Premium - Annual",
+    tier: "premium",
+    priceKobo: 120000000, // ₦1,200,000 (Save ₦50,000)
+    priceNaira: 1200000,
+    durationDays: 365,
+    durationMonths: 12,
+    maxMembers: null, // Unlimited
+    maxAdmins: null, // Unlimited
+    savings: 50000,
+    features: [
+      "Unlimited members",
+      "Everything in Standard, plus:",
+      "Unlimited SMS notifications",
+      "Unlimited admin users",
+      "Multi-branch/chapter management",
+      "Advanced audit trail",
+      "Custom reports",
+      "Regulatory compliance reports",
+      "Dedicated account manager",
+      "Priority phone & WhatsApp support",
+      "Training sessions (virtual)",
+      "API access for integrations",
+      "Custom branding (logo, colors)",
+      "Bank integration (where available)",
+      "Annual data backup to USB/drive",
+    ],
   },
 } as const
 
 // Primary subscription plan for the system
-export const PRIMARY_SUBSCRIPTION = SUBSCRIPTION_PLANS.annual
+export const PRIMARY_SUBSCRIPTION = SUBSCRIPTION_PLANS.standard_annual
 
 export function getSubscriptionDuration(plan: SubscriptionPlan): number {
   const planConfig = SUBSCRIPTION_PLANS[plan]
@@ -72,7 +184,7 @@ export function getSubscriptionDuration(plan: SubscriptionPlan): number {
 
 export function getSubscriptionDurationDays(plan: SubscriptionPlan): number {
   const planConfig = SUBSCRIPTION_PLANS[plan]
-  if (plan === "trial") return 14
+  if (plan === "trial") return 7
   return planConfig?.durationDays || 365
 }
 
@@ -80,7 +192,7 @@ export function calculateSubscriptionEndDate(startDate: Date, plan: Subscription
   const endDate = new Date(startDate)
   
   if (plan === "trial") {
-    endDate.setDate(endDate.getDate() + 14)
+    endDate.setDate(endDate.getDate() + 7)
     return endDate
   }
   

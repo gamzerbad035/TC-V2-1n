@@ -2,7 +2,7 @@ import Link from "next/link"
 import Image from "next/image"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { CheckCircle2, Users, TrendingUp, Shield, Database, Globe } from "lucide-react"
+import { CheckCircle2, Users, TrendingUp, Shield, Database, Globe, X } from "lucide-react"
 
 export default function HomePage() {
   return (
@@ -209,6 +209,181 @@ export default function HomePage() {
         </div>
       </section>
 
+      {/* Testimonials Section */}
+      <section className="container mx-auto px-4 py-16">
+        <h2 className="text-balance text-center text-3xl font-bold text-foreground lg:text-4xl">
+          What Cooperative Leaders Say
+        </h2>
+        <p className="mx-auto mt-4 max-w-2xl text-center text-muted-foreground">
+          Real experiences from cooperatives using TrustCoop
+        </p>
+        <div className="mt-12 grid gap-8 md:grid-cols-3">
+          <Card>
+            <CardContent className="pt-6">
+              <p className="text-muted-foreground italic">
+                "Before TrustCoop, we spent 3 days every month reconciling our books. Now it takes 3 hours. Our
+                members finally trust the system."
+              </p>
+              <div className="mt-4 border-t pt-4">
+                <p className="font-semibold text-foreground">Treasurer</p>
+                <p className="text-sm text-muted-foreground">Nixon Group, Lagos</p>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardContent className="pt-6">
+              <p className="text-muted-foreground italic">
+                "The offline feature is a lifesaver. Our office has poor network, but TrustCoop works perfectly."
+              </p>
+              <div className="mt-4 border-t pt-4">
+                <p className="font-semibold text-foreground">Bamidele Ruth</p>
+                <p className="text-sm text-muted-foreground">RICCOM Cooperative</p>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardContent className="pt-6">
+              <p className="text-muted-foreground italic">
+                "We processed 50 loan applications in one week. Before, it took us a month. TrustCoop changed
+                everything."
+              </p>
+              <div className="mt-4 border-t pt-4">
+                <p className="font-semibold text-foreground">Chairman</p>
+                <p className="text-sm text-muted-foreground">Dominium University Cooperative, Abuja</p>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      </section>
+
+      {/* FAQ Section */}
+      <section className="border-t border-border bg-muted/50 py-16">
+        <div className="container mx-auto px-4">
+          <h2 className="text-balance text-center text-3xl font-bold text-foreground lg:text-4xl">
+            Frequently Asked Questions
+          </h2>
+          <div className="mx-auto mt-12 max-w-3xl space-y-6">
+            <Card>
+              <CardHeader>
+                <CardTitle>Can I start for free?</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p className="text-muted-foreground">
+                  Yes! There is a free-trial. Kindly reach out to us for a demo, Start today and upgrade when you're
+                  ready.
+                </p>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>What payment methods do you accept?</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p className="text-muted-foreground">
+                  We accept bank transfer, debit cards, and USSD payments. All prices are in Nigerian Naira — no dollar
+                  conversion needed.
+                </p>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>Can I cancel anytime?</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p className="text-muted-foreground">
+                  Absolutely. There are no long-term contracts. Cancel anytime and your data remains accessible for 30
+                  days.
+                </p>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>Is my cooperative's data safe?</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p className="text-muted-foreground">
+                  Yes. We use bank-grade encryption, secure cloud hosting, and automatic backups. Your data is protected
+                  and never shared with third parties.
+                </p>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>What if we have more than 500 members?</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p className="text-muted-foreground">
+                  Our Premium plan supports unlimited members. Contact our team for a custom quote.
+                </p>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>Do I need internet to use TrustCoop?</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p className="text-muted-foreground">
+                  No! TrustCoop works offline. Record transactions without internet, and data syncs automatically when
+                  you reconnect. (First download the patch)
+                </p>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>Can multiple people access the system?</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p className="text-muted-foreground">
+                  Yes. Standard plan allows 5 admin users with role-based access. Premium plan offers unlimited users.
+                </p>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>Do you offer training?</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p className="text-muted-foreground">
+                  Premium plan includes free training sessions. For other plans, we offer affordable training packages.
+                </p>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>What if I need help?</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p className="text-muted-foreground">
+                  Basic: Email support | Standard: Email + Phone support | Premium: Dedicated account manager + WhatsApp
+                  priority support
+                </p>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>Is there a discount for annual payment?</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p className="text-muted-foreground">
+                  Yes! Pay annually and get free cash back on any plan.
+                </p>
+              </CardContent>
+            </Card>
+          </div>
+        </div>
+      </section>
+
       {/* Pricing Section */}
       <section className="container mx-auto px-4 py-16">
         <h2 className="text-balance text-center text-3xl font-bold text-foreground lg:text-4xl">
@@ -372,6 +547,122 @@ export default function HomePage() {
               </p>
             </CardContent>
           </Card>
+        </div>
+
+        {/* Pricing Comparison Table */}
+        <div className="mt-16 overflow-x-auto">
+          <h3 className="text-center text-2xl font-bold text-foreground mb-8">Detailed Plan Comparison</h3>
+          <table className="w-full border-collapse">
+            <thead>
+              <tr className="border-b-2 border-border">
+                <th className="p-4 text-left font-semibold text-foreground">Feature</th>
+                <th className="p-4 text-center font-semibold text-foreground">Basic</th>
+                <th className="p-4 text-center font-semibold text-foreground bg-primary/5">
+                  Standard
+                  <span className="ml-2 inline-block text-xs rounded-full bg-primary px-2 py-0.5 text-primary-foreground">Popular</span>
+                </th>
+                <th className="p-4 text-center font-semibold text-foreground">Premium</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border">
+              <tr>
+                <td className="p-4 font-medium text-foreground">Price (Monthly)</td>
+                <td className="p-4 text-center text-muted-foreground">₦30,000</td>
+                <td className="p-4 text-center text-muted-foreground bg-primary/5">₦70,000</td>
+                <td className="p-4 text-center text-muted-foreground">₦100,000</td>
+              </tr>
+              <tr>
+                <td className="p-4 font-medium text-foreground">Price (Annual)</td>
+                <td className="p-4 text-center text-muted-foreground">₦360,000</td>
+                <td className="p-4 text-center text-muted-foreground bg-primary/5">₦840,000</td>
+                <td className="p-4 text-center text-muted-foreground">₦1,200,000</td>
+              </tr>
+              <tr>
+                <td className="p-4 font-medium text-foreground">Members</td>
+                <td className="p-4 text-center text-muted-foreground">Up to 100</td>
+                <td className="p-4 text-center text-muted-foreground bg-primary/5">Up to 500</td>
+                <td className="p-4 text-center text-muted-foreground">Unlimited</td>
+              </tr>
+              <tr>
+                <td className="p-4 font-medium text-foreground">Admin Users</td>
+                <td className="p-4 text-center text-muted-foreground">1</td>
+                <td className="p-4 text-center text-muted-foreground bg-primary/5">5</td>
+                <td className="p-4 text-center text-muted-foreground">Unlimited</td>
+              </tr>
+              <tr>
+                <td className="p-4 font-medium text-foreground">Member Management</td>
+                <td className="p-4 text-center"><CheckCircle2 className="h-5 w-5 text-green-600 mx-auto" /></td>
+                <td className="p-4 text-center bg-primary/5"><CheckCircle2 className="h-5 w-5 text-green-600 mx-auto" /></td>
+                <td className="p-4 text-center"><CheckCircle2 className="h-5 w-5 text-green-600 mx-auto" /></td>
+              </tr>
+              <tr>
+                <td className="p-4 font-medium text-foreground">Savings Tracking</td>
+                <td className="p-4 text-center text-muted-foreground">Basic</td>
+                <td className="p-4 text-center text-muted-foreground bg-primary/5">Full</td>
+                <td className="p-4 text-center text-muted-foreground">Full</td>
+              </tr>
+              <tr>
+                <td className="p-4 font-medium text-foreground">Loan Management</td>
+                <td className="p-4 text-center text-muted-foreground">Basic</td>
+                <td className="p-4 text-center text-muted-foreground bg-primary/5">Full</td>
+                <td className="p-4 text-center text-muted-foreground">Full</td>
+              </tr>
+              <tr>
+                <td className="p-4 font-medium text-foreground">SMS Notifications</td>
+                <td className="p-4 text-center"><X className="h-5 w-5 text-red-500 mx-auto" /></td>
+                <td className="p-4 text-center text-muted-foreground bg-primary/5">500/month</td>
+                <td className="p-4 text-center text-muted-foreground">Unlimited</td>
+              </tr>
+              <tr>
+                <td className="p-4 font-medium text-foreground">Offline Mode</td>
+                <td className="p-4 text-center text-muted-foreground">Basic</td>
+                <td className="p-4 text-center text-muted-foreground bg-primary/5">Full</td>
+                <td className="p-4 text-center text-muted-foreground">Full</td>
+              </tr>
+              <tr>
+                <td className="p-4 font-medium text-foreground">Reporting</td>
+                <td className="p-4 text-center text-muted-foreground">Basic</td>
+                <td className="p-4 text-center text-muted-foreground bg-primary/5">Advanced</td>
+                <td className="p-4 text-center text-muted-foreground">Custom</td>
+              </tr>
+              <tr>
+                <td className="p-4 font-medium text-foreground">Role-Based Access</td>
+                <td className="p-4 text-center"><X className="h-5 w-5 text-red-500 mx-auto" /></td>
+                <td className="p-4 text-center bg-primary/5"><CheckCircle2 className="h-5 w-5 text-green-600 mx-auto" /></td>
+                <td className="p-4 text-center"><CheckCircle2 className="h-5 w-5 text-green-600 mx-auto" /></td>
+              </tr>
+              <tr>
+                <td className="p-4 font-medium text-foreground">Audit Trail</td>
+                <td className="p-4 text-center"><X className="h-5 w-5 text-red-500 mx-auto" /></td>
+                <td className="p-4 text-center bg-primary/5"><CheckCircle2 className="h-5 w-5 text-green-600 mx-auto" /></td>
+                <td className="p-4 text-center text-muted-foreground">Advanced</td>
+              </tr>
+              <tr>
+                <td className="p-4 font-medium text-foreground">Support</td>
+                <td className="p-4 text-center text-muted-foreground">Email</td>
+                <td className="p-4 text-center text-muted-foreground bg-primary/5">Email + Phone</td>
+                <td className="p-4 text-center text-muted-foreground">Dedicated Manager</td>
+              </tr>
+              <tr>
+                <td className="p-4 font-medium text-foreground">Training</td>
+                <td className="p-4 text-center"><X className="h-5 w-5 text-red-500 mx-auto" /></td>
+                <td className="p-4 text-center bg-primary/5"><X className="h-5 w-5 text-red-500 mx-auto" /></td>
+                <td className="p-4 text-center"><CheckCircle2 className="h-5 w-5 text-green-600 mx-auto" /></td>
+              </tr>
+              <tr>
+                <td className="p-4 font-medium text-foreground">API Access</td>
+                <td className="p-4 text-center"><X className="h-5 w-5 text-red-500 mx-auto" /></td>
+                <td className="p-4 text-center bg-primary/5"><X className="h-5 w-5 text-red-500 mx-auto" /></td>
+                <td className="p-4 text-center"><CheckCircle2 className="h-5 w-5 text-green-600 mx-auto" /></td>
+              </tr>
+              <tr>
+                <td className="p-4 font-medium text-foreground">Custom Branding</td>
+                <td className="p-4 text-center"><X className="h-5 w-5 text-red-500 mx-auto" /></td>
+                <td className="p-4 text-center bg-primary/5"><X className="h-5 w-5 text-red-500 mx-auto" /></td>
+                <td className="p-4 text-center"><CheckCircle2 className="h-5 w-5 text-green-600 mx-auto" /></td>
+              </tr>
+            </tbody>
+          </table>
         </div>
       </section>
 

@@ -30,7 +30,7 @@ Virtual account numbers are now automatically generated at:
    - Uses Paystack DVA (Dedicated Virtual Account) integration
 
 #### Database Columns
-```sql
+\`\`\`sql
 -- Members table
 ALTER TABLE members ADD COLUMN virtual_account_number TEXT;
 ALTER TABLE members ADD COLUMN virtual_account_bank TEXT;
@@ -38,7 +38,7 @@ ALTER TABLE members ADD COLUMN virtual_account_name TEXT;
 ALTER TABLE members ADD COLUMN paystack_customer_code TEXT;
 ALTER TABLE members ADD COLUMN paystack_account_number TEXT;
 ALTER TABLE members ADD COLUMN paystack_bank_name TEXT;
-```
+\`\`\`
 
 ---
 
@@ -56,7 +56,7 @@ ALTER TABLE members ADD COLUMN paystack_bank_name TEXT;
 - Shows appropriate disbursement account based on what member has
 
 #### Disbursement Display
-```typescript
+\`\`\`typescript
 // If member has virtual account
 {
   account: "TrustCoop Wallet",
@@ -70,7 +70,7 @@ ALTER TABLE members ADD COLUMN paystack_bank_name TEXT;
   number: member.bank_account_number,
   bank: member.bank_name
 }
-```
+\`\`\`
 
 ---
 
@@ -80,7 +80,7 @@ ALTER TABLE members ADD COLUMN paystack_bank_name TEXT;
 **Endpoint**: `POST /api/member/loans/apply`
 
 **Required Data**:
-```json
+\`\`\`json
 {
   "loan_type_id": "uuid",
   "amount": 50000,
@@ -92,7 +92,7 @@ ALTER TABLE members ADD COLUMN paystack_bank_name TEXT;
   "applicant_address": "123 Main St",
   "employment_status": "employed"
 }
-```
+\`\`\`
 
 **Process**:
 1. Validates member exists and is active
@@ -102,7 +102,7 @@ ALTER TABLE members ADD COLUMN paystack_bank_name TEXT;
 5. Returns loan application confirmation
 
 **Success Response**:
-```json
+\`\`\`json
 {
   "success": true,
   "loan": {
@@ -112,7 +112,7 @@ ALTER TABLE members ADD COLUMN paystack_bank_name TEXT;
     "application_date": "2024-01-15T10:30:00Z"
   }
 }
-```
+\`\`\`
 
 ### Step 2: Cooperative Reviews Application
 **Location**: `/auth/cooperative/loans`
@@ -145,7 +145,7 @@ ALTER TABLE members ADD COLUMN paystack_bank_name TEXT;
 7. Notifies member
 
 **Disbursement to Wallet**:
-```typescript
+\`\`\`typescript
 // Credit member wallet
 await supabase.from("member_wallets").update({
   balance: wallet.balance + loanAmount,
@@ -163,7 +163,7 @@ await supabase.from("wallet_transactions").insert({
   balance_before: wallet.balance,
   balance_after: wallet.balance + loanAmount
 })
-```
+\`\`\`
 
 ---
 
@@ -196,7 +196,7 @@ await supabase.from("wallet_transactions").insert({
 ## 5. Savings Feature
 
 ### Database Schema
-```sql
+\`\`\`sql
 CREATE TABLE savings_plans (
     id UUID PRIMARY KEY,
     member_id UUID REFERENCES members(id),
@@ -225,7 +225,7 @@ CREATE TABLE savings_transactions (
     source TEXT, -- wallet, bank, paystack
     status TEXT DEFAULT 'completed'
 );
-```
+\`\`\`
 
 ### Savings Plans
 **Location**: `/member/finance` (Savings Tab)
@@ -273,7 +273,7 @@ CREATE TABLE savings_transactions (
 **Endpoint**: `GET /api/member/transactions`
 
 **Returns Combined Data**:
-```json
+\`\`\`json
 {
   "transactions": [
     {
@@ -294,7 +294,7 @@ CREATE TABLE savings_transactions (
     }
   ]
 }
-```
+\`\`\`
 
 ---
 

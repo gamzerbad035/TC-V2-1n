@@ -27,14 +27,14 @@ This document explains the complete workflow that occurs when a super admin appr
 - Validate subscription plan
 
 ### Step 2: Generate Admin Credentials
-```typescript
+\`\`\`typescript
 const temporaryPassword = crypto.randomBytes(8).toString('hex')
 // Creates a secure random 16-character password
-```
+\`\`\`
 
 ### Step 3: Create Auth User
 Creates a Supabase Auth user for the cooperative admin:
-```typescript
+\`\`\`typescript
 await supabase.auth.admin.createUser({
   email: adminEmail,
   password: temporaryPassword,
@@ -46,19 +46,19 @@ await supabase.auth.admin.createUser({
     cooperative_id: org.cooperative_id
   }
 })
-```
+\`\`\`
 
 ### Step 4: Calculate Subscription Dates
-```typescript
+\`\`\`typescript
 const subscriptionStartDate = new Date()
 const subscriptionEndDate = calculateSubscriptionEndDate(
   subscriptionStartDate, 
   org.subscription_plan // e.g., 'annual' = 12 months
 )
-```
+\`\`\`
 
 ### Step 5: Update Organization Status
-```sql
+\`\`\`sql
 UPDATE organizations SET
   status = 'active',              -- Immediately active
   subscription_status = 'pending_payment',
@@ -68,10 +68,10 @@ UPDATE organizations SET
   subscription_end_date = NOW() + INTERVAL '1 year',
   admin_created = true
 WHERE id = orgId
-```
+\`\`\`
 
 ### Step 6: Create Organization Admin Entry
-```sql
+\`\`\`sql
 INSERT INTO organization_admins (
   organization_id,
   user_id,
@@ -96,10 +96,10 @@ INSERT INTO organization_admins (
   }',
   'active'
 )
-```
+\`\`\`
 
 ### Step 7: Initialize Cooperative Wallet
-```sql
+\`\`\`sql
 INSERT INTO cooperative_wallets (
   organization_id,
   balance_kobo,
@@ -115,7 +115,7 @@ INSERT INTO cooperative_wallets (
   0,
   'active'
 )
-```
+\`\`\`
 
 ### Step 8: Send Approval Email
 Sends a professional welcome email with:
@@ -129,7 +129,7 @@ Sends a professional welcome email with:
 **Email Template**: `cooperativeCredentials`
 
 ### Step 9: Audit Logging
-```sql
+\`\`\`sql
 INSERT INTO staff_activity_logs (
   organization_id,
   action,
@@ -155,10 +155,10 @@ INSERT INTO staff_activity_logs (
   }',
   true
 )
-```
+\`\`\`
 
 ### Step 10: Response
-```json
+\`\`\`json
 {
   "success": true,
   "data": { ...organizationData },
@@ -168,7 +168,7 @@ INSERT INTO staff_activity_logs (
     "passwordSent": true
   }
 }
-```
+\`\`\`
 
 ---
 
@@ -180,14 +180,14 @@ INSERT INTO staff_activity_logs (
 - Validate rejection reason is provided
 
 ### Step 2: Update Organization Status
-```sql
+\`\`\`sql
 UPDATE organizations SET
   status = 'rejected',
   rejection_reason = 'Incomplete documentation...',
   rejected_by = 'super_admin',
   rejected_at = NOW()
 WHERE id = orgId
-```
+\`\`\`
 
 ### Step 3: Send Rejection Email
 Sends a professional but empathetic rejection email with:
@@ -199,7 +199,7 @@ Sends a professional but empathetic rejection email with:
 **Email Template**: `cooperativeRejected`
 
 ### Step 4: Audit Logging
-```sql
+\`\`\`sql
 INSERT INTO staff_activity_logs (
   organization_id,
   action,
@@ -215,16 +215,16 @@ INSERT INTO staff_activity_logs (
     "emailSent": true
   }'
 )
-```
+\`\`\`
 
 ### Step 5: Response
-```json
+\`\`\`json
 {
   "success": true,
   "data": { ...organizationData },
   "message": "Cooperative application rejected. Notification sent to applicant."
 }
-```
+\`\`\`
 
 ---
 
@@ -233,7 +233,7 @@ INSERT INTO staff_activity_logs (
 ### Approvals Table Component (`/components/owner/approvals-table.tsx`)
 
 **Approval Handler**:
-```typescript
+\`\`\`typescript
 const handleApprove = async (orgId: string) => {
   setIsApproving(orgId)
   
@@ -250,10 +250,10 @@ const handleApprove = async (orgId: string) => {
     router.refresh()
   }
 }
-```
+\`\`\`
 
 **Rejection Handler**:
-```typescript
+\`\`\`typescript
 const handleRejectConfirm = async () => {
   const response = await fetch("/api/super_admin/approvals/reject", {
     method: "POST",
@@ -270,14 +270,14 @@ const handleRejectConfirm = async () => {
     setLocalOrgs(prev => prev.filter(org => org.id !== selectedOrgId))
   }
 }
-```
+\`\`\`
 
 ---
 
 ## Database Schema Requirements
 
 ### organizations table
-```sql
+\`\`\`sql
 -- Required columns for approval workflow
 status TEXT CHECK (status IN ('pending', 'approved', 'active', 'rejected', 'paused', 'suspended'))
 subscription_status TEXT
@@ -290,10 +290,10 @@ rejected_at TIMESTAMPTZ
 rejected_by TEXT
 rejection_reason TEXT
 admin_created BOOLEAN
-```
+\`\`\`
 
 ### organization_admins table
-```sql
+\`\`\`sql
 CREATE TABLE organization_admins (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   organization_id UUID REFERENCES organizations(id) ON DELETE CASCADE,
@@ -307,10 +307,10 @@ CREATE TABLE organization_admins (
   created_at TIMESTAMPTZ DEFAULT NOW(),
   updated_at TIMESTAMPTZ DEFAULT NOW()
 );
-```
+\`\`\`
 
 ### cooperative_wallets table
-```sql
+\`\`\`sql
 CREATE TABLE cooperative_wallets (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   organization_id UUID UNIQUE REFERENCES organizations(id) ON DELETE CASCADE,
@@ -322,7 +322,7 @@ CREATE TABLE cooperative_wallets (
   created_at TIMESTAMPTZ DEFAULT NOW(),
   updated_at TIMESTAMPTZ DEFAULT NOW()
 );
-```
+\`\`\`
 
 ---
 
@@ -362,12 +362,12 @@ CREATE TABLE cooperative_wallets (
 - Auth user creation failure (unless user exists)
 
 ### Error Responses
-```json
+\`\`\`json
 {
   "error": "Descriptive error message",
   "details": "Additional context for debugging"
 }
-```
+\`\`\`
 
 ---
 
@@ -399,7 +399,7 @@ CREATE TABLE cooperative_wallets (
 
 ## Environment Variables Required
 
-```bash
+\`\`\`bash
 # Email Service (Resend)
 RESEND_API_KEY=re_...
 
@@ -409,7 +409,7 @@ NEXT_PUBLIC_SITE_URL=https://trustcoopapp.com
 # Supabase
 NEXT_PUBLIC_SUPABASE_URL=https://...
 SUPABASE_SERVICE_ROLE_KEY=...
-```
+\`\`\`
 
 ---
 
@@ -417,15 +417,15 @@ SUPABASE_SERVICE_ROLE_KEY=...
 
 ### POST /api/super_admin/approvals/approve
 **Request**:
-```json
+\`\`\`json
 {
   "orgId": "uuid",
   "approvedBy": "super_admin_id" // optional
 }
-```
+\`\`\`
 
 **Response** (Success):
-```json
+\`\`\`json
 {
   "success": true,
   "data": { ...organizationData },
@@ -435,26 +435,26 @@ SUPABASE_SERVICE_ROLE_KEY=...
     "passwordSent": true
   }
 }
-```
+\`\`\`
 
 ### POST /api/super_admin/approvals/reject
 **Request**:
-```json
+\`\`\`json
 {
   "orgId": "uuid",
   "reason": "Detailed rejection reason",
   "rejectedBy": "super_admin_id" // optional
 }
-```
+\`\`\`
 
 **Response** (Success):
-```json
+\`\`\`json
 {
   "success": true,
   "data": { ...organizationData },
   "message": "Cooperative application rejected. Notification sent to applicant."
 }
-```
+\`\`\`
 
 ---
 

@@ -74,7 +74,7 @@ Updated `/app/api/super_admin/approvals/reject/route.ts`:
 
 ## Database Changes Applied
 
-```sql
+\`\`\`sql
 -- Added columns to organizations
 ALTER TABLE organizations ADD COLUMN approved_at TIMESTAMPTZ;
 ALTER TABLE organizations ADD COLUMN approved_by TEXT;
@@ -109,7 +109,7 @@ CREATE TABLE organization_admins (
     created_at TIMESTAMPTZ DEFAULT NOW(),
     updated_at TIMESTAMPTZ DEFAULT NOW()
 );
-```
+\`\`\`
 
 ## Status: FIXED
 

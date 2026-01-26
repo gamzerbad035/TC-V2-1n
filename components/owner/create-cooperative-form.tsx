@@ -10,6 +10,8 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { AlertCircle, CheckCircle2, Loader2 } from "lucide-react"
+import { type SubscriptionPlan } from "@/lib/utils/subscription"
+import { PlanSelector } from "@/components/subscription/plan-selector"
 
 export function CreateCooperativeForm() {
   const router = useRouter()
@@ -24,6 +26,7 @@ export function CreateCooperativeForm() {
     address: "",
     adminName: "",
     password: "",
+    subscriptionPlan: "standard_annual" as SubscriptionPlan,
   })
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -36,7 +39,7 @@ export function CreateCooperativeForm() {
       const response = await fetch("/api/admin/create-cooperative", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...formData, subscriptionPlan: "annual" }),
+        body: JSON.stringify(formData),
       })
 
       const data = await response.json()
@@ -58,6 +61,7 @@ export function CreateCooperativeForm() {
         address: "",
         adminName: "",
         password: "",
+        subscriptionPlan: "standard_annual" as SubscriptionPlan,
       })
 
       // Refresh the page after a delay
@@ -152,17 +156,13 @@ export function CreateCooperativeForm() {
           />
         </div>
 
-        <div className="rounded-lg border border-primary/20 bg-primary/5 p-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <Label className="text-base font-semibold">Annual Subscription</Label>
-              <p className="text-sm text-muted-foreground">Full access to all TrustCoop features</p>
-            </div>
-            <div className="text-right">
-              <p className="text-2xl font-bold text-primary">₦3,000,000</p>
-              <p className="text-xs text-muted-foreground">per year</p>
-            </div>
-          </div>
+        <div className="space-y-4">
+          <Label className="text-base font-semibold">Subscription Plan *</Label>
+          <PlanSelector
+            selectedPlan={formData.subscriptionPlan}
+            onPlanChange={(plan) => setFormData({ ...formData, subscriptionPlan: plan })}
+            showTrial={true}
+          />
         </div>
 
         <div className="grid gap-2">

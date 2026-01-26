@@ -11,21 +11,21 @@ This guide explains how to migrate from the original schema to the improved v2.0
 ## Pre-Migration Checklist
 
 ### 1. Backup Database
-```bash
+\`\`\`bash
 # Using Supabase CLI
 supabase db dump -f backup_$(date +%Y%m%d_%H%M%S).sql
 
 # Or via pg_dump
 pg_dump -h your-supabase-host -U postgres -d postgres > backup.sql
-```
+\`\`\`
 
 ### 2. Check Current Schema Version
-```sql
+\`\`\`sql
 SELECT value FROM system_settings WHERE key = 'schema_version';
-```
+\`\`\`
 
 ### 3. Review Current Data
-```sql
+\`\`\`sql
 -- Check table counts
 SELECT 
     schemaname,
@@ -34,43 +34,43 @@ SELECT
 FROM pg_stat_user_tables
 WHERE schemaname = 'public'
 ORDER BY n_live_tup DESC;
-```
+\`\`\`
 
 ---
 
 ## Migration Strategy
 
 ### Option A: Fresh Installation (Recommended for new deployments)
-```bash
+\`\`\`bash
 # Run the complete schema
 psql -h your-host -U postgres -d postgres -f docs/sql/002_complete_improved_schema.sql
-```
+\`\`\`
 
 ### Option B: Incremental Migration (For existing production systems)
 
 #### Step 1: Add Missing Tables
-```sql
+\`\`\`sql
 -- Run this script first to add new tables without affecting existing data
 -- See docs/sql/migrations/001_add_missing_tables.sql
-```
+\`\`\`
 
 #### Step 2: Add Missing Columns
-```sql
+\`\`\`sql
 -- Add new columns to existing tables
 -- See docs/sql/migrations/002_add_missing_columns.sql
-```
+\`\`\`
 
 #### Step 3: Add Constraints & Indexes
-```sql
+\`\`\`sql
 -- Add new constraints and indexes
 -- See docs/sql/migrations/003_add_constraints_indexes.sql
-```
+\`\`\`
 
 #### Step 4: Enable RLS
-```sql
+\`\`\`sql
 -- Enable Row Level Security
 -- See docs/sql/migrations/004_enable_rls.sql
-```
+\`\`\`
 
 ---
 
@@ -97,7 +97,7 @@ psql -h your-host -U postgres -d postgres -f docs/sql/002_complete_improved_sche
 ### Script 1: Add Missing Tables Only
 Create file: `docs/sql/migrations/001_add_missing_tables.sql`
 
-```sql
+\`\`\`sql
 -- Add phone_verifications table
 CREATE TABLE IF NOT EXISTS phone_verifications (
     -- Copy table definition from docs/sql/002_complete_improved_schema.sql
@@ -132,12 +132,12 @@ CREATE TABLE IF NOT EXISTS loan_schedules (
 CREATE TABLE IF NOT EXISTS member_documents (
     -- Copy table definition from docs/sql/002_complete_improved_schema.sql
 );
-```
+\`\`\`
 
 ### Script 2: Add Missing Columns
 Create file: `docs/sql/migrations/002_add_missing_columns.sql`
 
-```sql
+\`\`\`sql
 -- Add new columns to existing tables
 
 -- Members table enhancements
@@ -185,12 +185,12 @@ ADD COLUMN IF NOT EXISTS outstanding_loans NUMERIC(15, 2) DEFAULT 0;
 CREATE INDEX IF NOT EXISTS idx_members_deleted_at ON members(deleted_at) WHERE deleted_at IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_members_kyc_status ON members(kyc_status);
 CREATE INDEX IF NOT EXISTS idx_organizations_deleted_at ON organizations(deleted_at) WHERE deleted_at IS NOT NULL;
-```
+\`\`\`
 
 ### Script 3: Add Enhanced Indexes
 Create file: `docs/sql/migrations/003_add_enhanced_indexes.sql`
 
-```sql
+\`\`\`sql
 -- Composite indexes for better query performance
 CREATE INDEX IF NOT EXISTS idx_loans_org_status_date 
 ON loans(organization_id, status, application_date DESC);
@@ -219,12 +219,12 @@ ON transactions USING GIN (metadata);
 -- Email/Phone indexes
 CREATE INDEX IF NOT EXISTS idx_members_phone 
 ON members(phone) WHERE phone IS NOT NULL;
-```
+\`\`\`
 
 ### Script 4: Enable Row Level Security
 Create file: `docs/sql/migrations/004_enable_rls.sql`
 
-```sql
+\`\`\`sql
 -- Enable RLS on multi-tenant tables
 ALTER TABLE members ENABLE ROW LEVEL SECURITY;
 ALTER TABLE member_wallets ENABLE ROW LEVEL SECURITY;
@@ -246,14 +246,14 @@ CREATE POLICY "Members can view own data"
     );
 
 -- Add similar policies for other tables...
-```
+\`\`\`
 
 ---
 
 ## Post-Migration Tasks
 
 ### 1. Verify Data Integrity
-```sql
+\`\`\`sql
 -- Check for NULL foreign keys that should have values
 SELECT COUNT(*) FROM loans WHERE member_id IS NULL;
 SELECT COUNT(*) FROM transactions WHERE organization_id IS NULL;
@@ -265,12 +265,12 @@ SELECT
     pg_get_constraintdef(oid) as definition
 FROM pg_constraint
 WHERE connamespace = 'public'::regnamespace;
-```
+\`\`\`
 
 ### 2. Update Application Code
 
 #### Update API Routes
-```typescript
+\`\`\`typescript
 // Before migrating, update API routes to handle new fields
 
 // Example: app/api/member/auth/register/route.ts
@@ -282,10 +282,10 @@ const { data: member } = await supabase
     kyc_status: 'pending',
     custom_fields: customFieldsData || {},
   })
-```
+\`\`\`
 
 #### Update Type Definitions
-```typescript
+\`\`\`typescript
 // lib/types.ts - Add new fields to interfaces
 
 export interface Member {
@@ -297,12 +297,12 @@ export interface Member {
   custom_fields?: Record<string, any>
   deleted_at?: string
 }
-```
+\`\`\`
 
 ### 3. Populate New Tables
 
 #### Generate Loan Schedules for Existing Loans
-```sql
+\`\`\`sql
 -- Create a function to generate loan schedule
 CREATE OR REPLACE FUNCTION generate_loan_schedule(loan_id_param UUID)
 RETURNS void AS $$
@@ -341,10 +341,10 @@ $$ LANGUAGE plpgsql;
 
 -- Run for all existing active loans
 SELECT generate_loan_schedule(id) FROM loans WHERE status IN ('active', 'disbursed');
-```
+\`\`\`
 
 #### Migrate Login Data to Login History
-```sql
+\`\`\`sql
 -- If you have existing login data in other tables, migrate it
 INSERT INTO login_history (
     user_type,
@@ -359,18 +359,18 @@ SELECT
     last_login as created_at
 FROM members
 WHERE last_login IS NOT NULL;
-```
+\`\`\`
 
 ### 4. Update Views
-```sql
+\`\`\`sql
 -- Refresh materialized views if created
 REFRESH MATERIALIZED VIEW CONCURRENTLY member_financial_summary;
 REFRESH MATERIALIZED VIEW CONCURRENTLY organization_financial_summary;
-```
+\`\`\`
 
 ### 5. Test Critical Flows
 
-```bash
+\`\`\`bash
 # Test member registration
 curl -X POST http://localhost:3000/api/member/auth/register \
   -H "Content-Type: application/json" \
@@ -387,7 +387,7 @@ curl -X POST http://localhost:3000/api/member/auth/register \
 # Test loan application
 # Test transactions
 # etc.
-```
+\`\`\`
 
 ---
 
@@ -396,12 +396,12 @@ curl -X POST http://localhost:3000/api/member/auth/register \
 ### If Migration Fails
 
 #### 1. Restore from Backup
-```bash
+\`\`\`bash
 psql -h your-host -U postgres -d postgres < backup.sql
-```
+\`\`\`
 
 #### 2. Selective Rollback
-```sql
+\`\`\`sql
 -- Drop newly added tables
 DROP TABLE IF EXISTS phone_verifications CASCADE;
 DROP TABLE IF EXISTS login_history CASCADE;
@@ -411,20 +411,20 @@ DROP TABLE IF EXISTS sms_logs CASCADE;
 -- Remove added columns
 ALTER TABLE members DROP COLUMN IF EXISTS kyc_status CASCADE;
 -- ... etc
-```
+\`\`\`
 
 ---
 
 ## Performance Optimization Post-Migration
 
 ### 1. Analyze Tables
-```sql
+\`\`\`sql
 ANALYZE;
 VACUUM ANALYZE;
-```
+\`\`\`
 
 ### 2. Create Partitions for Large Tables
-```sql
+\`\`\`sql
 -- Partition transactions by month for better performance
 CREATE TABLE transactions_partitioned (
     LIKE transactions INCLUDING ALL
@@ -433,10 +433,10 @@ CREATE TABLE transactions_partitioned (
 -- Create monthly partitions
 CREATE TABLE transactions_2026_01 PARTITION OF transactions_partitioned
     FOR VALUES FROM ('2026-01-01') TO ('2026-02-01');
-```
+\`\`\`
 
 ### 3. Monitor Query Performance
-```sql
+\`\`\`sql
 -- Enable pg_stat_statements
 CREATE EXTENSION IF NOT EXISTS pg_stat_statements;
 
@@ -450,23 +450,23 @@ FROM pg_stat_statements
 WHERE mean_exec_time > 100 -- queries taking > 100ms
 ORDER BY mean_exec_time DESC
 LIMIT 20;
-```
+\`\`\`
 
 ---
 
 ## Troubleshooting
 
 ### Issue 1: Foreign Key Violations
-```sql
+\`\`\`sql
 -- Find orphaned records
 SELECT * FROM loans WHERE member_id NOT IN (SELECT id FROM members);
 
 -- Fix by either deleting or updating
 DELETE FROM loans WHERE member_id NOT IN (SELECT id FROM members);
-```
+\`\`\`
 
 ### Issue 2: Duplicate Data
-```sql
+\`\`\`sql
 -- Find duplicates
 SELECT email, COUNT(*) 
 FROM members 
@@ -477,16 +477,16 @@ HAVING COUNT(*) > 1;
 DELETE FROM members a
 USING members b
 WHERE a.id > b.id AND a.email = b.email;
-```
+\`\`\`
 
 ### Issue 3: RLS Blocking Queries
-```sql
+\`\`\`sql
 -- Temporarily disable RLS for testing
 ALTER TABLE members DISABLE ROW LEVEL SECURITY;
 
 -- Re-enable after fixing policies
 ALTER TABLE members ENABLE ROW LEVEL SECURITY;
-```
+\`\`\`
 
 ---
 

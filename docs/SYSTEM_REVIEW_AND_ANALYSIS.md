@@ -138,12 +138,12 @@ This document provides a comprehensive review of the TCSystem (TrustCoop) cooper
 
 ### 4.1 Missing Relationships
 
-```
+\`\`\`
 loans -> loan_schedules (repayment schedule)
 members -> member_documents (KYC documents)
 organizations -> organization_documents (registration docs)
 transactions -> transaction_fees (fee breakdown)
-```
+\`\`\`
 
 ### 4.2 Suggested New Tables
 
@@ -160,7 +160,7 @@ transactions -> transaction_fees (fee breakdown)
 
 ### 5.1 Row Level Security Policies
 
-```sql
+\`\`\`sql
 -- Example RLS policy
 ALTER TABLE members ENABLE ROW LEVEL SECURITY;
 
@@ -174,11 +174,11 @@ CREATE POLICY "Members can view own data"
       WHERE organization_id = members.organization_id
     )
   );
-```
+\`\`\`
 
 ### 5.2 Encryption
 
-```sql
+\`\`\`sql
 -- Encrypt sensitive fields
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
 
@@ -186,7 +186,7 @@ CREATE EXTENSION IF NOT EXISTS pgcrypto;
 ALTER TABLE paystack_settings 
   ALTER COLUMN secret_key TYPE TEXT 
   USING pgp_sym_encrypt(secret_key, current_setting('app.encryption_key'));
-```
+\`\`\`
 
 ---
 
@@ -194,7 +194,7 @@ ALTER TABLE paystack_settings
 
 ### 6.1 Suggested Indexes
 
-```sql
+\`\`\`sql
 -- Composite indexes
 CREATE INDEX idx_loans_org_status_date ON loans(organization_id, status, application_date DESC);
 CREATE INDEX idx_transactions_member_type_date ON transactions(member_id, transaction_type, created_at DESC);
@@ -204,11 +204,11 @@ CREATE INDEX idx_loans_active ON loans(organization_id, member_id) WHERE status 
 
 -- JSONB indexes
 CREATE INDEX idx_cooperative_services_documents ON cooperative_services USING GIN (required_documents);
-```
+\`\`\`
 
 ### 6.2 Materialized Views
 
-```sql
+\`\`\`sql
 -- Member financial summary
 CREATE MATERIALIZED VIEW member_financial_summary AS
 SELECT 
@@ -228,7 +228,7 @@ GROUP BY m.id, m.organization_id, m.member_id, m.full_name, mw.balance;
 -- Refresh strategy
 CREATE INDEX ON member_financial_summary(organization_id);
 REFRESH MATERIALIZED VIEW CONCURRENTLY member_financial_summary;
-```
+\`\`\`
 
 ---
 
@@ -254,7 +254,7 @@ REFRESH MATERIALIZED VIEW CONCURRENTLY member_financial_summary;
 
 ### 7.2 Logging Strategy
 
-```sql
+\`\`\`sql
 -- Comprehensive audit table
 CREATE TABLE audit_events (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -273,7 +273,7 @@ CREATE TABLE audit_events (
 CREATE INDEX idx_audit_events_created_at ON audit_events(created_at);
 CREATE INDEX idx_audit_events_actor ON audit_events(actor_type, actor_id);
 CREATE INDEX idx_audit_events_resource ON audit_events(resource_type, resource_id);
-```
+\`\`\`
 
 ---
 
@@ -281,7 +281,7 @@ CREATE INDEX idx_audit_events_resource ON audit_events(resource_type, resource_i
 
 ### 8.1 Database Partitioning
 
-```sql
+\`\`\`sql
 -- Partition transactions by month
 CREATE TABLE transactions_partitioned (
   LIKE transactions INCLUDING ALL
@@ -290,7 +290,7 @@ CREATE TABLE transactions_partitioned (
 -- Create monthly partitions
 CREATE TABLE transactions_2026_01 PARTITION OF transactions_partitioned
   FOR VALUES FROM ('2026-01-01') TO ('2026-02-01');
-```
+\`\`\`
 
 ### 8.2 Read Replicas
 
@@ -299,11 +299,11 @@ CREATE TABLE transactions_2026_01 PARTITION OF transactions_partitioned
 
 ### 8.3 Caching Strategy
 
-```typescript
+\`\`\`typescript
 // Cache organization settings
 const orgSettings = await cache.get(`org:${orgId}:settings`) || 
   await db.select('*').from('organizations').where('id', orgId);
-```
+\`\`\`
 
 ---
 
@@ -311,7 +311,7 @@ const orgSettings = await cache.get(`org:${orgId}:settings`) ||
 
 ### 9.1 Data Retention
 
-```sql
+\`\`\`sql
 -- Data retention policy
 CREATE TABLE data_retention_policies (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -320,7 +320,7 @@ CREATE TABLE data_retention_policies (
   archive_before_delete BOOLEAN DEFAULT true,
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
-```
+\`\`\`
 
 ### 9.2 GDPR Compliance
 
@@ -341,7 +341,7 @@ CREATE TABLE data_retention_policies (
 
 ### 10.2 Test Data
 
-```sql
+\`\`\`sql
 -- Test data generation function
 CREATE OR REPLACE FUNCTION generate_test_data(org_id UUID, num_members INTEGER)
 RETURNS void AS $$
@@ -350,7 +350,7 @@ BEGIN
   -- Implementation here
 END;
 $$ LANGUAGE plpgsql;
-```
+\`\`\`
 
 ---
 

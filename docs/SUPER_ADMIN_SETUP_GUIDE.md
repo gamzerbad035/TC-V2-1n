@@ -21,7 +21,7 @@ This guide will walk you through setting up super admin authentication, includin
 
 Add these environment variables to your Vercel project or `.env.local` file:
 
-```bash
+\`\`\`bash
 # Supabase (Already configured)
 NEXT_PUBLIC_SUPABASE_URL=your_supabase_url
 NEXT_PUBLIC_SUPABASE_ANON_KEY=your_supabase_anon_key
@@ -34,21 +34,21 @@ SUPER_ADMIN_JWT_SECRET=your_super_admin_jwt_secret_here
 # MFA Configuration (OPTIONAL - only if you want MFA)
 SUPER_ADMIN_MFA_ENABLED=false  # Set to 'true' to enable MFA
 MFA_SECRET=your_mfa_secret_here  # Only needed if MFA is enabled
-```
+\`\`\`
 
 ### How to Generate Secrets
 
 #### Option 1: Using OpenSSL (Recommended)
-```bash
+\`\`\`bash
 # Generate JWT Secret
 openssl rand -base64 32
 
 # Generate MFA Secret
 openssl rand -hex 32
-```
+\`\`\`
 
 #### Option 2: Using Node.js
-```javascript
+\`\`\`javascript
 // Run in Node.js console or create a script
 const crypto = require('crypto');
 
@@ -57,7 +57,7 @@ console.log('SUPER_ADMIN_JWT_SECRET=' + crypto.randomBytes(32).toString('base64'
 
 // MFA Secret
 console.log('MFA_SECRET=' + crypto.randomBytes(32).toString('hex'));
-```
+\`\`\`
 
 #### Option 3: Using Online Tool
 Visit: https://generate-secret.vercel.app/32
@@ -81,7 +81,7 @@ Visit: https://generate-secret.vercel.app/32
 
 Run this SQL in Supabase SQL Editor:
 
-```sql
+\`\`\`sql
 -- Create super_admins table
 CREATE TABLE IF NOT EXISTS super_admins (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -146,7 +146,7 @@ CREATE TRIGGER update_super_admins_updated_at
 -- Verify tables were created
 SELECT 'super_admins table created successfully' AS status
 WHERE EXISTS (SELECT 1 FROM information_schema.tables WHERE table_name = 'super_admins');
-```
+\`\`\`
 
 ---
 
@@ -165,7 +165,7 @@ You have two options:
 6. The user will receive a confirmation email
 
 #### Option B: Via SQL (Manual)
-```sql
+\`\`\`sql
 -- This creates a user directly (bypass email confirmation)
 -- Replace the email and password
 INSERT INTO auth.users (
@@ -208,13 +208,13 @@ INSERT INTO auth.users (
     NOW()
 )
 RETURNING id;  -- Copy this User ID
-```
+\`\`\`
 
 ### Step 2: Add User to super_admins Table
 
 After creating the auth user, add them to super_admins:
 
-```sql
+\`\`\`sql
 -- Replace USER_ID with the UUID from Step 1
 INSERT INTO super_admins (
     user_id,
@@ -255,11 +255,11 @@ SELECT
 FROM super_admins sa
 JOIN auth.users u ON sa.user_id = u.id
 WHERE sa.email = 'admin@yourdomain.com';  -- Replace with your email
-```
+\`\`\`
 
 ### Quick Script: Create Multiple Super Admins
 
-```sql
+\`\`\`sql
 -- Function to quickly create a super admin
 CREATE OR REPLACE FUNCTION create_super_admin(
     p_email TEXT,
@@ -298,7 +298,7 @@ $$ LANGUAGE plpgsql;
 -- Usage example:
 -- First create user in Supabase Dashboard, then:
 SELECT * FROM create_super_admin('admin@yourdomain.com', 'John Doe', '+234800000000');
-```
+\`\`\`
 
 ---
 
@@ -310,14 +310,14 @@ MFA adds an extra layer of security. It's optional but highly recommended for pr
 
 #### Step 1: Enable MFA in Environment Variables
 
-```bash
+\`\`\`bash
 SUPER_ADMIN_MFA_ENABLED=true
 MFA_SECRET=your_generated_secret_here
-```
+\`\`\`
 
 #### Step 2: Enable MFA for Specific Super Admin
 
-```sql
+\`\`\`sql
 -- Enable MFA for a super admin
 UPDATE super_admins
 SET 
@@ -331,16 +331,16 @@ SET
         'BACKUP-CODE-5'
     ]
 WHERE email = 'admin@yourdomain.com';
-```
+\`\`\`
 
 #### Step 3: Generate QR Code for User
 
 You can generate a QR code using a service like Google Authenticator or Authy:
 
-```javascript
+\`\`\`javascript
 // Example QR code data format
 const qrData = `otpauth://totp/TrustCoop:admin@yourdomain.com?secret=${mfa_secret}&issuer=TrustCoop`;
-```
+\`\`\`
 
 ### Testing MFA
 
@@ -362,7 +362,7 @@ const qrData = `otpauth://totp/TrustCoop:admin@yourdomain.com?secret=${mfa_secre
 
 ### Test API Endpoints
 
-```bash
+\`\`\`bash
 # Test login
 curl -X POST https://yourdomain.com/api/super_admin/login \
   -H "Content-Type: application/json" \
@@ -378,11 +378,11 @@ curl -X POST https://yourdomain.com/api/super_admin/verify-mfa \
     "tempToken": "temp_token_from_login",
     "code": "123456"
   }'
-```
+\`\`\`
 
 ### Verify Database
 
-```sql
+\`\`\`sql
 -- Check super admin exists
 SELECT * FROM super_admins WHERE email = 'admin@yourdomain.com';
 
@@ -395,7 +395,7 @@ LIMIT 10;
 SELECT full_name, email, login_count, last_login
 FROM super_admins
 WHERE status = 'active';
-```
+\`\`\`
 
 ---
 
@@ -412,19 +412,19 @@ WHERE status = 'active';
 
 **Solutions:**
 1. Verify email exists in `auth.users`
-   ```sql
+   \`\`\`sql
    SELECT id, email FROM auth.users WHERE email = 'your@email.com';
-   ```
+   \`\`\`
 
 2. Verify user exists in `super_admins`
-   ```sql
+   \`\`\`sql
    SELECT * FROM super_admins WHERE email = 'your@email.com';
-   ```
+   \`\`\`
 
 3. Check account status
-   ```sql
+   \`\`\`sql
    SELECT email, status FROM super_admins WHERE email = 'your@email.com';
-   ```
+   \`\`\`
 
 4. Reset password in Supabase Dashboard
 
@@ -433,64 +433,64 @@ WHERE status = 'active';
 **Solutions:**
 1. Check time sync on device (MFA codes are time-based)
 2. Verify MFA is enabled:
-   ```sql
+   \`\`\`sql
    SELECT email, mfa_enabled FROM super_admins WHERE email = 'your@email.com';
-   ```
+   \`\`\`
 3. Use backup code if available
 4. Disable MFA temporarily:
-   ```sql
+   \`\`\`sql
    UPDATE super_admins SET mfa_enabled = false WHERE email = 'your@email.com';
-   ```
+   \`\`\`
 
 ### Issue: Can't access super admin dashboard
 
 **Solutions:**
 1. Clear browser cookies
 2. Check session:
-   ```javascript
+   \`\`\`javascript
    // In browser console on dashboard page
    document.cookie
-   ```
+   \`\`\`
 3. Try logout and login again
 4. Check audit logs for errors:
-   ```sql
+   \`\`\`sql
    SELECT * FROM super_admin_audit_logs 
    WHERE action LIKE '%login%' 
    ORDER BY created_at DESC 
    LIMIT 5;
-   ```
+   \`\`\`
 
 ---
 
 ## Quick Reference
 
 ### Default Super Admin Login URL
-```
+\`\`\`
 https://yourdomain.com/auth/super_admin/login
-```
+\`\`\`
 
 ### Super Admin Dashboard URL
-```
+\`\`\`
 https://yourdomain.com/auth/super_admin
-```
+\`\`\`
 
 ### Required Environment Variables (Minimum)
-```bash
+\`\`\`bash
 NEXT_PUBLIC_SUPABASE_URL=...
 NEXT_PUBLIC_SUPABASE_ANON_KEY=...
 SUPABASE_SERVICE_ROLE_KEY=...
 SUPER_ADMIN_JWT_SECRET=...  # Generate with: openssl rand -base64 32
-```
+\`\`\`
 
 ### Optional Environment Variables (MFA)
-```bash
+\`\`\`bash
 SUPER_ADMIN_MFA_ENABLED=true
 MFA_SECRET=...  # Generate with: openssl rand -hex 32
-```
+\`\`\`
 
 ### Key SQL Commands
 
-```sql
+\`\`\`sql
 -- Create super admin from existing auth user
 INSERT INTO super_admins (user_id, full_name, email, role, status)
 VALUES ('USER-UUID-HERE', 'Name', 'email@domain.com', 'super_admin', 'active');
@@ -505,7 +505,7 @@ UPDATE super_admins SET status = 'active' WHERE email = 'admin@domain.com';
 
 -- View recent audit logs
 SELECT * FROM super_admin_audit_logs ORDER BY created_at DESC LIMIT 20;
-```
+\`\`\`
 
 ---
 

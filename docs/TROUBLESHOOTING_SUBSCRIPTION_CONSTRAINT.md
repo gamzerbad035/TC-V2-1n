@@ -3,9 +3,9 @@
 ## Problem Description
 
 When creating a cooperative account (either via super_admin or self-registration), the system throws an error:
-```
+\`\`\`
 violates check constraint "organizations_subscription_plan_check"
-```
+\`\`\`
 
 This occurs because the `subscription_plan` value being inserted does not match the allowed values defined in the database CHECK constraint.
 
@@ -28,7 +28,7 @@ This occurs because the `subscription_plan` value being inserted does not match 
 
 Copy and paste this SQL into the **Supabase SQL Editor** to immediately fix the issue:
 
-```sql
+\`\`\`sql
 -- IMMEDIATE FIX: Run this to resolve the constraint error
 ALTER TABLE organizations DROP CONSTRAINT IF EXISTS organizations_subscription_plan_check;
 ALTER TABLE organizations ADD CONSTRAINT organizations_subscription_plan_check 
@@ -42,7 +42,7 @@ CHECK (subscription_status IN ('trial', 'active', 'expired', 'paused', 'suspende
 -- Verify the fix worked
 SELECT conname, pg_get_constraintdef(oid) FROM pg_constraint 
 WHERE conrelid = 'organizations'::regclass AND conname LIKE '%subscription%';
-```
+\`\`\`
 
 After running this, retry creating the cooperative account.
 
@@ -73,18 +73,18 @@ The schema should allow: `'trial'`, `'monthly'`, `'3_months'`, `'6_months'`, `'a
 
 Run this SQL in Supabase SQL Editor:
 
-```sql
+\`\`\`sql
 -- View the exact constraint definition
 SELECT 
     conname AS constraint_name,
     pg_get_constraintdef(oid) AS constraint_definition
 FROM pg_constraint 
 WHERE conname = 'organizations_subscription_plan_check';
-```
+\`\`\`
 
 ### Step 2: Check Current Data in Organizations Table
 
-```sql
+\`\`\`sql
 -- Check existing subscription plans
 SELECT DISTINCT subscription_plan, COUNT(*) 
 FROM organizations 
@@ -95,18 +95,18 @@ SELECT column_name, data_type, is_nullable, column_default
 FROM information_schema.columns
 WHERE table_name = 'organizations'
 ORDER BY ordinal_position;
-```
+\`\`\`
 
 ### Step 3: List All Constraints on Organizations Table
 
-```sql
+\`\`\`sql
 SELECT 
     conname AS constraint_name,
     contype AS constraint_type,
     pg_get_constraintdef(oid) AS definition
 FROM pg_constraint
 WHERE conrelid = 'organizations'::regclass;
-```
+\`\`\`
 
 ---
 
@@ -116,7 +116,7 @@ WHERE conrelid = 'organizations'::regclass;
 
 This updates the constraint to include all necessary subscription plan values:
 
-```sql
+\`\`\`sql
 -- Step 1: Drop the existing constraint
 ALTER TABLE organizations 
 DROP CONSTRAINT IF EXISTS organizations_subscription_plan_check;
@@ -132,39 +132,39 @@ SELECT
     pg_get_constraintdef(oid) AS constraint_definition
 FROM pg_constraint 
 WHERE conname = 'organizations_subscription_plan_check';
-```
+\`\`\`
 
 ### Option B: Update Code to Match Existing Constraint
 
 If the database constraint uses different values (e.g., `'1_year'` instead of `'annual'`), update the code:
 
 **File: `/app/api/admin/create-cooperative/route.ts`**
-```typescript
+\`\`\`typescript
 // Change line ~85 from:
 subscription_plan: "annual",
 // To match what the constraint expects:
 subscription_plan: "1_year",
-```
+\`\`\`
 
 **File: `/app/api/cooperative/register/route.ts`**
-```typescript
+\`\`\`typescript
 // Change line ~76 from:
 subscription_plan: "annual",
 // To match what the constraint expects:
 subscription_plan: "1_year",
-```
+\`\`\`
 
 ### Option C: Remove Constraint Temporarily (Emergency Fix)
 
 Only use this if you need an immediate fix:
 
-```sql
+\`\`\`sql
 -- Remove the constraint
 ALTER TABLE organizations 
 DROP CONSTRAINT IF EXISTS organizations_subscription_plan_check;
 
 -- Insert your data, then re-add a proper constraint later
-```
+\`\`\`
 
 ---
 
@@ -172,7 +172,7 @@ DROP CONSTRAINT IF EXISTS organizations_subscription_plan_check;
 
 Run this comprehensive script to ensure all organizations table constraints are correct:
 
-```sql
+\`\`\`sql
 -- =====================================================
 -- COMPLETE ORGANIZATIONS TABLE CONSTRAINT FIX
 -- =====================================================
@@ -224,7 +224,7 @@ SELECT
 FROM pg_constraint
 WHERE conrelid = 'organizations'::regclass
 AND contype = 'c';
-```
+\`\`\`
 
 ---
 
@@ -234,7 +234,7 @@ AND contype = 'c';
 
 To add a super_admin with a specific user ID:
 
-```sql
+\`\`\`sql
 -- First, ensure the user exists in auth.users
 -- (user must sign up first or be created via Supabase Auth Admin API)
 
@@ -261,11 +261,11 @@ INSERT INTO super_admins (
 
 -- Verify insertion
 SELECT * FROM super_admins WHERE email = 'admin@example.com';
-```
+\`\`\`
 
 ### Create Super Admin with Proper Authentication
 
-```sql
+\`\`\`sql
 -- Complete super admin setup with all necessary records
 
 -- Step 1: Create auth user (do this via Supabase Dashboard or Admin API)
@@ -297,7 +297,7 @@ ON CONFLICT (user_id) DO UPDATE SET
     full_name = EXCLUDED.full_name,
     status = 'active',
     updated_at = NOW();
-```
+\`\`\`
 
 ---
 
@@ -305,7 +305,7 @@ ON CONFLICT (user_id) DO UPDATE SET
 
 Ensure the super_admins table exists with proper structure:
 
-```sql
+\`\`\`sql
 -- Create super_admins table if it doesn't exist
 CREATE TABLE IF NOT EXISTS super_admins (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -342,7 +342,7 @@ CREATE POLICY "Super admins full access" ON super_admins
             AND status = 'active'
         )
     );
-```
+\`\`\`
 
 ---
 
@@ -358,7 +358,7 @@ After applying fixes, verify:
 
 ### Test Query
 
-```sql
+\`\`\`sql
 -- Test that 'annual' is now accepted
 INSERT INTO organizations (
     cooperative_id,
@@ -380,7 +380,7 @@ INSERT INTO organizations (
 
 -- Clean up test data
 DELETE FROM organizations WHERE name = 'Test Cooperative';
-```
+\`\`\`
 
 ---
 
@@ -409,9 +409,9 @@ DELETE FROM organizations WHERE name = 'Test Cooperative';
 
 For a complete fix including subscription plans table, super_admins setup, and all related tables, run the comprehensive script at:
 
-```
+\`\`\`
 /docs/sql/004_subscription_system_fix.sql
-```
+\`\`\`
 
 This script includes:
 1. Constraint fixes for subscription_plan and subscription_status

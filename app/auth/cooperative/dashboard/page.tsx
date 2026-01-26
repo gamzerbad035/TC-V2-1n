@@ -15,12 +15,7 @@ import {
 } from "lucide-react"
 import { CooperativeNav } from "@/components/cooperative/cooperative-nav"
 import Link from "next/link"
-
-const SUBSCRIPTION_PRICE = {
-  amount: 3000000,
-  label: "₦3,000,000",
-  period: "1 Year",
-}
+import { SUBSCRIPTION_PLANS } from "@/lib/utils/subscription"
 
 export default async function CooperativeDashboardPage() {
   const supabase = await createClient()
@@ -40,6 +35,9 @@ export default async function CooperativeDashboardPage() {
   if (!admin || !admin.organizations) redirect("/auth/login")
 
   const org = admin.organizations
+
+  // Get subscription plan details
+  const subscriptionPlan = SUBSCRIPTION_PLANS[org.subscription_plan as keyof typeof SUBSCRIPTION_PLANS] || SUBSCRIPTION_PLANS.standard_annual
 
   if (org.subscription_status === "pending_payment") {
     return (
@@ -75,11 +73,13 @@ export default async function CooperativeDashboardPage() {
                   </div>
                   <div className="flex justify-between text-sm">
                     <span className="text-muted-foreground">Subscription:</span>
-                    <span className="font-medium">Annual Plan (1 Year)</span>
+                    <span className="font-medium">{subscriptionPlan.name}</span>
                   </div>
                   <div className="flex justify-between text-sm border-t pt-3">
                     <span className="font-semibold">Amount to Pay:</span>
-                    <span className="font-bold text-lg text-red-600">{SUBSCRIPTION_PRICE.label}</span>
+                    <span className="font-bold text-lg text-red-600">
+                      ₦{subscriptionPlan.priceNaira.toLocaleString()}
+                    </span>
                   </div>
                 </div>
 
@@ -106,7 +106,7 @@ export default async function CooperativeDashboardPage() {
                   <h4 className="font-semibold text-amber-800 mb-2">Payment Instructions</h4>
                   <ol className="list-decimal list-inside text-sm text-amber-700 space-y-1">
                     <li>
-                      Make payment of <strong>{SUBSCRIPTION_PRICE.label}</strong> to the account above
+                      Make payment of <strong>₦{subscriptionPlan.priceNaira.toLocaleString()}</strong> to the account above
                     </li>
                     <li>
                       Send proof of payment to <strong>support@trustcoopapp.com</strong>

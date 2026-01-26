@@ -1,5 +1,5 @@
 // Subscription plan types - must match database constraint
-export type SubscriptionPlan = "trial" | "monthly" | "3_months" | "6_months" | "annual" | "1_year"
+export type SubscriptionPlan = "trial" | "basic_monthly" | "basic_annual" | "standard_monthly" | "standard_annual" | "premium_monthly" | "premium_annual"
 
 export type SubscriptionStatus = 
   | "trial" 

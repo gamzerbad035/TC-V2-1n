@@ -18,13 +18,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
-
-const SUBSCRIPTION_PRICE = {
-  amount: 3000000,
-  label: "₦3,000,000",
-  period: "1 Year",
-  months: 12,
-}
+import { SUBSCRIPTION_PLANS } from "@/lib/utils/subscription"
 
 interface SubscriptionManagementProps {
   organizations: Organization[]
@@ -65,13 +59,16 @@ export function SubscriptionManagement({ organizations, type }: SubscriptionMana
     setLoading(selectedOrg.id)
 
     try {
+      // Get the subscription plan details
+      const planDetails = SUBSCRIPTION_PLANS[selectedOrg.subscription_plan as keyof typeof SUBSCRIPTION_PLANS] || SUBSCRIPTION_PLANS.standard_annual
+      
       const response = await fetch("/api/super_admin/subscriptions/activate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           organizationId: selectedOrg.id,
           paymentReference,
-          planMonths: SUBSCRIPTION_PRICE.months, // Fixed 12 months
+          planMonths: planDetails.durationMonths,
         }),
       })
 
