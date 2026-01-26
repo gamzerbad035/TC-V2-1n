@@ -8,6 +8,7 @@ import { OrgNav } from "@/components/org/org-nav"
 import { CheckCircle2, Calendar, CreditCard, AlertCircle, X } from "lucide-react"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { SUBSCRIPTION_PLANS } from "@/lib/utils/subscription"
+import { PlanUpgradeManager } from "@/components/subscription/plan-upgrade-manager"
 
 const PLANS = {
   basic: {
@@ -136,178 +137,21 @@ export default async function SubscriptionPage() {
           </CardContent>
         </Card>
 
+        {/* Plan Upgrade/Change Manager */}
+        <PlanUpgradeManager
+          currentPlan={organization.subscription_plan}
+          organizationId={organization.id}
+          organizationName={organization.name}
+        />
+
+        {/* Payment Instructions Card */}
         <Card>
           <CardHeader>
-            <CardTitle>Choose Your Plan</CardTitle>
-            <CardDescription>Select the perfect plan for your cooperative</CardDescription>
+            <CardTitle>Payment Instructions</CardTitle>
+            <CardDescription>How to complete your subscription payment</CardDescription>
           </CardHeader>
           <CardContent>
-            <Tabs defaultValue="annual" className="w-full">
-              <TabsList className="grid w-full grid-cols-2 mb-8">
-                <TabsTrigger value="monthly">Monthly Billing</TabsTrigger>
-                <TabsTrigger value="annual">
-                  Annual Billing
-                  <Badge variant="secondary" className="ml-2">Save More</Badge>
-                </TabsTrigger>
-              </TabsList>
-
-              <TabsContent value="monthly" className="space-y-6">
-                <div className="grid gap-6 lg:grid-cols-3">
-                  {/* Basic Monthly */}
-                  <Card>
-                    <CardHeader>
-                      <CardTitle className="text-lg">Basic</CardTitle>
-                      <div className="text-3xl font-bold text-foreground">
-                        ₦{PLANS.basic.monthly.priceNaira.toLocaleString()}
-                        <span className="text-base font-normal text-muted-foreground">/month</span>
-                      </div>
-                      <p className="text-sm text-muted-foreground">Up to {PLANS.basic.monthly.maxMembers} members</p>
-                    </CardHeader>
-                    <CardContent className="space-y-4">
-                      <ul className="space-y-2 text-sm">
-                        {PLANS.basic.monthly.features.slice(0, 6).map((feature, i) => (
-                          <li key={i} className="flex items-start gap-2">
-                            <CheckCircle2 className="h-4 w-4 text-green-600 mt-0.5 shrink-0" />
-                            <span>{feature}</span>
-                          </li>
-                        ))}
-                      </ul>
-                      <Button className="w-full" variant="outline">Select Basic</Button>
-                    </CardContent>
-                  </Card>
-
-                  {/* Standard Monthly */}
-                  <Card className="border-primary shadow-lg relative">
-                    <div className="absolute -top-3 left-1/2 -translate-x-1/2">
-                      <Badge className="bg-primary">Most Popular</Badge>
-                    </div>
-                    <CardHeader className="pt-8">
-                      <CardTitle className="text-lg">Standard</CardTitle>
-                      <div className="text-3xl font-bold text-foreground">
-                        ₦{PLANS.standard.monthly.priceNaira.toLocaleString()}
-                        <span className="text-base font-normal text-muted-foreground">/month</span>
-                      </div>
-                      <p className="text-sm text-muted-foreground">Up to {PLANS.standard.monthly.maxMembers} members</p>
-                    </CardHeader>
-                    <CardContent className="space-y-4">
-                      <ul className="space-y-2 text-sm">
-                        {PLANS.standard.monthly.features.slice(0, 7).map((feature, i) => (
-                          <li key={i} className="flex items-start gap-2">
-                            <CheckCircle2 className="h-4 w-4 text-green-600 mt-0.5 shrink-0" />
-                            <span>{feature}</span>
-                          </li>
-                        ))}
-                      </ul>
-                      <Button className="w-full">Select Standard</Button>
-                    </CardContent>
-                  </Card>
-
-                  {/* Premium Monthly */}
-                  <Card>
-                    <CardHeader>
-                      <CardTitle className="text-lg">Premium</CardTitle>
-                      <div className="text-3xl font-bold text-foreground">
-                        ₦{PLANS.premium.monthly.priceNaira.toLocaleString()}
-                        <span className="text-base font-normal text-muted-foreground">/month</span>
-                      </div>
-                      <p className="text-sm text-muted-foreground">Unlimited members</p>
-                    </CardHeader>
-                    <CardContent className="space-y-4">
-                      <ul className="space-y-2 text-sm">
-                        {PLANS.premium.monthly.features.slice(0, 7).map((feature, i) => (
-                          <li key={i} className="flex items-start gap-2">
-                            <CheckCircle2 className="h-4 w-4 text-green-600 mt-0.5 shrink-0" />
-                            <span>{feature}</span>
-                          </li>
-                        ))}
-                      </ul>
-                      <Button className="w-full" variant="outline">Contact Sales</Button>
-                    </CardContent>
-                  </Card>
-                </div>
-              </TabsContent>
-
-              <TabsContent value="annual" className="space-y-6">
-                <div className="grid gap-6 lg:grid-cols-3">
-                  {/* Basic Annual */}
-                  <Card>
-                    <CardHeader>
-                      <CardTitle className="text-lg">Basic</CardTitle>
-                      <div className="text-3xl font-bold text-foreground">
-                        ₦{PLANS.basic.annual.priceNaira.toLocaleString()}
-                        <span className="text-base font-normal text-muted-foreground">/year</span>
-                      </div>
-                      <p className="text-sm text-muted-foreground">Up to {PLANS.basic.annual.maxMembers} members</p>
-                    </CardHeader>
-                    <CardContent className="space-y-4">
-                      <ul className="space-y-2 text-sm">
-                        {PLANS.basic.annual.features.slice(0, 6).map((feature, i) => (
-                          <li key={i} className="flex items-start gap-2">
-                            <CheckCircle2 className="h-4 w-4 text-green-600 mt-0.5 shrink-0" />
-                            <span>{feature}</span>
-                          </li>
-                        ))}
-                      </ul>
-                      <Button className="w-full" variant="outline">Select Basic</Button>
-                    </CardContent>
-                  </Card>
-
-                  {/* Standard Annual */}
-                  <Card className="border-primary shadow-lg relative">
-                    <div className="absolute -top-3 left-1/2 -translate-x-1/2">
-                      <Badge className="bg-primary">Most Popular</Badge>
-                    </div>
-                    <CardHeader className="pt-8">
-                      <CardTitle className="text-lg">Standard</CardTitle>
-                      <div className="text-3xl font-bold text-foreground">
-                        ₦{PLANS.standard.annual.priceNaira.toLocaleString()}
-                        <span className="text-base font-normal text-muted-foreground">/year</span>
-                      </div>
-                      <p className="text-sm text-green-600 font-medium">Save ₦{PLANS.standard.annual.savings?.toLocaleString()}!</p>
-                      <p className="text-sm text-muted-foreground">Up to {PLANS.standard.annual.maxMembers} members</p>
-                    </CardHeader>
-                    <CardContent className="space-y-4">
-                      <ul className="space-y-2 text-sm">
-                        {PLANS.standard.annual.features.slice(0, 7).map((feature, i) => (
-                          <li key={i} className="flex items-start gap-2">
-                            <CheckCircle2 className="h-4 w-4 text-green-600 mt-0.5 shrink-0" />
-                            <span>{feature}</span>
-                          </li>
-                        ))}
-                      </ul>
-                      <Button className="w-full">Select Standard</Button>
-                    </CardContent>
-                  </Card>
-
-                  {/* Premium Annual */}
-                  <Card>
-                    <CardHeader>
-                      <CardTitle className="text-lg">Premium</CardTitle>
-                      <div className="text-3xl font-bold text-foreground">
-                        ₦{PLANS.premium.annual.priceNaira.toLocaleString()}
-                        <span className="text-base font-normal text-muted-foreground">/year</span>
-                      </div>
-                      <p className="text-sm text-green-600 font-medium">Save ₦{PLANS.premium.annual.savings?.toLocaleString()}!</p>
-                      <p className="text-sm text-muted-foreground">Unlimited members</p>
-                    </CardHeader>
-                    <CardContent className="space-y-4">
-                      <ul className="space-y-2 text-sm">
-                        {PLANS.premium.annual.features.slice(0, 7).map((feature, i) => (
-                          <li key={i} className="flex items-start gap-2">
-                            <CheckCircle2 className="h-4 w-4 text-green-600 mt-0.5 shrink-0" />
-                            <span>{feature}</span>
-                          </li>
-                        ))}
-                      </ul>
-                      <Button className="w-full" variant="outline">Contact Sales</Button>
-                    </CardContent>
-                  </Card>
-                </div>
-              </TabsContent>
-            </Tabs>
-
-            {/* Payment Instructions */}
-            <div className="mt-12 rounded-lg border bg-muted/50 p-6">
+            <div className="rounded-lg border bg-muted/50 p-6">
               <h4 className="font-semibold mb-4">Payment Instructions</h4>
               <div className="space-y-4">
                 <div className="rounded-lg bg-background border p-4">

@@ -12,12 +12,7 @@ import Image from "next/image"
 import { useState } from "react"
 import { AlertCircle, CheckCircle2, ChevronLeft, ChevronRight, Loader2 } from "lucide-react"
 
-const SUBSCRIPTION_PRICE = {
-  amount: 3000000,
-  label: "₦3,000,000",
-  period: "1 Year",
-  plan: "annual",
-}
+import { SUBSCRIPTION_PLANS } from "@/lib/utils/subscription"
 
 export default function RegisterOrgPage() {
   const [currentStep, setCurrentStep] = useState(1)
@@ -48,6 +43,10 @@ export default function RegisterOrgPage() {
     adminPhone: "",
     password: "",
     confirmPassword: "",
+
+    // Step 4: Subscription Plan Selection
+    selectedPlan: "standard_annual" as const, // Default to most popular
+    billingCycle: "annual" as const,
   })
 
   const [error, setError] = useState<string | null>(null)
@@ -102,6 +101,11 @@ export default function RegisterOrgPage() {
         setError("Password must contain at least 1 number")
         return false
       }
+    } else if (step === 4) {
+      if (!formData.selectedPlan) {
+        setError("Please select a subscription plan")
+        return false
+      }
     }
 
     return true
@@ -109,7 +113,7 @@ export default function RegisterOrgPage() {
 
   const handleNext = () => {
     if (validateStep(currentStep)) {
-      setCurrentStep((prev) => Math.min(prev + 1, 3))
+      setCurrentStep((prev) => Math.min(prev + 1, 4))
     }
   }
 
@@ -121,7 +125,7 @@ export default function RegisterOrgPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
 
-    if (!validateStep(3)) return
+    if (!validateStep(4)) return
 
     setIsLoading(true)
     setError(null)
@@ -143,7 +147,7 @@ export default function RegisterOrgPage() {
           adminName: formData.adminName,
           adminEmail: formData.adminEmail,
           password: formData.password,
-          subscriptionPlan: "annual", // Fixed annual plan
+          subscriptionPlan: formData.selectedPlan,
           address: fullAddress,
         }),
       })
@@ -169,6 +173,9 @@ export default function RegisterOrgPage() {
       setIsLoading(false)
     }
   }
+
+  // Get selected plan details
+  const selectedPlanDetails = SUBSCRIPTION_PLANS[formData.selectedPlan]
 
   if (success && registrationData) {
     return (
@@ -197,11 +204,13 @@ export default function RegisterOrgPage() {
               </div>
               <div className="flex justify-between text-sm">
                 <span className="text-muted-foreground">Subscription:</span>
-                <span className="font-medium">Annual Plan (1 Year)</span>
+                <span className="font-medium">{selectedPlanDetails.name}</span>
               </div>
               <div className="flex justify-between text-sm border-t pt-3">
                 <span className="font-semibold">Amount to Pay:</span>
-                <span className="font-bold text-lg text-primary">{SUBSCRIPTION_PRICE.label}</span>
+                <span className="font-bold text-lg text-primary">
+                  ₦{selectedPlanDetails.priceNaira.toLocaleString()}
+                </span>
               </div>
             </div>
 
@@ -214,7 +223,7 @@ export default function RegisterOrgPage() {
                   <li>TrustCoop admin will review and approve your registration</li>
                   <li>Once approved, you can login with your email and password</li>
                   <li>
-                    Make payment of <strong>{SUBSCRIPTION_PRICE.label}</strong> to activate your account
+                    Make payment of <strong>₦{selectedPlanDetails.priceNaira.toLocaleString()}</strong> to activate your account
                   </li>
                   <li>
                     Send proof of payment to <strong>support@trustcoopapp.com</strong>
@@ -268,11 +277,11 @@ export default function RegisterOrgPage() {
         <Card>
           <CardHeader>
             <CardTitle className="text-2xl">Register Your Cooperative</CardTitle>
-            <CardDescription>Complete the 3-step process in 5 minutes to get started with TrustCoop</CardDescription>
+            <CardDescription>Complete the 4-step process to get started with TrustCoop</CardDescription>
 
-            {/* Step Indicator - Now 3 steps */}
+            {/* Step Indicator - Now 4 steps */}
             <div className="mt-6 flex items-center justify-between">
-              {[1, 2, 3].map((step) => (
+              {[1, 2, 3, 4].map((step) => (
                 <div key={step} className="flex flex-1 items-center">
                   <div
                     className={`flex h-10 w-10 items-center justify-center rounded-full font-semibold ${
@@ -285,23 +294,9 @@ export default function RegisterOrgPage() {
                   >
                     {step}
                   </div>
-                  {step < 3 && <div className={`h-1 flex-1 ${currentStep > step ? "bg-primary/20" : "bg-muted"}`} />}
+                  {step < 4 && <div className={`h-1 flex-1 ${currentStep > step ? "bg-primary/20" : "bg-muted"}`} />}
                 </div>
               ))}
-            </div>
-
-            {/* Subscription Info Banner */}
-            <div className="mt-4 rounded-lg bg-primary/10 border border-primary/20 p-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium text-primary">Annual Subscription</p>
-                  <p className="text-xs text-muted-foreground">Full access to all TrustCoop features</p>
-                </div>
-                <div className="text-right">
-                  <p className="text-2xl font-bold text-primary">{SUBSCRIPTION_PRICE.label}</p>
-                  <p className="text-xs text-muted-foreground">per year</p>
-                </div>
-              </div>
             </div>
           </CardHeader>
           <CardContent>
@@ -592,6 +587,244 @@ export default function RegisterOrgPage() {
                 </div>
               )}
 
+              {/* Step 4: Subscription Plan Selection */}
+              {currentStep === 4 && (
+                <div className="space-y-6">
+                  <div>
+                    <h3 className="font-semibold text-foreground text-lg">Step 4: Choose Your Subscription Plan</h3>
+                    <p className="text-sm text-muted-foreground mt-1">
+                      Select the plan that best fits your cooperative's needs. You can upgrade anytime.
+                    </p>
+                  </div>
+
+                  {/* Billing Cycle Toggle */}
+                  <div className="flex justify-center">
+                    <div className="inline-flex rounded-lg border bg-muted p-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          handleChange("billingCycle", "monthly")
+                          // Update selected plan to monthly variant
+                          if (formData.selectedPlan.includes("annual")) {
+                            handleChange("selectedPlan", formData.selectedPlan.replace("annual", "monthly"))
+                          }
+                        }}
+                        className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
+                          formData.billingCycle === "monthly"
+                            ? "bg-background text-foreground shadow-sm"
+                            : "text-muted-foreground hover:text-foreground"
+                        }`}
+                      >
+                        Monthly
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          handleChange("billingCycle", "annual")
+                          // Update selected plan to annual variant
+                          if (formData.selectedPlan.includes("monthly")) {
+                            handleChange("selectedPlan", formData.selectedPlan.replace("monthly", "annual"))
+                          }
+                        }}
+                        className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
+                          formData.billingCycle === "annual"
+                            ? "bg-background text-foreground shadow-sm"
+                            : "text-muted-foreground hover:text-foreground"
+                        }`}
+                      >
+                        Annual
+                        <span className="ml-2 text-xs text-green-600 font-semibold">Save More</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Plan Cards */}
+                  <div className="grid gap-4 md:grid-cols-3">
+                    {/* Basic Plan */}
+                    <div
+                      onClick={() =>
+                        handleChange(
+                          "selectedPlan",
+                          formData.billingCycle === "monthly" ? "basic_monthly" : "basic_annual"
+                        )
+                      }
+                      className={`cursor-pointer rounded-lg border-2 p-6 transition-all hover:shadow-md ${
+                        formData.selectedPlan.startsWith("basic")
+                          ? "border-primary bg-primary/5"
+                          : "border-border hover:border-primary/50"
+                      }`}
+                    >
+                      <div className="mb-4">
+                        <h4 className="text-lg font-semibold text-foreground">Basic</h4>
+                        <p className="text-sm text-muted-foreground">For small cooperatives</p>
+                      </div>
+                      <div className="mb-4">
+                        <div className="text-3xl font-bold text-foreground">
+                          ₦
+                          {formData.billingCycle === "monthly"
+                            ? SUBSCRIPTION_PLANS.basic_monthly.priceNaira.toLocaleString()
+                            : SUBSCRIPTION_PLANS.basic_annual.priceNaira.toLocaleString()}
+                        </div>
+                        <div className="text-sm text-muted-foreground">
+                          per {formData.billingCycle === "monthly" ? "month" : "year"}
+                        </div>
+                      </div>
+                      <ul className="space-y-2 text-sm">
+                        <li className="flex items-start gap-2">
+                          <CheckCircle2 className="h-4 w-4 text-green-600 mt-0.5 shrink-0" />
+                          <span>Up to 100 members</span>
+                        </li>
+                        <li className="flex items-start gap-2">
+                          <CheckCircle2 className="h-4 w-4 text-green-600 mt-0.5 shrink-0" />
+                          <span>Basic savings & loans</span>
+                        </li>
+                        <li className="flex items-start gap-2">
+                          <CheckCircle2 className="h-4 w-4 text-green-600 mt-0.5 shrink-0" />
+                          <span>Email support</span>
+                        </li>
+                      </ul>
+                    </div>
+
+                    {/* Standard Plan */}
+                    <div
+                      onClick={() =>
+                        handleChange(
+                          "selectedPlan",
+                          formData.billingCycle === "monthly" ? "standard_monthly" : "standard_annual"
+                        )
+                      }
+                      className={`cursor-pointer rounded-lg border-2 p-6 transition-all hover:shadow-md relative ${
+                        formData.selectedPlan.startsWith("standard")
+                          ? "border-primary bg-primary/5"
+                          : "border-border hover:border-primary/50"
+                      }`}
+                    >
+                      <div className="absolute -top-3 left-1/2 -translate-x-1/2">
+                        <span className="bg-primary text-primary-foreground px-3 py-1 rounded-full text-xs font-semibold">
+                          Most Popular
+                        </span>
+                      </div>
+                      <div className="mb-4">
+                        <h4 className="text-lg font-semibold text-foreground">Standard</h4>
+                        <p className="text-sm text-muted-foreground">For growing cooperatives</p>
+                      </div>
+                      <div className="mb-4">
+                        <div className="text-3xl font-bold text-foreground">
+                          ₦
+                          {formData.billingCycle === "monthly"
+                            ? SUBSCRIPTION_PLANS.standard_monthly.priceNaira.toLocaleString()
+                            : SUBSCRIPTION_PLANS.standard_annual.priceNaira.toLocaleString()}
+                        </div>
+                        <div className="text-sm text-muted-foreground">
+                          per {formData.billingCycle === "monthly" ? "month" : "year"}
+                        </div>
+                        {formData.billingCycle === "annual" && (
+                          <div className="text-xs text-green-600 font-medium mt-1">
+                            Save ₦{SUBSCRIPTION_PLANS.standard_annual.savings?.toLocaleString()}!
+                          </div>
+                        )}
+                      </div>
+                      <ul className="space-y-2 text-sm">
+                        <li className="flex items-start gap-2">
+                          <CheckCircle2 className="h-4 w-4 text-green-600 mt-0.5 shrink-0" />
+                          <span>Up to 500 members</span>
+                        </li>
+                        <li className="flex items-start gap-2">
+                          <CheckCircle2 className="h-4 w-4 text-green-600 mt-0.5 shrink-0" />
+                          <span>SMS notifications</span>
+                        </li>
+                        <li className="flex items-start gap-2">
+                          <CheckCircle2 className="h-4 w-4 text-green-600 mt-0.5 shrink-0" />
+                          <span>Advanced reporting</span>
+                        </li>
+                        <li className="flex items-start gap-2">
+                          <CheckCircle2 className="h-4 w-4 text-green-600 mt-0.5 shrink-0" />
+                          <span>5 admin users</span>
+                        </li>
+                      </ul>
+                    </div>
+
+                    {/* Premium Plan */}
+                    <div
+                      onClick={() =>
+                        handleChange(
+                          "selectedPlan",
+                          formData.billingCycle === "monthly" ? "premium_monthly" : "premium_annual"
+                        )
+                      }
+                      className={`cursor-pointer rounded-lg border-2 p-6 transition-all hover:shadow-md ${
+                        formData.selectedPlan.startsWith("premium")
+                          ? "border-primary bg-primary/5"
+                          : "border-border hover:border-primary/50"
+                      }`}
+                    >
+                      <div className="mb-4">
+                        <h4 className="text-lg font-semibold text-foreground">Premium</h4>
+                        <p className="text-sm text-muted-foreground">For large cooperatives</p>
+                      </div>
+                      <div className="mb-4">
+                        <div className="text-3xl font-bold text-foreground">
+                          ₦
+                          {formData.billingCycle === "monthly"
+                            ? SUBSCRIPTION_PLANS.premium_monthly.priceNaira.toLocaleString()
+                            : SUBSCRIPTION_PLANS.premium_annual.priceNaira.toLocaleString()}
+                        </div>
+                        <div className="text-sm text-muted-foreground">
+                          per {formData.billingCycle === "monthly" ? "month" : "year"}
+                        </div>
+                        {formData.billingCycle === "annual" && (
+                          <div className="text-xs text-green-600 font-medium mt-1">
+                            Save ₦{SUBSCRIPTION_PLANS.premium_annual.savings?.toLocaleString()}!
+                          </div>
+                        )}
+                      </div>
+                      <ul className="space-y-2 text-sm">
+                        <li className="flex items-start gap-2">
+                          <CheckCircle2 className="h-4 w-4 text-green-600 mt-0.5 shrink-0" />
+                          <span>Unlimited members</span>
+                        </li>
+                        <li className="flex items-start gap-2">
+                          <CheckCircle2 className="h-4 w-4 text-green-600 mt-0.5 shrink-0" />
+                          <span>Unlimited SMS</span>
+                        </li>
+                        <li className="flex items-start gap-2">
+                          <CheckCircle2 className="h-4 w-4 text-green-600 mt-0.5 shrink-0" />
+                          <span>Custom reports</span>
+                        </li>
+                        <li className="flex items-start gap-2">
+                          <CheckCircle2 className="h-4 w-4 text-green-600 mt-0.5 shrink-0" />
+                          <span>Dedicated support</span>
+                        </li>
+                      </ul>
+                    </div>
+                  </div>
+
+                  {/* Selected Plan Summary */}
+                  <div className="rounded-lg border bg-muted/50 p-4">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <p className="text-sm font-medium text-foreground">Selected Plan</p>
+                        <p className="text-lg font-bold text-primary">{selectedPlanDetails.name}</p>
+                      </div>
+                      <div className="text-right">
+                        <p className="text-sm text-muted-foreground">Total Amount</p>
+                        <p className="text-2xl font-bold text-foreground">
+                          ₦{selectedPlanDetails.priceNaira.toLocaleString()}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <Alert className="border-blue-200 bg-blue-50">
+                    <AlertCircle className="h-4 w-4 text-blue-600" />
+                    <AlertDescription className="text-sm text-blue-800">
+                      After registration approval, you'll receive payment instructions to activate your subscription.
+                      You'll have access to a 7-day trial period while payment is being processed.
+                    </AlertDescription>
+                  </Alert>
+                </div>
+              )}
+
               {error && (
                 <Alert variant="destructive" className="mt-4">
                   <AlertCircle className="h-4 w-4" />
@@ -610,7 +843,7 @@ export default function RegisterOrgPage() {
                   <div />
                 )}
 
-                {currentStep < 3 ? (
+                {currentStep < 4 ? (
                   <Button type="button" onClick={handleNext}>
                     Next
                     <ChevronRight className="ml-2 h-4 w-4" />

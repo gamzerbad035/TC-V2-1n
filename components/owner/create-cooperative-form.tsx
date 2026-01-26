@@ -9,7 +9,10 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Alert, AlertDescription } from "@/components/ui/alert"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { AlertCircle, CheckCircle2, Loader2 } from "lucide-react"
+import { SUBSCRIPTION_PLANS, type SubscriptionPlan } from "@/lib/utils/subscription"
 
 export function CreateCooperativeForm() {
   const router = useRouter()
@@ -24,6 +27,7 @@ export function CreateCooperativeForm() {
     address: "",
     adminName: "",
     password: "",
+    subscriptionPlan: "standard_annual" as SubscriptionPlan,
   })
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -36,7 +40,7 @@ export function CreateCooperativeForm() {
       const response = await fetch("/api/admin/create-cooperative", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...formData, subscriptionPlan: "annual" }),
+        body: JSON.stringify(formData),
       })
 
       const data = await response.json()
@@ -152,15 +156,139 @@ export function CreateCooperativeForm() {
           />
         </div>
 
-        <div className="rounded-lg border border-primary/20 bg-primary/5 p-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <Label className="text-base font-semibold">Annual Subscription</Label>
-              <p className="text-sm text-muted-foreground">Full access to all TrustCoop features</p>
+        <div className="space-y-4">
+          <Label className="text-base font-semibold">Subscription Plan *</Label>
+          <RadioGroup
+            value={formData.subscriptionPlan}
+            onValueChange={(value) =>
+              setFormData({ ...formData, subscriptionPlan: value as SubscriptionPlan })
+            }
+            className="space-y-3"
+          >
+            {/* Trial Option */}
+            <div className="flex items-start space-x-3 rounded-lg border p-4 hover:bg-muted/50 cursor-pointer">
+              <RadioGroupItem value="trial" id="trial" />
+              <div className="flex-1">
+                <Label htmlFor="trial" className="cursor-pointer font-medium">
+                  Trial (7 Days)
+                </Label>
+                <p className="text-sm text-muted-foreground">Free trial with basic features</p>
+                <p className="text-lg font-bold text-foreground mt-1">Free</p>
+              </div>
             </div>
-            <div className="text-right">
-              <p className="text-2xl font-bold text-primary">₦3,000,000</p>
-              <p className="text-xs text-muted-foreground">per year</p>
+
+            {/* Basic Monthly */}
+            <div className="flex items-start space-x-3 rounded-lg border p-4 hover:bg-muted/50 cursor-pointer">
+              <RadioGroupItem value="basic_monthly" id="basic_monthly" />
+              <div className="flex-1">
+                <Label htmlFor="basic_monthly" className="cursor-pointer font-medium">
+                  Basic - Monthly
+                </Label>
+                <p className="text-sm text-muted-foreground">Up to 100 members, basic features</p>
+                <p className="text-lg font-bold text-foreground mt-1">
+                  ₦{SUBSCRIPTION_PLANS.basic_monthly.priceNaira.toLocaleString()}/month
+                </p>
+              </div>
+            </div>
+
+            {/* Basic Annual */}
+            <div className="flex items-start space-x-3 rounded-lg border p-4 hover:bg-muted/50 cursor-pointer">
+              <RadioGroupItem value="basic_annual" id="basic_annual" />
+              <div className="flex-1">
+                <Label htmlFor="basic_annual" className="cursor-pointer font-medium">
+                  Basic - Annual
+                </Label>
+                <p className="text-sm text-muted-foreground">Up to 100 members, basic features</p>
+                <p className="text-lg font-bold text-foreground mt-1">
+                  ₦{SUBSCRIPTION_PLANS.basic_annual.priceNaira.toLocaleString()}/year
+                </p>
+              </div>
+            </div>
+
+            {/* Standard Monthly */}
+            <div className="flex items-start space-x-3 rounded-lg border p-4 hover:bg-muted/50 cursor-pointer">
+              <RadioGroupItem value="standard_monthly" id="standard_monthly" />
+              <div className="flex-1">
+                <Label htmlFor="standard_monthly" className="cursor-pointer font-medium">
+                  Standard - Monthly
+                </Label>
+                <p className="text-sm text-muted-foreground">Up to 500 members, SMS, advanced features</p>
+                <p className="text-lg font-bold text-foreground mt-1">
+                  ₦{SUBSCRIPTION_PLANS.standard_monthly.priceNaira.toLocaleString()}/month
+                </p>
+              </div>
+            </div>
+
+            {/* Standard Annual - Most Popular */}
+            <div className="flex items-start space-x-3 rounded-lg border-2 border-primary bg-primary/5 p-4 hover:bg-primary/10 cursor-pointer relative">
+              <RadioGroupItem value="standard_annual" id="standard_annual" />
+              <div className="flex-1">
+                <Label htmlFor="standard_annual" className="cursor-pointer font-medium">
+                  Standard - Annual
+                  <span className="ml-2 text-xs bg-primary text-primary-foreground px-2 py-0.5 rounded-full">
+                    Popular
+                  </span>
+                </Label>
+                <p className="text-sm text-muted-foreground">Up to 500 members, SMS, advanced features</p>
+                <p className="text-lg font-bold text-primary mt-1">
+                  ₦{SUBSCRIPTION_PLANS.standard_annual.priceNaira.toLocaleString()}/year
+                </p>
+                <p className="text-xs text-green-600 font-medium">
+                  Save ₦{SUBSCRIPTION_PLANS.standard_annual.savings?.toLocaleString()}!
+                </p>
+              </div>
+            </div>
+
+            {/* Premium Monthly */}
+            <div className="flex items-start space-x-3 rounded-lg border p-4 hover:bg-muted/50 cursor-pointer">
+              <RadioGroupItem value="premium_monthly" id="premium_monthly" />
+              <div className="flex-1">
+                <Label htmlFor="premium_monthly" className="cursor-pointer font-medium">
+                  Premium - Monthly
+                </Label>
+                <p className="text-sm text-muted-foreground">Unlimited members, all features</p>
+                <p className="text-lg font-bold text-foreground mt-1">
+                  ₦{SUBSCRIPTION_PLANS.premium_monthly.priceNaira.toLocaleString()}/month
+                </p>
+              </div>
+            </div>
+
+            {/* Premium Annual */}
+            <div className="flex items-start space-x-3 rounded-lg border p-4 hover:bg-muted/50 cursor-pointer">
+              <RadioGroupItem value="premium_annual" id="premium_annual" />
+              <div className="flex-1">
+                <Label htmlFor="premium_annual" className="cursor-pointer font-medium">
+                  Premium - Annual
+                </Label>
+                <p className="text-sm text-muted-foreground">Unlimited members, all features</p>
+                <p className="text-lg font-bold text-foreground mt-1">
+                  ₦{SUBSCRIPTION_PLANS.premium_annual.priceNaira.toLocaleString()}/year
+                </p>
+                <p className="text-xs text-green-600 font-medium">
+                  Save ₦{SUBSCRIPTION_PLANS.premium_annual.savings?.toLocaleString()}!
+                </p>
+              </div>
+            </div>
+          </RadioGroup>
+
+          {/* Selected Plan Summary */}
+          <div className="rounded-lg border border-primary/20 bg-primary/5 p-4 mt-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <Label className="text-base font-semibold">Selected Plan</Label>
+                <p className="text-sm text-muted-foreground">
+                  {SUBSCRIPTION_PLANS[formData.subscriptionPlan].name}
+                </p>
+              </div>
+              <div className="text-right">
+                <p className="text-2xl font-bold text-primary">
+                  ₦{SUBSCRIPTION_PLANS[formData.subscriptionPlan].priceNaira.toLocaleString()}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  {formData.subscriptionPlan.includes("monthly") ? "per month" : 
+                   formData.subscriptionPlan === "trial" ? "7 days free" : "per year"}
+                </p>
+              </div>
             </div>
           </div>
         </div>
