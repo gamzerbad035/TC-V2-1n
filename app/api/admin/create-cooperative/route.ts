@@ -1,6 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server"
 import { createClient } from "@/lib/supabase/server"
 import { createAdminClient } from "@/lib/supabase/admin"
+import { SUBSCRIPTION_PLANS, type SubscriptionPlan, calculateSubscriptionEndDate } from "@/lib/utils/subscription"
 
 // Generate unique cooperative ID
 function generateCooperativeId(): string {
@@ -28,7 +29,12 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json()
-    const { name, email, phone, address, adminName, password } = body
+    const { name, email, phone, address, adminName, password, subscriptionPlan = "standard_annual" } = body
+
+    // Validate the subscription plan
+    const validPlans = Object.keys(SUBSCRIPTION_PLANS) as SubscriptionPlan[]
+    const selectedPlan: SubscriptionPlan = validPlans.includes(subscriptionPlan) ? subscriptionPlan : "standard_annual"
+    const planDetails = SUBSCRIPTION_PLANS[selectedPlan]
 
     // Generate unique cooperative ID
     let cooperativeId = generateCooperativeId()
@@ -79,8 +85,12 @@ export async function POST(request: NextRequest) {
 
     console.log("[v0] User created successfully:", authData.user.id)
 
-    const subscriptionEndDate = new Date()
-    subscriptionEndDate.setFullYear(subscriptionEndDate.getFullYear() + 1)
+    // Calculate subscription dates based on selected plan
+    const subscriptionStartDate = new Date()
+    const subscriptionEndDate = calculateSubscriptionEndDate(subscriptionStartDate, selectedPlan)
+    
+    // Determine initial subscription status based on plan
+    const initialSubscriptionStatus = selectedPlan === "trial" ? "trial" : "active"
 
     const { data: org, error: orgError } = await adminClient
       .from("organizations")
@@ -91,11 +101,11 @@ export async function POST(request: NextRequest) {
         address,
         slug,
         cooperative_id: cooperativeId,
-        subscription_plan: "annual",
+        subscription_plan: selectedPlan,
         subscription_end_date: subscriptionEndDate.toISOString(),
-        subscription_start_date: new Date().toISOString(),
+        subscription_start_date: subscriptionStartDate.toISOString(),
         status: "active",
-        subscription_status: "active",
+        subscription_status: initialSubscriptionStatus,
         admin_created: true,
         approved_by: user.id,
         approved_at: new Date().toISOString(),

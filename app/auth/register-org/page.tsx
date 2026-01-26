@@ -12,7 +12,8 @@ import Image from "next/image"
 import { useState } from "react"
 import { AlertCircle, CheckCircle2, ChevronLeft, ChevronRight, Loader2 } from "lucide-react"
 
-import { SUBSCRIPTION_PLANS } from "@/lib/utils/subscription"
+import { SUBSCRIPTION_PLANS, type SubscriptionPlan } from "@/lib/utils/subscription"
+import { PlanSelector } from "@/components/subscription/plan-selector"
 
 export default function RegisterOrgPage() {
   const [currentStep, setCurrentStep] = useState(1)
@@ -45,7 +46,7 @@ export default function RegisterOrgPage() {
     confirmPassword: "",
 
     // Step 4: Subscription Plan Selection
-    selectedPlan: "standard_annual" as const, // Default to most popular
+    selectedPlan: "standard_annual" as SubscriptionPlan, // Default to most popular
     billingCycle: "annual" as const,
   })
 
@@ -597,229 +598,17 @@ export default function RegisterOrgPage() {
                     </p>
                   </div>
 
-                  {/* Billing Cycle Toggle */}
-                  <div className="flex justify-center">
-                    <div className="inline-flex rounded-lg border bg-muted p-1">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          handleChange("billingCycle", "monthly")
-                          // Update selected plan to monthly variant
-                          if (formData.selectedPlan.includes("annual")) {
-                            handleChange("selectedPlan", formData.selectedPlan.replace("annual", "monthly"))
-                          }
-                        }}
-                        className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
-                          formData.billingCycle === "monthly"
-                            ? "bg-background text-foreground shadow-sm"
-                            : "text-muted-foreground hover:text-foreground"
-                        }`}
-                      >
-                        Monthly
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          handleChange("billingCycle", "annual")
-                          // Update selected plan to annual variant
-                          if (formData.selectedPlan.includes("monthly")) {
-                            handleChange("selectedPlan", formData.selectedPlan.replace("monthly", "annual"))
-                          }
-                        }}
-                        className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
-                          formData.billingCycle === "annual"
-                            ? "bg-background text-foreground shadow-sm"
-                            : "text-muted-foreground hover:text-foreground"
-                        }`}
-                      >
-                        Annual
-                        <span className="ml-2 text-xs text-green-600 font-semibold">Save More</span>
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Plan Cards */}
-                  <div className="grid gap-4 md:grid-cols-3">
-                    {/* Basic Plan */}
-                    <div
-                      onClick={() =>
-                        handleChange(
-                          "selectedPlan",
-                          formData.billingCycle === "monthly" ? "basic_monthly" : "basic_annual"
-                        )
-                      }
-                      className={`cursor-pointer rounded-lg border-2 p-6 transition-all hover:shadow-md ${
-                        formData.selectedPlan.startsWith("basic")
-                          ? "border-primary bg-primary/5"
-                          : "border-border hover:border-primary/50"
-                      }`}
-                    >
-                      <div className="mb-4">
-                        <h4 className="text-lg font-semibold text-foreground">Basic</h4>
-                        <p className="text-sm text-muted-foreground">For small cooperatives</p>
-                      </div>
-                      <div className="mb-4">
-                        <div className="text-3xl font-bold text-foreground">
-                          ₦
-                          {formData.billingCycle === "monthly"
-                            ? SUBSCRIPTION_PLANS.basic_monthly.priceNaira.toLocaleString()
-                            : SUBSCRIPTION_PLANS.basic_annual.priceNaira.toLocaleString()}
-                        </div>
-                        <div className="text-sm text-muted-foreground">
-                          per {formData.billingCycle === "monthly" ? "month" : "year"}
-                        </div>
-                      </div>
-                      <ul className="space-y-2 text-sm">
-                        <li className="flex items-start gap-2">
-                          <CheckCircle2 className="h-4 w-4 text-green-600 mt-0.5 shrink-0" />
-                          <span>Up to 100 members</span>
-                        </li>
-                        <li className="flex items-start gap-2">
-                          <CheckCircle2 className="h-4 w-4 text-green-600 mt-0.5 shrink-0" />
-                          <span>Basic savings & loans</span>
-                        </li>
-                        <li className="flex items-start gap-2">
-                          <CheckCircle2 className="h-4 w-4 text-green-600 mt-0.5 shrink-0" />
-                          <span>Email support</span>
-                        </li>
-                      </ul>
-                    </div>
-
-                    {/* Standard Plan */}
-                    <div
-                      onClick={() =>
-                        handleChange(
-                          "selectedPlan",
-                          formData.billingCycle === "monthly" ? "standard_monthly" : "standard_annual"
-                        )
-                      }
-                      className={`cursor-pointer rounded-lg border-2 p-6 transition-all hover:shadow-md relative ${
-                        formData.selectedPlan.startsWith("standard")
-                          ? "border-primary bg-primary/5"
-                          : "border-border hover:border-primary/50"
-                      }`}
-                    >
-                      <div className="absolute -top-3 left-1/2 -translate-x-1/2">
-                        <span className="bg-primary text-primary-foreground px-3 py-1 rounded-full text-xs font-semibold">
-                          Most Popular
-                        </span>
-                      </div>
-                      <div className="mb-4">
-                        <h4 className="text-lg font-semibold text-foreground">Standard</h4>
-                        <p className="text-sm text-muted-foreground">For growing cooperatives</p>
-                      </div>
-                      <div className="mb-4">
-                        <div className="text-3xl font-bold text-foreground">
-                          ₦
-                          {formData.billingCycle === "monthly"
-                            ? SUBSCRIPTION_PLANS.standard_monthly.priceNaira.toLocaleString()
-                            : SUBSCRIPTION_PLANS.standard_annual.priceNaira.toLocaleString()}
-                        </div>
-                        <div className="text-sm text-muted-foreground">
-                          per {formData.billingCycle === "monthly" ? "month" : "year"}
-                        </div>
-                        {formData.billingCycle === "annual" && (
-                          <div className="text-xs text-green-600 font-medium mt-1">
-                            Save ₦{SUBSCRIPTION_PLANS.standard_annual.savings?.toLocaleString()}!
-                          </div>
-                        )}
-                      </div>
-                      <ul className="space-y-2 text-sm">
-                        <li className="flex items-start gap-2">
-                          <CheckCircle2 className="h-4 w-4 text-green-600 mt-0.5 shrink-0" />
-                          <span>Up to 500 members</span>
-                        </li>
-                        <li className="flex items-start gap-2">
-                          <CheckCircle2 className="h-4 w-4 text-green-600 mt-0.5 shrink-0" />
-                          <span>SMS notifications</span>
-                        </li>
-                        <li className="flex items-start gap-2">
-                          <CheckCircle2 className="h-4 w-4 text-green-600 mt-0.5 shrink-0" />
-                          <span>Advanced reporting</span>
-                        </li>
-                        <li className="flex items-start gap-2">
-                          <CheckCircle2 className="h-4 w-4 text-green-600 mt-0.5 shrink-0" />
-                          <span>5 admin users</span>
-                        </li>
-                      </ul>
-                    </div>
-
-                    {/* Premium Plan */}
-                    <div
-                      onClick={() =>
-                        handleChange(
-                          "selectedPlan",
-                          formData.billingCycle === "monthly" ? "premium_monthly" : "premium_annual"
-                        )
-                      }
-                      className={`cursor-pointer rounded-lg border-2 p-6 transition-all hover:shadow-md ${
-                        formData.selectedPlan.startsWith("premium")
-                          ? "border-primary bg-primary/5"
-                          : "border-border hover:border-primary/50"
-                      }`}
-                    >
-                      <div className="mb-4">
-                        <h4 className="text-lg font-semibold text-foreground">Premium</h4>
-                        <p className="text-sm text-muted-foreground">For large cooperatives</p>
-                      </div>
-                      <div className="mb-4">
-                        <div className="text-3xl font-bold text-foreground">
-                          ₦
-                          {formData.billingCycle === "monthly"
-                            ? SUBSCRIPTION_PLANS.premium_monthly.priceNaira.toLocaleString()
-                            : SUBSCRIPTION_PLANS.premium_annual.priceNaira.toLocaleString()}
-                        </div>
-                        <div className="text-sm text-muted-foreground">
-                          per {formData.billingCycle === "monthly" ? "month" : "year"}
-                        </div>
-                        {formData.billingCycle === "annual" && (
-                          <div className="text-xs text-green-600 font-medium mt-1">
-                            Save ₦{SUBSCRIPTION_PLANS.premium_annual.savings?.toLocaleString()}!
-                          </div>
-                        )}
-                      </div>
-                      <ul className="space-y-2 text-sm">
-                        <li className="flex items-start gap-2">
-                          <CheckCircle2 className="h-4 w-4 text-green-600 mt-0.5 shrink-0" />
-                          <span>Unlimited members</span>
-                        </li>
-                        <li className="flex items-start gap-2">
-                          <CheckCircle2 className="h-4 w-4 text-green-600 mt-0.5 shrink-0" />
-                          <span>Unlimited SMS</span>
-                        </li>
-                        <li className="flex items-start gap-2">
-                          <CheckCircle2 className="h-4 w-4 text-green-600 mt-0.5 shrink-0" />
-                          <span>Custom reports</span>
-                        </li>
-                        <li className="flex items-start gap-2">
-                          <CheckCircle2 className="h-4 w-4 text-green-600 mt-0.5 shrink-0" />
-                          <span>Dedicated support</span>
-                        </li>
-                      </ul>
-                    </div>
-                  </div>
-
-                  {/* Selected Plan Summary */}
-                  <div className="rounded-lg border bg-muted/50 p-4">
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <p className="text-sm font-medium text-foreground">Selected Plan</p>
-                        <p className="text-lg font-bold text-primary">{selectedPlanDetails.name}</p>
-                      </div>
-                      <div className="text-right">
-                        <p className="text-sm text-muted-foreground">Total Amount</p>
-                        <p className="text-2xl font-bold text-foreground">
-                          ₦{selectedPlanDetails.priceNaira.toLocaleString()}
-                        </p>
-                      </div>
-                    </div>
-                  </div>
+                  <PlanSelector
+                    selectedPlan={formData.selectedPlan}
+                    onPlanChange={(plan) => handleChange("selectedPlan", plan)}
+                    showTrial={true}
+                  />
 
                   <Alert className="border-blue-200 bg-blue-50">
                     <AlertCircle className="h-4 w-4 text-blue-600" />
                     <AlertDescription className="text-sm text-blue-800">
                       After registration approval, you'll receive payment instructions to activate your subscription.
-                      You'll have access to a 7-day trial period while payment is being processed.
+                      If you select a paid plan, you'll have access to a 7-day trial period while payment is being processed.
                     </AlertDescription>
                   </Alert>
                 </div>

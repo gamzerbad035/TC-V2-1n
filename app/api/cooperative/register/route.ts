@@ -1,11 +1,17 @@
 import { NextResponse } from "next/server"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { sendEmail, emailTemplates } from "@/lib/email"
+import { SUBSCRIPTION_PLANS, type SubscriptionPlan, calculateSubscriptionEndDate } from "@/lib/utils/subscription"
 
 export async function POST(request: Request) {
   try {
     const body = await request.json()
-    const { orgName, officialEmail, officialPhone, registrationNumber, adminName, adminEmail, password, address } = body
+    const { orgName, officialEmail, officialPhone, registrationNumber, adminName, adminEmail, password, address, subscriptionPlan = "standard_annual" } = body
+
+    // Validate the subscription plan
+    const validPlans = Object.keys(SUBSCRIPTION_PLANS) as SubscriptionPlan[]
+    const selectedPlan: SubscriptionPlan = validPlans.includes(subscriptionPlan) ? subscriptionPlan : "standard_annual"
+    const planDetails = SUBSCRIPTION_PLANS[selectedPlan]
 
     const supabase = createAdminClient()
 
@@ -65,6 +71,13 @@ export async function POST(request: Request) {
     // Generate cooperative ID
     const coopId = `COOP${Date.now().toString().slice(-8)}`
 
+    // Calculate subscription dates based on selected plan
+    const subscriptionStartDate = new Date()
+    const subscriptionEndDate = calculateSubscriptionEndDate(subscriptionStartDate, selectedPlan)
+    
+    // Determine initial subscription status based on plan
+    const initialSubscriptionStatus = selectedPlan === "trial" ? "trial" : "pending_payment"
+
     // Create organization
     const { data: orgData, error: orgError } = await supabase
       .from("organizations")
@@ -76,8 +89,10 @@ export async function POST(request: Request) {
         phone: officialPhone,
         address: address || null,
         registration_number: registrationNumber || null,
-        subscription_plan: "annual",
-        subscription_status: "pending_payment",
+        subscription_plan: selectedPlan,
+        subscription_status: initialSubscriptionStatus,
+        subscription_start_date: subscriptionStartDate.toISOString(),
+        subscription_end_date: subscriptionEndDate.toISOString(),
         status: "pending",
       })
       .select()
@@ -163,7 +178,9 @@ export async function POST(request: Request) {
       success: true,
       cooperativeId: coopId,
       email: adminEmail,
-      plan: "annual",
+      plan: selectedPlan,
+      planName: planDetails.name,
+      priceNaira: planDetails.priceNaira,
     })
   } catch (error) {
     console.error("[v0] Registration error:", error)
