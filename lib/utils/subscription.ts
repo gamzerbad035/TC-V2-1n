@@ -18,7 +18,7 @@ export const SUBSCRIPTION_PLANS = {
     tier: "trial",
     priceKobo: 0,
     priceNaira: 0,
-    durationDays: 14,
+    durationDays: 7,
     durationMonths: 0,
     maxMembers: 10,
     maxAdmins: 1,
@@ -42,7 +42,6 @@ export const SUBSCRIPTION_PLANS = {
       "Monthly financial summary",
       "1 admin user",
       "Email support",
-      "Basic offline mode",
     ],
   },
   basic_annual: {
@@ -63,7 +62,6 @@ export const SUBSCRIPTION_PLANS = {
       "Monthly financial summary",
       "1 admin user",
       "Email support",
-      "Basic offline mode",
     ],
   },
   standard_monthly: {
@@ -85,7 +83,6 @@ export const SUBSCRIPTION_PLANS = {
       "Up to 5 admin users",
       "Role-based access",
       "Printable receipts & statements",
-      "Full offline mode with sync",
       "Priority email & phone support",
       "Data export (Excel, PDF)",
       "Loan guarantor management",
@@ -112,7 +109,6 @@ export const SUBSCRIPTION_PLANS = {
       "Up to 5 admin users",
       "Role-based access",
       "Printable receipts & statements",
-      "Full offline mode with sync",
       "Priority email & phone support",
       "Data export (Excel, PDF)",
       "Loan guarantor management",
@@ -188,7 +184,7 @@ export function getSubscriptionDuration(plan: SubscriptionPlan): number {
 
 export function getSubscriptionDurationDays(plan: SubscriptionPlan): number {
   const planConfig = SUBSCRIPTION_PLANS[plan]
-  if (plan === "trial") return 14
+  if (plan === "trial") return 7
   return planConfig?.durationDays || 365
 }
 
@@ -196,7 +192,7 @@ export function calculateSubscriptionEndDate(startDate: Date, plan: Subscription
   const endDate = new Date(startDate)
   
   if (plan === "trial") {
-    endDate.setDate(endDate.getDate() + 14)
+    endDate.setDate(endDate.getDate() + 7)
     return endDate
   }
   

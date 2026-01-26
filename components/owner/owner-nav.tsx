@@ -51,11 +51,10 @@ export function OwnerNav({ user, pendingCount = 0 }: OwnerNavProps) {
 
   const navItems = [
     { href: "/auth/super_admin", label: "Overview", icon: LayoutDashboard },
-    { href: "/auth/super_admin/subscriptions", label: "Subscriptions", icon: CreditCard, badge: pendingCount },
-    { href: "/auth/super_admin/approvals", label: "Approvals", icon: CheckSquare },
+    { href: "/auth/super_admin/subscriptions", label: "Subscriptions", icon: CreditCard },
+    { href: "/auth/super_admin/approvals", label: "Approvals", icon: CheckSquare, badge: pendingCount },
     { href: "/auth/super_admin/organizations", label: "Organizations", icon: Building2 },
     { href: "/auth/super_admin/create-cooperative", label: "Create Coop", icon: PlusCircle },
-    { href: "/auth/super_admin/staff", label: "Staff", icon: Users },
     { href: "/auth/super_admin/reports", label: "Reports", icon: BarChart3 },
     { href: "/auth/super_admin/broadcasts", label: "Broadcasts", icon: MessageSquare },
   ]

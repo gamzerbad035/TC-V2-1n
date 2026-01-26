@@ -30,6 +30,12 @@ export default async function OwnerDashboardPage() {
   const suspendedOrgs = organizations?.filter((org) => org.status === "suspended").length || 0
   const pausedOrgs = organizations?.filter((org) => org.status === "paused").length || 0
 
+  // Subscription statistics
+  const activeSubscriptions = organizations?.filter((org) => org.subscription_status === "active").length || 0
+  const trialSubscriptions = organizations?.filter((org) => org.subscription_status === "trial").length || 0
+  const expiredSubscriptions = organizations?.filter((org) => org.subscription_status === "expired").length || 0
+  const pendingPayment = organizations?.filter((org) => org.subscription_status === "pending_payment").length || 0
+
   const { count: totalSuperAdmins } = await supabase.from("super_admins").select("*", { count: "exact", head: true })
 
   // Get total members across all organizations
@@ -79,12 +85,12 @@ export default async function OwnerDashboardPage() {
 
           <Card>
             <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-sm font-medium text-muted-foreground">Super Admins</CardTitle>
-              <Shield className="h-5 w-5 text-[#000080]" />
+              <CardTitle className="text-sm font-medium text-muted-foreground">Active Subscriptions</CardTitle>
+              <Shield className="h-5 w-5 text-green-600" />
             </CardHeader>
             <CardContent>
-              <div className="text-3xl font-bold text-foreground">{totalSuperAdmins || 0}</div>
-              <p className="mt-1 text-xs text-muted-foreground">System administrators</p>
+              <div className="text-3xl font-bold text-foreground">{activeSubscriptions}</div>
+              <p className="mt-1 text-xs text-muted-foreground">{trialSubscriptions} on trial</p>
             </CardContent>
           </Card>
 
@@ -100,25 +106,88 @@ export default async function OwnerDashboardPage() {
           </Card>
         </div>
 
-        {/* Pending Approvals Alert */}
-        {pendingOrgs > 0 && (
-          <Card className="mb-8 border-orange-200 bg-orange-50">
-            <CardContent className="flex items-center justify-between p-6">
-              <div className="flex items-center gap-3">
-                <AlertCircle className="h-5 w-5 text-orange-600" />
-                <div>
-                  <p className="font-semibold text-orange-900">
-                    {pendingOrgs} cooperative{pendingOrgs > 1 ? "s" : ""} awaiting approval
-                  </p>
-                  <p className="text-sm text-orange-700">Review pending registrations to activate cooperatives</p>
+        {/* Subscription Stats */}
+        <div className="mb-8">
+          <h2 className="mb-4 text-xl font-semibold text-foreground">Subscription Overview</h2>
+          <div className="grid gap-6 md:grid-cols-4">
+            <Card className="border-green-200 bg-green-50">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm font-medium text-green-700">Active Paid</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold text-green-900">{activeSubscriptions}</div>
+              </CardContent>
+            </Card>
+
+            <Card className="border-blue-200 bg-blue-50">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm font-medium text-blue-700">Free Trial (7 Days)</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold text-blue-900">{trialSubscriptions}</div>
+              </CardContent>
+            </Card>
+
+            <Card className="border-orange-200 bg-orange-50">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm font-medium text-orange-700">Pending Payment</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold text-orange-900">{pendingPayment}</div>
+              </CardContent>
+            </Card>
+
+            <Card className="border-red-200 bg-red-50">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm font-medium text-red-700">Expired</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold text-red-900">{expiredSubscriptions}</div>
+              </CardContent>
+            </Card>
+          </div>
+        </div>
+
+        {/* Action Alerts */}
+        <div className="mb-8 space-y-4">
+          {pendingOrgs > 0 && (
+            <Card className="border-orange-200 bg-orange-50">
+              <CardContent className="flex items-center justify-between p-6">
+                <div className="flex items-center gap-3">
+                  <AlertCircle className="h-5 w-5 text-orange-600" />
+                  <div>
+                    <p className="font-semibold text-orange-900">
+                      {pendingOrgs} cooperative{pendingOrgs > 1 ? "s" : ""} awaiting approval
+                    </p>
+                    <p className="text-sm text-orange-700">Review pending registrations to activate cooperatives</p>
+                  </div>
                 </div>
-              </div>
-              <Link href="/auth/super_admin/approvals">
-                <Button className="bg-[#000080] hover:bg-[#000066]">Review Now</Button>
-              </Link>
-            </CardContent>
-          </Card>
-        )}
+                <Link href="/auth/super_admin/approvals">
+                  <Button className="bg-[#000080] hover:bg-[#000066]">Review Now</Button>
+                </Link>
+              </CardContent>
+            </Card>
+          )}
+
+          {pendingPayment > 0 && (
+            <Card className="border-blue-200 bg-blue-50">
+              <CardContent className="flex items-center justify-between p-6">
+                <div className="flex items-center gap-3">
+                  <AlertCircle className="h-5 w-5 text-blue-600" />
+                  <div>
+                    <p className="font-semibold text-blue-900">
+                      {pendingPayment} cooperative{pendingPayment > 1 ? "s" : ""} pending payment confirmation
+                    </p>
+                    <p className="text-sm text-blue-700">Activate subscriptions after payment verification</p>
+                  </div>
+                </div>
+                <Link href="/auth/super_admin/subscriptions">
+                  <Button className="bg-blue-600 hover:bg-blue-700">Manage Subscriptions</Button>
+                </Link>
+              </CardContent>
+            </Card>
+          )}
+        </div>
 
         {/* System Status */}
         <div className="mb-8 grid gap-6 md:grid-cols-3">
