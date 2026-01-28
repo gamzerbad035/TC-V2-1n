@@ -102,29 +102,56 @@ export function LoanTypesManagement({ loanTypes: initialTypes, organizationId }:
   }
 
   const handleSave = async () => {
-    if (!formData.name || !formData.code) {
+    // Enhanced validation
+    if (!formData.name?.trim() || !formData.code?.trim()) {
       toast.error("Please fill name and code")
+      return
+    }
+
+    if (formData.min_amount <= 0 || formData.max_amount <= 0) {
+      toast.error("Amount values must be greater than 0")
+      return
+    }
+
+    if (formData.min_amount > formData.max_amount) {
+      toast.error("Minimum amount cannot be greater than maximum amount")
+      return
+    }
+
+    if (formData.min_duration_months <= 0 || formData.max_duration_months <= 0) {
+      toast.error("Duration values must be greater than 0")
+      return
+    }
+
+    if (formData.min_duration_months > formData.max_duration_months) {
+      toast.error("Minimum duration cannot be greater than maximum duration")
       return
     }
 
     setIsLoading(true)
     try {
+      const payload = {
+        ...formData,
+        id: editingType?.id,
+        organization_id: organizationId,
+        name: formData.name.trim(),
+        code: formData.code.trim().toUpperCase(),
+      }
+
+      console.log("[v0] Submitting loan type:", payload)
+
       const response = await fetch("/api/cooperative/loan-types", {
         method: editingType ? "PUT" : "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          ...formData,
-          id: editingType?.id,
-          organization_id: organizationId,
-        }),
+        body: JSON.stringify(payload),
       })
 
-      if (!response.ok) {
-        const data = await response.json()
-        throw new Error(data.error || "Failed to save")
-      }
-
       const data = await response.json()
+      console.log("[v0] Loan type API response:", data)
+
+      if (!response.ok) {
+        throw new Error(data.error || "Failed to save loan type")
+      }
 
       if (editingType) {
         setLoanTypes(loanTypes.map((t) => (t.id === data.loanType.id ? data.loanType : t)))
@@ -133,9 +160,10 @@ export function LoanTypesManagement({ loanTypes: initialTypes, organizationId }:
       }
 
       setIsDialogOpen(false)
-      toast.success(editingType ? "Loan type updated" : "Loan type created")
+      toast.success(editingType ? "Loan type updated successfully" : "Loan type created successfully")
     } catch (error: any) {
-      toast.error(error.message)
+      console.error("[v0] Error saving loan type:", error)
+      toast.error(error.message || "An error occurred while saving")
     } finally {
       setIsLoading(false)
     }

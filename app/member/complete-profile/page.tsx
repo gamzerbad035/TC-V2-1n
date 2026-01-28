@@ -9,7 +9,7 @@ import { Label } from "@/components/ui/label"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Loader2, User, MapPin, Briefcase, Users, ArrowRight, ArrowLeft, CheckCircle2 } from "lucide-react"
+import { Loader2, User, MapPin, Briefcase, Users, ArrowRight, ArrowLeft, CheckCircle2, X } from "lucide-react"
 
 const steps = [
   { id: 1, title: "Personal Info", icon: User },
@@ -23,6 +23,8 @@ export default function CompleteProfilePage() {
   const [currentStep, setCurrentStep] = useState(1)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState("")
+  const [uploading, setUploading] = useState(false)
+  const [profilePictureUrl, setProfilePictureUrl] = useState("")
   const [formData, setFormData] = useState({
     // Personal Info
     dateOfBirth: "",
@@ -50,28 +52,79 @@ export default function CompleteProfilePage() {
     }
   }
 
-  const handleSubmit = async () => {
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+
+    if (!file.type.startsWith("image/")) {
+      setError("Please select an image file")
+      return
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      setError("Image size must be less than 5MB")
+      return
+    }
+
+    setUploading(true)
     setError("")
-    setLoading(true)
 
     try {
-      const res = await fetch("/api/member/auth/complete-profile", {
+      const formData = new FormData()
+      formData.append("file", file)
+
+      const res = await fetch("/api/upload", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify(formData),
+        body: formData,
       })
 
       const data = await res.json()
 
       if (!res.ok) {
+        setError(data.error || "Failed to upload image")
+        return
+      }
+
+      setProfilePictureUrl(data.url)
+    } catch (err) {
+      setError("Failed to upload image. Please try again.")
+    } finally {
+      setUploading(false)
+    }
+  }
+
+  const handleSubmit = async () => {
+    setError("")
+    setLoading(true)
+
+    try {
+      const payload = {
+        ...formData,
+        profilePictureUrl: profilePictureUrl || null,
+      }
+
+      console.log("[v0] Submitting profile completion")
+
+      const res = await fetch("/api/member/auth/complete-profile", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify(payload),
+      })
+
+      const data = await res.json()
+
+      if (!res.ok) {
+        console.error("[v0] Profile completion failed:", data)
         setError(data.error || "Failed to update profile")
         setLoading(false)
         return
       }
 
+      console.log("[v0] Profile completed successfully")
       window.location.href = "/member/dashboard"
     } catch (err) {
+      console.error("[v0] Profile completion error:", err)
       setError("An error occurred. Please try again.")
       setLoading(false)
     }
@@ -82,6 +135,48 @@ export default function CompleteProfilePage() {
       case 1:
         return (
           <div className="space-y-4">
+            {/* Profile Picture Upload */}
+            <div className="space-y-2">
+              <Label htmlFor="profilePicture">Profile Picture</Label>
+              <div className="flex flex-col items-center gap-3">
+                {profilePictureUrl ? (
+                  <div className="relative">
+                    <img
+                      src={profilePictureUrl}
+                      alt="Profile"
+                      className="h-32 w-32 rounded-full object-cover border-4 border-[#000080]"
+                    />
+                    <Button
+                      type="button"
+                      variant="destructive"
+                      size="sm"
+                      className="absolute -top-2 -right-2 h-8 w-8 rounded-full p-0"
+                      onClick={() => setProfilePictureUrl("")}
+                    >
+                      <X className="h-4 w-4" />
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="flex h-32 w-32 items-center justify-center rounded-full border-2 border-dashed border-muted-foreground bg-muted">
+                    <User className="h-12 w-12 text-muted-foreground" />
+                  </div>
+                )}
+                <div className="w-full">
+                  <Input
+                    id="profilePicture"
+                    type="file"
+                    accept="image/*"
+                    onChange={handleFileUpload}
+                    disabled={uploading}
+                    className="cursor-pointer"
+                  />
+                  <p className="text-xs text-muted-foreground mt-1">
+                    {uploading ? "Uploading..." : "Max size: 5MB. Formats: JPG, PNG"}
+                  </p>
+                </div>
+              </div>
+            </div>
+
             <div className="space-y-2">
               <Label htmlFor="dateOfBirth">Date of Birth</Label>
               <Input

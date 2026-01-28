@@ -17,9 +17,6 @@ export default function HomePage() {
             <Link href="/contact" className="text-sm text-muted-foreground hover:text-primary">
               Contact
             </Link>
-            <Link href="/member" className="text-sm text-muted-foreground hover:text-primary">
-              Member Portal
-            </Link>
             <Link href="/auth/login">
               <Button variant="ghost">Login</Button>
             </Link>
