@@ -4,7 +4,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { useToast } from "@/hooks/use-toast"
 import Link from "next/link"
+import { useState } from "react"
 import {
   Users,
   TrendingUp,
@@ -17,7 +19,17 @@ import {
   Activity,
   FileText,
   Eye,
+  Loader2,
+  ChevronDown,
 } from "lucide-react"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 
 interface Props {
   organization: any
@@ -28,10 +40,52 @@ interface Props {
 }
 
 export function CooperativeReports({ organization, members, loans, transactions, auditLogs = [] }: Props) {
+  const { toast } = useToast()
+  const [exportLoading, setExportLoading] = useState<string | null>(null)
   const formatCurrency = (amount: number) => {
     return new Intl.NumberFormat("en-NG", { style: "currency", currency: "NGN", minimumFractionDigits: 0 }).format(
       amount,
     )
+  }
+
+  const handleExport = async (type: "full" | "members" | "loans" | "transactions" | "summary") => {
+    setExportLoading(type)
+    try {
+      const url = type === "full" ? `/api/cooperative/export/report` : `/api/cooperative/export/${type}`
+
+      const response = await fetch(url)
+
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}))
+        throw new Error(errorData.error || `Export failed with status ${response.status}`)
+      }
+
+      // Create blob and download
+      const blob = await response.blob()
+      const downloadUrl = window.URL.createObjectURL(blob)
+      const link = document.createElement("a")
+      link.href = downloadUrl
+      link.download = `${organization.name.replace(/\s+/g, "_")}_${type}-export-${new Date().toISOString().split("T")[0]}.csv`
+      document.body.appendChild(link)
+      link.click()
+      document.body.removeChild(link)
+      window.URL.revokeObjectURL(downloadUrl)
+
+      toast({
+        title: "Export Successful",
+        description: `${type === "full" ? "Full report" : type} exported successfully`,
+        variant: "default",
+      })
+    } catch (error) {
+      console.error(`[v0] Export error for ${type}:`, error)
+      toast({
+        title: "Export Failed",
+        description: error instanceof Error ? error.message : `Failed to export ${type}`,
+        variant: "destructive",
+      })
+    } finally {
+      setExportLoading(null)
+    }
   }
 
   // Calculate key metrics
@@ -116,10 +170,64 @@ export function CooperativeReports({ organization, members, loans, transactions,
             Activity Logs
           </TabsTrigger>
         </TabsList>
-        <Button variant="outline" size="sm">
-          <Download className="mr-2 h-4 w-4" />
-          Export Report
-        </Button>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="outline" size="sm" disabled={exportLoading !== null}>
+              {exportLoading ? (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              ) : (
+                <Download className="mr-2 h-4 w-4" />
+              )}
+              Export
+              <ChevronDown className="ml-2 h-3 w-3" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-48">
+            <DropdownMenuLabel>Export Options</DropdownMenuLabel>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              onClick={() => handleExport("full")}
+              disabled={exportLoading !== null}
+              className="cursor-pointer"
+            >
+              <FileText className="mr-2 h-4 w-4" />
+              Full Report
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              onClick={() => handleExport("summary")}
+              disabled={exportLoading !== null}
+              className="cursor-pointer"
+            >
+              <FileText className="mr-2 h-4 w-4" />
+              Summary Only
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              onClick={() => handleExport("members")}
+              disabled={exportLoading !== null}
+              className="cursor-pointer"
+            >
+              <Users className="mr-2 h-4 w-4" />
+              Members ({members.length})
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              onClick={() => handleExport("loans")}
+              disabled={exportLoading !== null}
+              className="cursor-pointer"
+            >
+              <Wallet className="mr-2 h-4 w-4" />
+              Loans ({loans.length})
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              onClick={() => handleExport("transactions")}
+              disabled={exportLoading !== null}
+              className="cursor-pointer"
+            >
+              <TrendingUp className="mr-2 h-4 w-4" />
+              Transactions ({transactions.length})
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
 
       <TabsContent value="overview" className="space-y-6">
