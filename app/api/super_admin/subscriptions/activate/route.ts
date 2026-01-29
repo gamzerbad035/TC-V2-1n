@@ -1,8 +1,7 @@
 import { createAdminClient } from "@/lib/supabase/admin"
 import { createClient } from "@/lib/supabase/server"
 import { NextResponse } from "next/server"
-
-const SUBSCRIPTION_MONTHS = 12
+import { SUBSCRIPTION_PLANS, type SubscriptionPlan, getSubscriptionDuration } from "@/lib/utils/subscription"
 
 export async function POST(request: Request) {
   try {
@@ -24,7 +23,7 @@ export async function POST(request: Request) {
     }
 
     const body = await request.json()
-    const { organizationId, paymentReference } = body
+    const { organizationId, paymentReference, planMonths } = body
 
     if (!organizationId) {
       return NextResponse.json({ error: "Organization ID is required" }, { status: 400 })
@@ -41,16 +40,31 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Organization not found" }, { status: 404 })
     }
 
-    const subscriptionEndDate = new Date()
-    subscriptionEndDate.setMonth(subscriptionEndDate.getMonth() + SUBSCRIPTION_MONTHS)
+    // Validate the current subscription plan
+    const currentPlan = org.subscription_plan as SubscriptionPlan
+    if (!currentPlan || !SUBSCRIPTION_PLANS[currentPlan]) {
+      return NextResponse.json(
+        { error: `Invalid subscription plan stored: ${currentPlan}` },
+        { status: 400 }
+      )
+    }
 
-    // Update organization
+    // Calculate subscription duration from the actual plan
+    const durationMonths = planMonths || getSubscriptionDuration(currentPlan)
+    const subscriptionEndDate = new Date()
+    subscriptionEndDate.setMonth(subscriptionEndDate.getMonth() + durationMonths)
+
+    console.log(
+      `[Subscription Activation] Organization: ${org.name} (${organizationId}), Plan: ${currentPlan}, Duration: ${durationMonths} months`
+    )
+
+    // Update organization - PRESERVE the subscription_plan
     const { error: updateError } = await adminClient
       .from("organizations")
       .update({
         subscription_status: "active",
         status: "active",
-        subscription_plan: "annual", // Always set to annual plan
+        subscription_plan: currentPlan, // PRESERVE the cooperative's actual selected plan
         subscription_start_date: new Date().toISOString(),
         subscription_end_date: subscriptionEndDate.toISOString(),
         approved_at: new Date().toISOString(),
@@ -80,6 +94,9 @@ export async function POST(request: Request) {
       })
     }
 
+    // Get plan details for logging
+    const planDetails = SUBSCRIPTION_PLANS[currentPlan]
+    
     // Log activity
     await adminClient.from("staff_activity_logs").insert({
       user_id: user.id,
@@ -92,9 +109,10 @@ export async function POST(request: Request) {
       target_id: organizationId,
       target_name: org.name,
       details: {
-        plan: "annual",
-        amount: 3000000,
-        months: SUBSCRIPTION_MONTHS,
+        plan: currentPlan,
+        plan_name: planDetails.name,
+        price_naira: planDetails.priceNaira,
+        months: durationMonths,
         end_date: subscriptionEndDate.toISOString(),
         payment_reference: paymentReference || null,
       },
@@ -103,8 +121,10 @@ export async function POST(request: Request) {
 
     return NextResponse.json({
       success: true,
-      message: `Annual subscription activated until ${subscriptionEndDate.toLocaleDateString()}`,
+      message: `${planDetails.name} subscription activated for ${org.name} until ${subscriptionEndDate.toLocaleDateString()}`,
       subscription_end_date: subscriptionEndDate.toISOString(),
+      subscription_plan: currentPlan,
+      plan_details: planDetails,
     })
   } catch (error) {
     console.error("Error activating subscription:", error)

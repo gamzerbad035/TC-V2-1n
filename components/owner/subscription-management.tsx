@@ -220,13 +220,14 @@ export function SubscriptionManagement({ organizations, type }: SubscriptionMana
                     )}
                   </div>
 
-                  {/* Subscription Details - Fixed pricing */}
+                  {/* Subscription Details - Accurate pricing */}
                   <div className="rounded-md bg-muted/50 p-3 space-y-2">
                     <div className="flex flex-wrap gap-4 text-sm">
                       <div className="flex items-center gap-2">
                         <CreditCard className="h-4 w-4 text-primary" />
                         <span className="text-muted-foreground">Plan:</span>
-                        <span className="font-semibold">{org.subscription_plan?.replace("_", " ").toUpperCase() || "Annual"}</span>
+                        <span className="font-semibold">{SUBSCRIPTION_PLANS[org.subscription_plan as keyof typeof SUBSCRIPTION_PLANS]?.name || "Unknown Plan"}</span>
+                        <span className="text-xs text-green-600 font-medium">₦{SUBSCRIPTION_PLANS[org.subscription_plan as keyof typeof SUBSCRIPTION_PLANS]?.priceNaira.toLocaleString() || "N/A"}</span>
                       </div>
                     </div>
                     <div className="flex flex-wrap gap-4 text-xs text-muted-foreground">
@@ -309,12 +310,16 @@ export function SubscriptionManagement({ organizations, type }: SubscriptionMana
                 <code className="font-mono font-medium">{selectedOrg?.cooperative_id}</code>
               </div>
               <div className="flex justify-between text-sm">
-                <span className="text-muted-foreground">Subscription:</span>
-                <span className="font-medium">Annual Plan (1 Year)</span>
+                <span className="text-muted-foreground">Selected Plan:</span>
+                <span className="font-medium">{SUBSCRIPTION_PLANS[selectedOrg?.subscription_plan as keyof typeof SUBSCRIPTION_PLANS]?.name || "Unknown"}</span>
               </div>
               <div className="flex justify-between text-sm">
-                <span className="text-muted-foreground">Plan Period:</span>
-                <span className="font-medium">{selectedOrg?.subscription_plan?.replace("_", " ").toUpperCase()}</span>
+                <span className="text-muted-foreground">Price:</span>
+                <span className="font-bold text-green-600">₦{SUBSCRIPTION_PLANS[selectedOrg?.subscription_plan as keyof typeof SUBSCRIPTION_PLANS]?.priceNaira.toLocaleString() || "N/A"}</span>
+              </div>
+              <div className="flex justify-between text-sm">
+                <span className="text-muted-foreground">Duration:</span>
+                <span className="font-medium">{SUBSCRIPTION_PLANS[selectedOrg?.subscription_plan as keyof typeof SUBSCRIPTION_PLANS]?.durationMonths} month{SUBSCRIPTION_PLANS[selectedOrg?.subscription_plan as keyof typeof SUBSCRIPTION_PLANS]?.durationMonths !== 1 ? 's' : ''}</span>
               </div>
             </div>
 
