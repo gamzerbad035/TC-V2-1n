@@ -5,16 +5,20 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
   try {
     const { id } = await params
     const body = await request.json()
+    console.log("[v0] Member update request for ID:", id)
+    console.log("[v0] Update body received:", { ...body, organizationId: body.organizationId })
+    
     const { organizationId, ...updateData } = body
 
     if (!organizationId) {
+      console.log("[v0] Missing organization ID")
       return NextResponse.json({ error: "Organization ID required" }, { status: 400 })
     }
 
-    const supabase = createAdminClient()
+    const supabase = await createAdminClient()
 
     // Update member
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from("members")
       .update({
         ...updateData,
@@ -22,16 +26,19 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
       })
       .eq("id", id)
       .eq("organization_id", organizationId)
+      .select()
+      .single()
 
     if (error) {
-      console.error("[Member Update] Error:", error)
-      return NextResponse.json({ error: "Failed to update member" }, { status: 500 })
+      console.error("[v0] Database error updating member:", error)
+      return NextResponse.json({ error: `Failed to update member: ${error.message}` }, { status: 500 })
     }
 
-    return NextResponse.json({ success: true })
-  } catch (error) {
-    console.error("[Member Update] Error:", error)
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
+    console.log("[v0] Member updated successfully")
+    return NextResponse.json({ success: true, member: data })
+  } catch (error: any) {
+    console.error("[v0] Member update exception:", error)
+    return NextResponse.json({ error: `Internal server error: ${error.message}` }, { status: 500 })
   }
 }
 

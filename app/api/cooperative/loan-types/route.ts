@@ -3,13 +3,16 @@ import { createClient, createAdminClient } from "@/lib/supabase/server"
 
 export async function POST(request: NextRequest) {
   try {
+    console.log("[v0] Loan type creation started")
     const adminClient = await createAdminClient()
     const body = await request.json()
+    console.log("[v0] Request body received:", { ...body, organization_id: body.organizationId || body.organization_id })
 
     const { organizationId, organization_id, images, ...loanTypeData } = body
     const orgId = organizationId || organization_id
 
     if (!orgId) {
+      console.log("[v0] Missing organization ID")
       return NextResponse.json({ error: "Organization ID is required" }, { status: 400 })
     }
 
@@ -18,16 +21,19 @@ export async function POST(request: NextRequest) {
       organization_id: orgId,
     }
 
+    console.log("[v0] Inserting loan type data:", insertData)
+
     const { data: loanType, error } = await adminClient.from("loan_types").insert(insertData).select().single()
 
     if (error) {
-      console.error("Error creating loan type:", error)
+      console.error("[v0] Database error creating loan type:", error)
       return NextResponse.json({ error: error.message }, { status: 400 })
     }
 
+    console.log("[v0] Loan type created successfully:", loanType.id)
     return NextResponse.json({ loanType })
   } catch (error: any) {
-    console.error("POST loan-types error:", error)
+    console.error("[v0] POST loan-types error:", error)
     return NextResponse.json({ error: error.message }, { status: 500 })
   }
 }
