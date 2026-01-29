@@ -140,7 +140,7 @@ This enables smooth scrolling when clicking navigation links.
 5. `/public/apple-icon.png` - Apple touch icon
 
 ### New Imports Added:
-```typescript
+\`\`\`typescript
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -148,7 +148,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { Menu } from "lucide-react"
-```
+\`\`\`
 
 ### Responsive Design:
 - Mobile: Hamburger dropdown menu for navigation

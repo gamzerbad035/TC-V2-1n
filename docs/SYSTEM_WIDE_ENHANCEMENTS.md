@@ -29,12 +29,12 @@ This document outlines comprehensive improvements made to the TrustCoop system t
 - ✅ Add new member (`/components/cooperative/add-member-form.tsx`)
 
 **Message Format:**
-```typescript
+\`\`\`typescript
 toast.success("Action successful!", {
   description: "Detailed message about what happened",
   icon: <CheckCircle2 className="h-4 w-4 text-green-500" />,
 })
-```
+\`\`\`
 
 ### 2. Strong Password Requirements
 
@@ -49,7 +49,7 @@ toast.success("Action successful!", {
 - ✅ At least 1 special character (!@#$%^&* etc.)
 
 **Implementation:**
-```typescript
+\`\`\`typescript
 import { validatePassword } from "@/lib/utils/validation"
 
 const passwordValidation = validatePassword(password)
@@ -57,7 +57,7 @@ if (!passwordValidation.isValid) {
   setError(passwordValidation.error)
   return
 }
-```
+\`\`\`
 
 **Applied To:**
 - Cooperative admin registration
@@ -83,7 +83,7 @@ Added helper function `getPasswordStrength()` that returns:
 - Reasonable maximum age check (150 years)
 
 **Implementation:**
-```typescript
+\`\`\`typescript
 import { validateAge } from "@/lib/utils/validation"
 
 const ageValidation = validateAge(dateOfBirth)
@@ -91,7 +91,7 @@ if (!ageValidation.isValid) {
   setError(ageValidation.error)
   return
 }
-```
+\`\`\`
 
 **Applied To:**
 - Cooperative admin registration - Added `adminDateOfBirth` field
@@ -100,27 +100,27 @@ if (!ageValidation.isValid) {
 
 #### Date Input Restrictions
 All date of birth fields now include:
-```html
+\`\`\`html
 <Input
   type="date"
   max={new Date(new Date().setFullYear(new Date().getFullYear() - 18))
     .toISOString()
     .split("T")[0]}
 />
-```
+\`\`\`
 This prevents users from selecting a date that would make them under 18 years old.
 
 ### 4. Additional Validation Utilities
 
 #### Email Validation
-```typescript
+\`\`\`typescript
 validateEmail(email: string): { isValid: boolean; error?: string }
-```
+\`\`\`
 
 #### Phone Number Validation (Nigerian Format)
-```typescript
+\`\`\`typescript
 validatePhoneNumber(phone: string): { isValid: boolean; error?: string }
-```
+\`\`\`
 Supports:
 - 11 digits starting with 0 (e.g., 08012345678)
 - 10 digits without 0

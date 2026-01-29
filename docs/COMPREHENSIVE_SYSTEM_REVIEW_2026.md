@@ -42,24 +42,24 @@ This document provides a comprehensive analysis and prioritization of all report
 #### Technical Details
 
 **Database Schema (cooperative_services):**
-```sql
+\`\`\`sql
 service_name TEXT NOT NULL,
 category TEXT NOT NULL,           -- Expected field
 description TEXT,
 price NUMERIC(15, 2),             -- Expected field
 interest_rate NUMERIC(5, 2),
 image_url TEXT,                   -- Single URL, not array
-```
+\`\`\`
 
 **Frontend Was Sending:**
-```javascript
+\`\`\`javascript
 {
   service_name: "...",
   service_type: "...",  // WRONG - should be 'category'
   max_amount: "...",    // WRONG - should be 'price'
   images: [...]         // WRONG - should be 'image_url' (single)
 }
-```
+\`\`\`
 
 #### Resolution Applied
 
@@ -91,7 +91,7 @@ image_url TEXT,                   -- Single URL, not array
 #### Technical Details
 
 **Database Schema (loan_types):**
-```sql
+\`\`\`sql
 name TEXT NOT NULL,
 code TEXT,
 interest_rate NUMERIC(5, 2) CHECK (interest_rate >= 0 AND interest_rate <= 100),
@@ -99,7 +99,7 @@ min_amount NUMERIC(15, 2) CHECK (min_amount > 0),
 max_amount NUMERIC(15, 2) CHECK (max_amount >= min_amount),
 min_duration_months INTEGER CHECK (min_duration_months > 0),
 max_duration_months INTEGER CHECK (max_duration_months >= min_duration_months),
-```
+\`\`\`
 
 **Frontend Validation Missing:**
 - No check for min_amount <= max_amount
@@ -109,7 +109,7 @@ max_duration_months INTEGER CHECK (max_duration_months >= min_duration_months),
 #### Resolution Applied
 
 **File: `/components/cooperative/products-services-manager.tsx`**
-```javascript
+\`\`\`javascript
 // Smart validation added:
 if (loanForm.min_amount > loanForm.max_amount) {
   toast.error("Minimum amount cannot exceed maximum amount")
@@ -119,7 +119,7 @@ if (loanForm.requires_guarantor && loanForm.num_guarantors_required <= 0) {
   toast.error("Please specify number of guarantors required")
   return
 }
-```
+\`\`\`
 
 **File: `/components/cooperative/loan-types-management.tsx`**
 - Added comprehensive pre-submission validation
@@ -147,13 +147,13 @@ if (loanForm.requires_guarantor && loanForm.num_guarantors_required <= 0) {
 #### Root Cause Analysis
 
 **API Bug (`/app/api/member/auth/complete-profile/route.ts`):**
-```javascript
+\`\`\`javascript
 // BEFORE (Bug):
 const supabase = createAdminClient()  // Missing await!
 
 // AFTER (Fixed):
 const supabase = await createAdminClient()
-```
+\`\`\`
 
 **Missing Profile Picture Upload:**
 - No file input in UI
@@ -192,22 +192,22 @@ const supabase = await createAdminClient()
 #### Technical Details
 
 **Database Schema (savings_plans):**
-```sql
+\`\`\`sql
 plan_name TEXT NOT NULL,           -- Note: 'plan_name' not 'name'
 target_amount NUMERIC(15, 2) CHECK (target_amount > 0),
 current_amount NUMERIC(15, 2) DEFAULT 0,
 auto_debit_enabled BOOLEAN DEFAULT false,
 start_date DATE NOT NULL,          -- Required field
-```
+\`\`\`
 
 **Frontend Was Sending:**
-```javascript
+\`\`\`javascript
 {
   name: "...",           // Should be 'plan_name'
   targetAmount: "100",   // String, should be number
   // Missing: start_date
 }
-```
+\`\`\`
 
 #### Resolution Applied
 
@@ -232,16 +232,16 @@ start_date DATE NOT NULL,          -- Required field
 **File: `/components/cooperative/products-services-manager.tsx`**
 
 1. **Interface Update:**
-```typescript
+\`\`\`typescript
 // Removed from LoanType interface:
 min_membership_months?: number  // DELETED
-```
+\`\`\`
 
 2. **Form State Update:**
-```typescript
+\`\`\`typescript
 // Removed from loanForm initial state:
 min_membership_months: 3  // DELETED
-```
+\`\`\`
 
 3. **UI Update:**
 - Removed "Min Membership (Months)" input field entirely
@@ -264,12 +264,12 @@ min_membership_months: 3  // DELETED
 #### Resolution
 
 **File: `/app/page.tsx`**
-```jsx
+\`\`\`jsx
 // REMOVED:
 <Link href="/member" className="text-sm text-muted-foreground hover:text-primary">
   Member Portal
 </Link>
-```
+\`\`\`
 
 ---
 
@@ -292,7 +292,7 @@ min_membership_months: 3  // DELETED
 
 #### Recommended Database Migrations
 
-```sql
+\`\`\`sql
 -- 1. Add constraints to cooperative_services
 ALTER TABLE cooperative_services 
 ADD CONSTRAINT check_service_status 
@@ -315,7 +315,7 @@ CHECK (min_duration_months > 0 AND max_duration_months >= min_duration_months);
 -- 4. Add default for savings_plans start_date
 ALTER TABLE savings_plans 
 ALTER COLUMN start_date SET DEFAULT CURRENT_DATE;
-```
+\`\`\`
 
 ---
 
@@ -325,12 +325,12 @@ ALTER COLUMN start_date SET DEFAULT CURRENT_DATE;
 
 All APIs now include `[v0]` prefixed console logs:
 
-```javascript
+\`\`\`javascript
 console.log("[v0] Creating service with body:", body)
 console.log("[v0] Inserting service:", insertData)
 console.log("[v0] Service created:", service)
 console.error("[v0] Error creating service:", error)
-```
+\`\`\`
 
 ### Debugging Steps
 
@@ -819,7 +819,7 @@ This document provides a comprehensive analysis of the TrustCoop system, detaili
 ### Immediate Actions Required:
 
 1. **Add Database Constraints:**
-   ```sql
+   \`\`\`sql
    -- Service types enum constraint
    ALTER TABLE cooperative_services 
    ADD CONSTRAINT check_service_type 
@@ -849,15 +849,15 @@ This document provides a comprehensive analysis of the TrustCoop system, detaili
    ALTER TABLE savings_plans 
    ADD CONSTRAINT check_savings_amounts 
    CHECK (current_amount >= 0 AND target_amount > 0);
-   ```
+   \`\`\`
 
 2. **Add Performance Indexes:**
-   ```sql
+   \`\`\`sql
    CREATE INDEX idx_services_org_status ON cooperative_services(organization_id, status);
    CREATE INDEX idx_loan_types_org_status ON loan_types(organization_id, status);
    CREATE INDEX idx_savings_member_status ON savings_plans(member_id, status);
    CREATE INDEX idx_members_org_status ON members(organization_id, status);
-   ```
+   \`\`\`
 
 3. **Add Row Level Security (RLS) Policies:**
    - Ensure members can only access their own data

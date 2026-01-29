@@ -23,7 +23,7 @@ This document confirms that all client-side exceptions, feature restrictions, an
 - `/components/cooperative/cooperative-reports.tsx`
 
 **Error Handling Added:**
-```typescript
+\`\`\`typescript
 try {
   // All database queries with error checking
   const { data, error } = await supabase...
@@ -31,7 +31,7 @@ try {
 } catch (error) {
   // User-friendly error UI
 }
-```
+\`\`\`
 
 ### 1.2 Super Admin Subscriptions Page
 **Status:** ✅ RESOLVED
@@ -141,7 +141,7 @@ try {
 ### 3.1 Core Functions
 
 **canAccessFeature()** - Check feature access
-```typescript
+\`\`\`typescript
 import { canAccessFeature } from "@/lib/utils/feature-restrictions"
 
 const access = canAccessFeature(
@@ -154,10 +154,10 @@ if (access.hasAccess) {
 } else {
   // Show upgrade prompt: access.reason, access.requiredTier
 }
-```
+\`\`\`
 
 **canAddMember()** - Enforce member limits
-```typescript
+\`\`\`typescript
 import { canAddMember } from "@/lib/utils/feature-restrictions"
 
 const { canAdd, message } = canAddMember(
@@ -168,22 +168,22 @@ const { canAdd, message } = canAddMember(
 if (!canAdd) {
   // Show limit reached message
 }
-```
+\`\`\`
 
 **canAddAdmin()** - Enforce admin limits
-```typescript
+\`\`\`typescript
 import { canAddAdmin } from "@/lib/utils/feature-restrictions"
 
 const { canAdd, message } = canAddAdmin(
   organization.subscription_plan,
   currentAdminCount
 )
-```
+\`\`\`
 
 ### 3.2 UI Components
 
 **FeatureGate** - Conditional rendering with upgrade prompts
-```typescript
+\`\`\`typescript
 import { FeatureGate } from "@/components/subscription/feature-gate"
 
 <FeatureGate
@@ -192,10 +192,10 @@ import { FeatureGate } from "@/components/subscription/feature-gate"
 >
   <SMSManager />
 </FeatureGate>
-```
+\`\`\`
 
 **FeatureList** - Display available features
-```typescript
+\`\`\`typescript
 import { FeatureList } from "@/components/subscription/feature-gate"
 
 <FeatureList
@@ -205,22 +205,22 @@ import { FeatureList } from "@/components/subscription/feature-gate"
     { key: "advanced_reports", label: "Advanced Reports" },
   ]}
 />
-```
+\`\`\`
 
 **UpgradeAlert** - Show upgrade prompts
-```typescript
+\`\`\`typescript
 import { UpgradeAlert } from "@/components/subscription/feature-gate"
 
 <UpgradeAlert
   feature="SMS Notifications"
   requiredPlan="Standard Plan"
 />
-```
+\`\`\`
 
 ### 3.3 Implementation Example
 
 **Add Member Form** - Updated with restrictions ✅
-```typescript
+\`\`\`typescript
 // File: /components/cooperative/add-member-form.tsx
 
 interface AddMemberFormProps {
@@ -257,7 +257,7 @@ export function AddMemberForm({
     </form>
   )
 }
-```
+\`\`\`
 
 ---
 
@@ -395,7 +395,7 @@ export function AddMemberForm({
 ## 8. USAGE EXAMPLES
 
 ### Example 1: Hiding Premium Features
-```typescript
+\`\`\`typescript
 import { FeatureGate } from "@/components/subscription/feature-gate"
 
 <FeatureGate
@@ -405,10 +405,10 @@ import { FeatureGate } from "@/components/subscription/feature-gate"
 >
   <SMSNotificationPanel />
 </FeatureGate>
-```
+\`\`\`
 
 ### Example 2: Enforcing Member Limits
-```typescript
+\`\`\`typescript
 import { canAddMember } from "@/lib/utils/feature-restrictions"
 
 const memberCheck = canAddMember(
@@ -422,10 +422,10 @@ const memberCheck = canAddMember(
 >
   {memberCheck.canAdd ? "Add Member" : memberCheck.message}
 </Button>
-```
+\`\`\`
 
 ### Example 3: Displaying Feature List
-```typescript
+\`\`\`typescript
 import { FeatureList } from "@/components/subscription/feature-gate"
 
 <FeatureList
@@ -438,10 +438,10 @@ import { FeatureList } from "@/components/subscription/feature-gate"
   ]}
   showLocked={true}
 />
-```
+\`\`\`
 
 ### Example 4: API Route Protection
-```typescript
+\`\`\`typescript
 import { canAccessFeature } from "@/lib/utils/feature-restrictions"
 
 export async function POST(request: Request) {
@@ -461,7 +461,7 @@ export async function POST(request: Request) {
   
   // Send SMS
 }
-```
+\`\`\`
 
 ---
 
@@ -469,12 +469,12 @@ export async function POST(request: Request) {
 
 ### Console Logs for Debugging
 All critical operations now log to console:
-```
+\`\`\`
 [v0] Checking feature access: { subscriptionPlan, feature, tier, limits }
 [v0] Member limit check: { subscriptionPlan, currentMemberCount, canAdd }
 [v0] FeatureGate check: { subscriptionPlan, featureKey, hasAccess }
 [v0] Error fetching audit logs: { error }
-```
+\`\`\`
 
 ### Error Tracking
 Monitor these errors in production:

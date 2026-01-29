@@ -226,8 +226,7 @@ export function SubscriptionManagement({ organizations, type }: SubscriptionMana
                       <div className="flex items-center gap-2">
                         <CreditCard className="h-4 w-4 text-primary" />
                         <span className="text-muted-foreground">Plan:</span>
-                        <span className="font-semibold">Annual (1 Year)</span>
-                        <span className="font-bold text-primary">{SUBSCRIPTION_PRICE.label}</span>
+                        <span className="font-semibold">{org.subscription_plan?.replace("_", " ").toUpperCase() || "Annual"}</span>
                       </div>
                     </div>
                     <div className="flex flex-wrap gap-4 text-xs text-muted-foreground">
@@ -314,8 +313,8 @@ export function SubscriptionManagement({ organizations, type }: SubscriptionMana
                 <span className="font-medium">Annual Plan (1 Year)</span>
               </div>
               <div className="flex justify-between text-sm">
-                <span className="text-muted-foreground">Amount:</span>
-                <span className="font-bold text-green-600 text-lg">{SUBSCRIPTION_PRICE.label}</span>
+                <span className="text-muted-foreground">Plan Period:</span>
+                <span className="font-medium">{selectedOrg?.subscription_plan?.replace("_", " ").toUpperCase()}</span>
               </div>
             </div>
 
