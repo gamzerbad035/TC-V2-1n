@@ -4,6 +4,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import Link from "next/link"
 import {
   Users,
   TrendingUp,
@@ -13,6 +14,9 @@ import {
   Download,
   PiggyBank,
   AlertTriangle,
+  Activity,
+  FileText,
+  Eye,
 } from "lucide-react"
 
 interface Props {
@@ -20,9 +24,10 @@ interface Props {
   members: any[]
   loans: any[]
   transactions: any[]
+  auditLogs?: any[]
 }
 
-export function CooperativeReports({ organization, members, loans, transactions }: Props) {
+export function CooperativeReports({ organization, members, loans, transactions, auditLogs = [] }: Props) {
   const formatCurrency = (amount: number) => {
     return new Intl.NumberFormat("en-NG", { style: "currency", currency: "NGN", minimumFractionDigits: 0 }).format(
       amount,
@@ -76,6 +81,28 @@ export function CooperativeReports({ organization, members, loans, transactions 
         ? 100
         : 0
 
+  // Audit log stats
+  const todayActivities = auditLogs.filter((log) => {
+    const logDate = new Date(log.created_at).toDateString()
+    const today = new Date().toDateString()
+    return logDate === today
+  }).length
+
+  const uniqueActors = new Set(auditLogs.map((log) => log.actor_name || log.staff_name || "System")).size
+
+  const getActionColor = (action: string) => {
+    if (!action) return "bg-gray-100 text-gray-700"
+    const actionLower = action.toLowerCase()
+    if (actionLower.includes("approve") || actionLower.includes("success"))
+      return "bg-emerald-100 text-emerald-700"
+    if (actionLower.includes("reject") || actionLower.includes("delete") || actionLower.includes("fail"))
+      return "bg-red-100 text-red-700"
+    if (actionLower.includes("create") || actionLower.includes("add")) return "bg-blue-100 text-blue-700"
+    if (actionLower.includes("update") || actionLower.includes("edit")) return "bg-amber-100 text-amber-700"
+    if (actionLower.includes("login")) return "bg-purple-100 text-purple-700"
+    return "bg-gray-100 text-gray-700"
+  }
+
   return (
     <Tabs defaultValue="overview" className="space-y-6">
       <div className="flex items-center justify-between">
@@ -84,6 +111,10 @@ export function CooperativeReports({ organization, members, loans, transactions 
           <TabsTrigger value="loans">Loans</TabsTrigger>
           <TabsTrigger value="members">Members</TabsTrigger>
           <TabsTrigger value="transactions">Transactions</TabsTrigger>
+          <TabsTrigger value="activity">
+            <Activity className="mr-2 h-4 w-4" />
+            Activity Logs
+          </TabsTrigger>
         </TabsList>
         <Button variant="outline" size="sm">
           <Download className="mr-2 h-4 w-4" />
@@ -437,6 +468,181 @@ export function CooperativeReports({ organization, members, loans, transactions 
             </div>
           </CardContent>
         </Card>
+      </TabsContent>
+
+      <TabsContent value="activity" className="space-y-6">
+        {/* Activity Stats */}
+        <div className="grid gap-4 md:grid-cols-3">
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm text-muted-foreground">Total Activities</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{auditLogs.length}</div>
+              <p className="text-xs text-muted-foreground mt-1">System-wide actions</p>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm text-muted-foreground">Today's Activities</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold text-blue-600">{todayActivities}</div>
+              <p className="text-xs text-muted-foreground mt-1">Actions today</p>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm text-muted-foreground">Active Users</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold text-purple-600">{uniqueActors}</div>
+              <p className="text-xs text-muted-foreground mt-1">Unique actors</p>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Recent Activity */}
+        <Card>
+          <CardHeader>
+            <div className="flex items-center justify-between">
+              <div>
+                <CardTitle className="flex items-center gap-2">
+                  <FileText className="h-5 w-5 text-primary" />
+                  Recent System Activity
+                </CardTitle>
+                <CardDescription>Latest 50 actions across the system</CardDescription>
+              </div>
+              <Button variant="outline" size="sm" asChild>
+                <Link href="/auth/cooperative/audit-logs">
+                  <Eye className="mr-2 h-4 w-4" />
+                  View All Logs
+                </Link>
+              </Button>
+            </div>
+          </CardHeader>
+          <CardContent>
+            {auditLogs.length === 0 ? (
+              <div className="py-12 text-center">
+                <Activity className="mx-auto mb-4 h-12 w-12 text-muted-foreground/50" />
+                <p className="text-muted-foreground">No activity logs available</p>
+                <p className="mt-1 text-sm text-muted-foreground">System activities will appear here</p>
+              </div>
+            ) : (
+              <div className="space-y-2 max-h-[600px] overflow-y-auto">
+                {auditLogs.slice(0, 50).map((log, index) => (
+                  <div
+                    key={`${log.source}-${log.id}-${index}`}
+                    className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 rounded-lg border p-3 hover:bg-muted/50 transition-colors"
+                  >
+                    <div className="flex-1 space-y-1">
+                      <p className="text-sm font-medium text-foreground">
+                        {log.action || log.action_description || "System Action"}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        by{" "}
+                        <span className="font-medium">
+                          {log.actor_name || log.staff_name || log.member_name || "System"}
+                        </span>
+                        {log.target_name && (
+                          <span>
+                            {" "}
+                            on <span className="font-medium">{log.target_name}</span>
+                          </span>
+                        )}
+                      </p>
+                      {(log.details || log.description) && (
+                        <p className="text-xs text-muted-foreground/80">{log.details || log.description}</p>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Badge variant="outline" className={getActionColor(log.action || log.action_description || "")}>
+                        {log.action_type || log.action_category || "action"}
+                      </Badge>
+                      <span className="whitespace-nowrap text-xs text-muted-foreground">
+                        {new Date(log.created_at).toLocaleDateString("en-GB", {
+                          month: "short",
+                          day: "numeric",
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        })}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Activity Breakdown by Type */}
+        <div className="grid gap-6 md:grid-cols-2">
+          <Card>
+            <CardHeader>
+              <CardTitle>Activity by Type</CardTitle>
+              <CardDescription>Breakdown of action types</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-3">
+                {["create", "update", "delete", "approve", "reject", "login", "view"].map((type) => {
+                  const count = auditLogs.filter(
+                    (log) =>
+                      log.action_type === type ||
+                      (log.action && log.action.toLowerCase().includes(type)) ||
+                      log.action_category === type,
+                  ).length
+                  const percentage = auditLogs.length > 0 ? ((count / auditLogs.length) * 100).toFixed(1) : "0"
+                  return (
+                    <div key={type} className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <Badge variant="outline" className="capitalize">
+                          {type}
+                        </Badge>
+                        <span className="text-sm text-muted-foreground">
+                          {count} action{count !== 1 ? "s" : ""}
+                        </span>
+                      </div>
+                      <span className="text-sm font-medium">{percentage}%</span>
+                    </div>
+                  )
+                })}
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Activity by Category</CardTitle>
+              <CardDescription>Actions across different modules</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-3">
+                {["member", "loan", "transaction", "settings", "staff", "sms", "report"].map((category) => {
+                  const count = auditLogs.filter(
+                    (log) =>
+                      log.action_category === category ||
+                      (log.action && log.action.toLowerCase().includes(category)) ||
+                      log.target_type === category,
+                  ).length
+                  const percentage = auditLogs.length > 0 ? ((count / auditLogs.length) * 100).toFixed(1) : "0"
+                  return (
+                    <div key={category} className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <Badge variant="outline" className="capitalize">
+                          {category}
+                        </Badge>
+                        <span className="text-sm text-muted-foreground">
+                          {count} action{count !== 1 ? "s" : ""}
+                        </span>
+                      </div>
+                      <span className="text-sm font-medium">{percentage}%</span>
+                    </div>
+                  )
+                })}
+              </div>
+            </CardContent>
+          </Card>
+        </div>
       </TabsContent>
     </Tabs>
   )

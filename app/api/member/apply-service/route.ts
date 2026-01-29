@@ -83,25 +83,33 @@ export async function POST(request: Request) {
     }
 
     // Create application
+    const applicationData: any = {
+      service_id: serviceId,
+      member_id: memberId,
+      organization_id: organizationId,
+      requested_amount: requestedAmount ? Number(requestedAmount) : null,
+      purpose: purpose || null,
+      additional_notes: additionalNotes || null,
+      status: initialStatus,
+      application_date: new Date().toISOString(),
+      documents: [],
+    }
+
+    if (initialStatus === "approved") {
+      applicationData.reviewed_at = new Date().toISOString()
+      applicationData.approved_at = new Date().toISOString()
+      applicationData.admin_notes = "Auto-approved based on service rules"
+    }
+
     const { data: application, error } = await supabase
       .from("service_applications")
-      .insert({
-        service_id: serviceId,
-        member_id: memberId,
-        organization_id: organizationId,
-        requested_amount: requestedAmount,
-        purpose,
-        additional_notes: additionalNotes,
-        status: initialStatus,
-        reviewed_at: initialStatus === "approved" ? new Date().toISOString() : null,
-        admin_notes: initialStatus === "approved" ? "Auto-approved based on service rules" : null,
-      })
+      .insert(applicationData)
       .select()
       .single()
 
     if (error) {
-      console.error("[v0] Error creating application:", error)
-      return NextResponse.json({ error: "Failed to submit application" }, { status: 500 })
+      console.error("Error creating application:", error)
+      return NextResponse.json({ error: `Failed to submit application: ${error.message}` }, { status: 500 })
     }
 
     // Create notification for cooperative admins

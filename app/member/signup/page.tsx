@@ -23,6 +23,8 @@ import {
   User,
 } from "lucide-react"
 import { AuthLayout } from "@/components/auth/auth-layout"
+import { validatePassword } from "@/lib/utils/validation"
+import { toast } from "sonner"
 
 export default function MemberSignupPage() {
   const router = useRouter()
@@ -80,8 +82,10 @@ export default function MemberSignupPage() {
       return
     }
 
-    if (formData.password.length < 6) {
-      setError("Password must be at least 6 characters")
+    // Validate strong password
+    const passwordValidation = validatePassword(formData.password)
+    if (!passwordValidation.isValid) {
+      setError(passwordValidation.error || "Invalid password")
       return
     }
 
@@ -110,6 +114,11 @@ export default function MemberSignupPage() {
         return
       }
 
+      toast.success("Registration successful!", {
+        description: "Your account has been created. Please check your email for next steps.",
+        icon: <CheckCircle2 className="h-4 w-4 text-green-500" />,
+      })
+      
       setSuccess(true)
     } catch (err) {
       setError("An error occurred. Please try again.")

@@ -14,17 +14,23 @@ import { AlertCircle, CheckCircle2, ChevronLeft, ChevronRight, Loader2 } from "l
 
 import { SUBSCRIPTION_PLANS, type SubscriptionPlan } from "@/lib/utils/subscription"
 import { PlanSelector } from "@/components/subscription/plan-selector"
+import { validatePassword, validateAge } from "@/lib/utils/validation"
+import { toast } from "sonner"
 
 export default function RegisterOrgPage() {
   const [currentStep, setCurrentStep] = useState(1)
   const [formData, setFormData] = useState({
-    // Step 1: Basic Organization Information
+    // Step 1: Subscription Plan Selection
+    selectedPlan: "standard_annual" as SubscriptionPlan, // Default to most popular
+    billingCycle: "annual" as const,
+
+    // Step 2: Basic Organization Information
     orgName: "",
     orgType: "",
     yearEstablished: "",
     primarySector: "",
 
-    // Step 2: Legal & Contact Information
+    // Step 3: Legal & Contact Information
     registrationType: "",
     registrationNumber: "",
     issuingAuthority: "",
@@ -37,17 +43,14 @@ export default function RegisterOrgPage() {
     state: "",
     country: "Nigeria",
 
-    // Step 3: Primary Admin Details
+    // Step 4: Primary Admin Details
     adminName: "",
     adminRole: "",
     adminEmail: "",
     adminPhone: "",
+    adminDateOfBirth: "",
     password: "",
     confirmPassword: "",
-
-    // Step 4: Subscription Plan Selection
-    selectedPlan: "standard_annual" as SubscriptionPlan, // Default to most popular
-    billingCycle: "annual" as const,
   })
 
   const [error, setError] = useState<string | null>(null)
@@ -66,11 +69,30 @@ export default function RegisterOrgPage() {
     setError(null)
 
     if (step === 1) {
+      if (!formData.selectedPlan) {
+        setError("Please select a subscription plan")
+        return false
+      }
+      // Validate that selected plan is a valid option
+      const validPlans = [
+        "trial",
+        "basic_monthly",
+        "basic_annual",
+        "standard_monthly",
+        "standard_annual",
+        "premium_monthly",
+        "premium_annual",
+      ]
+      if (!validPlans.includes(formData.selectedPlan)) {
+        setError("The selected subscription plan is invalid. Please choose a valid plan.")
+        return false
+      }
+    } else if (step === 2) {
       if (!formData.orgName || !formData.orgType) {
         setError("Please fill in all required fields")
         return false
       }
-    } else if (step === 2) {
+    } else if (step === 3) {
       if (!formData.registrationType || !formData.officialEmail || !formData.officialPhone) {
         setError("Please fill in all required fields")
         return false
@@ -80,31 +102,28 @@ export default function RegisterOrgPage() {
         setError("Please enter a valid email address")
         return false
       }
-    } else if (step === 3) {
-      if (!formData.adminName || !formData.adminEmail || !formData.password || !formData.confirmPassword) {
+    } else if (step === 4) {
+      if (!formData.adminName || !formData.adminEmail || !formData.adminDateOfBirth || !formData.password || !formData.confirmPassword) {
         setError("Please fill in all required fields")
         return false
       }
+      
+      // Validate age (must be 18+)
+      const ageValidation = validateAge(formData.adminDateOfBirth)
+      if (!ageValidation.isValid) {
+        setError(ageValidation.error || "Invalid date of birth")
+        return false
+      }
+      
       if (formData.password !== formData.confirmPassword) {
         setError("Passwords do not match")
         return false
       }
-      // Enhanced password validation
-      if (formData.password.length < 8) {
-        setError("Password must be at least 8 characters")
-        return false
-      }
-      if (!/[A-Z]/.test(formData.password)) {
-        setError("Password must contain at least 1 uppercase letter")
-        return false
-      }
-      if (!/[0-9]/.test(formData.password)) {
-        setError("Password must contain at least 1 number")
-        return false
-      }
-    } else if (step === 4) {
-      if (!formData.selectedPlan) {
-        setError("Please select a subscription plan")
+      
+      // Validate strong password
+      const passwordValidation = validatePassword(formData.password)
+      if (!passwordValidation.isValid) {
+        setError(passwordValidation.error || "Invalid password")
         return false
       }
     }
@@ -137,6 +156,8 @@ export default function RegisterOrgPage() {
         .filter(Boolean)
         .join(", ")
 
+      console.log("[v0] Submitting registration with plan:", formData.selectedPlan)
+
       const response = await fetch("/api/cooperative/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -156,20 +177,39 @@ export default function RegisterOrgPage() {
       const data = await response.json()
 
       if (!response.ok) {
-        throw new Error(data.error || "Registration failed")
+        // Handle specific error codes with user-friendly messages
+        let errorMessage = data.error || "Registration failed"
+
+        if (data.code === "INVALID_PLAN") {
+          errorMessage = `Invalid subscription plan selected. ${data.suggestions ? data.suggestions.join(" ") : "Please select a valid plan."}`
+        } else if (data.code === "VALIDATION_ERROR" && data.errors) {
+          errorMessage = data.errors.map((e: { message: string }) => e.message).join(". ")
+        }
+
+        throw new Error(errorMessage)
       }
 
-      // Show success with payment instructions
+      toast.success("Registration successful!", {
+        description: "Your cooperative has been registered. Please check your email for next steps.",
+        icon: <CheckCircle2 className="h-4 w-4 text-green-500" />,
+      })
+
       setRegistrationData({
         cooperativeId: data.cooperativeId,
-        email: data.email,
+        email: formData.adminEmail,
       })
       setSuccess(true)
     } catch (error: unknown) {
       console.error("Registration error:", error)
-      setError(
-        error instanceof Error ? error.message : "An error occurred during registration. Please contact support.",
-      )
+      const errorMessage =
+        error instanceof Error ? error.message : "An error occurred during registration. Please contact support."
+
+      setError(errorMessage)
+
+      // Show toast for better visibility
+      toast.error("Registration failed", {
+        description: errorMessage.slice(0, 100) + (errorMessage.length > 100 ? "..." : ""),
+      })
     } finally {
       setIsLoading(false)
     }
@@ -302,10 +342,36 @@ export default function RegisterOrgPage() {
           </CardHeader>
           <CardContent>
             <form onSubmit={handleSubmit}>
-              {/* Step 1: Basic Organization Information */}
+              {/* Step 1: Subscription Plan Selection */}
               {currentStep === 1 && (
+                <div className="space-y-6">
+                  <div>
+                    <h3 className="font-semibold text-foreground text-lg">Step 1: Choose Your Subscription Plan</h3>
+                    <p className="text-sm text-muted-foreground mt-1">
+                      Start by selecting the plan that best fits your cooperative's needs. You can upgrade anytime.
+                    </p>
+                  </div>
+
+                  <PlanSelector
+                    selectedPlan={formData.selectedPlan}
+                    onPlanChange={(plan) => handleChange("selectedPlan", plan)}
+                    showTrial={true}
+                  />
+
+                  <Alert className="border-blue-200 bg-blue-50">
+                    <AlertCircle className="h-4 w-4 text-blue-600" />
+                    <AlertDescription className="text-sm text-blue-800">
+                      After completing registration and approval, you'll receive payment instructions to activate your subscription.
+                      You'll have access to a 7-day trial period while payment is being processed.
+                    </AlertDescription>
+                  </Alert>
+                </div>
+              )}
+
+              {/* Step 2: Basic Organization Information */}
+              {currentStep === 2 && (
                 <div className="space-y-4">
-                  <h3 className="font-semibold text-foreground">Step 1: Basic Organization Information</h3>
+                  <h3 className="font-semibold text-foreground">Step 2: Basic Organization Information</h3>
                   <div className="grid gap-4">
                     <div className="grid gap-2">
                       <Label htmlFor="orgName">
@@ -364,10 +430,10 @@ export default function RegisterOrgPage() {
                 </div>
               )}
 
-              {/* Step 2: Legal & Contact Information */}
-              {currentStep === 2 && (
+              {/* Step 3: Legal & Contact Information */}
+              {currentStep === 3 && (
                 <div className="space-y-4">
-                  <h3 className="font-semibold text-foreground">Step 2: Legal & Contact Information</h3>
+                  <h3 className="font-semibold text-foreground">Step 3: Legal & Contact Information</h3>
                   <div className="grid gap-4">
                     <div className="grid gap-2">
                       <Label htmlFor="registrationType">
@@ -482,10 +548,10 @@ export default function RegisterOrgPage() {
                 </div>
               )}
 
-              {/* Step 3: Primary Admin Details */}
-              {currentStep === 3 && (
+              {/* Step 4: Primary Admin Details */}
+              {currentStep === 4 && (
                 <div className="space-y-4">
-                  <h3 className="font-semibold text-foreground">Step 3: Primary Admin Details</h3>
+                  <h3 className="font-semibold text-foreground">Step 4: Primary Admin Details</h3>
                   <div className="grid gap-4">
                     <div className="grid gap-4 md:grid-cols-2">
                       <div className="grid gap-2">
@@ -537,6 +603,21 @@ export default function RegisterOrgPage() {
                       </div>
                     </div>
 
+                    <div className="grid gap-2">
+                      <Label htmlFor="adminDateOfBirth">
+                        Date of Birth <span className="text-destructive">*</span>
+                      </Label>
+                      <Input
+                        id="adminDateOfBirth"
+                        type="date"
+                        required
+                        max={new Date(new Date().setFullYear(new Date().getFullYear() - 18)).toISOString().split("T")[0]}
+                        value={formData.adminDateOfBirth}
+                        onChange={(e) => handleChange("adminDateOfBirth", e.target.value)}
+                      />
+                      <p className="text-xs text-muted-foreground">You must be at least 18 years old to register</p>
+                    </div>
+
                     <div className="grid gap-4 md:grid-cols-2">
                       <div className="grid gap-2">
                         <Label htmlFor="password">
@@ -545,11 +626,14 @@ export default function RegisterOrgPage() {
                         <Input
                           id="password"
                           type="password"
-                          placeholder="Min. 8 characters"
+                          placeholder="Min. 8 characters, include uppercase, number & symbol"
                           required
                           value={formData.password}
                           onChange={(e) => handleChange("password", e.target.value)}
                         />
+                        <p className="text-xs text-muted-foreground">
+                          Must include: uppercase, lowercase, number, and special character
+                        </p>
                       </div>
                       <div className="grid gap-2">
                         <Label htmlFor="confirmPassword">
@@ -588,31 +672,7 @@ export default function RegisterOrgPage() {
                 </div>
               )}
 
-              {/* Step 4: Subscription Plan Selection */}
-              {currentStep === 4 && (
-                <div className="space-y-6">
-                  <div>
-                    <h3 className="font-semibold text-foreground text-lg">Step 4: Choose Your Subscription Plan</h3>
-                    <p className="text-sm text-muted-foreground mt-1">
-                      Select the plan that best fits your cooperative's needs. You can upgrade anytime.
-                    </p>
-                  </div>
 
-                  <PlanSelector
-                    selectedPlan={formData.selectedPlan}
-                    onPlanChange={(plan) => handleChange("selectedPlan", plan)}
-                    showTrial={true}
-                  />
-
-                  <Alert className="border-blue-200 bg-blue-50">
-                    <AlertCircle className="h-4 w-4 text-blue-600" />
-                    <AlertDescription className="text-sm text-blue-800">
-                      After registration approval, you'll receive payment instructions to activate your subscription.
-                      If you select a paid plan, you'll have access to a 7-day trial period while payment is being processed.
-                    </AlertDescription>
-                  </Alert>
-                </div>
-              )}
 
               {error && (
                 <Alert variant="destructive" className="mt-4">

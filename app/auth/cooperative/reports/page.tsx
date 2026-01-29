@@ -34,6 +34,27 @@ export default async function CooperativeReportsPage() {
 
   const { data: transactions } = await supabase.from("transactions").select("*").eq("organization_id", organization.id)
 
+  // Fetch audit logs for activity tracking
+  const { data: systemLogs } = await supabase
+    .from("system_activity_logs")
+    .select("*")
+    .eq("organization_id", organization.id)
+    .order("created_at", { ascending: false })
+    .limit(100)
+
+  const { data: staffLogs } = await supabase
+    .from("staff_activity_logs")
+    .select("*")
+    .eq("organization_id", organization.id)
+    .order("created_at", { ascending: false })
+    .limit(100)
+
+  // Combine audit logs
+  const auditLogs = [
+    ...(systemLogs || []).map((log) => ({ ...log, source: "system" })),
+    ...(staffLogs || []).map((log) => ({ ...log, source: "staff" })),
+  ].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+
   return (
     <div className="min-h-screen bg-background">
       <OrgNav user={user} organization={organization} />
@@ -49,6 +70,7 @@ export default async function CooperativeReportsPage() {
           members={members || []}
           loans={loans || []}
           transactions={transactions || []}
+          auditLogs={auditLogs}
         />
       </main>
     </div>

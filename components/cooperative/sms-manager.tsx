@@ -402,8 +402,8 @@ export function SMSManager({ organizationId, organizationName, members, smsHisto
 
               {/* Summary and send button */}
               <div className="rounded-lg bg-primary/5 border border-primary/20 p-4">
-                <div className="flex justify-between items-center">
-                  <div>
+                <div className="flex flex-col gap-4 sm:flex-row sm:justify-between sm:items-center">
+                  <div className="flex-1">
                     <p className="font-medium">Ready to send</p>
                     <p className="text-sm text-muted-foreground">
                       {getRecipientCount()} recipient(s) | {smsCount} SMS unit(s)
@@ -412,7 +412,13 @@ export function SMSManager({ organizationId, organizationName, members, smsHisto
                       <p className="text-sm text-destructive mt-1">Add recipients to enable sending</p>
                     )}
                   </div>
-                  <Button onClick={handleSendSMS} disabled={isButtonDisabled} size="lg" className="min-w-[140px]">
+                  <Button 
+                    onClick={handleSendSMS} 
+                    disabled={isButtonDisabled || getRecipientCount() === 0} 
+                    size="lg" 
+                    className="w-full sm:w-auto sm:min-w-[140px]"
+                    type="button"
+                  >
                     {sending ? (
                       <>
                         <Loader2 className="mr-2 h-4 w-4 animate-spin" />

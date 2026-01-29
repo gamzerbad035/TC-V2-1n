@@ -74,7 +74,7 @@ export function ServicesManager({ organizationId, initialServices }: ServicesMan
 
       setIsDialogOpen(false)
     } catch (error) {
-      console.error("[v0] Error saving service:", error)
+      console.error("Error saving service:", error)
       toast({
         title: "Error",
         description: "Failed to save service",
@@ -106,7 +106,7 @@ export function ServicesManager({ organizationId, initialServices }: ServicesMan
         description: `Service ${newStatus === "active" ? "activated" : "deactivated"}`,
       })
     } catch (error) {
-      console.error("[v0] Error toggling status:", error)
+      console.error("Error toggling status:", error)
       toast({
         title: "Error",
         description: "Failed to update service status",

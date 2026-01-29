@@ -24,7 +24,11 @@ export default function ApplyServicePage() {
   const [member, setMember] = useState<any>(null)
   const [organization, setOrganization] = useState<any>(null)
   const [service, setService] = useState<any>(null)
-  const [notes, setNotes] = useState("")
+  const [formData, setFormData] = useState({
+    requestedAmount: "",
+    purpose: "",
+    additionalNotes: "",
+  })
 
   useEffect(() => {
     fetchData()
@@ -50,17 +54,44 @@ export default function ApplyServicePage() {
 
   const handleSubmit = async () => {
     setError("")
+
+    // Validate required fields
+    if (service?.min_amount || service?.max_amount) {
+      if (!formData.requestedAmount) {
+        setError("Please enter the requested amount")
+        return
+      }
+      const amount = Number(formData.requestedAmount)
+      if (isNaN(amount) || amount <= 0) {
+        setError("Please enter a valid amount")
+        return
+      }
+    }
+
     setSubmitting(true)
 
     try {
+      const payload: any = {
+        serviceId,
+        notes: formData.additionalNotes,
+      }
+
+      // Add optional fields if they have values
+      if (formData.requestedAmount) {
+        payload.requestedAmount = Number(formData.requestedAmount)
+      }
+      if (formData.purpose) {
+        payload.purpose = formData.purpose
+      }
+      if (formData.additionalNotes) {
+        payload.additionalNotes = formData.additionalNotes
+      }
+
       const res = await fetch("/api/member/services/apply", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({
-          serviceId,
-          notes,
-        }),
+        body: JSON.stringify(payload),
       })
 
       const data = await res.json()
@@ -72,8 +103,8 @@ export default function ApplyServicePage() {
       }
 
       setSuccess(true)
-    } catch (err) {
-      setError("An error occurred. Please try again.")
+    } catch (err: any) {
+      setError(err.message || "An error occurred. Please try again.")
       setSubmitting(false)
     }
   }
@@ -186,13 +217,49 @@ export default function ApplyServicePage() {
                   </Alert>
                 )}
 
+                {/* Show amount field if service has min/max amount */}
+                {(service.min_amount || service.max_amount) && (
+                  <div className="space-y-2">
+                    <Label htmlFor="requestedAmount">
+                      Requested Amount (₦) {service.min_amount || service.max_amount ? "*" : ""}
+                    </Label>
+                    <input
+                      id="requestedAmount"
+                      type="number"
+                      className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                      placeholder="Enter amount"
+                      value={formData.requestedAmount}
+                      onChange={(e) => setFormData({ ...formData, requestedAmount: e.target.value })}
+                      min={service.min_amount || 0}
+                      max={service.max_amount || undefined}
+                    />
+                    {service.min_amount && service.max_amount && (
+                      <p className="text-xs text-muted-foreground">
+                        Amount must be between ₦{service.min_amount.toLocaleString()} and ₦
+                        {service.max_amount.toLocaleString()}
+                      </p>
+                    )}
+                  </div>
+                )}
+
                 <div className="space-y-2">
-                  <Label htmlFor="notes">Additional Notes (Optional)</Label>
+                  <Label htmlFor="purpose">Purpose</Label>
                   <Textarea
-                    id="notes"
+                    id="purpose"
+                    placeholder="Briefly describe the purpose of this application..."
+                    value={formData.purpose}
+                    onChange={(e) => setFormData({ ...formData, purpose: e.target.value })}
+                    rows={3}
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="additionalNotes">Additional Notes (Optional)</Label>
+                  <Textarea
+                    id="additionalNotes"
                     placeholder="Add any additional information or notes for your application..."
-                    value={notes}
-                    onChange={(e) => setNotes(e.target.value)}
+                    value={formData.additionalNotes}
+                    onChange={(e) => setFormData({ ...formData, additionalNotes: e.target.value })}
                     rows={4}
                   />
                 </div>

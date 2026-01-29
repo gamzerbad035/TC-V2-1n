@@ -87,26 +87,33 @@ export function ServiceDialog({ isOpen, onClose, onSave, service, organizationId
   }
 
   const handleSave = async () => {
+    if (!formData.service_name.trim()) {
+      alert("Service name is required")
+      return
+    }
+
     setSaving(true)
     try {
+      // Map form fields to match database schema exactly
       const serviceData = {
-        service_name: formData.service_name,
-        category: formData.category,
-        description: formData.description || null,
-        price: formData.price ? Number.parseFloat(formData.price) : null,
+        service_name: formData.service_name.trim(),
+        service_type: formData.category, // Map category to service_type
+        description: formData.description?.trim() || null,
+        requirements: formData.required_documents.length > 0 ? formData.required_documents : null,
         interest_rate: formData.interest_rate ? Number.parseFloat(formData.interest_rate) : null,
-        repayment_period_months: formData.repayment_period_months
-          ? Number.parseInt(formData.repayment_period_months)
-          : null,
-        eligibility_rules: formData.eligibility_rules || null,
-        application_instructions: formData.application_instructions || null,
-        required_documents: formData.required_documents.length > 0 ? formData.required_documents : null,
+        max_amount: formData.price ? Number.parseFloat(formData.price) : null,
+        min_amount: null, // Can be added to form if needed
+        duration_months: formData.repayment_period_months ? Number.parseInt(formData.repayment_period_months) : null,
+        processing_fee: null, // Can be added to form if needed
         status: formData.status,
-        image_url: imageUrl || null,
+        requires_approval: true,
+        auto_approve_limit: null,
+        images: imageUrl ? [imageUrl] : [], // Send as array for consistency with API
       }
-      onSave(serviceData)
+      
+      await onSave(serviceData)
     } catch (error) {
-      console.error("Error saving service:", error)
+      console.error("Error in service dialog:", error)
       alert("Failed to save service. Please try again.")
     } finally {
       setSaving(false)

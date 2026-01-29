@@ -2,7 +2,13 @@ import Link from "next/link"
 import Image from "next/image"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { CheckCircle2, Users, TrendingUp, Shield, Database, Globe, X } from "lucide-react"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
+import { CheckCircle2, Users, TrendingUp, Shield, Database, Globe, X, Menu } from "lucide-react"
 
 export default function HomePage() {
   return (
@@ -14,11 +20,17 @@ export default function HomePage() {
             <Image src="/trustcoop-logo.png" alt="TrustCoop Logo" width={150} height={40} />
           </div>
           <nav className="hidden items-center gap-6 md:flex">
+            <Link href="#features" className="text-sm text-muted-foreground hover:text-primary">
+              Features
+            </Link>
+            <Link href="#how-it-works" className="text-sm text-muted-foreground hover:text-primary">
+              How It Works
+            </Link>
+            <Link href="#pricing" className="text-sm text-muted-foreground hover:text-primary">
+              Pricing
+            </Link>
             <Link href="/contact" className="text-sm text-muted-foreground hover:text-primary">
               Contact
-            </Link>
-            <Link href="/member" className="text-sm text-muted-foreground hover:text-primary">
-              Member Portal
             </Link>
             <Link href="/auth/login">
               <Button variant="ghost">Login</Button>
@@ -28,29 +40,62 @@ export default function HomePage() {
             </Link>
           </nav>
           {/* Mobile nav */}
-          <nav className="flex items-center gap-2 md:hidden">
+          <div className="flex items-center gap-2 md:hidden">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="sm">
+                  <Menu className="h-5 w-5" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-48">
+                <DropdownMenuItem asChild>
+                  <Link href="#features" className="w-full">
+                    Features
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link href="#how-it-works" className="w-full">
+                    How It Works
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link href="#pricing" className="w-full">
+                    Pricing
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link href="/contact" className="w-full">
+                    Contact
+                  </Link>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
             <Link href="/auth/login">
               <Button variant="ghost" size="sm">
                 Login
               </Button>
             </Link>
             <Link href="/auth/register-org">
-              <Button size="sm">Get Started</Button>
+              <Button size="sm">Start</Button>
             </Link>
-          </nav>
+          </div>
         </div>
       </header>
 
       {/* Hero Section */}
       <section className="container mx-auto px-4 py-16 text-center lg:py-24">
+        <div className="mx-auto mb-6 inline-flex items-center rounded-full bg-primary/10 px-4 py-2 text-sm font-medium text-primary">
+          <Users className="mr-2 h-4 w-4" />
+          Empowering Nigerian Staff Multipurpose Cooperative Societies
+        </div>
         <h1 className="text-balance text-4xl font-bold tracking-tight text-foreground lg:text-6xl">
           Digital Cooperative Management
           <br />
           <span className="text-primary">Made Simple</span>
         </h1>
         <p className="mx-auto mt-6 max-w-2xl text-pretty text-lg text-muted-foreground lg:text-xl">
-          TrustCoop digitizes and simplifies cooperative operations for Nigerian staff multipurpose cooperative
-          societies. Improve efficiency, transparency, and compliance.
+          TrustCoop is built specifically for Nigerian staff multipurpose cooperative societies, digitizing member
+          management, savings tracking, loan processing, and financial operations with compliance at its core.
         </p>
         <div className="mt-8 flex flex-col items-center justify-center gap-4 sm:flex-row">
           <Link href="/contact">
@@ -59,6 +104,56 @@ export default function HomePage() {
             </Button>
           </Link>
           <p className="text-sm text-muted-foreground">1 week free trial. No payment required.</p>
+        </div>
+      </section>
+
+      {/* Our Profession Section */}
+      <section className="bg-gradient-to-br from-primary/5 via-primary/10 to-primary/5 py-12 border-y border-border">
+        <div className="container mx-auto px-4">
+          <div className="text-center mb-8">
+            <h2 className="text-2xl font-bold text-foreground lg:text-3xl">Our Core Focus</h2>
+            <p className="mt-2 text-muted-foreground">
+              Specialized solutions for staff multipurpose cooperative societies
+            </p>
+          </div>
+          <div className="grid gap-6 md:grid-cols-3 max-w-5xl mx-auto">
+            <Card className="border-primary/20 bg-card/50 backdrop-blur">
+              <CardContent className="pt-6">
+                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 mb-4">
+                  <Users className="h-6 w-6 text-primary" />
+                </div>
+                <h3 className="text-center font-semibold text-foreground mb-2">Staff Cooperatives</h3>
+                <p className="text-center text-sm text-muted-foreground">
+                  Designed for organizations with employee-based cooperative societies requiring robust member management
+                  and governance tools
+                </p>
+              </CardContent>
+            </Card>
+            <Card className="border-primary/20 bg-card/50 backdrop-blur">
+              <CardContent className="pt-6">
+                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 mb-4">
+                  <TrendingUp className="h-6 w-6 text-primary" />
+                </div>
+                <h3 className="text-center font-semibold text-foreground mb-2">Multipurpose Operations</h3>
+                <p className="text-center text-sm text-muted-foreground">
+                  Supporting thrift savings, credit facilities, welfare programs, and share capital management in one
+                  integrated platform
+                </p>
+              </CardContent>
+            </Card>
+            <Card className="border-primary/20 bg-card/50 backdrop-blur">
+              <CardContent className="pt-6">
+                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 mb-4">
+                  <Shield className="h-6 w-6 text-primary" />
+                </div>
+                <h3 className="text-center font-semibold text-foreground mb-2">Regulatory Compliance</h3>
+                <p className="text-center text-sm text-muted-foreground">
+                  Built-in compliance with Nigerian cooperative laws, NDPA 2023 data protection, and industry best
+                  practices
+                </p>
+              </CardContent>
+            </Card>
+          </div>
         </div>
       </section>
 
@@ -84,7 +179,7 @@ export default function HomePage() {
       </section>
 
       {/* How It Works Section */}
-      <section className="bg-muted/50 py-16 border-t border-border">
+      <section id="how-it-works" className="bg-muted/50 py-16 border-t border-border scroll-mt-16">
         <div className="container mx-auto px-4">
           <h2 className="text-balance text-center text-3xl font-bold text-foreground lg:text-4xl">
             Get Started in 3 Simple Steps
@@ -140,7 +235,7 @@ export default function HomePage() {
       </section>
 
       {/* Features Section */}
-      <section className="border-t border-border bg-muted/50 py-16">
+      <section id="features" className="border-t border-border bg-muted/50 py-16 scroll-mt-16">
         <div className="container mx-auto px-4">
           <h2 className="text-balance text-center text-3xl font-bold text-foreground lg:text-4xl">
             Everything Your Cooperative Needs
@@ -385,7 +480,7 @@ export default function HomePage() {
       </section>
 
       {/* Pricing Section */}
-      <section className="container mx-auto px-4 py-16">
+      <section id="pricing" className="container mx-auto px-4 py-16 scroll-mt-16">
         <h2 className="text-balance text-center text-3xl font-bold text-foreground lg:text-4xl">
           Flexible Pricing for Every Cooperative
         </h2>
@@ -431,7 +526,7 @@ export default function HomePage() {
                 </li>
               </ul>
               <div className="mt-6">
-                <Link href="/contact">
+                <Link href="/auth/register-org">
                   <Button className="w-full bg-transparent" variant="outline" size="lg">
                     Get Started
                   </Button>
@@ -486,7 +581,7 @@ export default function HomePage() {
                 </li>
               </ul>
               <div className="mt-6">
-                <Link href="/contact">
+                <Link href="/auth/register-org">
                   <Button className="w-full" size="lg">
                     Get Started
                   </Button>
@@ -667,72 +762,117 @@ export default function HomePage() {
       </section>
 
       {/* Footer */}
-      <footer className="border-t border-border bg-card py-12">
+      <footer className="border-t border-border bg-muted/30 py-12">
         <div className="container mx-auto px-4">
-          <div className="grid gap-8 md:grid-cols-4">
-            <div>
-              <Image src="/trustcoop-logo.png" alt="TrustCoop Logo" width={120} height={32} />
-              <p className="mt-4 text-sm text-muted-foreground">
-                Digital cooperative management for Nigerian staff multipurpose cooperative societies.
+          <div className="grid gap-8 md:grid-cols-2 lg:grid-cols-5">
+            {/* Company Info */}
+            <div className="lg:col-span-2">
+              <Image src="/trustcoop-logo.png" alt="TrustCoop Logo" width={130} height={35} className="mb-4" />
+              <p className="text-sm text-muted-foreground mb-4 max-w-md">
+                Digital cooperative management system designed specifically for Nigerian staff multipurpose cooperative
+                societies. Streamline operations, increase transparency, and grow your membership.
               </p>
+              <div className="flex items-center gap-4">
+                <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                  <Shield className="h-4 w-4 text-green-600" />
+                  <span>NDPA 2023 Compliant</span>
+                </div>
+                <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                  <Database className="h-4 w-4 text-green-600" />
+                  <span>Secure</span>
+                </div>
+              </div>
             </div>
+
+            {/* Product */}
             <div>
-              <h3 className="font-semibold text-foreground">Quick Links</h3>
-              <ul className="mt-4 space-y-2 text-sm">
+              <h3 className="font-semibold text-foreground mb-4">Product</h3>
+              <ul className="space-y-2 text-sm">
                 <li>
-                  <Link href="/" className="text-muted-foreground hover:text-primary">
-                    Home
+                  <Link href="#features" className="text-muted-foreground hover:text-primary transition-colors">
+                    Features
                   </Link>
                 </li>
                 <li>
-                  <Link href="/auth/register-org" className="text-muted-foreground hover:text-primary">
-                    Get Started
+                  <Link href="#how-it-works" className="text-muted-foreground hover:text-primary transition-colors">
+                    How It Works
                   </Link>
                 </li>
                 <li>
-                  <Link href="/auth/login" className="text-muted-foreground hover:text-primary">
-                    Login
+                  <Link href="#pricing" className="text-muted-foreground hover:text-primary transition-colors">
+                    Pricing
                   </Link>
                 </li>
                 <li>
-                  <Link href="/member" className="text-muted-foreground hover:text-primary">
-                    Member Portal
+                  <Link href="/contact" className="text-muted-foreground hover:text-primary transition-colors">
+                    Request Demo
                   </Link>
                 </li>
               </ul>
             </div>
+
+            {/* Access Portals */}
             <div>
-              <h3 className="font-semibold text-foreground">Legal</h3>
-              <ul className="mt-4 space-y-2 text-sm">
+              <h3 className="font-semibold text-foreground mb-4">Access</h3>
+              <ul className="space-y-2 text-sm">
                 <li>
-                  <Link href="/terms" className="text-muted-foreground hover:text-primary">
-                    Terms of Service
+                  <Link href="/auth/register-org" className="text-muted-foreground hover:text-primary transition-colors">
+                    Register Cooperative
                   </Link>
                 </li>
                 <li>
-                  <Link href="/privacy" className="text-muted-foreground hover:text-primary">
+                  <Link href="/auth/login" className="text-muted-foreground hover:text-primary transition-colors">
+                    Cooperative Login
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/member/login" className="text-muted-foreground hover:text-primary transition-colors">
+                    Member Portal
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/staff/login" className="text-muted-foreground hover:text-primary transition-colors">
+                    Staff Portal
+                  </Link>
+                </li>
+              </ul>
+            </div>
+
+            {/* Legal & Support */}
+            <div>
+              <h3 className="font-semibold text-foreground mb-4">Support & Legal</h3>
+              <ul className="space-y-2 text-sm">
+                <li>
+                  <Link href="/contact" className="text-muted-foreground hover:text-primary transition-colors">
+                    Contact Us
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/privacy" className="text-muted-foreground hover:text-primary transition-colors">
                     Privacy Policy
                   </Link>
                 </li>
                 <li>
-                  <Link href="/contact" className="text-muted-foreground hover:text-primary">
-                    Contact Us
+                  <Link href="/terms" className="text-muted-foreground hover:text-primary transition-colors">
+                    Terms of Service
                   </Link>
+                </li>
+                <li className="text-muted-foreground">
+                  support@trustcoopapp.com
                 </li>
               </ul>
             </div>
-            <div>
-              <h3 className="font-semibold text-foreground">Contact</h3>
-              <ul className="mt-4 space-y-2 text-sm text-muted-foreground">
-                <li>support@trustcoopapp.com</li>
-                <li>+234 706 059 6914</li>
-                <li>No 1 Ogunsiji Close</li>
-                <li>S & P Estate, Ikeja, Lagos</li>
-              </ul>
-            </div>
           </div>
-          <div className="mt-8 border-t border-border pt-8 text-center text-sm text-muted-foreground">
-            <p>© 2025 TrustCoop. All rights reserved.</p>
+
+          <div className="mt-12 pt-8 border-t border-border">
+            <div className="flex flex-col items-center justify-between gap-4 md:flex-row">
+              <p className="text-sm text-muted-foreground">
+                © {new Date().getFullYear()} TrustCoop. All rights reserved. Built for Nigerian Cooperatives.
+              </p>
+              <p className="text-xs text-muted-foreground">
+                No 1 Ogunsiji Close, S & P Estate, Ikeja, Lagos | +234 706 059 6914
+              </p>
+            </div>
           </div>
         </div>
       </footer>
