@@ -1,10 +1,8 @@
 "use client"
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Users, TrendingUp, Wallet, FileText, Copy, Activity, UserCog, MessageSquare } from "lucide-react"
+import { Users, TrendingUp, Wallet, FileText, Activity, UserCog, MessageSquare } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { useState } from "react"
 import Link from "next/link"
 
 interface DashboardContentProps {
@@ -24,28 +22,6 @@ interface DashboardContentProps {
 }
 
 export function CooperativeDashboardContent({ organization, stats }: DashboardContentProps) {
-  const [copiedSignup, setCopiedSignup] = useState(false)
-  const [copiedLogin, setCopiedLogin] = useState(false)
-  const [copiedStaff, setCopiedStaff] = useState(false)
-
-  const memberSignupUrl = `https://www.trustcoopapp.com/member/signup`
-  const memberLoginUrl = `https://www.trustcoopapp.com/member/login`
-  const staffLoginUrl = `https://www.trustcoopapp.com/staff/login`
-
-  const copyToClipboard = (text: string, type: "signup" | "login" | "staff") => {
-    navigator.clipboard.writeText(text)
-    if (type === "signup") {
-      setCopiedSignup(true)
-      setTimeout(() => setCopiedSignup(false), 2000)
-    } else if (type === "login") {
-      setCopiedLogin(true)
-      setTimeout(() => setCopiedLogin(false), 2000)
-    } else {
-      setCopiedStaff(true)
-      setTimeout(() => setCopiedStaff(false), 2000)
-    }
-  }
-
   return (
     <div className="container mx-auto p-6 space-y-6">
       <div>
@@ -55,99 +31,7 @@ export function CooperativeDashboardContent({ organization, stats }: DashboardCo
         </p>
       </div>
 
-      {/* Portal Access Links - Updated colors from green/teal/emerald to navy/indigo theme */}
-      <div className="grid gap-4 md:grid-cols-3">
-        {/* Member Signup Link */}
-        <Card className="border-[#000080] bg-gradient-to-br from-[#000080]/5 to-[#000080]/10">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-[#000080]">
-              <Users className="h-5 w-5 text-[#000080]" />
-              Member Signup
-            </CardTitle>
-            <CardDescription className="text-[#000080]/70">Share with potential members</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            <div className="flex gap-2">
-              <Input value={memberSignupUrl} readOnly className="font-mono text-xs bg-white" />
-              <Button onClick={() => copyToClipboard(memberSignupUrl, "signup")} variant="outline" size="icon">
-                <Copy className="h-4 w-4" />
-              </Button>
-            </div>
-            {copiedSignup && <p className="text-sm text-[#000080]">Link copied!</p>}
-            <div className="rounded bg-white/50 p-2 text-xs">
-              <p className="font-semibold text-[#000080]">How to Signup:</p>
-              <ol className="list-decimal list-inside text-[#000080]/80 space-y-1 mt-1">
-                <li>Visit the signup link above</li>
-                <li>
-                  Enter Cooperative ID: <span className="font-mono font-bold">{organization.cooperative_id}</span>
-                </li>
-                <li>Fill in personal details</li>
-                <li>Wait for admin approval</li>
-              </ol>
-            </div>
-          </CardContent>
-        </Card>
 
-        {/* Member Login Link */}
-        <Card className="border-[#1a0c5b] bg-gradient-to-br from-[#1a0c5b]/5 to-[#1a0c5b]/10">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-[#1a0c5b]">
-              <Users className="h-5 w-5 text-[#1a0c5b]" />
-              Member Login
-            </CardTitle>
-            <CardDescription className="text-[#1a0c5b]/70">For existing members</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            <div className="flex gap-2">
-              <Input value={memberLoginUrl} readOnly className="font-mono text-xs bg-white" />
-              <Button onClick={() => copyToClipboard(memberLoginUrl, "login")} variant="outline" size="icon">
-                <Copy className="h-4 w-4" />
-              </Button>
-            </div>
-            {copiedLogin && <p className="text-sm text-[#1a0c5b]">Link copied!</p>}
-            <div className="rounded bg-white/50 p-2 text-xs">
-              <p className="font-semibold text-[#1a0c5b]">How to Login:</p>
-              <ol className="list-decimal list-inside text-[#1a0c5b]/80 space-y-1 mt-1">
-                <li>Visit the login link above</li>
-                <li>
-                  Enter Cooperative ID: <span className="font-mono font-bold">{organization.cooperative_id}</span>
-                </li>
-                <li>Enter email and password</li>
-              </ol>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Staff Login Link */}
-        <Card className="border-indigo-500 bg-gradient-to-br from-indigo-50 to-indigo-100">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-indigo-900">
-              <UserCog className="h-5 w-5 text-indigo-600" />
-              Staff Login
-            </CardTitle>
-            <CardDescription className="text-indigo-700">For cooperative staff</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            <div className="flex gap-2">
-              <Input value={staffLoginUrl} readOnly className="font-mono text-xs bg-white" />
-              <Button onClick={() => copyToClipboard(staffLoginUrl, "staff")} variant="outline" size="icon">
-                <Copy className="h-4 w-4" />
-              </Button>
-            </div>
-            {copiedStaff && <p className="text-sm text-indigo-600">Link copied!</p>}
-            <div className="rounded bg-white/50 p-2 text-xs">
-              <p className="font-semibold text-indigo-800">How to Login:</p>
-              <ol className="list-decimal list-inside text-indigo-700 space-y-1 mt-1">
-                <li>Visit the staff login link above</li>
-                <li>
-                  Enter Cooperative ID: <span className="font-mono font-bold">{organization.cooperative_id}</span>
-                </li>
-                <li>Enter staff email and password</li>
-              </ol>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
 
       {/* Statistics */}
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
