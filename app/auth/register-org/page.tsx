@@ -161,11 +161,8 @@ export default function RegisterOrgPage() {
       const data = await response.json()
 
       if (!response.ok) {
-        const data = await response.json()
         throw new Error(data.error || "Registration failed")
       }
-
-      const data = await response.json()
       
       toast.success("Registration successful!", {
         description: "Your cooperative has been registered. Please check your email for next steps.",
