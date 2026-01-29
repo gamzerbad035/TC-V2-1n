@@ -10,6 +10,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Loader2, User, MapPin, Briefcase, Users, ArrowRight, ArrowLeft, CheckCircle2, X } from "lucide-react"
+import { validateAge } from "@/lib/utils/validation"
+import { toast } from "sonner"
 
 const steps = [
   { id: 1, title: "Personal Info", icon: User },
@@ -95,6 +97,16 @@ export default function CompleteProfilePage() {
 
   const handleSubmit = async () => {
     setError("")
+    
+    // Validate age requirement
+    if (formData.dateOfBirth) {
+      const ageValidation = validateAge(formData.dateOfBirth)
+      if (!ageValidation.isValid) {
+        setError(ageValidation.error || "You must be at least 18 years old")
+        return
+      }
+    }
+    
     setLoading(true)
 
     try {
@@ -118,7 +130,14 @@ export default function CompleteProfilePage() {
         return
       }
 
-      window.location.href = "/member/dashboard"
+      toast.success("Profile completed!", {
+        description: "Your profile has been successfully updated.",
+        icon: <CheckCircle2 className="h-4 w-4 text-green-500" />,
+      })
+
+      setTimeout(() => {
+        window.location.href = "/member/dashboard"
+      }, 1000)
     } catch (err) {
       setError("An error occurred. Please try again.")
       setLoading(false)
@@ -173,14 +192,16 @@ export default function CompleteProfilePage() {
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="dateOfBirth">Date of Birth</Label>
+              <Label htmlFor="dateOfBirth">Date of Birth *</Label>
               <Input
                 id="dateOfBirth"
                 type="date"
+                max={new Date(new Date().setFullYear(new Date().getFullYear() - 18)).toISOString().split("T")[0]}
                 value={formData.dateOfBirth}
                 onChange={(e) => setFormData({ ...formData, dateOfBirth: e.target.value })}
                 required
               />
+              <p className="text-xs text-muted-foreground">You must be at least 18 years old</p>
             </div>
           </div>
         )

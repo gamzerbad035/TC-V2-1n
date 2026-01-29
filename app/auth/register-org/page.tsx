@@ -14,6 +14,8 @@ import { AlertCircle, CheckCircle2, ChevronLeft, ChevronRight, Loader2 } from "l
 
 import { SUBSCRIPTION_PLANS, type SubscriptionPlan } from "@/lib/utils/subscription"
 import { PlanSelector } from "@/components/subscription/plan-selector"
+import { validatePassword, validateAge } from "@/lib/utils/validation"
+import { toast } from "sonner"
 
 export default function RegisterOrgPage() {
   const [currentStep, setCurrentStep] = useState(1)
@@ -46,6 +48,7 @@ export default function RegisterOrgPage() {
     adminRole: "",
     adminEmail: "",
     adminPhone: "",
+    adminDateOfBirth: "",
     password: "",
     confirmPassword: "",
   })
@@ -86,25 +89,27 @@ export default function RegisterOrgPage() {
         return false
       }
     } else if (step === 4) {
-      if (!formData.adminName || !formData.adminEmail || !formData.password || !formData.confirmPassword) {
+      if (!formData.adminName || !formData.adminEmail || !formData.adminDateOfBirth || !formData.password || !formData.confirmPassword) {
         setError("Please fill in all required fields")
         return false
       }
+      
+      // Validate age (must be 18+)
+      const ageValidation = validateAge(formData.adminDateOfBirth)
+      if (!ageValidation.isValid) {
+        setError(ageValidation.error || "Invalid date of birth")
+        return false
+      }
+      
       if (formData.password !== formData.confirmPassword) {
         setError("Passwords do not match")
         return false
       }
-      // Enhanced password validation
-      if (formData.password.length < 8) {
-        setError("Password must be at least 8 characters")
-        return false
-      }
-      if (!/[A-Z]/.test(formData.password)) {
-        setError("Password must contain at least 1 uppercase letter")
-        return false
-      }
-      if (!/[0-9]/.test(formData.password)) {
-        setError("Password must contain at least 1 number")
+      
+      // Validate strong password
+      const passwordValidation = validatePassword(formData.password)
+      if (!passwordValidation.isValid) {
+        setError(passwordValidation.error || "Invalid password")
         return false
       }
     }
@@ -156,13 +161,20 @@ export default function RegisterOrgPage() {
       const data = await response.json()
 
       if (!response.ok) {
+        const data = await response.json()
         throw new Error(data.error || "Registration failed")
       }
 
-      // Show success with payment instructions
+      const data = await response.json()
+      
+      toast.success("Registration successful!", {
+        description: "Your cooperative has been registered. Please check your email for next steps.",
+        icon: <CheckCircle2 className="h-4 w-4 text-green-500" />,
+      })
+      
       setRegistrationData({
         cooperativeId: data.cooperativeId,
-        email: data.email,
+        email: formData.adminEmail,
       })
       setSuccess(true)
     } catch (error: unknown) {
@@ -563,6 +575,21 @@ export default function RegisterOrgPage() {
                       </div>
                     </div>
 
+                    <div className="grid gap-2">
+                      <Label htmlFor="adminDateOfBirth">
+                        Date of Birth <span className="text-destructive">*</span>
+                      </Label>
+                      <Input
+                        id="adminDateOfBirth"
+                        type="date"
+                        required
+                        max={new Date(new Date().setFullYear(new Date().getFullYear() - 18)).toISOString().split("T")[0]}
+                        value={formData.adminDateOfBirth}
+                        onChange={(e) => handleChange("adminDateOfBirth", e.target.value)}
+                      />
+                      <p className="text-xs text-muted-foreground">You must be at least 18 years old to register</p>
+                    </div>
+
                     <div className="grid gap-4 md:grid-cols-2">
                       <div className="grid gap-2">
                         <Label htmlFor="password">
@@ -571,11 +598,14 @@ export default function RegisterOrgPage() {
                         <Input
                           id="password"
                           type="password"
-                          placeholder="Min. 8 characters"
+                          placeholder="Min. 8 characters, include uppercase, number & symbol"
                           required
                           value={formData.password}
                           onChange={(e) => handleChange("password", e.target.value)}
                         />
+                        <p className="text-xs text-muted-foreground">
+                          Must include: uppercase, lowercase, number, and special character
+                        </p>
                       </div>
                       <div className="grid gap-2">
                         <Label htmlFor="confirmPassword">

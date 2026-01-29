@@ -11,6 +11,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { MemberCustomFieldsInput } from "@/components/cooperative/member-custom-fields-input"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { CheckCircle, Copy } from "lucide-react"
+import { toast } from "sonner"
 
 interface AddMemberFormProps {
   organizationId: string
@@ -72,6 +73,11 @@ export function AddMemberForm({ organizationId, cooperativeId, customFields }: A
       }
 
       // Show success with credentials
+      toast.success("Member added successfully!", {
+        description: "Member credentials have been generated.",
+        icon: <CheckCircle className="h-4 w-4 text-green-500" />,
+      })
+      
       setCreatedMember(result.member)
     } catch (err: any) {
       setError(err.message)
