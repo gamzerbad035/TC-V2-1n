@@ -9,38 +9,56 @@ import { Button } from "@/components/ui/button"
 import Link from "next/link"
 
 export default async function CooperativeAuditLogsPage() {
-  const session = await getAdminSession()
+  try {
+    const session = await getAdminSession()
 
-  if (!session) {
-    redirect("/auth/login")
-  }
+    if (!session) {
+      redirect("/auth/login")
+    }
 
-  const supabase = createAdminClient()
+    const supabase = createAdminClient()
 
-  // Fetch organization details
-  const { data: org } = await supabase.from("organizations").select("name").eq("id", session.organizationId).single()
+    // Fetch organization details
+    const { data: org, error: orgError } = await supabase
+      .from("organizations")
+      .select("name")
+      .eq("id", session.organizationId)
+      .single()
 
-  if (!org) {
-    return <div>Organization not found</div>
-  }
+    if (orgError || !org) {
+      console.error("[v0] Error fetching organization:", orgError)
+      return (
+        <div className="flex min-h-screen items-center justify-center">
+          <p className="text-destructive">Organization not found</p>
+        </div>
+      )
+    }
 
-  const organizationName = org.name
+    const organizationName = org.name
 
-  // Fetch system activity logs - all member and admin actions
-  const { data: auditLogs, count } = await supabase
-    .from("system_activity_logs")
-    .select("*", { count: "exact" })
-    .eq("organization_id", session.organizationId)
-    .order("created_at", { ascending: false })
-    .limit(100)
+    // Fetch system activity logs - all member and admin actions
+    const { data: auditLogs, count, error: auditError } = await supabase
+      .from("system_activity_logs")
+      .select("*", { count: "exact" })
+      .eq("organization_id", session.organizationId)
+      .order("created_at", { ascending: false })
+      .limit(100)
 
-  // Fetch staff activity logs
-  const { data: staffLogs } = await supabase
-    .from("staff_activity_logs")
-    .select("*")
-    .eq("organization_id", session.organizationId)
-    .order("created_at", { ascending: false })
-    .limit(100)
+    if (auditError) {
+      console.error("[v0] Error fetching audit logs:", auditError)
+    }
+
+    // Fetch staff activity logs
+    const { data: staffLogs, error: staffError } = await supabase
+      .from("staff_activity_logs")
+      .select("*")
+      .eq("organization_id", session.organizationId)
+      .order("created_at", { ascending: false })
+      .limit(100)
+
+    if (staffError) {
+      console.error("[v0] Error fetching staff logs:", staffError)
+    }
 
   // Combine both logs
   const allLogs = [
@@ -55,28 +73,28 @@ export default async function CooperativeAuditLogsPage() {
     return logDate === today
   })
 
-  const uniqueActors = new Set([
-    ...allLogs.map((log) => (log.source === "staff" ? log.staff_name : log.actor_name || log.user_id)),
-  ]).size
+    const uniqueActors = new Set(
+      allLogs
+        .map((log) => (log.source === "staff" ? log.staff_name : log.actor_name || log.user_id))
+        .filter(Boolean),
+    ).size
 
-  const getActionColor = (action: string) => {
-    if (action.toLowerCase().includes("approve") || action.toLowerCase().includes("success"))
-      return "bg-emerald-100 text-emerald-700 border-emerald-200"
-    if (
-      action.toLowerCase().includes("reject") ||
-      action.toLowerCase().includes("delete") ||
-      action.toLowerCase().includes("fail")
-    )
-      return "bg-red-100 text-red-700 border-red-200"
-    if (action.toLowerCase().includes("create") || action.toLowerCase().includes("add"))
-      return "bg-blue-100 text-blue-700 border-blue-200"
-    if (action.toLowerCase().includes("update") || action.toLowerCase().includes("edit"))
-      return "bg-amber-100 text-amber-700 border-amber-200"
-    if (action.toLowerCase().includes("login")) return "bg-purple-100 text-purple-700 border-purple-200"
-    return "bg-gray-100 text-gray-700 border-gray-200"
-  }
+    const getActionColor = (action: string | null | undefined) => {
+      if (!action) return "bg-gray-100 text-gray-700 border-gray-200"
+      const actionLower = action.toLowerCase()
+      if (actionLower.includes("approve") || actionLower.includes("success"))
+        return "bg-emerald-100 text-emerald-700 border-emerald-200"
+      if (actionLower.includes("reject") || actionLower.includes("delete") || actionLower.includes("fail"))
+        return "bg-red-100 text-red-700 border-red-200"
+      if (actionLower.includes("create") || actionLower.includes("add"))
+        return "bg-blue-100 text-blue-700 border-blue-200"
+      if (actionLower.includes("update") || actionLower.includes("edit"))
+        return "bg-amber-100 text-amber-700 border-amber-200"
+      if (actionLower.includes("login")) return "bg-purple-100 text-purple-700 border-purple-200"
+      return "bg-gray-100 text-gray-700 border-gray-200"
+    }
 
-  return (
+    return (
     <div className="min-h-screen bg-muted/50">
       <CooperativeNav organizationName={organizationName} />
 
@@ -201,7 +219,7 @@ export default async function CooperativeAuditLogsPage() {
                       </div>
                     </div>
                     <div className="flex flex-wrap items-center gap-3">
-                      <Badge variant="outline" className={getActionColor(log.action || "")}>
+                      <Badge variant="outline" className={getActionColor(log.action || log.action_description)}>
                         {log.action_category || log.action_type || log.source}
                       </Badge>
                       <span className="whitespace-nowrap text-xs text-muted-foreground">
@@ -221,5 +239,21 @@ export default async function CooperativeAuditLogsPage() {
         </Card>
       </main>
     </div>
-  )
+    )
+  } catch (error) {
+    console.error("[v0] Error in audit logs page:", error)
+    return (
+      <div className="flex min-h-screen items-center justify-center">
+        <div className="text-center">
+          <h1 className="text-2xl font-bold text-destructive">Error Loading Activity Logs</h1>
+          <p className="mt-2 text-muted-foreground">
+            {error instanceof Error ? error.message : "An unexpected error occurred"}
+          </p>
+          <Button asChild className="mt-4">
+            <Link href="/auth/cooperative/dashboard">Return to Dashboard</Link>
+          </Button>
+        </div>
+      </div>
+    )
+  }
 }
