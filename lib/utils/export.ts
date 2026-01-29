@@ -16,15 +16,24 @@ export interface ExportResult {
 }
 
 /**
- * Generate CSV content from data array
+ * Field mapping interface for explicit header-to-key mapping
+ */
+export interface FieldMapping {
+  [headerName: string]: string // Maps "Full Name" -> "full_name"
+}
+
+/**
+ * Generate CSV content from data array with explicit field mapping
  * @param data Array of objects to export
  * @param headers Column headers in order
+ * @param fieldMapping Explicit mapping of headers to data keys (prevents bugs)
  * @param options Export configuration
  * @returns CSV formatted string
  */
 export function generateCSV(
   data: Record<string, any>[],
   headers: string[],
+  fieldMapping?: FieldMapping,
   options: ExportOptions = {}
 ): string {
   if (!data || data.length === 0) {
@@ -32,32 +41,63 @@ export function generateCSV(
   }
 
   try {
-    // Map headers to data keys
-    const headerMap = headers.reduce(
-      (acc, header) => {
-        const key = header.toLowerCase().replace(/\s+/g, "_")
-        acc[header] = key
-        return acc
-      },
-      {} as Record<string, string>
-    )
+    // Use provided mapping or auto-generate (for backward compatibility)
+    const headerMap: FieldMapping = fieldMapping || 
+      headers.reduce(
+        (acc, header) => {
+          const key = header.toLowerCase().replace(/\s+/g, "_")
+          acc[header] = key
+          return acc
+        },
+        {} as Record<string, string>
+      )
+
+    // Validate all headers have mappings
+    const missingMappings = headers.filter((h) => !(h in headerMap))
+    if (missingMappings.length > 0) {
+      console.warn(`[Export] Missing field mappings for: ${missingMappings.join(", ")}`)
+    }
 
     // Generate CSV rows
-    const csvRows = data.map((row) => {
+    const csvRows = data.map((row, rowIndex) => {
       return headers
         .map((header) => {
           const key = headerMap[header]
+          if (!key) {
+            console.warn(`[Export] Row ${rowIndex}: No mapping for header "${header}"`)
+            return '""'
+          }
+
           let value = row[key] ?? ""
 
-          // Format values
-          if (value instanceof Date) {
-            value = value.toLocaleString()
+          // Validate and format values
+          if (value === null || value === undefined) {
+            value = ""
+          } else if (value instanceof Date) {
+            value = value.toLocaleString("en-NG")
+          } else if (typeof value === "number") {
+            // Handle special numbers
+            if (!isFinite(value)) {
+              console.warn(`[Export] Row ${rowIndex}: Invalid number value: ${value}`)
+              value = ""
+            }
+          } else if (Array.isArray(value)) {
+            // Arrays should be joined, not JSON stringified
+            value = value.join("; ")
           } else if (typeof value === "object") {
-            value = JSON.stringify(value)
+            // Only stringify if not null/undefined (already checked above)
+            try {
+              value = JSON.stringify(value)
+            } catch {
+              value = "[object]"
+            }
           }
 
           // Escape quotes and wrap in quotes
-          const stringValue = String(value).replace(/"/g, '""')
+          const stringValue = String(value)
+            .replace(/"/g, '""')  // Escape quotes
+            .replace(/[\r\n]+/g, " ") // Remove line breaks
+          
           return `"${stringValue}"`
         })
         .join(",")
@@ -68,7 +108,7 @@ export function generateCSV(
     return [headerRow, ...csvRows].join("\n")
   } catch (error) {
     console.error("[Export] CSV generation error:", error)
-    throw new Error("Failed to generate CSV content")
+    throw new Error(`Failed to generate CSV content: ${error instanceof Error ? error.message : "Unknown error"}`)
   }
 }
 
@@ -79,9 +119,10 @@ export function generateCSV(
 export function generateExcelCSV(
   data: Record<string, any>[],
   headers: string[],
+  fieldMapping?: FieldMapping,
   options: ExportOptions = {}
 ): string {
-  const csvContent = generateCSV(data, headers, options)
+  const csvContent = generateCSV(data, headers, fieldMapping, options)
 
   // Add UTF-8 BOM for Excel compatibility
   return "\uFEFF" + csvContent
@@ -190,6 +231,21 @@ export function chunkData<T>(data: T[], chunkSize: number): T[][] {
     chunks.push(data.slice(i, i + chunkSize))
   }
   return chunks
+}
+
+/**
+ * Sanitize filename to be compatible with all operating systems
+ * Removes or replaces invalid characters
+ */
+export function sanitizeFilename(filename: string): string {
+  // Remove/replace invalid filename characters
+  return filename
+    .replace(/[/\\:*?"<>|]/g, "_")      // Invalid on Windows
+    .replace(/[\x00-\x1f]/g, "")         // Remove control characters
+    .replace(/^\.+/, "")                  // Remove leading dots
+    .replace(/\s+/g, "_")                 // Replace spaces with underscores
+    .replace(/_+/g, "_")                  // Remove consecutive underscores
+    .substring(0, 200)                    // Limit length (most FS limit 255 bytes)
 }
 
 /**

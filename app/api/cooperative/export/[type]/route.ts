@@ -6,6 +6,8 @@ import {
   validateExportData,
   formatCurrencyForExport,
   formatDateForExport,
+  sanitizeFilename,
+  type FieldMapping,
 } from "@/lib/utils/export"
 
 export const dynamic = "force-dynamic"
@@ -93,154 +95,284 @@ export async function GET(
 async function exportMembers(supabase: any, organizationId: string, organization: any, requestId: string) {
   console.log(`[Export ${requestId}] Fetching members...`)
 
-  const { data: members, error: membersError } = await supabase
-    .from("members")
-    .select("*")
-    .eq("organization_id", organizationId)
-    .order("created_at", { ascending: false })
+  try {
+    const { data: members, error: membersError } = await supabase
+      .from("members")
+      .select("*")
+      .eq("organization_id", organizationId)
+      .order("created_at", { ascending: false })
 
-  if (membersError) {
-    console.error(`[Export ${requestId}] Members fetch error:`, membersError)
-    return NextResponse.json({ error: "Failed to fetch members data" }, { status: 500 })
+    if (membersError) {
+      console.error(`[Export ${requestId}] Members fetch error:`, membersError)
+      return NextResponse.json(
+        { 
+          error: "Failed to fetch members data",
+          code: "FETCH_ERROR",
+          details: membersError.message,
+          requestId,
+        }, 
+        { status: 500 }
+      )
+    }
+
+    const membersList = members || []
+
+    // Validate
+    const validation = validateExportData(membersList, 50000)
+    if (!validation.valid) {
+      console.warn(`[Export ${requestId}] Validation failed: ${validation.error}`)
+      return NextResponse.json(
+        { 
+          error: validation.error,
+          code: "VALIDATION_ERROR",
+          requestId,
+        }, 
+        { status: 400 }
+      )
+    }
+
+    // Format with explicit field mapping
+    const membersExport = membersList.map((member) => ({
+      member_id: member.member_id || "",
+      full_name: member.full_name || "",
+      email: member.email || "",
+      phone: member.phone || "",
+      status: member.status || "",
+      account_balance: formatCurrencyForExport(member.account_balance),
+      total_deposits: formatCurrencyForExport(member.total_deposits),
+      joined_date: formatDateForExport(member.created_at),
+    }))
+
+    const headers = ["Member ID", "Full Name", "Email", "Phone", "Status", "Account Balance", "Total Deposits", "Joined Date"]
+    
+    // Explicit field mapping prevents bugs
+    const fieldMapping: FieldMapping = {
+      "Member ID": "member_id",
+      "Full Name": "full_name",
+      "Email": "email",
+      "Phone": "phone",
+      "Status": "status",
+      "Account Balance": "account_balance",
+      "Total Deposits": "total_deposits",
+      "Joined Date": "joined_date",
+    }
+
+    const csvContent = generateExcelCSV(membersExport, headers, fieldMapping)
+
+    const sanitizedOrgName = sanitizeFilename(organization.name)
+    const filename = `${sanitizedOrgName}_Members`
+    const exportResponse = createExportResponse(csvContent, filename, "excel")
+
+    console.log(`[Export ${requestId}] Members export successful - ${membersList.length} records`)
+
+    return new NextResponse(exportResponse.content, {
+      headers: exportResponse.headers as HeadersInit,
+    })
+  } catch (error) {
+    console.error(`[Export ${requestId}] Unexpected error in exportMembers:`, error)
+    return NextResponse.json(
+      {
+        error: "Unexpected error during export",
+        code: "EXPORT_ERROR",
+        details: error instanceof Error ? error.message : "Unknown error",
+        requestId,
+      },
+      { status: 500 }
+    )
   }
-
-  const membersList = members || []
-
-  // Validate
-  const validation = validateExportData(membersList, 50000)
-  if (!validation.valid) {
-    return NextResponse.json({ error: validation.error }, { status: 400 })
-  }
-
-  // Format
-  const membersExport = membersList.map((member) => ({
-    member_id: member.member_id || "",
-    full_name: member.full_name || "",
-    email: member.email || "",
-    phone: member.phone || "",
-    status: member.status || "",
-    account_balance: formatCurrencyForExport(member.account_balance),
-    total_deposits: formatCurrencyForExport(member.total_deposits),
-    joined_date: formatDateForExport(member.created_at),
-  }))
-
-  const headers = ["Member ID", "Full Name", "Email", "Phone", "Status", "Account Balance", "Total Deposits", "Joined Date"]
-  const csvContent = generateExcelCSV(membersExport, headers)
-
-  const filename = `${organization.name.replace(/\s+/g, "_")}_Members`
-  const exportResponse = createExportResponse(csvContent, filename, "excel")
-
-  console.log(`[Export ${requestId}] Members export successful - ${membersList.length} records`)
-
-  return new NextResponse(exportResponse.content, {
-    headers: exportResponse.headers as HeadersInit,
-  })
 }
 
 async function exportLoans(supabase: any, organizationId: string, organization: any, requestId: string) {
   console.log(`[Export ${requestId}] Fetching loans...`)
 
-  const { data: loans, error: loansError } = await supabase
-    .from("loans")
-    .select("*")
-    .eq("organization_id", organizationId)
-    .order("created_at", { ascending: false })
+  try {
+    const { data: loans, error: loansError } = await supabase
+      .from("loans")
+      .select("*")
+      .eq("organization_id", organizationId)
+      .order("created_at", { ascending: false })
 
-  if (loansError) {
-    console.error(`[Export ${requestId}] Loans fetch error:`, loansError)
-    return NextResponse.json({ error: "Failed to fetch loans data" }, { status: 500 })
+    if (loansError) {
+      console.error(`[Export ${requestId}] Loans fetch error:`, loansError)
+      return NextResponse.json(
+        { 
+          error: "Failed to fetch loans data",
+          code: "FETCH_ERROR",
+          details: loansError.message,
+          requestId,
+        }, 
+        { status: 500 }
+      )
+    }
+
+    const loansList = loans || []
+
+    // Validate
+    const validation = validateExportData(loansList, 50000)
+    if (!validation.valid) {
+      console.warn(`[Export ${requestId}] Validation failed: ${validation.error}`)
+      return NextResponse.json(
+        { 
+          error: validation.error,
+          code: "VALIDATION_ERROR",
+          requestId,
+        }, 
+        { status: 400 }
+      )
+    }
+
+    // Format with explicit field mapping
+    const loansExport = loansList.map((loan) => ({
+      loan_id: loan.id || "",
+      member_id: loan.member_id || "",
+      amount: formatCurrencyForExport(loan.amount),
+      interest_rate: loan.interest_rate ? `${loan.interest_rate}%` : "0%",
+      duration_months: loan.duration_months || "",
+      status: loan.status || "",
+      disbursed_date: formatDateForExport(loan.created_at),
+      due_date: formatDateForExport(loan.due_date),
+      repayment_status: loan.repayment_status || "Not Started",
+    }))
+
+    const headers = [
+      "Loan ID",
+      "Member ID",
+      "Amount",
+      "Interest Rate",
+      "Duration (Months)",
+      "Status",
+      "Disbursed Date",
+      "Due Date",
+      "Repayment Status",
+    ]
+
+    // Explicit field mapping
+    const fieldMapping: FieldMapping = {
+      "Loan ID": "loan_id",
+      "Member ID": "member_id",
+      "Amount": "amount",
+      "Interest Rate": "interest_rate",
+      "Duration (Months)": "duration_months",
+      "Status": "status",
+      "Disbursed Date": "disbursed_date",
+      "Due Date": "due_date",
+      "Repayment Status": "repayment_status",
+    }
+
+    const csvContent = generateExcelCSV(loansExport, headers, fieldMapping)
+
+    const sanitizedOrgName = sanitizeFilename(organization.name)
+    const filename = `${sanitizedOrgName}_Loans`
+    const exportResponse = createExportResponse(csvContent, filename, "excel")
+
+    console.log(`[Export ${requestId}] Loans export successful - ${loansList.length} records`)
+
+    return new NextResponse(exportResponse.content, {
+      headers: exportResponse.headers as HeadersInit,
+    })
+  } catch (error) {
+    console.error(`[Export ${requestId}] Unexpected error in exportLoans:`, error)
+    return NextResponse.json(
+      {
+        error: "Unexpected error during export",
+        code: "EXPORT_ERROR",
+        details: error instanceof Error ? error.message : "Unknown error",
+        requestId,
+      },
+      { status: 500 }
+    )
   }
-
-  const loansList = loans || []
-
-  // Validate
-  const validation = validateExportData(loansList, 50000)
-  if (!validation.valid) {
-    return NextResponse.json({ error: validation.error }, { status: 400 })
-  }
-
-  // Format
-  const loansExport = loansList.map((loan) => ({
-    loan_id: loan.id || "",
-    member_id: loan.member_id || "",
-    amount: formatCurrencyForExport(loan.amount),
-    interest_rate: loan.interest_rate ? `${loan.interest_rate}%` : "0%",
-    duration_months: loan.duration_months || "",
-    status: loan.status || "",
-    disbursed_date: formatDateForExport(loan.created_at),
-    due_date: formatDateForExport(loan.due_date),
-    repayment_status: loan.repayment_status || "Not Started",
-  }))
-
-  const headers = [
-    "Loan ID",
-    "Member ID",
-    "Amount",
-    "Interest Rate",
-    "Duration (Months)",
-    "Status",
-    "Disbursed Date",
-    "Due Date",
-    "Repayment Status",
-  ]
-  const csvContent = generateExcelCSV(loansExport, headers)
-
-  const filename = `${organization.name.replace(/\s+/g, "_")}_Loans`
-  const exportResponse = createExportResponse(csvContent, filename, "excel")
-
-  console.log(`[Export ${requestId}] Loans export successful - ${loansList.length} records`)
-
-  return new NextResponse(exportResponse.content, {
-    headers: exportResponse.headers as HeadersInit,
-  })
 }
 
 async function exportTransactions(supabase: any, organizationId: string, organization: any, requestId: string) {
   console.log(`[Export ${requestId}] Fetching transactions...`)
 
-  const { data: transactions, error: transactionsError } = await supabase
-    .from("transactions")
-    .select("*")
-    .eq("organization_id", organizationId)
-    .order("created_at", { ascending: false })
-    .limit(10000)
+  try {
+    const { data: transactions, error: transactionsError } = await supabase
+      .from("transactions")
+      .select("*")
+      .eq("organization_id", organizationId)
+      .order("created_at", { ascending: false })
+      .limit(10000)
 
-  if (transactionsError) {
-    console.error(`[Export ${requestId}] Transactions fetch error:`, transactionsError)
-    return NextResponse.json({ error: "Failed to fetch transactions data" }, { status: 500 })
+    if (transactionsError) {
+      console.error(`[Export ${requestId}] Transactions fetch error:`, transactionsError)
+      return NextResponse.json(
+        { 
+          error: "Failed to fetch transactions data",
+          code: "FETCH_ERROR",
+          details: transactionsError.message,
+          requestId,
+        }, 
+        { status: 500 }
+      )
+    }
+
+    const transactionsList = transactions || []
+
+    // Validate
+    const validation = validateExportData(transactionsList, 100000)
+    if (!validation.valid) {
+      console.warn(`[Export ${requestId}] Validation failed: ${validation.error}`)
+      return NextResponse.json(
+        { 
+          error: validation.error,
+          code: "VALIDATION_ERROR",
+          requestId,
+        }, 
+        { status: 400 }
+      )
+    }
+
+    // Format with explicit field mapping
+    const transactionsExport = transactionsList.map((txn) => ({
+      transaction_id: txn.id || "",
+      member_id: txn.member_id || "",
+      type: txn.transaction_type || "",
+      amount: formatCurrencyForExport(txn.amount),
+      status: txn.status || "",
+      balance_after: formatCurrencyForExport(txn.balance_after),
+      date: formatDateForExport(txn.created_at),
+      description: txn.description || "",
+    }))
+
+    const headers = ["Transaction ID", "Member ID", "Type", "Amount", "Status", "Balance After", "Date", "Description"]
+    
+    // Explicit field mapping
+    const fieldMapping: FieldMapping = {
+      "Transaction ID": "transaction_id",
+      "Member ID": "member_id",
+      "Type": "type",
+      "Amount": "amount",
+      "Status": "status",
+      "Balance After": "balance_after",
+      "Date": "date",
+      "Description": "description",
+    }
+
+    const csvContent = generateExcelCSV(transactionsExport, headers, fieldMapping)
+
+    const sanitizedOrgName = sanitizeFilename(organization.name)
+    const filename = `${sanitizedOrgName}_Transactions`
+    const exportResponse = createExportResponse(csvContent, filename, "excel")
+
+    console.log(`[Export ${requestId}] Transactions export successful - ${transactionsList.length} records`)
+
+    return new NextResponse(exportResponse.content, {
+      headers: exportResponse.headers as HeadersInit,
+    })
+  } catch (error) {
+    console.error(`[Export ${requestId}] Unexpected error in exportTransactions:`, error)
+    return NextResponse.json(
+      {
+        error: "Unexpected error during export",
+        code: "EXPORT_ERROR",
+        details: error instanceof Error ? error.message : "Unknown error",
+        requestId,
+      },
+      { status: 500 }
+    )
   }
-
-  const transactionsList = transactions || []
-
-  // Validate
-  const validation = validateExportData(transactionsList, 100000)
-  if (!validation.valid) {
-    return NextResponse.json({ error: validation.error }, { status: 400 })
-  }
-
-  // Format
-  const transactionsExport = transactionsList.map((txn) => ({
-    transaction_id: txn.id || "",
-    member_id: txn.member_id || "",
-    type: txn.transaction_type || "",
-    amount: formatCurrencyForExport(txn.amount),
-    status: txn.status || "",
-    balance_after: formatCurrencyForExport(txn.balance_after),
-    date: formatDateForExport(txn.created_at),
-    description: txn.description || "",
-  }))
-
-  const headers = ["Transaction ID", "Member ID", "Type", "Amount", "Status", "Balance After", "Date", "Description"]
-  const csvContent = generateExcelCSV(transactionsExport, headers)
-
-  const filename = `${organization.name.replace(/\s+/g, "_")}_Transactions`
-  const exportResponse = createExportResponse(csvContent, filename, "excel")
-
-  console.log(`[Export ${requestId}] Transactions export successful - ${transactionsList.length} records`)
-
-  return new NextResponse(exportResponse.content, {
-    headers: exportResponse.headers as HeadersInit,
-  })
 }
 
 async function exportSummary(
@@ -252,15 +384,29 @@ async function exportSummary(
 ) {
   console.log(`[Export ${requestId}] Generating summary report...`)
 
-  const [
-    { data: members },
-    { data: loans },
-    { data: transactions },
-  ] = await Promise.all([
-    supabase.from("members").select("*").eq("organization_id", organizationId),
-    supabase.from("loans").select("*").eq("organization_id", organizationId),
-    supabase.from("transactions").select("*").eq("organization_id", organizationId).limit(5000),
-  ])
+  try {
+    const [
+      { data: members, error: membersErr },
+      { data: loans, error: loansErr },
+      { data: transactions, error: transErr },
+    ] = await Promise.all([
+      supabase.from("members").select("*").eq("organization_id", organizationId),
+      supabase.from("loans").select("*").eq("organization_id", organizationId),
+      supabase.from("transactions").select("*").eq("organization_id", organizationId).limit(5000),
+    ])
+
+    // Check for errors
+    if (membersErr || loansErr || transErr) {
+      console.error(`[Export ${requestId}] Summary fetch error:`, { membersErr, loansErr, transErr })
+      return NextResponse.json(
+        { 
+          error: "Failed to fetch summary data",
+          code: "FETCH_ERROR",
+          requestId,
+        }, 
+        { status: 500 }
+      )
+    }
 
   const membersList = members || []
   const loansList = loans || []
@@ -361,9 +507,17 @@ async function exportSummary(
   ]
 
   const headers = ["Metric", "Value"]
-  const csvContent = generateExcelCSV(summary, headers)
+  
+  // Explicit field mapping
+  const fieldMapping: FieldMapping = {
+    "Metric": "metric",
+    "Value": "value",
+  }
 
-  const filename = `${organization.name.replace(/\s+/g, "_")}_Summary`
+  const csvContent = generateExcelCSV(summary, headers, fieldMapping)
+
+  const sanitizedOrgName = sanitizeFilename(organization.name)
+  const filename = `${sanitizedOrgName}_Summary`
   const exportResponse = createExportResponse(csvContent, filename, "excel")
 
   console.log(`[Export ${requestId}] Summary export successful`)
@@ -371,4 +525,16 @@ async function exportSummary(
   return new NextResponse(exportResponse.content, {
     headers: exportResponse.headers as HeadersInit,
   })
+  } catch (error) {
+    console.error(`[Export ${requestId}] Unexpected error in exportSummary:`, error)
+    return NextResponse.json(
+      {
+        error: "Unexpected error during export",
+        code: "EXPORT_ERROR",
+        details: error instanceof Error ? error.message : "Unknown error",
+        requestId,
+      },
+      { status: 500 }
+    )
+  }
 }
