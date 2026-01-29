@@ -49,7 +49,6 @@ interface LoanType {
   processing_fee_percent?: number
   requires_guarantor?: boolean
   num_guarantors_required?: number
-  min_membership_months?: number
   min_savings_percent?: number
   status: string
   images?: string[]
@@ -99,7 +98,6 @@ export function ProductsServicesManager({ organizationId }: Props) {
     processing_fee_percent: 1,
     requires_guarantor: false,
     num_guarantors_required: 0,
-    min_membership_months: 3,
     min_savings_percent: 0,
     status: "active",
   })
@@ -209,7 +207,6 @@ export function ProductsServicesManager({ organizationId }: Props) {
       processing_fee_percent: 1,
       requires_guarantor: false,
       num_guarantors_required: 0,
-      min_membership_months: 3,
       min_savings_percent: 0,
       status: "active",
     })
@@ -247,12 +244,11 @@ export function ProductsServicesManager({ organizationId }: Props) {
       processing_fee_percent: loan.processing_fee_percent || 0,
       requires_guarantor: loan.requires_guarantor || false,
       num_guarantors_required: loan.num_guarantors_required || 0,
-      min_membership_months: loan.min_membership_months || 0,
       min_savings_percent: loan.min_savings_percent || 0,
       status: loan.status,
     })
     setServiceImages(loan.images || [])
-    setServiceDialogOpen(true)
+    setLoanDialogOpen(true)
   }
 
   const openEditService = (service: Service) => {
@@ -301,8 +297,44 @@ export function ProductsServicesManager({ organizationId }: Props) {
   }, [organizationId])
 
   const handleSaveLoan = async () => {
-    if (!loanForm.name) {
+    // Smart validation
+    if (!loanForm.name?.trim()) {
       toast.error("Product name is required")
+      return
+    }
+
+    if (loanForm.interest_rate < 0 || loanForm.interest_rate > 100) {
+      toast.error("Interest rate must be between 0% and 100%")
+      return
+    }
+
+    if (loanForm.min_amount <= 0) {
+      toast.error("Minimum amount must be greater than 0")
+      return
+    }
+
+    if (loanForm.max_amount <= 0) {
+      toast.error("Maximum amount must be greater than 0")
+      return
+    }
+
+    if (loanForm.min_amount > loanForm.max_amount) {
+      toast.error("Minimum amount cannot exceed maximum amount")
+      return
+    }
+
+    if (loanForm.min_duration_months <= 0 || loanForm.max_duration_months <= 0) {
+      toast.error("Duration must be at least 1 month")
+      return
+    }
+
+    if (loanForm.min_duration_months > loanForm.max_duration_months) {
+      toast.error("Minimum duration cannot exceed maximum duration")
+      return
+    }
+
+    if (loanForm.requires_guarantor && loanForm.num_guarantors_required <= 0) {
+      toast.error("Please specify number of guarantors required")
       return
     }
 
@@ -315,6 +347,9 @@ export function ProductsServicesManager({ organizationId }: Props) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...loanForm,
+          name: loanForm.name.trim(),
+          code: loanForm.code?.trim().toUpperCase() || undefined,
+          description: loanForm.description?.trim() || undefined,
           organizationId,
         }),
       })
@@ -344,8 +379,24 @@ export function ProductsServicesManager({ organizationId }: Props) {
   }
 
   const handleSaveService = async () => {
-    if (!serviceForm.service_name) {
+    // Smart validation
+    if (!serviceForm.service_name?.trim()) {
       toast.error("Service name is required")
+      return
+    }
+
+    if (serviceForm.price && serviceForm.price < 0) {
+      toast.error("Price cannot be negative")
+      return
+    }
+
+    if (serviceForm.interest_rate && (serviceForm.interest_rate < 0 || serviceForm.interest_rate > 100)) {
+      toast.error("Interest rate must be between 0% and 100%")
+      return
+    }
+
+    if (serviceForm.repayment_period_months && serviceForm.repayment_period_months < 0) {
+      toast.error("Repayment period cannot be negative")
       return
     }
 
@@ -358,6 +409,10 @@ export function ProductsServicesManager({ organizationId }: Props) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...serviceForm,
+          service_name: serviceForm.service_name.trim(),
+          description: serviceForm.description?.trim() || undefined,
+          eligibility_rules: serviceForm.eligibility_rules?.trim() || undefined,
+          application_instructions: serviceForm.application_instructions?.trim() || undefined,
           images: serviceImages,
           organizationId,
         }),
@@ -652,18 +707,7 @@ export function ProductsServicesManager({ organizationId }: Props) {
                         }
                       />
                     </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="min-membership">Min Membership (Months)</Label>
-                      <Input
-                        id="min-membership"
-                        type="number"
-                        min="0"
-                        value={loanForm.min_membership_months}
-                        onChange={(e) =>
-                          setLoanForm({ ...loanForm, min_membership_months: Number.parseInt(e.target.value) || 0 })
-                        }
-                      />
-                    </div>
+
                   </div>
 
                   <div className="flex items-center justify-between rounded-lg border p-4">

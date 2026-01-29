@@ -111,10 +111,9 @@ export function ServiceDialog({ isOpen, onClose, onSave, service, organizationId
         images: imageUrl ? [imageUrl] : [], // Send as array for consistency with API
       }
       
-      console.log("[v0] Service dialog submitting data:", serviceData)
       await onSave(serviceData)
     } catch (error) {
-      console.error("[v0] Error in service dialog:", error)
+      console.error("Error in service dialog:", error)
       alert("Failed to save service. Please try again.")
     } finally {
       setSaving(false)
