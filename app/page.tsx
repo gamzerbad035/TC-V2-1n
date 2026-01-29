@@ -526,7 +526,7 @@ export default function HomePage() {
                 </li>
               </ul>
               <div className="mt-6">
-                <Link href="/contact">
+                <Link href="/auth/register-org">
                   <Button className="w-full bg-transparent" variant="outline" size="lg">
                     Get Started
                   </Button>
@@ -581,7 +581,7 @@ export default function HomePage() {
                 </li>
               </ul>
               <div className="mt-6">
-                <Link href="/contact">
+                <Link href="/auth/register-org">
                   <Button className="w-full" size="lg">
                     Get Started
                   </Button>
