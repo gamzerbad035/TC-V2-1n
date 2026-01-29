@@ -4,7 +4,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { useToast } from "@/hooks/use-toast"
 import Link from "next/link"
+import { useState } from "react"
 import {
   Users,
   TrendingUp,
@@ -17,7 +19,17 @@ import {
   Activity,
   FileText,
   Eye,
+  Loader2,
+  ChevronDown,
 } from "lucide-react"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 
 interface Props {
   organization: any
@@ -28,10 +40,147 @@ interface Props {
 }
 
 export function CooperativeReports({ organization, members, loans, transactions, auditLogs = [] }: Props) {
+  const { toast } = useToast()
+  const [exportLoading, setExportLoading] = useState<string | null>(null)
   const formatCurrency = (amount: number) => {
     return new Intl.NumberFormat("en-NG", { style: "currency", currency: "NGN", minimumFractionDigits: 0 }).format(
       amount,
     )
+  }
+
+  const handleExport = async (
+    type: "full" | "members" | "loans" | "transactions" | "summary",
+    retryCount: number = 0
+  ) => {
+    setExportLoading(type)
+    try {
+      const url = type === "full" ? `/api/cooperative/export/report` : `/api/cooperative/export/${type}`
+
+      console.log(`[v0] Initiating ${type} export...`)
+
+      const response = await fetch(url, {
+        method: "GET",
+        headers: {
+          "Accept": "text/csv",
+        },
+      })
+
+      // Handle HTTP errors with detailed feedback
+      if (!response.ok) {
+        let errorMessage = `Export failed with status ${response.status}`
+        let errorCode = "UNKNOWN"
+        let errorDetails = ""
+
+        try {
+          const errorData = await response.json()
+          errorMessage = errorData.error || errorMessage
+          errorCode = errorData.code || errorCode
+          errorDetails = errorData.details || ""
+          const requestId = errorData.requestId
+          
+          // Log detailed error for debugging
+          console.error(`[v0] Export error [${requestId}]:`, {
+            status: response.status,
+            code: errorCode,
+            message: errorMessage,
+            details: errorDetails,
+          })
+
+          // Provide specific error messages
+          let userMessage = errorMessage
+          if (response.status === 401) {
+            userMessage = "You are not logged in. Please log in and try again."
+          } else if (response.status === 403) {
+            userMessage = "You don't have permission to export this data. Only organization admins can export."
+          } else if (response.status === 404) {
+            userMessage = "Organization not found. Please refresh and try again."
+          } else if (response.status === 400 && errorCode === "VALIDATION_ERROR") {
+            userMessage = `Data validation failed: ${errorMessage}`
+          } else if (response.status === 500 && retryCount < 2) {
+            // Retry on server errors (up to 3 attempts total)
+            console.log(`[v0] Retrying export (attempt ${retryCount + 2}/3)...`)
+            await new Promise((resolve) => setTimeout(resolve, 1000 * (retryCount + 1)))
+            return handleExport(type, retryCount + 1)
+          }
+
+          throw new Error(userMessage)
+        } catch (jsonError) {
+          // If JSON parsing fails, use generic message
+          if (jsonError instanceof Error && jsonError.message.includes("Unexpected token")) {
+            throw new Error(
+              `Server error (status ${response.status}). Please try again or contact support.`
+            )
+          }
+          throw jsonError
+        }
+      }
+
+      // Validate response has content
+      if (response.headers.get("content-length") === "0") {
+        throw new Error("Export returned empty data. Please try again.")
+      }
+
+      // Handle blob errors
+      let blob: Blob
+      try {
+        blob = await response.blob()
+      } catch (blobError) {
+        console.error("[v0] Failed to create blob:", blobError)
+        throw new Error("Failed to download file. The export may have been too large. Try exporting a smaller dataset.")
+      }
+
+      // Validate blob is not empty and is correct type
+      if (blob.size === 0) {
+        throw new Error("Downloaded file is empty. Please try again.")
+      }
+
+      if (!blob.type.includes("text") && !blob.type.includes("csv")) {
+        console.warn("[v0] Unexpected blob type:", blob.type)
+      }
+
+      // Create download link
+      const downloadUrl = window.URL.createObjectURL(blob)
+      const link = document.createElement("a")
+
+      try {
+        // Sanitize filename
+        const sanitizedOrgName = organization.name
+          .replace(/[/\\:*?"<>|]/g, "_")
+          .replace(/\s+/g, "_")
+          .substring(0, 200)
+
+        link.href = downloadUrl
+        link.download = `${sanitizedOrgName}_${type}-export_${new Date().toISOString().split("T")[0]}.csv`
+        document.body.appendChild(link)
+        link.click()
+
+        console.log(`[v0] Export download triggered: ${link.download}`)
+
+        toast({
+          title: "✓ Export Successful",
+          description: `${
+            type === "full"
+              ? "Full cooperative report"
+              : type.charAt(0).toUpperCase() + type.slice(1)
+          } exported successfully. Check your downloads.`,
+          variant: "default",
+        })
+      } finally {
+        document.body.removeChild(link)
+        window.URL.revokeObjectURL(downloadUrl)
+      }
+    } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : `Failed to export ${type}`
+      console.error(`[v0] Export failed for ${type}:`, error)
+
+      toast({
+        title: "✗ Export Failed",
+        description: errorMessage,
+        variant: "destructive",
+      })
+    } finally {
+      setExportLoading(null)
+    }
   }
 
   // Calculate key metrics
@@ -116,10 +265,64 @@ export function CooperativeReports({ organization, members, loans, transactions,
             Activity Logs
           </TabsTrigger>
         </TabsList>
-        <Button variant="outline" size="sm">
-          <Download className="mr-2 h-4 w-4" />
-          Export Report
-        </Button>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="outline" size="sm" disabled={exportLoading !== null}>
+              {exportLoading ? (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              ) : (
+                <Download className="mr-2 h-4 w-4" />
+              )}
+              Export
+              <ChevronDown className="ml-2 h-3 w-3" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-48">
+            <DropdownMenuLabel>Export Options</DropdownMenuLabel>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              onClick={() => handleExport("full")}
+              disabled={exportLoading !== null}
+              className="cursor-pointer"
+            >
+              <FileText className="mr-2 h-4 w-4" />
+              Full Report
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              onClick={() => handleExport("summary")}
+              disabled={exportLoading !== null}
+              className="cursor-pointer"
+            >
+              <FileText className="mr-2 h-4 w-4" />
+              Summary Only
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              onClick={() => handleExport("members")}
+              disabled={exportLoading !== null}
+              className="cursor-pointer"
+            >
+              <Users className="mr-2 h-4 w-4" />
+              Members ({members.length})
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              onClick={() => handleExport("loans")}
+              disabled={exportLoading !== null}
+              className="cursor-pointer"
+            >
+              <Wallet className="mr-2 h-4 w-4" />
+              Loans ({loans.length})
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              onClick={() => handleExport("transactions")}
+              disabled={exportLoading !== null}
+              className="cursor-pointer"
+            >
+              <TrendingUp className="mr-2 h-4 w-4" />
+              Transactions ({transactions.length})
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
 
       <TabsContent value="overview" className="space-y-6">

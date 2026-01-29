@@ -21,12 +21,12 @@ This document outlines the comprehensive investigation, diagnosis, and fixes for
 - ❌ **Type Mismatches**: Percentage calculations returned numbers instead of strings in some cases
 
 **Browser Console Errors:**
-```
+\`\`\`
 TypeError: Cannot read property 'toLowerCase' of null
 at getActionColor (audit-logs/page.tsx:66)
 
 Warning: Encountered two children with the same key
-```
+\`\`\`
 
 ### 1.2 Super Admin Subscriptions Page Errors
 
@@ -37,11 +37,11 @@ Warning: Encountered two children with the same key
 - ❌ **Silent Failures**: Errors in data fetching didn't provide user feedback
 
 **Browser Console Errors:**
-```
+\`\`\`
 Application error: a client-side exception has occurred
 Unhandled Runtime Error
 TypeError: Cannot read properties of undefined
-```
+\`\`\`
 
 ### 1.3 Missing Feature Restrictions
 
@@ -60,22 +60,22 @@ TypeError: Cannot read properties of undefined
 **✅ Fixed Issues:**
 
 1. **Added Null Safety to getActionColor()**
-```typescript
+\`\`\`typescript
 const getActionColor = (action: string | null | undefined) => {
   if (!action) return "bg-gray-100 text-gray-700 border-gray-200"
   const actionLower = action.toLowerCase()
   // ... rest of logic
 }
-```
+\`\`\`
 
 2. **Implemented Unique React Keys**
-```typescript
+\`\`\`typescript
 {auditLogs.slice(0, 50).map((log, index) => (
   <div key={`${log.source}-${log.id}-${index}`}>
-```
+\`\`\`
 
 3. **Added Comprehensive Error Handling**
-```typescript
+\`\`\`typescript
 try {
   const { data: auditLogs, error: auditError } = await supabase...
   if (auditError) {
@@ -84,29 +84,29 @@ try {
 } catch (error) {
   // Error boundary with user-friendly message
 }
-```
+\`\`\`
 
 4. **Fixed Type Safety**
-```typescript
+\`\`\`typescript
 const percentage = auditLogs.length > 0 ? 
   ((count / auditLogs.length) * 100).toFixed(1) : "0"
-```
+\`\`\`
 
 5. **Added Safe Filtering**
-```typescript
+\`\`\`typescript
 const count = auditLogs.filter((log) =>
   log.action_type === type ||
   (log.action && log.action.toLowerCase().includes(type)) ||
   log.action_category === type
 ).length
-```
+\`\`\`
 
 ### 2.2 Super Admin Subscriptions Page (/app/auth/super_admin/subscriptions/page.tsx)
 
 **✅ Fixed Issues:**
 
 1. **Wrapped in Try-Catch Block**
-```typescript
+\`\`\`typescript
 export default async function SubscriptionsPage() {
   try {
     // All logic here
@@ -115,18 +115,18 @@ export default async function SubscriptionsPage() {
     return <ErrorUI />
   }
 }
-```
+\`\`\`
 
 2. **Added Error Checking for All Queries**
-```typescript
+\`\`\`typescript
 const { data: pendingPaymentOrgs, error: pendingError } = await supabase...
 if (pendingError) {
   console.error("[v0] Error fetching pending payment orgs:", pendingError)
 }
-```
+\`\`\`
 
 3. **Added User-Friendly Error UI**
-```typescript
+\`\`\`typescript
 <Card className="max-w-md">
   <CardHeader>
     <CardTitle className="text-destructive">Error Loading Subscriptions</CardTitle>
@@ -135,40 +135,40 @@ if (pendingError) {
     </CardDescription>
   </CardHeader>
 </Card>
-```
+\`\`\`
 
 ### 2.3 Cooperative Reports Component (/components/cooperative/cooperative-reports.tsx)
 
 **✅ Fixed Issues:**
 
 1. **Added Missing Import**
-```typescript
+\`\`\`typescript
 import Link from "next/link"
-```
+\`\`\`
 
 2. **Fixed Link Component**
-```typescript
+\`\`\`typescript
 <Button variant="outline" size="sm" asChild>
   <Link href="/auth/cooperative/audit-logs">
     View All Logs
   </Link>
 </Button>
-```
+\`\`\`
 
 3. **Added Null Safety to All Functions**
-```typescript
+\`\`\`typescript
 const getActionColor = (action: string) => {
   if (!action) return "bg-gray-100 text-gray-700"
   const actionLower = action.toLowerCase()
   // ...
 }
-```
+\`\`\`
 
 4. **Fixed Unique Keys**
-```typescript
+\`\`\`typescript
 {auditLogs.slice(0, 50).map((log, index) => (
   <div key={`${log.source}-${log.id}-${index}`}>
-```
+\`\`\`
 
 ---
 
@@ -202,37 +202,37 @@ const getActionColor = (action: string) => {
 **Key Functions:**
 
 1. **canAccessFeature()** - Check if organization has access
-```typescript
+\`\`\`typescript
 export function canAccessFeature(
   subscriptionPlan: SubscriptionPlan,
   feature: FeatureKey,
   limits?: OrganizationLimits
 ): FeatureAccess
-```
+\`\`\`
 
 2. **canAddMember()** - Enforce member limits
-```typescript
+\`\`\`typescript
 export function canAddMember(
   subscriptionPlan: SubscriptionPlan,
   currentMemberCount: number
 ): { canAdd: boolean; message?: string }
-```
+\`\`\`
 
 3. **canAddAdmin()** - Enforce admin limits
-```typescript
+\`\`\`typescript
 export function canAddAdmin(
   subscriptionPlan: SubscriptionPlan,
   currentAdminCount: number
 ): { canAdd: boolean; message?: string }
-```
+\`\`\`
 
 4. **getUpgradeMessage()** - Generate user-friendly upgrade prompts
-```typescript
+\`\`\`typescript
 export function getUpgradeMessage(
   feature: FeatureKey,
   currentTier: string
 ): string
-```
+\`\`\`
 
 ### 3.2 Plan-Specific Restrictions
 
@@ -286,7 +286,7 @@ export function getUpgradeMessage(
 ### 4.1 Using Feature Restrictions in Components
 
 **Example: Restricting Add Member Button**
-```typescript
+\`\`\`typescript
 import { canAddMember } from "@/lib/utils/feature-restrictions"
 
 // In component
@@ -302,10 +302,10 @@ const { canAdd, message } = canAddMember(
     <Button disabled>Add Member (Limit Reached)</Button>
   </Tooltip>
 )}
-```
+\`\`\`
 
 **Example: Hiding Premium Features**
-```typescript
+\`\`\`typescript
 import { canAccessFeature } from "@/lib/utils/feature-restrictions"
 
 const smsAccess = canAccessFeature(
@@ -321,10 +321,10 @@ const smsAccess = canAccessFeature(
     requiredTier={smsAccess.requiredTier}
   />
 )}
-```
+\`\`\`
 
 **Example: Checking Multiple Features**
-```typescript
+\`\`\`typescript
 const features = {
   sms: canAccessFeature(plan, "sms_notifications"),
   export: canAccessFeature(plan, "data_export"),
@@ -332,12 +332,12 @@ const features = {
 }
 
 // Show appropriate UI based on access
-```
+\`\`\`
 
 ### 4.2 Server-Side Enforcement
 
 **In API Routes:**
-```typescript
+\`\`\`typescript
 import { canAccessFeature } from "@/lib/utils/feature-restrictions"
 
 export async function POST(request: Request) {
@@ -359,12 +359,12 @@ export async function POST(request: Request) {
   
   // Proceed with action
 }
-```
+\`\`\`
 
 ### 4.3 Database-Level Enforcement
 
 **Add checks in database functions:**
-```sql
+\`\`\`sql
 CREATE OR REPLACE FUNCTION check_member_limit()
 RETURNS TRIGGER AS $$
 DECLARE
@@ -383,7 +383,7 @@ BEGIN
   RETURN NEW;
 END;
 $$ LANGUAGE plpgsql;
-```
+\`\`\`
 
 ---
 
@@ -432,11 +432,11 @@ $$ LANGUAGE plpgsql;
 ### 6.1 Console Logs Added
 
 All critical areas now have console.log statements:
-```typescript
+\`\`\`typescript
 console.log("[v0] Checking feature access:", { subscriptionPlan, feature, tier })
 console.error("[v0] Error fetching audit logs:", error)
 console.error("[v0] Error in subscriptions page:", error)
-```
+\`\`\`
 
 ### 6.2 Error Tracking
 

@@ -33,14 +33,14 @@ Created and executed `/scripts/004_ensure_service_applications_table.sql` which:
 3. Creates proper indexes for performance
 4. Sets up update triggers
 
-```sql
+\`\`\`sql
 -- Key columns added:
 ALTER TABLE service_applications ADD COLUMN IF NOT EXISTS purpose TEXT;
 ALTER TABLE service_applications ADD COLUMN IF NOT EXISTS requested_amount NUMERIC(15, 2);
 ALTER TABLE service_applications ADD COLUMN IF NOT EXISTS additional_notes TEXT;
 ALTER TABLE service_applications ADD COLUMN IF NOT EXISTS documents JSONB DEFAULT '[]'::jsonb;
 ALTER TABLE service_applications ADD COLUMN IF NOT EXISTS application_date TIMESTAMPTZ DEFAULT NOW();
-```
+\`\`\`
 
 ---
 
@@ -59,7 +59,7 @@ The endpoint would accept submissions but fail silently or with generic errors w
 #### Root Cause Analysis
 
 **Before (Broken):**
-```typescript
+\`\`\`typescript
 const { serviceId, notes } = await request.json()
 
 // Only inserting:
@@ -68,7 +68,7 @@ const { serviceId, notes } = await request.json()
   status: "pending",
   notes: notes || null  // Wrong field name!
 }
-```
+\`\`\`
 
 **Issues:**
 1. Not extracting `requestedAmount`, `purpose`, `additionalNotes`
@@ -92,7 +92,7 @@ Enhanced the endpoint to:
 8. Send notifications to cooperative admins
 
 **After (Fixed):**
-```typescript
+\`\`\`typescript
 const { serviceId, notes, requestedAmount, purpose, additionalNotes } = body
 
 // Validate member profile
@@ -128,7 +128,7 @@ const applicationData = {
   application_date: new Date().toISOString(),
   documents: [],
 }
-```
+\`\`\`
 
 ---
 
@@ -152,7 +152,7 @@ UI was simplified but didn't match business requirements. The form was designed 
 Enhanced form to include:
 
 1. **Conditional Amount Field** (shows when service has min/max amount):
-```tsx
+\`\`\`tsx
 {(service.min_amount || service.max_amount) && (
   <div className="space-y-2">
     <Label htmlFor="requestedAmount">Requested Amount (₦) *</Label>
@@ -168,10 +168,10 @@ Enhanced form to include:
     </p>
   </div>
 )}
-```
+\`\`\`
 
 2. **Purpose Field** (required context):
-```tsx
+\`\`\`tsx
 <div className="space-y-2">
   <Label htmlFor="purpose">Purpose</Label>
   <Textarea
@@ -182,10 +182,10 @@ Enhanced form to include:
     rows={3}
   />
 </div>
-```
+\`\`\`
 
 3. **Additional Notes Field** (optional supplementary info):
-```tsx
+\`\`\`tsx
 <div className="space-y-2">
   <Label htmlFor="additionalNotes">Additional Notes (Optional)</Label>
   <Textarea
@@ -196,10 +196,10 @@ Enhanced form to include:
     rows={4}
   />
 </div>
-```
+\`\`\`
 
 4. **Client-side Validation**:
-```typescript
+\`\`\`typescript
 // Validate required fields
 if (service?.min_amount || service?.max_amount) {
   if (!formData.requestedAmount) {
@@ -212,7 +212,7 @@ if (service?.min_amount || service?.max_amount) {
     return
   }
 }
-```
+\`\`\`
 
 ---
 
@@ -335,7 +335,7 @@ Both endpoints now create applications with identical data structures.
 ### Detailed Logging
 
 All API endpoints now include comprehensive logging:
-```typescript
+\`\`\`typescript
 console.log("[v0] Service application submission started")
 console.log("[v0] Request body:", { ...body, serviceId: body.serviceId })
 console.log("[v0] Member found:", member.id)
@@ -344,7 +344,7 @@ console.log("[v0] Initial status:", initialStatus)
 console.log("[v0] Creating application with data:", applicationData)
 console.log("[v0] Application created successfully:", application.id)
 console.log("[v0] Notifications sent to", admins.length, "admins")
-```
+\`\`\`
 
 ---
 
@@ -358,7 +358,7 @@ Applications can be auto-approved if:
 
 ### Implementation
 
-```typescript
+\`\`\`typescript
 let initialStatus = "pending"
 let autoApproveReason = null
 
@@ -375,7 +375,7 @@ if (initialStatus === "approved") {
   applicationData.reviewed_at = new Date().toISOString()
   applicationData.admin_notes = autoApproveReason
 }
-```
+\`\`\`
 
 ### Benefits
 - Reduces admin workload for small/standard requests
@@ -388,7 +388,7 @@ if (initialStatus === "approved") {
 
 ### Complete Flow
 
-```
+\`\`\`
 1. Member navigates to Services page
    ↓
 2. Views available services (filtered by active status)
@@ -430,7 +430,7 @@ if (initialStatus === "approved") {
 13. Show success message
     ↓
 14. Redirect to Applications page
-```
+\`\`\`
 
 ---
 
@@ -450,28 +450,28 @@ if (initialStatus === "approved") {
 ### Log Patterns to Watch
 
 1. **Successful Submission:**
-```
+\`\`\`
 [v0] Service application submission started
 [v0] Member found: <member_id>
 [v0] Service found: <service_name>
 [v0] Initial status: pending|approved
 [v0] Application created successfully: <application_id>
 [v0] Notifications sent to <count> admins
-```
+\`\`\`
 
 2. **Validation Failure:**
-```
+\`\`\`
 [v0] Request body: {...}
 [v0] Member fetch error: <error>
 OR
 [v0] Service fetch error: <error>
-```
+\`\`\`
 
 3. **Database Error:**
-```
+\`\`\`
 [v0] Creating application with data: {...}
 [v0] Application creation error: <error>
-```
+\`\`\`
 
 ### Common Error Patterns
 

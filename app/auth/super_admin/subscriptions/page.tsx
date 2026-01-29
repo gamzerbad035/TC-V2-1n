@@ -58,52 +58,52 @@ export default async function SubscriptionsPage() {
 
     const pendingCount = pendingPaymentOrgs?.length || 0
 
-  return (
-    <div className="min-h-screen bg-background">
-      <OwnerNav user={user} pendingCount={pendingCount} />
+    return (
+      <div className="min-h-screen bg-background">
+        <OwnerNav user={user} pendingCount={pendingCount} />
 
-      <main className="container mx-auto p-6">
-        <div className="mb-8">
-          <h1 className="text-3xl font-bold text-foreground">Subscription Management</h1>
-          <p className="text-muted-foreground">Activate, deactivate, and manage cooperative subscriptions</p>
-        </div>
+        <main className="container mx-auto p-6">
+          <div className="mb-8">
+            <h1 className="text-3xl font-bold text-foreground">Subscription Management</h1>
+            <p className="text-muted-foreground">Activate, deactivate, and manage cooperative subscriptions</p>
+          </div>
 
-        <div className="space-y-6">
-          {/* Pending Payment */}
-          <Card className="border-red-200">
-            <CardHeader>
-              <CardTitle className="text-red-700">Pending Payment ({pendingPaymentOrgs?.length || 0})</CardTitle>
-              <CardDescription>Cooperatives awaiting payment confirmation</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <SubscriptionManagement organizations={pendingPaymentOrgs || []} type="pending_payment" />
-            </CardContent>
-          </Card>
+          <div className="space-y-6">
+            {/* Pending Payment */}
+            <Card className="border-red-200">
+              <CardHeader>
+                <CardTitle className="text-red-700">Pending Payment ({pendingPaymentOrgs?.length || 0})</CardTitle>
+                <CardDescription>Cooperatives awaiting payment confirmation</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <SubscriptionManagement organizations={pendingPaymentOrgs || []} type="pending_payment" />
+              </CardContent>
+            </Card>
 
-          {/* Active Subscriptions */}
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-green-700">Active Subscriptions ({activeOrgs?.length || 0})</CardTitle>
-              <CardDescription>Currently active cooperative subscriptions</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <SubscriptionManagement organizations={activeOrgs || []} type="active" />
-            </CardContent>
-          </Card>
+            {/* Active Subscriptions */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-green-700">Active Subscriptions ({activeOrgs?.length || 0})</CardTitle>
+                <CardDescription>Currently active cooperative subscriptions</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <SubscriptionManagement organizations={activeOrgs || []} type="active" />
+              </CardContent>
+            </Card>
 
-          {/* Expired/Inactive */}
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-gray-700">Expired/Inactive ({expiredOrgs?.length || 0})</CardTitle>
-              <CardDescription>Expired, cancelled, or suspended subscriptions</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <SubscriptionManagement organizations={expiredOrgs || []} type="inactive" />
-            </CardContent>
-          </Card>
-        </div>
-      </main>
-    </div>
+            {/* Expired/Inactive */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-gray-700">Expired/Inactive ({expiredOrgs?.length || 0})</CardTitle>
+                <CardDescription>Expired, cancelled, or suspended subscriptions</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <SubscriptionManagement organizations={expiredOrgs || []} type="inactive" />
+              </CardContent>
+            </Card>
+          </div>
+        </main>
+      </div>
     )
   } catch (error) {
     console.error("[v0] Error in subscriptions page:", error)

@@ -31,7 +31,7 @@ Cooperative administrators report that creating new loan products fails without 
 ### Technical Investigation
 
 #### Current API Implementation
-```typescript
+\`\`\`typescript
 // BEFORE: Generic error handling
 const { data: loanType, error } = await adminClient
   .from("loan_types")
@@ -43,10 +43,10 @@ if (error) {
   console.error("Error creating loan type:", error)
   return NextResponse.json({ error: error.message }, { status: 400 })
 }
-```
+\`\`\`
 
 #### Database Constraints
-```sql
+\`\`\`sql
 CREATE TABLE loan_types (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   organization_id UUID NOT NULL REFERENCES organizations(id),
@@ -61,7 +61,7 @@ CREATE TABLE loan_types (
   created_at TIMESTAMPTZ DEFAULT NOW(),
   UNIQUE(organization_id, code)
 );
-```
+\`\`\`
 
 ### Potential Failure Scenarios
 
@@ -76,7 +76,7 @@ CREATE TABLE loan_types (
 ### Resolution Applied
 
 #### 1. Enhanced API Logging
-```typescript
+\`\`\`typescript
 export async function POST(request: NextRequest) {
   try {
     console.log("[v0] Loan type creation started")
@@ -120,11 +120,11 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: error.message }, { status: 500 })
   }
 }
-```
+\`\`\`
 
 #### 2. Frontend Validation Already in Place
 The component already has comprehensive validation:
-```typescript
+\`\`\`typescript
 // Enhanced validation
 if (!formData.name?.trim() || !formData.code?.trim()) {
   toast.error("Please fill name and code")
@@ -145,7 +145,7 @@ if (formData.min_duration_months > formData.max_duration_months) {
   toast.error("Minimum duration cannot be greater than maximum duration")
   return
 }
-```
+\`\`\`
 
 ### Debugging Guide for Administrators
 
@@ -153,18 +153,18 @@ When loan product creation fails:
 
 1. **Open Browser DevTools** (F12)
 2. **Check Console Tab** - Look for `[v0]` logs:
-   ```
+   \`\`\`
    [v0] Loan type creation started
    [v0] Request body received: { name: "...", code: "...", ... }
    [v0] Inserting loan type data: { ... }
-   ```
+   \`\`\`
 
 3. **Common Error Messages**:
-   ```
+   \`\`\`
    "Organization ID is required" → Login issue, refresh page
    "duplicate key value violates unique constraint" → Loan code already exists
    "new row violates check constraint" → Amount or duration ranges invalid
-   ```
+   \`\`\`
 
 4. **Check Network Tab**:
    - Status 400: Validation error (check error message)
@@ -190,7 +190,7 @@ Cooperative administrators cannot update member profiles through the member edit
 ### Technical Investigation
 
 #### API Bug Discovered
-```typescript
+\`\`\`typescript
 // BEFORE: Missing await - causes undefined client
 const supabase = createAdminClient()  // ❌ No await!
 
@@ -199,7 +199,7 @@ const { error } = await supabase
   .from("members")
   .update({ ... })
   .eq("id", id)
-```
+\`\`\`
 
 This is a **critical bug** - `createAdminClient()` returns a Promise, but wasn't being awaited, resulting in attempting to call `.from()` on a Promise object instead of a Supabase client.
 
@@ -213,7 +213,7 @@ The form collects data but lacks visibility into:
 ### Resolution Applied
 
 #### 1. Fixed API Endpoint
-```typescript
+\`\`\`typescript
 export async function PUT(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const { id } = await params
@@ -258,13 +258,13 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     }, { status: 500 })
   }
 }
-```
+\`\`\`
 
 #### 2. Enhanced Member Edit Form
 
 Added comprehensive overview tab showing ALL member details:
 
-```typescript
+\`\`\`typescript
 <TabsContent value="overview">
   <Card>
     <CardHeader>
@@ -310,7 +310,7 @@ Added comprehensive overview tab showing ALL member details:
     </CardContent>
   </Card>
 </TabsContent>
-```
+\`\`\`
 
 Added new tabs:
 - **Overview**: Complete read-only view of all member information
@@ -399,7 +399,7 @@ The member update page only showed basic fields, hiding critical information lik
 
 ### For Loan Product Creation Failures
 
-```
+\`\`\`
 1. User reports: "Cannot create loan product"
    ↓
 2. Admin checks Browser Console (F12 → Console)
@@ -419,11 +419,11 @@ The member update page only showed basic fields, hiding critical information lik
    • Check Network tab for API call
    • Verify /api/cooperative/loan-types endpoint
    • Check for JavaScript errors
-```
+\`\`\`
 
 ### For Member Profile Update Failures
 
-```
+\`\`\`
 1. User reports: "Cannot update member profile"
    ↓
 2. Admin checks Browser Console (F12 → Console)
@@ -442,7 +442,7 @@ The member update page only showed basic fields, hiding critical information lik
    • Refresh page
    • Check Overview tab for updated values
    • Success message should appear
-```
+\`\`\`
 
 ---
 

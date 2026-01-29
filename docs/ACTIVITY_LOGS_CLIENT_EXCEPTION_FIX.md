@@ -11,13 +11,13 @@ Client-side exception causing "Application error: a client-side exception has oc
 **Symptom:** React warning about duplicate keys, potential rendering issues.
 
 **Fix Applied:**
-```tsx
+\`\`\`tsx
 // Before
 key={log.id}
 
 // After
 key={`${log.source}-${log.id}-${index}`}
-```
+\`\`\`
 
 ### 2. **Null/Undefined Action Field**
 **Problem:** The `getActionColor()` function and filter operations didn't handle null/undefined `action` values, causing runtime errors when trying to call `.toLowerCase()` on null.
@@ -25,7 +25,7 @@ key={`${log.source}-${log.id}-${index}`}
 **Symptom:** TypeError: Cannot read property 'toLowerCase' of null/undefined
 
 **Fix Applied:**
-```tsx
+\`\`\`tsx
 // Before
 const getActionColor = (action: string) => {
   if (action.toLowerCase().includes("approve")) // Would crash if action is null
@@ -35,7 +35,7 @@ const getActionColor = (action: string) => {
   if (!action) return "bg-gray-100 text-gray-700"
   const actionLower = action.toLowerCase()
   if (actionLower.includes("approve")) // Safe
-```
+\`\`\`
 
 ### 3. **Missing Next.js Link Import**
 **Problem:** Used `<a href>` instead of Next.js `<Link>` component in a client component.
@@ -43,26 +43,26 @@ const getActionColor = (action: string) => {
 **Symptom:** Hydration mismatch warnings, potential routing issues.
 
 **Fix Applied:**
-```tsx
+\`\`\`tsx
 // Before
 <a href="/auth/cooperative/audit-logs">
 
 // After
 import Link from "next/link"
 <Link href="/auth/cooperative/audit-logs">
-```
+\`\`\`
 
 ### 4. **Unsafe Optional Chaining in Filter Operations**
 **Problem:** Used `log.action?.toLowerCase()` in filter operations, but optional chaining can still cause issues in complex boolean expressions.
 
 **Fix Applied:**
-```tsx
+\`\`\`tsx
 // Before
 log.action?.toLowerCase().includes(type)
 
 // After
 (log.action && log.action.toLowerCase().includes(type))
-```
+\`\`\`
 
 ## Files Modified
 
@@ -83,12 +83,12 @@ log.action?.toLowerCase().includes(type)
 - [ ] Test with audit logs containing null action fields
 
 ### Browser Console Checks
-```javascript
+\`\`\`javascript
 // Should show no errors related to:
 // - Cannot read property 'toLowerCase' of null
 // - Duplicate keys in React
 // - Hydration mismatches
-```
+\`\`\`
 
 ### Vercel Deployment Testing
 1. Deploy to Vercel
@@ -102,64 +102,64 @@ log.action?.toLowerCase().includes(type)
 
 ### 1. Defensive Programming
 Always add null checks before calling methods on potentially null values:
-```tsx
+\`\`\`tsx
 // Good
 if (value && value.toLowerCase())
 
 // Bad
 if (value?.toLowerCase()) // Still risky in some contexts
-```
+\`\`\`
 
 ### 2. Type Safety
 Consider using TypeScript strict null checks:
-```tsx
+\`\`\`tsx
 interface AuditLog {
   action: string | null // Explicit nullability
   action_description?: string
 }
-```
+\`\`\`
 
 ### 3. Default Values
 Provide defaults for potentially missing data:
-```tsx
+\`\`\`tsx
 const action = log.action || log.action_description || "Unknown Action"
-```
+\`\`\`
 
 ### 4. Unique Keys
 Always ensure React keys are globally unique:
-```tsx
+\`\`\`tsx
 // Combine multiple fields to create unique keys
 key={`${source}-${id}-${timestamp}`}
-```
+\`\`\`
 
 ## Performance Optimizations
 
 ### 1. Memoization
 Consider memoizing the `getActionColor` function:
-```tsx
+\`\`\`tsx
 import { useMemo } from 'react'
 
 const getActionColor = useMemo(() => (action: string) => {
   // color logic
 }, [])
-```
+\`\`\`
 
 ### 2. Virtual Scrolling
 For large audit log lists, implement virtual scrolling:
-```tsx
+\`\`\`tsx
 import { useVirtualizer } from '@tanstack/react-virtual'
-```
+\`\`\`
 
 ## Monitoring & Debugging
 
 ### Add Debug Logging (Temporary)
-```tsx
+\`\`\`tsx
 console.log("[v0] Audit logs loaded:", auditLogs.length)
 console.log("[v0] First log action:", auditLogs[0]?.action)
-```
+\`\`\`
 
 ### Sentry Integration (Recommended)
-```tsx
+\`\`\`tsx
 import * as Sentry from '@sentry/nextjs'
 
 try {
@@ -169,7 +169,7 @@ try {
     tags: { component: 'activity-logs' }
   })
 }
-```
+\`\`\`
 
 ## Related Issues
 
