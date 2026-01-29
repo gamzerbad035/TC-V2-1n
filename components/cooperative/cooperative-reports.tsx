@@ -4,6 +4,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import Link from "next/link"
 import {
   Users,
   TrendingUp,
@@ -90,19 +91,15 @@ export function CooperativeReports({ organization, members, loans, transactions,
   const uniqueActors = new Set(auditLogs.map((log) => log.actor_name || log.staff_name || "System")).size
 
   const getActionColor = (action: string) => {
-    if (action.toLowerCase().includes("approve") || action.toLowerCase().includes("success"))
+    if (!action) return "bg-gray-100 text-gray-700"
+    const actionLower = action.toLowerCase()
+    if (actionLower.includes("approve") || actionLower.includes("success"))
       return "bg-emerald-100 text-emerald-700"
-    if (
-      action.toLowerCase().includes("reject") ||
-      action.toLowerCase().includes("delete") ||
-      action.toLowerCase().includes("fail")
-    )
+    if (actionLower.includes("reject") || actionLower.includes("delete") || actionLower.includes("fail"))
       return "bg-red-100 text-red-700"
-    if (action.toLowerCase().includes("create") || action.toLowerCase().includes("add"))
-      return "bg-blue-100 text-blue-700"
-    if (action.toLowerCase().includes("update") || action.toLowerCase().includes("edit"))
-      return "bg-amber-100 text-amber-700"
-    if (action.toLowerCase().includes("login")) return "bg-purple-100 text-purple-700"
+    if (actionLower.includes("create") || actionLower.includes("add")) return "bg-blue-100 text-blue-700"
+    if (actionLower.includes("update") || actionLower.includes("edit")) return "bg-amber-100 text-amber-700"
+    if (actionLower.includes("login")) return "bg-purple-100 text-purple-700"
     return "bg-gray-100 text-gray-700"
   }
 
@@ -517,10 +514,10 @@ export function CooperativeReports({ organization, members, loans, transactions,
                 <CardDescription>Latest 50 actions across the system</CardDescription>
               </div>
               <Button variant="outline" size="sm" asChild>
-                <a href="/auth/cooperative/audit-logs">
+                <Link href="/auth/cooperative/audit-logs">
                   <Eye className="mr-2 h-4 w-4" />
                   View All Logs
-                </a>
+                </Link>
               </Button>
             </div>
           </CardHeader>
@@ -533,9 +530,9 @@ export function CooperativeReports({ organization, members, loans, transactions,
               </div>
             ) : (
               <div className="space-y-2 max-h-[600px] overflow-y-auto">
-                {auditLogs.slice(0, 50).map((log) => (
+                {auditLogs.slice(0, 50).map((log, index) => (
                   <div
-                    key={log.id}
+                    key={`${log.source}-${log.id}-${index}`}
                     className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 rounded-lg border p-3 hover:bg-muted/50 transition-colors"
                   >
                     <div className="flex-1 space-y-1">
@@ -559,7 +556,7 @@ export function CooperativeReports({ organization, members, loans, transactions,
                       )}
                     </div>
                     <div className="flex items-center gap-2">
-                      <Badge variant="outline" className={getActionColor(log.action || "")}>
+                      <Badge variant="outline" className={getActionColor(log.action || log.action_description || "")}>
                         {log.action_type || log.action_category || "action"}
                       </Badge>
                       <span className="whitespace-nowrap text-xs text-muted-foreground">
@@ -591,10 +588,10 @@ export function CooperativeReports({ organization, members, loans, transactions,
                   const count = auditLogs.filter(
                     (log) =>
                       log.action_type === type ||
-                      log.action?.toLowerCase().includes(type) ||
+                      (log.action && log.action.toLowerCase().includes(type)) ||
                       log.action_category === type,
                   ).length
-                  const percentage = auditLogs.length > 0 ? ((count / auditLogs.length) * 100).toFixed(1) : 0
+                  const percentage = auditLogs.length > 0 ? ((count / auditLogs.length) * 100).toFixed(1) : "0"
                   return (
                     <div key={type} className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
@@ -624,10 +621,10 @@ export function CooperativeReports({ organization, members, loans, transactions,
                   const count = auditLogs.filter(
                     (log) =>
                       log.action_category === category ||
-                      log.action?.toLowerCase().includes(category) ||
+                      (log.action && log.action.toLowerCase().includes(category)) ||
                       log.target_type === category,
                   ).length
-                  const percentage = auditLogs.length > 0 ? ((count / auditLogs.length) * 100).toFixed(1) : 0
+                  const percentage = auditLogs.length > 0 ? ((count / auditLogs.length) * 100).toFixed(1) : "0"
                   return (
                     <div key={category} className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
