@@ -22,12 +22,12 @@ export const metadata: Metadata = {
   icons: {
     icon: [
       {
-        url: "/trustcoop-logo.png",
+        url: "/icon.png",
         sizes: "any",
       },
     ],
-    shortcut: "/trustcoop-logo.png",
-    apple: "/trustcoop-logo.png",
+    shortcut: "/icon.png",
+    apple: "/apple-icon.png",
   },
 }
 
