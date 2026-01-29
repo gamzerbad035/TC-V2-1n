@@ -73,6 +73,20 @@ export default function RegisterOrgPage() {
         setError("Please select a subscription plan")
         return false
       }
+      // Validate that selected plan is a valid option
+      const validPlans = [
+        "trial",
+        "basic_monthly",
+        "basic_annual",
+        "standard_monthly",
+        "standard_annual",
+        "premium_monthly",
+        "premium_annual",
+      ]
+      if (!validPlans.includes(formData.selectedPlan)) {
+        setError("The selected subscription plan is invalid. Please choose a valid plan.")
+        return false
+      }
     } else if (step === 2) {
       if (!formData.orgName || !formData.orgType) {
         setError("Please fill in all required fields")
@@ -142,6 +156,8 @@ export default function RegisterOrgPage() {
         .filter(Boolean)
         .join(", ")
 
+      console.log("[v0] Submitting registration with plan:", formData.selectedPlan)
+
       const response = await fetch("/api/cooperative/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -161,14 +177,23 @@ export default function RegisterOrgPage() {
       const data = await response.json()
 
       if (!response.ok) {
-        throw new Error(data.error || "Registration failed")
+        // Handle specific error codes with user-friendly messages
+        let errorMessage = data.error || "Registration failed"
+
+        if (data.code === "INVALID_PLAN") {
+          errorMessage = `Invalid subscription plan selected. ${data.suggestions ? data.suggestions.join(" ") : "Please select a valid plan."}`
+        } else if (data.code === "VALIDATION_ERROR" && data.errors) {
+          errorMessage = data.errors.map((e: { message: string }) => e.message).join(". ")
+        }
+
+        throw new Error(errorMessage)
       }
-      
+
       toast.success("Registration successful!", {
         description: "Your cooperative has been registered. Please check your email for next steps.",
         icon: <CheckCircle2 className="h-4 w-4 text-green-500" />,
       })
-      
+
       setRegistrationData({
         cooperativeId: data.cooperativeId,
         email: formData.adminEmail,
@@ -176,9 +201,15 @@ export default function RegisterOrgPage() {
       setSuccess(true)
     } catch (error: unknown) {
       console.error("Registration error:", error)
-      setError(
-        error instanceof Error ? error.message : "An error occurred during registration. Please contact support.",
-      )
+      const errorMessage =
+        error instanceof Error ? error.message : "An error occurred during registration. Please contact support."
+
+      setError(errorMessage)
+
+      // Show toast for better visibility
+      toast.error("Registration failed", {
+        description: errorMessage.slice(0, 100) + (errorMessage.length > 100 ? "..." : ""),
+      })
     } finally {
       setIsLoading(false)
     }

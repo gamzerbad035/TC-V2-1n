@@ -2,16 +2,88 @@ import { NextResponse } from "next/server"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { sendEmail, emailTemplates } from "@/lib/email"
 import { SUBSCRIPTION_PLANS, type SubscriptionPlan, calculateSubscriptionEndDate } from "@/lib/utils/subscription"
+import {
+  validateSubscriptionPlan,
+  validateOrganizationCreation,
+  getConstraintViolationMessage,
+  getInitialSubscriptionStatus,
+  VALID_SUBSCRIPTION_PLANS,
+} from "@/lib/utils/subscription-validation"
 
 export async function POST(request: Request) {
   try {
     const body = await request.json()
-    const { orgName, officialEmail, officialPhone, registrationNumber, adminName, adminEmail, password, address, subscriptionPlan = "standard_annual" } = body
+    const {
+      orgName,
+      officialEmail,
+      officialPhone,
+      registrationNumber,
+      adminName,
+      adminEmail,
+      password,
+      address,
+      subscriptionPlan = "standard_annual",
+    } = body
 
-    // Validate the subscription plan
-    const validPlans = Object.keys(SUBSCRIPTION_PLANS) as SubscriptionPlan[]
-    const selectedPlan: SubscriptionPlan = validPlans.includes(subscriptionPlan) ? subscriptionPlan : "standard_annual"
+    // Comprehensive server-side validation
+    const validationResult = validateOrganizationCreation({
+      orgName,
+      officialEmail,
+      subscriptionPlan,
+      adminName,
+      adminEmail,
+      password,
+    })
+
+    if (!validationResult.isValid) {
+      const errorMessages = validationResult.errors.map((e) => e.message).join(". ")
+      return NextResponse.json(
+        {
+          error: errorMessages,
+          errors: validationResult.errors,
+          code: "VALIDATION_ERROR",
+        },
+        { status: 400 },
+      )
+    }
+
+    // Validate the subscription plan specifically to prevent constraint violations
+    console.log("[v0] Validating subscription plan:", subscriptionPlan)
+    const planValidation = validateSubscriptionPlan(subscriptionPlan)
+    console.log("[v0] Plan validation result:", planValidation)
+    
+    if (!planValidation.isValid) {
+      console.log("[v0] Invalid plan detected:", subscriptionPlan)
+      return NextResponse.json(
+        {
+          error: planValidation.error || "Invalid subscription plan selected",
+          code: "INVALID_PLAN",
+          suggestions: planValidation.suggestions,
+          availablePlans: VALID_SUBSCRIPTION_PLANS.map((p) => ({
+            code: p,
+            name: SUBSCRIPTION_PLANS[p].name,
+            price: SUBSCRIPTION_PLANS[p].priceNaira,
+          })),
+        },
+        { status: 400 },
+      )
+    }
+
+    // Use validated plan
+    const selectedPlan = planValidation.plan as SubscriptionPlan
+    console.log("[v0] Selected plan after validation:", selectedPlan)
     const planDetails = SUBSCRIPTION_PLANS[selectedPlan]
+
+    if (!planDetails) {
+      return NextResponse.json(
+        {
+          error: "The selected subscription plan is not available. Please choose a different plan.",
+          code: "PLAN_UNAVAILABLE",
+          availablePlans: VALID_SUBSCRIPTION_PLANS,
+        },
+        { status: 400 },
+      )
+    }
 
     const supabase = createAdminClient()
 
@@ -74,9 +146,9 @@ export async function POST(request: Request) {
     // Calculate subscription dates based on selected plan
     const subscriptionStartDate = new Date()
     const subscriptionEndDate = calculateSubscriptionEndDate(subscriptionStartDate, selectedPlan)
-    
-    // Determine initial subscription status based on plan
-    const initialSubscriptionStatus = selectedPlan === "trial" ? "trial" : "pending_payment"
+
+    // Determine initial subscription status based on plan (validated)
+    const initialSubscriptionStatus = getInitialSubscriptionStatus(selectedPlan)
 
     // Create organization
     const { data: orgData, error: orgError } = await supabase
@@ -102,7 +174,18 @@ export async function POST(request: Request) {
       // Rollback: delete auth user
       await supabase.auth.admin.deleteUser(authData.user.id)
       console.error("[v0] Org creation error:", orgError)
-      return NextResponse.json({ error: `Failed to create organization: ${orgError.message}` }, { status: 400 })
+
+      // Handle specific constraint violations with user-friendly messages
+      const userFriendlyMessage = getConstraintViolationMessage(orgError.message)
+
+      return NextResponse.json(
+        {
+          error: userFriendlyMessage,
+          code: orgError.code || "ORG_CREATE_ERROR",
+          details: process.env.NODE_ENV === "development" ? orgError.message : undefined,
+        },
+        { status: 400 },
+      )
     }
 
     if (!orgData) {
