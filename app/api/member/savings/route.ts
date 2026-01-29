@@ -63,7 +63,6 @@ export async function GET() {
 // POST - Create a new savings plan
 export async function POST(request: Request) {
   try {
-    console.log("[v0] Creating new savings plan")
     const supabase = await createClient()
 
     const {
@@ -71,7 +70,6 @@ export async function POST(request: Request) {
     } = await supabase.auth.getSession()
 
     if (!session) {
-      console.log("[v0] No session found for savings creation")
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
@@ -83,14 +81,11 @@ export async function POST(request: Request) {
       .single()
 
     if (memberError || !member) {
-      console.error("[v0] Member not found:", memberError)
+      console.error("Member not found:", memberError)
       return NextResponse.json({ error: "Member not found" }, { status: 404 })
     }
 
-    console.log("[v0] Member found:", member.id)
-
     const body = await request.json()
-    console.log("[v0] Savings plan data:", { ...body, targetAmount: body.targetAmount ? "***" : null })
 
     const {
       name,
@@ -132,10 +127,11 @@ export async function POST(request: Request) {
     const insertData = {
       member_id: member.id,
       organization_id: member.organization_id,
-      name: name.trim(),
+      plan_name: name.trim(),
       description: description?.trim() || null,
       target_amount: targetAmountNum,
       current_amount: 0,
+      start_date: new Date().toISOString().split('T')[0],
       target_date: targetDate || null,
       auto_debit_enabled: autoDebitEnabled || false,
       auto_debit_amount: autoDebitAmount ? Number(autoDebitAmount) : null,
@@ -144,8 +140,6 @@ export async function POST(request: Request) {
       status: "active",
     }
 
-    console.log("[v0] Inserting savings plan:", insertData)
-
     const { data: savingsPlan, error } = await supabase
       .from("savings_plans")
       .insert(insertData)
@@ -153,18 +147,17 @@ export async function POST(request: Request) {
       .single()
 
     if (error) {
-      console.error("[v0] Error creating savings plan:", error)
+      console.error("Error creating savings plan:", error)
       return NextResponse.json({ error: `Failed to create savings plan: ${error.message}` }, { status: 500 })
     }
 
-    console.log("[v0] Savings plan created successfully:", savingsPlan.id)
     return NextResponse.json({
       success: true,
       savingsPlan,
       message: `Savings plan "${name}" created successfully!`,
     })
   } catch (error: any) {
-    console.error("[v0] Unexpected error in savings creation:", error)
+    console.error("Unexpected error in savings creation:", error)
     return NextResponse.json({ error: error.message || "An unexpected error occurred" }, { status: 500 })
   }
 }

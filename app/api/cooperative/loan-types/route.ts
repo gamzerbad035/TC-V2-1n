@@ -6,35 +6,28 @@ export async function POST(request: NextRequest) {
     const adminClient = await createAdminClient()
     const body = await request.json()
 
-    console.log("[v0] Creating loan type with body:", JSON.stringify(body, null, 2))
-
     const { organizationId, organization_id, images, ...loanTypeData } = body
     const orgId = organizationId || organization_id
 
     if (!orgId) {
-      console.log("[v0] Missing organization ID")
       return NextResponse.json({ error: "Organization ID is required" }, { status: 400 })
     }
 
-    // Store first image URL if provided (loan_types doesn't have images column, we can add to description or skip)
     const insertData = {
       ...loanTypeData,
       organization_id: orgId,
     }
 
-    console.log("[v0] Inserting loan type:", JSON.stringify(insertData, null, 2))
-
     const { data: loanType, error } = await adminClient.from("loan_types").insert(insertData).select().single()
 
     if (error) {
-      console.error("[v0] Error creating loan type:", error)
+      console.error("Error creating loan type:", error)
       return NextResponse.json({ error: error.message }, { status: 400 })
     }
 
-    console.log("[v0] Loan type created:", loanType)
     return NextResponse.json({ loanType })
   } catch (error: any) {
-    console.error("[v0] POST loan-types error:", error)
+    console.error("POST loan-types error:", error)
     return NextResponse.json({ error: error.message }, { status: 500 })
   }
 }
@@ -97,8 +90,6 @@ export async function GET(request: NextRequest) {
     const { searchParams } = new URL(request.url)
     const organizationId = searchParams.get("organizationId")
 
-    console.log("[v0] GET loan types for organization:", organizationId)
-
     if (!organizationId) {
       return NextResponse.json({ error: "Organization ID is required" }, { status: 400 })
     }
@@ -112,14 +103,13 @@ export async function GET(request: NextRequest) {
       .order("created_at", { ascending: false })
 
     if (error) {
-      console.error("[v0] Error fetching loan types:", error)
+      console.error("Error fetching loan types:", error)
       return NextResponse.json({ error: error.message }, { status: 400 })
     }
 
-    console.log("[v0] Loan types fetched:", loanTypes?.length || 0)
     return NextResponse.json({ loanTypes: loanTypes || [] })
   } catch (error: any) {
-    console.error("[v0] GET loan types error:", error)
+    console.error("GET loan types error:", error)
     return NextResponse.json({ error: error.message }, { status: 500 })
   }
 }

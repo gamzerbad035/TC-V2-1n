@@ -103,8 +103,6 @@ export default function CompleteProfilePage() {
         profilePictureUrl: profilePictureUrl || null,
       }
 
-      console.log("[v0] Submitting profile completion")
-
       const res = await fetch("/api/member/auth/complete-profile", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -115,16 +113,13 @@ export default function CompleteProfilePage() {
       const data = await res.json()
 
       if (!res.ok) {
-        console.error("[v0] Profile completion failed:", data)
         setError(data.error || "Failed to update profile")
         setLoading(false)
         return
       }
 
-      console.log("[v0] Profile completed successfully")
       window.location.href = "/member/dashboard"
     } catch (err) {
-      console.error("[v0] Profile completion error:", err)
       setError("An error occurred. Please try again.")
       setLoading(false)
     }
