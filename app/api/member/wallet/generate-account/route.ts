@@ -1,8 +1,8 @@
 import { createClient } from "@/lib/supabase/server"
-import { createAdminClient } from "@/lib/supabase/admin"
+import { createAdminClient } from "@/lib/supabase/server"
 import { NextResponse } from "next/server"
 
-// POST - Generate a 10-digit Paystack DVA account number
+// POST - Generate a REAL Paystack Dedicated Virtual Account (DVA)
 export async function POST() {
   const supabase = await createClient()
   const adminClient = createAdminClient()
@@ -18,7 +18,7 @@ export async function POST() {
   // Get member data
   const { data: member, error: memberError } = await supabase
     .from("members")
-    .select("id, organization_id, full_name, email, phone, virtual_account_number")
+    .select("id, organization_id, full_name, email, phone, virtual_account_number, paystack_account_number, paystack_customer_code")
     .eq("user_id", session.user.id)
     .single()
 
@@ -26,55 +26,44 @@ export async function POST() {
     return NextResponse.json({ error: "Member not found" }, { status: 404 })
   }
 
-  // Check if member already has an account number
-  if (member.virtual_account_number) {
+  // Check if member already has a Paystack account number
+  if (member.paystack_account_number) {
     return NextResponse.json({
       success: true,
-      accountNumber: member.virtual_account_number,
-      message: "Account number already exists",
+      accountNumber: member.paystack_account_number,
+      message: "Paystack virtual account already exists",
     })
   }
 
   // Get organization's Paystack settings
-  const { data: paystackSettings } = await adminClient
+  const { data: paystackSettings, error: settingsError } = await adminClient
     .from("paystack_settings")
-    .select("secret_key, is_active")
+    .select("secret_key, public_key, is_active")
     .eq("organization_id", member.organization_id)
     .eq("is_active", true)
     .single()
 
+  console.log("[v0] Paystack settings check:", { 
+    found: !!paystackSettings, 
+    error: settingsError?.message,
+    organizationId: member.organization_id 
+  })
+
+  // Paystack configuration is REQUIRED for real virtual accounts
   if (!paystackSettings?.secret_key) {
-    // Generate a local 10-digit account number if Paystack is not configured
-    const accountNumber = generateLocalAccountNumber(member.id)
-    
-    // Update member with local account number
-    const { error: updateError } = await adminClient
-      .from("members")
-      .update({
-        virtual_account_number: accountNumber,
-        virtual_account_bank: "TrustCoop Internal",
-        virtual_account_name: member.full_name,
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", member.id)
-
-    if (updateError) {
-      console.error("Error updating member account:", updateError)
-      return NextResponse.json({ error: "Failed to generate account number" }, { status: 500 })
-    }
-
-    return NextResponse.json({
-      success: true,
-      accountNumber,
-      bankName: "TrustCoop Internal",
-      accountName: member.full_name,
-      message: "Local account number generated successfully",
-    })
+    console.error("[v0] Paystack not configured for organization:", member.organization_id)
+    return NextResponse.json({ 
+      error: "Paystack Integration Required", 
+      message: "Your cooperative administrator needs to configure Paystack API credentials in Settings before you can generate a virtual account number. Please contact your administrator.",
+      requiresSetup: true 
+    }, { status: 400 })
   }
 
-  // Call Paystack API to create a Dedicated Virtual Account
+  // Create REAL Paystack Dedicated Virtual Account (DVA)
   try {
-    // First, create or get customer
+    console.log("[v0] Creating Paystack customer for:", member.email)
+    
+    // Step 1: Create or retrieve Paystack customer
     const customerResponse = await fetch("https://api.paystack.co/customer", {
       method: "POST",
       headers: {
@@ -83,23 +72,61 @@ export async function POST() {
       },
       body: JSON.stringify({
         email: member.email,
-        first_name: member.full_name.split(" ")[0],
-        last_name: member.full_name.split(" ").slice(1).join(" ") || member.full_name.split(" ")[0],
-        phone: member.phone,
+        first_name: member.full_name.split(" ")[0] || member.full_name,
+        last_name: member.full_name.split(" ").slice(1).join(" ") || "Member",
+        phone: member.phone || "",
       }),
     })
 
     const customerData = await customerResponse.json()
     
     if (!customerResponse.ok) {
-      console.error("Paystack customer creation error:", customerData)
-      // Fall back to local account number
-      return generateFallbackAccount(adminClient, member)
+      console.error("[v0] Paystack customer creation failed:", customerData)
+      
+      // Check if customer already exists
+      if (customerData.message?.includes("Customer already exists") || customerData.message?.includes("already created")) {
+        // Try to fetch existing customer
+        const fetchResponse = await fetch(`https://api.paystack.co/customer/${encodeURIComponent(member.email)}`, {
+          method: "GET",
+          headers: {
+            Authorization: `Bearer ${paystackSettings.secret_key}`,
+            "Content-Type": "application/json",
+          },
+        })
+        
+        const fetchData = await fetchResponse.json()
+        if (fetchResponse.ok && fetchData.data?.customer_code) {
+          console.log("[v0] Retrieved existing customer:", fetchData.data.customer_code)
+          customerData.data = fetchData.data
+        } else {
+          return NextResponse.json({ 
+            error: "Failed to create Paystack customer", 
+            message: customerData.message || "Unable to create customer account with Paystack"
+          }, { status: 500 })
+        }
+      } else {
+        return NextResponse.json({ 
+          error: "Failed to create Paystack customer", 
+          message: customerData.message || "Unable to create customer account with Paystack"
+        }, { status: 500 })
+      }
     }
 
     const customerCode = customerData.data?.customer_code
 
-    // Create Dedicated Virtual Account
+    if (!customerCode) {
+      console.error("[v0] No customer code received from Paystack")
+      return NextResponse.json({ 
+        error: "Invalid Paystack response", 
+        message: "Paystack did not return a valid customer code"
+      }, { status: 500 })
+    }
+
+    console.log("[v0] Paystack customer created/retrieved:", customerCode)
+
+    // Step 2: Create Dedicated Virtual Account (DVA)
+    console.log("[v0] Creating Paystack DVA for customer:", customerCode)
+    
     const dvaResponse = await fetch("https://api.paystack.co/dedicated_account", {
       method: "POST",
       headers: {
@@ -108,84 +135,97 @@ export async function POST() {
       },
       body: JSON.stringify({
         customer: customerCode,
-        preferred_bank: "wema-bank", // or "titan-paystack" for Titan
+        preferred_bank: "wema-bank", // Wema Bank - can also use "titan-paystack"
       }),
     })
 
     const dvaData = await dvaResponse.json()
 
     if (!dvaResponse.ok || !dvaData.data?.account_number) {
-      console.error("Paystack DVA creation error:", dvaData)
-      // Fall back to local account number
-      return generateFallbackAccount(adminClient, member)
+      console.error("[v0] Paystack DVA creation failed:", dvaData)
+      
+      // Check if DVA already exists for this customer
+      if (dvaData.message?.includes("already") || dvaData.message?.includes("exist")) {
+        // Try to fetch existing DVA
+        const fetchDvaResponse = await fetch(`https://api.paystack.co/dedicated_account?customer=${customerCode}`, {
+          method: "GET",
+          headers: {
+            Authorization: `Bearer ${paystackSettings.secret_key}`,
+            "Content-Type": "application/json",
+          },
+        })
+        
+        const fetchDvaData = await fetchDvaResponse.json()
+        if (fetchDvaResponse.ok && fetchDvaData.data?.length > 0) {
+          console.log("[v0] Retrieved existing DVA")
+          dvaData.data = fetchDvaData.data[0]
+        } else {
+          return NextResponse.json({ 
+            error: "Failed to create virtual account", 
+            message: dvaData.message || "Unable to create virtual account with Paystack. Please try again later."
+          }, { status: 500 })
+        }
+      } else {
+        return NextResponse.json({ 
+          error: "Failed to create virtual account", 
+          message: dvaData.message || "Unable to create virtual account with Paystack. Please try again later."
+        }, { status: 500 })
+      }
     }
 
-    // Update member with Paystack DVA details
+    const accountNumber = dvaData.data?.account_number
+    const bankName = dvaData.data?.bank?.name || "Wema Bank"
+    const accountName = dvaData.data?.account_name || member.full_name
+
+    console.log("[v0] Paystack DVA created successfully:", {
+      accountNumber,
+      bankName,
+      accountName,
+      customerCode
+    })
+
+    // Step 3: Update member record with Paystack DVA details
     const { error: updateError } = await adminClient
       .from("members")
       .update({
-        virtual_account_number: dvaData.data.account_number,
-        virtual_account_bank: dvaData.data.bank?.name || "Wema Bank",
-        virtual_account_name: dvaData.data.account_name || member.full_name,
+        // Store in both old and new columns for backward compatibility
+        virtual_account_number: accountNumber,
+        virtual_account_bank: bankName,
+        virtual_account_name: accountName,
+        // Paystack-specific columns
         paystack_customer_code: customerCode,
-        paystack_account_number: dvaData.data.account_number,
-        paystack_bank_name: dvaData.data.bank?.name || "Wema Bank",
+        paystack_account_number: accountNumber,
+        paystack_bank_name: bankName,
+        paystack_account_name: accountName,
         updated_at: new Date().toISOString(),
       })
       .eq("id", member.id)
 
     if (updateError) {
-      console.error("Error updating member with DVA:", updateError)
-      return NextResponse.json({ error: "Failed to save account details" }, { status: 500 })
+      console.error("[v0] Error updating member with DVA:", updateError)
+      return NextResponse.json({ 
+        error: "Failed to save account details", 
+        message: "Virtual account was created but failed to save to database. Please contact support."
+      }, { status: 500 })
     }
+
+    console.log("[v0] Member updated with DVA details successfully")
 
     return NextResponse.json({
       success: true,
-      accountNumber: dvaData.data.account_number,
-      bankName: dvaData.data.bank?.name || "Wema Bank",
-      accountName: dvaData.data.account_name || member.full_name,
-      message: "Paystack virtual account created successfully",
+      accountNumber: accountNumber,
+      bankName: bankName,
+      accountName: accountName,
+      customerCode: customerCode,
+      message: "Real Paystack virtual account created successfully! You can now receive deposits.",
+      isPaystackAccount: true,
     })
-  } catch (error) {
-    console.error("Paystack API error:", error)
-    // Fall back to local account number
-    return generateFallbackAccount(adminClient, member)
+  } catch (error: any) {
+    console.error("[v0] Paystack API error:", error)
+    return NextResponse.json({ 
+      error: "Virtual account creation failed", 
+      message: error.message || "An unexpected error occurred while creating your virtual account. Please try again or contact support.",
+      details: process.env.NODE_ENV === "development" ? error.toString() : undefined
+    }, { status: 500 })
   }
-}
-
-// Generate a 10-digit local account number
-function generateLocalAccountNumber(memberId: string): string {
-  // Use timestamp and member ID to create a unique 10-digit number
-  const timestamp = Date.now().toString().slice(-6)
-  const memberHash = memberId.replace(/-/g, "").slice(0, 4).toUpperCase()
-  const numericHash = memberHash.split("").map((c) => c.charCodeAt(0) % 10).join("")
-  const accountNumber = (timestamp + numericHash).slice(0, 10).padStart(10, "0")
-  return accountNumber
-}
-
-// Fallback function to generate local account
-async function generateFallbackAccount(adminClient: any, member: any) {
-  const accountNumber = generateLocalAccountNumber(member.id)
-  
-  const { error: updateError } = await adminClient
-    .from("members")
-    .update({
-      virtual_account_number: accountNumber,
-      virtual_account_bank: "TrustCoop Internal",
-      virtual_account_name: member.full_name,
-      updated_at: new Date().toISOString(),
-    })
-    .eq("id", member.id)
-
-  if (updateError) {
-    return NextResponse.json({ error: "Failed to generate account number" }, { status: 500 })
-  }
-
-  return NextResponse.json({
-    success: true,
-    accountNumber,
-    bankName: "TrustCoop Internal",
-    accountName: member.full_name,
-    message: "Local account number generated (Paystack unavailable)",
-  })
 }
