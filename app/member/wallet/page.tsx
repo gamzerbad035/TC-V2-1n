@@ -24,17 +24,13 @@ import {
   ArrowDownLeft,
   History,
   Plus,
-  Copy,
-  Check,
-  Building2,
   RefreshCw,
   AlertCircle,
   CreditCard,
-  TrendingUp,
 } from "lucide-react"
 import { PaystackButton } from "@/components/paystack-button"
 import { toast } from "sonner"
-import { GenerateAccountSection } from "@/components/member/generate-account-section"
+
 
 export default function MemberWalletPage() {
   const router = useRouter()
@@ -45,7 +41,7 @@ export default function MemberWalletPage() {
   const [transactions, setTransactions] = useState<any[]>([])
   const [totalSavings, setTotalSavings] = useState(0)
   const [activeSavingsPlans, setActiveSavingsPlans] = useState(0)
-  const [copied, setCopied] = useState(false)
+
   const [depositAmount, setDepositAmount] = useState("")
   const [depositDialogOpen, setDepositDialogOpen] = useState(false)
   const [depositError, setDepositError] = useState("")
@@ -114,15 +110,6 @@ export default function MemberWalletPage() {
 
   const handlePaystackClose = useCallback(() => {}, [])
 
-  const copyAccountNumber = () => {
-    if (member?.virtual_account_number) {
-      navigator.clipboard.writeText(member.virtual_account_number)
-      setCopied(true)
-      toast.success("Account number copied!")
-      setTimeout(() => setCopied(false), 2000)
-    }
-  }
-
   const formatCurrency = (amount: number) => {
     return new Intl.NumberFormat("en-NG", {
       style: "currency",
@@ -190,74 +177,17 @@ export default function MemberWalletPage() {
           <p className="text-sm text-muted-foreground">Manage your account balance and transactions</p>
         </div>
 
-        <Card className="mb-6 border-2 border-blue-200 bg-gradient-to-br from-blue-50 to-white shadow-sm">
-          <CardHeader className="pb-2">
-            <CardTitle className="flex items-center gap-2 text-[#000080]">
-              <Building2 className="h-5 w-5" />
-              {member.paystack_account_number ? "Your Virtual Bank Account" : "Your TrustCoop Account"}
-            </CardTitle>
-            <CardDescription>
-              {member.paystack_account_number 
-                ? "Real Paystack virtual account - Transfer funds to this account to top up your wallet instantly"
-                : "Your unique cooperative account number for all transactions"}
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            {member.virtual_account_number ? (
-              <div className="space-y-4">
-                <div className="grid gap-4 md:grid-cols-3">
-                  <div>
-                    <p className="text-xs text-muted-foreground mb-1">Account Number</p>
-                    <div className="flex items-center gap-2">
-                      <p className="text-xl md:text-2xl font-bold text-[#000080] font-mono tracking-wider">
-                        {member.paystack_account_number || member.virtual_account_number}
-                      </p>
-                      <Button variant="ghost" size="sm" onClick={copyAccountNumber} className="h-8 w-8 p-0">
-                        {copied ? <Check className="h-4 w-4 text-green-500" /> : <Copy className="h-4 w-4" />}
-                      </Button>
-                    </div>
-                    {member.paystack_account_number && (
-                      <Badge className="mt-1 bg-green-500 hover:bg-green-600">
-                        ✓ Real Paystack Account
-                      </Badge>
-                    )}
-                  </div>
-                  <div>
-                    <p className="text-xs text-muted-foreground mb-1">Bank Name</p>
-                    <p className="font-semibold text-base">
-                      {member.paystack_bank_name || member.virtual_account_bank || "TrustCoop"}
-                    </p>
-                    <Badge variant="outline" className="mt-1 text-xs">
-                      Virtual Account
-                    </Badge>
-                  </div>
-                  <div>
-                    <p className="text-xs text-muted-foreground mb-1">Account Name</p>
-                    <p className="font-semibold text-sm">
-                      {member.paystack_account_name || member.virtual_account_name || member.full_name}
-                    </p>
-                  </div>
-                </div>
-                <Alert className={member.paystack_account_number ? "bg-green-50 border-green-200" : "bg-blue-100 border-blue-300"}>
-                  <TrendingUp className={`h-4 w-4 ${member.paystack_account_number ? "text-green-600" : "text-[#000080]"}`} />
-                  <AlertDescription className={`text-sm ${member.paystack_account_number ? "text-green-800" : "text-[#000080]"}`}>
-                    {member.paystack_account_number ? (
-                      <>
-                        <strong>How to deposit:</strong> Transfer money from any bank app to this account number using bank transfer. 
-                        Your wallet will be credited automatically within seconds!
-                      </>
-                    ) : (
-                      <>This is your cooperative wallet account. Use it to receive funds, make deposits, and manage your savings.
-                      All transactions are recorded in your history below.</>
-                    )}
-                  </AlertDescription>
-                </Alert>
-              </div>
-            ) : (
-              <GenerateAccountSection onAccountGenerated={fetchWalletData} />
-            )}
-          </CardContent>
-        </Card>
+        {paystackKey && (
+          <Alert className="mb-6 bg-blue-50 border-blue-200">
+            <AlertCircle className="h-4 w-4 text-blue-600" />
+            <AlertDescription className="text-sm text-blue-800">
+              <strong>How to fund your wallet:</strong> Click the "Fund Wallet" button below to deposit money via Paystack. 
+              You can pay with your debit card, bank transfer, or USSD. Your wallet will be credited instantly after successful payment.
+            </AlertDescription>
+          </Alert>
+        )}
+
+
 
         {/* Balance Cards */}
         <div className="grid grid-cols-1 gap-4 mb-6 md:grid-cols-4 md:gap-6 md:mb-8">

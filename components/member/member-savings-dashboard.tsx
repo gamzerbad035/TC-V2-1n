@@ -159,7 +159,11 @@ export function MemberSavingsDashboard({
         setIsEnrollDialogOpen(false)
         setEnrollmentAmount("")
         setTargetAmount("")
-        fetchData()
+        setSelectedProgram(null)
+        // Refresh both programs and enrollments to show updated data
+        await fetchData()
+        // Clear success message after 3 seconds
+        setTimeout(() => setSuccess(""), 3000)
       } else {
         const data = await response.json()
         setError(data.error || "Failed to enroll in program")

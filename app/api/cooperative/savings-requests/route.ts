@@ -29,29 +29,33 @@ export async function GET() {
       .from("savings_contribution_requests")
       .select(`
         *,
-        member:members!inner(
+        member:members(
           id,
-          first_name,
-          last_name,
-          email,
-          organization_id
+          full_name,
+          email
         ),
-        enrollment:member_program_enrollments!inner(
+        enrollment:member_program_enrollments(
           current_balance,
           savings_program:savings_programs(
             program_name
           )
         )
       `)
-      .eq("member.organization_id", orgAdmin.organization_id)
+      .eq("organization_id", orgAdmin.organization_id)
       .order("created_at", { ascending: false })
 
     if (error) {
-      console.error("[v0] Error fetching requests:", error)
-      return NextResponse.json({ error: "Failed to fetch requests" }, { status: 500 })
+      console.error("[v0] Error fetching savings requests:", error)
+      console.error("[v0] Error details:", JSON.stringify(error, null, 2))
+      return NextResponse.json({ 
+        error: "Failed to fetch requests",
+        details: error.message 
+      }, { status: 500 })
     }
 
-    return NextResponse.json({ requests })
+    console.log("[v0] Successfully fetched", requests?.length || 0, "requests")
+
+    return NextResponse.json({ requests: requests || [] })
   } catch (error) {
     console.error("[v0] Error:", error)
     return NextResponse.json({ error: "Internal server error" }, { status: 500 })
