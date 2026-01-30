@@ -3,10 +3,22 @@
 import type { Organization } from "@/lib/types"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Calendar, Mail, Phone, Pause, Play, Ban, Copy, Users, Briefcase } from "lucide-react"
+import { Calendar, Mail, Phone, Pause, Play, Ban, Copy, Users, Briefcase, Trash2, AlertTriangle } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
 import { useState } from "react"
 import { useRouter } from "next/navigation"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Textarea } from "@/components/ui/textarea"
+import { Alert, AlertDescription } from "@/components/ui/alert"
 
 interface OrganizationsListProps {
   organizations: Organization[]
@@ -16,6 +28,10 @@ export function OrganizationsList({ organizations }: OrganizationsListProps) {
   const [loading, setLoading] = useState<string | null>(null)
   const [copiedId, setCopiedId] = useState<string | null>(null)
   const [copiedType, setCopiedType] = useState<string | null>(null)
+  const [showDeleteDialog, setShowDeleteDialog] = useState(false)
+  const [selectedOrg, setSelectedOrg] = useState<Organization | null>(null)
+  const [deleteConfirmation, setDeleteConfirmation] = useState("")
+  const [deleteReason, setDeleteReason] = useState("")
   const router = useRouter()
 
   const copyLink = (cooperativeId: string, orgId: string, type: "member" | "staff" | "id") => {
@@ -97,6 +113,51 @@ export function OrganizationsList({ organizations }: OrganizationsListProps) {
     }
   }
 
+  const handleDeleteClick = (org: Organization) => {
+    setSelectedOrg(org)
+    setDeleteConfirmation("")
+    setDeleteReason("")
+    setShowDeleteDialog(true)
+  }
+
+  const handleDeleteConfirm = async () => {
+    if (!selectedOrg) return
+    if (deleteConfirmation !== "DELETE PERMANENTLY") {
+      alert("Please type DELETE PERMANENTLY to confirm deletion")
+      return
+    }
+
+    setLoading(selectedOrg.id)
+
+    try {
+      const response = await fetch("/api/super_admin/organizations/delete", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          organizationId: selectedOrg.id,
+          confirmationText: deleteConfirmation,
+          deleteReason,
+        }),
+      })
+
+      const data = await response.json()
+
+      if (!response.ok) {
+        throw new Error(data.error || "Failed to delete cooperative")
+      }
+
+      alert(data.message)
+      setShowDeleteDialog(false)
+      setSelectedOrg(null)
+      router.refresh()
+    } catch (error) {
+      console.error("Error deleting organization:", error)
+      alert(error instanceof Error ? error.message : "Failed to delete cooperative")
+    } finally {
+      setLoading(null)
+    }
+  }
+
   if (organizations.length === 0) {
     return <p className="text-center text-sm text-muted-foreground">No organizations registered yet</p>
   }
@@ -104,8 +165,9 @@ export function OrganizationsList({ organizations }: OrganizationsListProps) {
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://trustcoopapp.com"
 
   return (
-    <div className="space-y-4">
-      {organizations.map((org) => {
+    <>
+      <div className="space-y-4">
+        {organizations.map((org) => {
         const memberLoginUrl = `${siteUrl}/member/login`
         const staffLoginUrl = `${siteUrl}/staff/login`
 
@@ -214,56 +276,164 @@ export function OrganizationsList({ organizations }: OrganizationsListProps) {
                 </div>
               </div>
 
-              <div className="flex gap-2">
-                {org.status === "active" && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => handlePause(org.id, org.status)}
-                    disabled={loading === org.id}
-                  >
-                    <Pause className="h-4 w-4 mr-1" />
-                    Pause
-                  </Button>
-                )}
-                {org.status === "paused" && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => handlePause(org.id, org.status)}
-                    disabled={loading === org.id}
-                  >
-                    <Play className="h-4 w-4 mr-1" />
-                    Resume
-                  </Button>
-                )}
+              <div className="flex flex-col gap-2">
+                <div className="flex gap-2">
+                  {org.status === "active" && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => handlePause(org.id, org.status)}
+                      disabled={loading === org.id}
+                    >
+                      <Pause className="h-4 w-4 mr-1" />
+                      Pause
+                    </Button>
+                  )}
+                  {org.status === "paused" && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => handlePause(org.id, org.status)}
+                      disabled={loading === org.id}
+                    >
+                      <Play className="h-4 w-4 mr-1" />
+                      Resume
+                    </Button>
+                  )}
 
-                {(org.status === "active" || org.status === "paused") && (
-                  <Button
-                    variant="destructive"
-                    size="sm"
-                    onClick={() => handleSuspend(org.id, org.status)}
-                    disabled={loading === org.id}
-                  >
-                    <Ban className="h-4 w-4 mr-1" />
-                    Suspend
-                  </Button>
-                )}
-                {org.status === "suspended" && (
-                  <Button
-                    variant="default"
-                    size="sm"
-                    onClick={() => handleSuspend(org.id, org.status)}
-                    disabled={loading === org.id}
-                  >
-                    Reactivate
-                  </Button>
-                )}
+                  {(org.status === "active" || org.status === "paused") && (
+                    <Button
+                      variant="destructive"
+                      size="sm"
+                      onClick={() => handleSuspend(org.id, org.status)}
+                      disabled={loading === org.id}
+                    >
+                      <Ban className="h-4 w-4 mr-1" />
+                      Suspend
+                    </Button>
+                  )}
+                  {org.status === "suspended" && (
+                    <Button
+                      variant="default"
+                      size="sm"
+                      onClick={() => handleSuspend(org.id, org.status)}
+                      disabled={loading === org.id}
+                    >
+                      Reactivate
+                    </Button>
+                  )}
+                </div>
+                <Button
+                  variant="destructive"
+                  size="sm"
+                  onClick={() => handleDeleteClick(org)}
+                  disabled={loading === org.id}
+                  className="bg-red-600 hover:bg-red-700"
+                >
+                  <Trash2 className="h-4 w-4 mr-1" />
+                  Delete Permanently
+                </Button>
               </div>
             </div>
           </div>
         )
       })}
-    </div>
+      </div>
+
+      {/* Delete Confirmation Dialog */}
+      <Dialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
+        <DialogContent className="sm:max-w-[550px]">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-red-600">
+              <AlertTriangle className="h-6 w-6" />
+              Permanently Delete Cooperative
+            </DialogTitle>
+            <DialogDescription>
+              This action cannot be undone. All data associated with this cooperative will be permanently deleted.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4 py-4">
+            <Alert variant="destructive">
+              <AlertTriangle className="h-4 w-4" />
+              <AlertDescription className="text-sm">
+                <strong>Warning:</strong> This will permanently delete:
+                <ul className="list-disc list-inside mt-2 space-y-1">
+                  <li>All members and their accounts</li>
+                  <li>All staff and administrator accounts</li>
+                  <li>All savings, loans, and share records</li>
+                  <li>All wallet balances and transactions</li>
+                  <li>All settings and configurations</li>
+                  <li>All historical data and reports</li>
+                </ul>
+              </AlertDescription>
+            </Alert>
+
+            <div className="bg-muted p-4 rounded-lg space-y-2">
+              <div className="flex justify-between text-sm">
+                <span className="text-muted-foreground">Cooperative Name:</span>
+                <span className="font-bold">{selectedOrg?.name}</span>
+              </div>
+              <div className="flex justify-between text-sm">
+                <span className="text-muted-foreground">Cooperative ID:</span>
+                <code className="font-mono font-bold text-destructive">{selectedOrg?.cooperative_id}</code>
+              </div>
+              <div className="flex justify-between text-sm">
+                <span className="text-muted-foreground">Registration Email:</span>
+                <span>{selectedOrg?.email}</span>
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="reason">Reason for Deletion (Optional)</Label>
+              <Textarea
+                id="reason"
+                placeholder="e.g., Duplicate registration, Fraudulent activity, Request by organization..."
+                value={deleteReason}
+                onChange={(e) => setDeleteReason(e.target.value)}
+                rows={3}
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="confirmation" className="text-destructive font-bold">
+                Type <code className="bg-destructive/10 px-2 py-1 rounded">DELETE PERMANENTLY</code> to confirm
+              </Label>
+              <Input
+                id="confirmation"
+                placeholder="DELETE PERMANENTLY"
+                value={deleteConfirmation}
+                onChange={(e) => setDeleteConfirmation(e.target.value)}
+                className="font-mono"
+              />
+              {deleteConfirmation && deleteConfirmation !== "DELETE PERMANENTLY" && (
+                <p className="text-xs text-destructive">Text must match exactly</p>
+              )}
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowDeleteDialog(false)} disabled={loading === selectedOrg?.id}>
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={handleDeleteConfirm}
+              disabled={loading === selectedOrg?.id || deleteConfirmation !== "DELETE PERMANENTLY"}
+              className="bg-red-600 hover:bg-red-700"
+            >
+              {loading === selectedOrg?.id ? (
+                <>Processing...</>
+              ) : (
+                <>
+                  <Trash2 className="h-4 w-4 mr-2" />
+                  Delete Permanently
+                </>
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
   )
 }
