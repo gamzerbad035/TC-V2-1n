@@ -528,20 +528,21 @@ export function MemberSavingsDashboard({
 
       {/* Enrollment Dialog */}
       <Dialog open={isEnrollDialogOpen} onOpenChange={setIsEnrollDialogOpen}>
-        <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
+        <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto sm:max-h-[85vh]">
+          <DialogHeader className="text-left">
             <DialogTitle>Join {selectedProgram?.program_name}</DialogTitle>
             <DialogDescription>
               Make your initial contribution to join this savings program
             </DialogDescription>
           </DialogHeader>
 
-          <form onSubmit={handleEnroll} className="space-y-4">
-            <div>
+          <form onSubmit={handleEnroll} className="space-y-4 px-1">
+            <div className="space-y-2">
               <Label htmlFor="enrollment_amount">Initial Contribution (₦) *</Label>
               <Input
                 id="enrollment_amount"
                 type="number"
+                inputMode="decimal"
                 step="0.01"
                 min={selectedProgram?.minimum_contribution}
                 max={selectedProgram?.maximum_contribution || undefined}
@@ -549,19 +550,21 @@ export function MemberSavingsDashboard({
                 onChange={(e) => setEnrollmentAmount(e.target.value)}
                 placeholder="0.00"
                 required
+                className="text-lg"
               />
-              <p className="text-xs text-muted-foreground mt-1">
+              <p className="text-xs text-muted-foreground">
                 Min: ₦{selectedProgram?.minimum_contribution.toLocaleString()}
                 {selectedProgram?.maximum_contribution &&
                   ` | Max: ₦${selectedProgram?.maximum_contribution.toLocaleString()}`}
               </p>
             </div>
 
-            <div>
+            <div className="space-y-2">
               <Label htmlFor="target_amount">Personal Target (Optional)</Label>
               <Input
                 id="target_amount"
                 type="number"
+                inputMode="decimal"
                 step="0.01"
                 min="0"
                 value={targetAmount}
@@ -570,18 +573,32 @@ export function MemberSavingsDashboard({
               />
             </div>
 
-            <Alert>
-              <Wallet className="h-4 w-4" />
-              <AlertDescription>
+            <Alert className="bg-blue-50 border-blue-200">
+              <Wallet className="h-4 w-4 text-blue-600" />
+              <AlertDescription className="text-blue-800">
                 Funds will be deducted from your wallet balance: ₦{walletBalance.toLocaleString()}
               </AlertDescription>
             </Alert>
 
-            <div className="flex gap-3 justify-end">
-              <Button type="button" variant="outline" onClick={() => setIsEnrollDialogOpen(false)}>
+            {error && (
+              <Alert variant="destructive">
+                <AlertCircle className="h-4 w-4" />
+                <AlertDescription>{error}</AlertDescription>
+              </Alert>
+            )}
+
+            <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end sm:gap-3">
+              <Button 
+                type="button" 
+                variant="outline" 
+                onClick={() => setIsEnrollDialogOpen(false)}
+                className="w-full sm:w-auto"
+              >
                 Cancel
               </Button>
-              <Button type="submit">Join & Contribute</Button>
+              <Button type="submit" className="w-full sm:w-auto">
+                Join & Contribute
+              </Button>
             </div>
           </form>
         </DialogContent>
@@ -589,15 +606,15 @@ export function MemberSavingsDashboard({
 
       {/* Contribution Dialog */}
       <Dialog open={isContributeDialogOpen} onOpenChange={setIsContributeDialogOpen}>
-        <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
+        <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto sm:max-h-[85vh]">
+          <DialogHeader className="text-left">
             <DialogTitle>
               Add to {selectedEnrollment?.savings_programs.program_name}
             </DialogTitle>
             <DialogDescription>Make an additional contribution to your savings</DialogDescription>
           </DialogHeader>
 
-          <form onSubmit={handleContribute} className="space-y-4">
+          <form onSubmit={handleContribute} className="space-y-4 px-1">
             <div className="rounded-lg bg-muted p-4 space-y-2">
               <div className="flex justify-between text-sm">
                 <span className="text-muted-foreground">Current Balance:</span>
@@ -615,40 +632,52 @@ export function MemberSavingsDashboard({
               )}
             </div>
 
-            <div>
+            <div className="space-y-2">
               <Label htmlFor="contribution_amount">Contribution Amount (₦) *</Label>
               <Input
                 id="contribution_amount"
                 type="number"
+                inputMode="decimal"
                 step="0.01"
                 min={selectedEnrollment?.savings_programs.minimum_contribution}
                 value={contributionAmount}
                 onChange={(e) => setContributionAmount(e.target.value)}
                 placeholder="0.00"
                 required
+                className="text-lg"
               />
-              <p className="text-xs text-muted-foreground mt-1">
+              <p className="text-xs text-muted-foreground">
                 Min: ₦
                 {selectedEnrollment?.savings_programs.minimum_contribution.toLocaleString()}
               </p>
             </div>
 
-            <Alert>
-              <Wallet className="h-4 w-4" />
-              <AlertDescription>
+            <Alert className="bg-blue-50 border-blue-200">
+              <Wallet className="h-4 w-4 text-blue-600" />
+              <AlertDescription className="text-blue-800">
                 Wallet balance: ₦{walletBalance.toLocaleString()}
               </AlertDescription>
             </Alert>
 
-            <div className="flex gap-3 justify-end">
+            {error && (
+              <Alert variant="destructive">
+                <AlertCircle className="h-4 w-4" />
+                <AlertDescription>{error}</AlertDescription>
+              </Alert>
+            )}
+
+            <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end sm:gap-3">
               <Button
                 type="button"
                 variant="outline"
                 onClick={() => setIsContributeDialogOpen(false)}
+                className="w-full sm:w-auto"
               >
                 Cancel
               </Button>
-              <Button type="submit">Add Contribution</Button>
+              <Button type="submit" className="w-full sm:w-auto">
+                Add Contribution
+              </Button>
             </div>
           </form>
         </DialogContent>

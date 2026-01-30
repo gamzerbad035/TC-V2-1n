@@ -12,6 +12,7 @@ export default function MemberSavingsPage() {
   const [loading, setLoading] = useState(true)
   const [member, setMember] = useState<any>(null)
   const [organization, setOrganization] = useState<any>(null)
+  const [walletBalance, setWalletBalance] = useState(0)
 
   useEffect(() => {
     fetchMemberData()
@@ -29,6 +30,7 @@ export default function MemberSavingsPage() {
       const data = await res.json()
       setMember(data.member)
       setOrganization(data.organization)
+      setWalletBalance(data.wallet?.balance || 0)
     } catch (error) {
       console.error("Error fetching member data:", error)
       toast.error("Failed to load member data")
@@ -53,7 +55,17 @@ export default function MemberSavingsPage() {
   return (
     <div className="min-h-screen bg-background">
       <MemberNav member={member} organization={organization} />
-      <MemberSavingsDashboard memberId={member.id} organizationId={organization.id} />
+      <main className="container mx-auto px-4 py-6">
+        <div className="mb-6">
+          <h1 className="text-2xl font-bold md:text-3xl">My Savings</h1>
+          <p className="text-muted-foreground">Manage your savings programs and contributions</p>
+        </div>
+        <MemberSavingsDashboard 
+          memberId={member.id} 
+          organizationId={organization.id} 
+          walletBalance={walletBalance}
+        />
+      </main>
     </div>
   )
 }

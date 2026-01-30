@@ -278,15 +278,15 @@ export function SavingsProgramsManager({ organizationId }: SavingsProgramsManage
               Create Program
             </Button>
           </DialogTrigger>
-          <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
-            <DialogHeader>
+          <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto sm:max-h-[85vh]">
+            <DialogHeader className="text-left">
               <DialogTitle>{editingProgram ? "Edit" : "Create"} Savings Program</DialogTitle>
               <DialogDescription>
                 Set up a new savings program for your cooperative members
               </DialogDescription>
             </DialogHeader>
 
-            <form onSubmit={handleSubmit} className="space-y-6">
+            <form onSubmit={handleSubmit} className="space-y-6 px-1">
               {/* Basic Information */}
               <div className="space-y-4">
                 <h3 className="font-semibold text-foreground">Basic Information</h3>
@@ -535,7 +535,7 @@ export function SavingsProgramsManager({ organizationId }: SavingsProgramsManage
                 </Alert>
               )}
 
-              <div className="flex gap-3 justify-end">
+              <div className="flex flex-col-reverse gap-2 pt-4 sm:flex-row sm:justify-end sm:gap-3">
                 <Button
                   type="button"
                   variant="outline"
@@ -543,10 +543,13 @@ export function SavingsProgramsManager({ organizationId }: SavingsProgramsManage
                     setIsDialogOpen(false)
                     resetForm()
                   }}
+                  className="w-full sm:w-auto"
                 >
                   Cancel
                 </Button>
-                <Button type="submit">{editingProgram ? "Update" : "Create"} Program</Button>
+                <Button type="submit" className="w-full sm:w-auto">
+                  {editingProgram ? "Update" : "Create"} Program
+                </Button>
               </div>
             </form>
           </DialogContent>

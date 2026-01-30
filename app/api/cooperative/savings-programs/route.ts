@@ -72,17 +72,49 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 403 })
     }
 
+    // Validate required fields
+    if (!body.program_name || !body.organization_id) {
+      return NextResponse.json({ error: "Program name and organization are required" }, { status: 400 })
+    }
+
+    if (!body.minimum_contribution || isNaN(Number(body.minimum_contribution))) {
+      return NextResponse.json({ error: "Valid minimum contribution is required" }, { status: 400 })
+    }
+
+    // Prepare program data with proper null handling
+    const programData = {
+      organization_id: body.organization_id,
+      program_name: body.program_name.trim(),
+      description: body.description?.trim() || null,
+      program_type: body.program_type || "flexible",
+      minimum_contribution: Number(body.minimum_contribution),
+      maximum_contribution: body.maximum_contribution ? Number(body.maximum_contribution) : null,
+      interest_rate: body.interest_rate ? Number(body.interest_rate) : 0,
+      interest_calculation_method: body.interest_calculation_method || "none",
+      interest_period: body.interest_period || "monthly",
+      lock_in_period_days: body.lock_in_period_days ? Number(body.lock_in_period_days) : 0,
+      program_duration_months: body.program_duration_months ? Number(body.program_duration_months) : null,
+      maturity_date: body.maturity_date || null,
+      contribution_frequency: body.contribution_frequency || "flexible",
+      auto_deduct_enabled: body.auto_deduct_enabled || false,
+      max_participants: body.max_participants ? Number(body.max_participants) : null,
+      current_participants: 0,
+      is_active: body.is_active !== false,
+      enrollment_open: body.enrollment_open !== false,
+      created_by: user.id,
+    }
+
     // Create the program
     const { data: program, error } = await supabase
       .from("savings_programs")
-      .insert({
-        ...body,
-        created_by: user.id,
-      })
+      .insert(programData)
       .select()
       .single()
 
-    if (error) throw error
+    if (error) {
+      console.error("Supabase error creating program:", error)
+      return NextResponse.json({ error: error.message || "Failed to create savings program" }, { status: 500 })
+    }
 
     return NextResponse.json(program)
   } catch (error) {
