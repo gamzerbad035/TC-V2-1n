@@ -33,6 +33,7 @@ import {
   MessageSquare,
   Package,
   PiggyBank,
+  FileCheck,
 } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
 import { useRouter, usePathname } from "next/navigation"
@@ -66,6 +67,7 @@ export function OrgNav({ user, organization }: OrgNavProps) {
     { href: "/auth/cooperative/members", label: "Members", icon: Users, requiresFeature: null },
     { href: "/auth/cooperative/deposits", label: "Deposits", icon: ArrowDownLeft, requiresFeature: null },
     { href: "/auth/cooperative/savings-programs", label: "Savings Programs", icon: PiggyBank, requiresFeature: null },
+    { href: "/auth/cooperative/savings-requests", label: "Savings Requests", icon: FileCheck, requiresFeature: null },
     { href: "/auth/cooperative/wallet", label: "Wallet", icon: Wallet, requiresFeature: null },
     { href: "/auth/cooperative/loans", label: "Loans", icon: TrendingUp, requiresFeature: null },
     { href: "/auth/cooperative/loan-types", label: "Products & Services", icon: Package, requiresFeature: null },
