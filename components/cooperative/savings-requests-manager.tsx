@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useState, useCallback } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -8,6 +8,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import {
   Dialog,
   DialogContent,
@@ -32,6 +33,8 @@ import {
   TrendingUp,
   ArrowUpFromLine,
   Loader2,
+  RefreshCw,
+  AlertCircle,
 } from "lucide-react"
 import { toast } from "sonner"
 
@@ -43,12 +46,15 @@ interface SavingsRequest {
   amount: number
   status: "pending" | "approved" | "rejected"
   notes?: string
+  reason?: string
   reviewed_by?: string
   reviewed_at?: string
   created_at: string
   member: {
-    id: string
-    full_name: string
+    id?: string
+    first_name: string
+    last_name: string
+    full_name?: string
     email: string
   }
   enrollment: {
@@ -74,51 +80,61 @@ export function SavingsRequestsManager({ organizationId }: SavingsRequestsManage
   const [error, setError] = useState<string | null>(null)
   const [retryCount, setRetryCount] = useState(0)
 
-  useEffect(() => {
-    fetchRequests()
-  }, [retryCount])
-
-  const fetchRequests = async () => {
-    setLoading(true)
+  const fetchRequests = useCallback(async (isRetry = false) => {
+    if (!isRetry) {
+      setLoading(true)
+    }
     setError(null)
-    
+
     try {
-      console.log("[v0] Fetching savings requests...")
+      const controller = new AbortController()
+      const timeoutId = setTimeout(() => controller.abort(), 15000) // 15 second timeout
+
       const res = await fetch("/api/cooperative/savings-requests", {
-        method: "GET",
+        signal: controller.signal,
         headers: {
-          "Content-Type": "application/json",
+          "Cache-Control": "no-cache",
         },
-        cache: "no-store",
       })
+      
+      clearTimeout(timeoutId)
 
-      console.log("[v0] Response status:", res.status)
-      const data = await res.json()
-      console.log("[v0] Response data:", data)
-
-      if (res.ok) {
-        setRequests(data.requests || [])
-        setError(null)
-        console.log("[v0] Successfully loaded", data.requests?.length || 0, "requests")
-      } else {
-        const errorMsg = data.error || "Failed to fetch requests"
-        setError(errorMsg)
-        console.error("[v0] API error:", errorMsg, data.details)
-        toast.error(errorMsg)
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}))
+        throw new Error(data.error || data.details || `Server error: ${res.status}`)
       }
-    } catch (error) {
-      const errorMsg = error instanceof Error ? error.message : "Network error - Failed to load requests"
-      console.error("[v0] Fetch error:", error)
-      setError(errorMsg)
-      toast.error(errorMsg)
+
+      const data = await res.json()
+      setRequests(data.requests || [])
+      setRetryCount(0) // Reset retry count on success
+    } catch (err: any) {
+      console.error("[v0] Error fetching requests:", err)
+      
+      let errorMessage = "Failed to load requests"
+      
+      if (err.name === "AbortError") {
+        errorMessage = "Request timed out. Please check your connection and try again."
+      } else if (err.message?.includes("NetworkError") || err.message?.includes("Failed to fetch")) {
+        errorMessage = "Network error. Please check your internet connection."
+      } else if (err.message) {
+        errorMessage = err.message
+      }
+
+      setError(errorMessage)
+      
+      // Auto-retry up to 2 times for network errors
+      if (retryCount < 2 && (err.name === "AbortError" || err.message?.includes("network"))) {
+        setRetryCount(prev => prev + 1)
+        setTimeout(() => fetchRequests(true), 2000) // Retry after 2 seconds
+      }
     } finally {
       setLoading(false)
     }
-  }
+  }, [retryCount])
 
-  const handleRetry = () => {
-    setRetryCount((prev) => prev + 1)
-  }
+  useEffect(() => {
+    fetchRequests()
+  }, [fetchRequests])
 
   const handleReview = (request: SavingsRequest) => {
     setSelectedRequest(request)
@@ -191,16 +207,81 @@ export function SavingsRequestsManager({ organizationId }: SavingsRequestsManage
   if (loading) {
     return (
       <div className="space-y-4">
-        <Skeleton className="h-24" />
-        <Skeleton className="h-24" />
-        <Skeleton className="h-24" />
+        <div className="grid gap-4 md:grid-cols-3">
+          <Skeleton className="h-20" />
+          <Skeleton className="h-20" />
+          <Skeleton className="h-20" />
+        </div>
+        <Card>
+          <CardHeader>
+            <Skeleton className="h-6 w-48" />
+            <Skeleton className="h-4 w-72" />
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <Skeleton className="h-24" />
+            <Skeleton className="h-24" />
+            <Skeleton className="h-24" />
+          </CardContent>
+        </Card>
       </div>
+    )
+  }
+
+  if (error) {
+    return (
+      <Card className="border-destructive/50">
+        <CardContent className="pt-6">
+          <Alert variant="destructive">
+            <AlertCircle className="h-4 w-4" />
+            <AlertTitle>Failed to Load Requests</AlertTitle>
+            <AlertDescription className="mt-2">
+              <p className="mb-3">{error}</p>
+              <div className="flex gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => fetchRequests()}
+                  disabled={loading}
+                >
+                  {loading ? (
+                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                  ) : (
+                    <RefreshCw className="h-4 w-4 mr-2" />
+                  )}
+                  Try Again
+                </Button>
+              </div>
+              {retryCount > 0 && (
+                <p className="text-xs mt-2 text-muted-foreground">
+                  Auto-retry attempt {retryCount} of 2...
+                </p>
+              )}
+            </AlertDescription>
+          </Alert>
+        </CardContent>
+      </Card>
     )
   }
 
   return (
     <div className="space-y-6">
-      {/* Stats */}
+      {/* Stats with Refresh */}
+      <div className="flex items-center justify-between mb-2">
+        <h2 className="text-lg font-semibold">Overview</h2>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => fetchRequests()}
+          disabled={loading}
+        >
+          {loading ? (
+            <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+          ) : (
+            <RefreshCw className="h-4 w-4 mr-2" />
+          )}
+          Refresh
+        </Button>
+      </div>
       <div className="grid gap-4 md:grid-cols-3">
         <Card>
           <CardHeader className="pb-3">
@@ -274,9 +355,9 @@ export function SavingsRequestsManager({ organizationId }: SavingsRequestsManage
                         <div className="flex items-start justify-between gap-4">
                           <div>
                             <p className="font-medium">
-                              {request.member.first_name} {request.member.last_name}
+                              {request.member?.full_name || `${request.member?.first_name || ""} ${request.member?.last_name || ""}`.trim() || "Unknown Member"}
                             </p>
-                            <p className="text-sm text-muted-foreground">{request.member.email}</p>
+                            <p className="text-sm text-muted-foreground">{request.member?.email || "N/A"}</p>
                           </div>
                           <Badge {...getStatusBadge(request.status)} className="shrink-0">
                             {request.status}
@@ -284,7 +365,7 @@ export function SavingsRequestsManager({ organizationId }: SavingsRequestsManage
                         </div>
                         <div className="mt-2 space-y-1 text-sm">
                           <p className="text-muted-foreground">
-                            <span className="font-medium">Program:</span> {request.enrollment.savings_program.program_name}
+                            <span className="font-medium">Program:</span> {request.enrollment?.savings_program?.program_name || "Unknown Program"}
                           </p>
                           <p className="text-muted-foreground">
                             <span className="font-medium">Type:</span> {request.request_type}
@@ -294,8 +375,13 @@ export function SavingsRequestsManager({ organizationId }: SavingsRequestsManage
                           </p>
                           <p className="text-muted-foreground">
                             <span className="font-medium">Current Balance:</span>{" "}
-                            {formatCurrency(request.enrollment.current_balance)}
+                            {formatCurrency(request.enrollment?.current_balance || 0)}
                           </p>
+                          {request.reason && (
+                            <p className="text-muted-foreground">
+                              <span className="font-medium">Reason:</span> {request.reason}
+                            </p>
+                          )}
                           <p className="text-xs text-muted-foreground">{formatDate(request.created_at)}</p>
                         </div>
                       </div>
@@ -340,9 +426,9 @@ export function SavingsRequestsManager({ organizationId }: SavingsRequestsManage
                         <div className="flex items-start justify-between gap-4">
                           <div>
                             <p className="font-medium">
-                              {request.member.first_name} {request.member.last_name}
+                              {request.member?.full_name || `${request.member?.first_name || ""} ${request.member?.last_name || ""}`.trim() || "Unknown Member"}
                             </p>
-                            <p className="text-sm text-muted-foreground">{request.member.email}</p>
+                            <p className="text-sm text-muted-foreground">{request.member?.email || "N/A"}</p>
                           </div>
                           <Badge {...getStatusBadge(request.status)}>
                             {request.status}
@@ -350,7 +436,7 @@ export function SavingsRequestsManager({ organizationId }: SavingsRequestsManage
                         </div>
                         <div className="mt-2 space-y-1 text-sm">
                           <p className="text-muted-foreground">
-                            <span className="font-medium">Program:</span> {request.enrollment.savings_program.program_name}
+                            <span className="font-medium">Program:</span> {request.enrollment?.savings_program?.program_name || "Unknown Program"}
                           </p>
                           <p className="text-muted-foreground">
                             <span className="font-medium">Amount:</span> {formatCurrency(request.amount)}
@@ -393,12 +479,12 @@ export function SavingsRequestsManager({ organizationId }: SavingsRequestsManage
                   <div>
                     <p className="text-muted-foreground">Name</p>
                     <p className="font-medium">
-                      {selectedRequest.member.first_name} {selectedRequest.member.last_name}
+                      {selectedRequest.member?.full_name || `${selectedRequest.member?.first_name || ""} ${selectedRequest.member?.last_name || ""}`.trim() || "Unknown Member"}
                     </p>
                   </div>
                   <div>
                     <p className="text-muted-foreground">Email</p>
-                    <p className="font-medium">{selectedRequest.member.email}</p>
+                    <p className="font-medium">{selectedRequest.member?.email || "N/A"}</p>
                   </div>
                 </div>
               </div>
@@ -408,7 +494,7 @@ export function SavingsRequestsManager({ organizationId }: SavingsRequestsManage
                 <div className="grid grid-cols-2 gap-4">
                   <div>
                     <Label className="text-muted-foreground">Program</Label>
-                    <p className="font-medium">{selectedRequest.enrollment.savings_program.program_name}</p>
+                    <p className="font-medium">{selectedRequest.enrollment?.savings_program?.program_name || "Unknown Program"}</p>
                   </div>
                   <div>
                     <Label className="text-muted-foreground">Request Type</Label>
@@ -434,7 +520,7 @@ export function SavingsRequestsManager({ organizationId }: SavingsRequestsManage
                   <div>
                     <Label className="text-muted-foreground">Current Balance</Label>
                     <p className="text-2xl font-bold">
-                      {formatCurrency(selectedRequest.enrollment.current_balance)}
+                      {formatCurrency(selectedRequest.enrollment?.current_balance || 0)}
                     </p>
                   </div>
                 </div>
@@ -443,7 +529,7 @@ export function SavingsRequestsManager({ organizationId }: SavingsRequestsManage
                   <div className="bg-amber-50 border border-amber-200 p-3 rounded-lg text-sm">
                     <p className="font-medium text-amber-800">Balance After Withdrawal</p>
                     <p className="text-xl font-bold text-amber-900">
-                      {formatCurrency(selectedRequest.enrollment.current_balance - selectedRequest.amount)}
+                      {formatCurrency((selectedRequest.enrollment?.current_balance || 0) - selectedRequest.amount)}
                     </p>
                   </div>
                 )}
