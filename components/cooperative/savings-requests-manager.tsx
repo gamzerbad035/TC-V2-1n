@@ -47,8 +47,8 @@ interface SavingsRequest {
   reviewed_at?: string
   created_at: string
   member: {
-    first_name: string
-    last_name: string
+    id: string
+    full_name: string
     email: string
   }
   enrollment: {
@@ -71,27 +71,53 @@ export function SavingsRequestsManager({ organizationId }: SavingsRequestsManage
   const [processing, setProcessing] = useState(false)
   const [reviewNotes, setReviewNotes] = useState("")
   const [activeTab, setActiveTab] = useState("pending")
+  const [error, setError] = useState<string | null>(null)
+  const [retryCount, setRetryCount] = useState(0)
 
   useEffect(() => {
     fetchRequests()
-  }, [])
+  }, [retryCount])
 
   const fetchRequests = async () => {
+    setLoading(true)
+    setError(null)
+    
     try {
-      const res = await fetch("/api/cooperative/savings-requests")
+      console.log("[v0] Fetching savings requests...")
+      const res = await fetch("/api/cooperative/savings-requests", {
+        method: "GET",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        cache: "no-store",
+      })
+
+      console.log("[v0] Response status:", res.status)
       const data = await res.json()
+      console.log("[v0] Response data:", data)
 
       if (res.ok) {
         setRequests(data.requests || [])
+        setError(null)
+        console.log("[v0] Successfully loaded", data.requests?.length || 0, "requests")
       } else {
-        toast.error(data.error || "Failed to fetch requests")
+        const errorMsg = data.error || "Failed to fetch requests"
+        setError(errorMsg)
+        console.error("[v0] API error:", errorMsg, data.details)
+        toast.error(errorMsg)
       }
     } catch (error) {
-      console.error("[v0] Error fetching requests:", error)
-      toast.error("Failed to load requests")
+      const errorMsg = error instanceof Error ? error.message : "Network error - Failed to load requests"
+      console.error("[v0] Fetch error:", error)
+      setError(errorMsg)
+      toast.error(errorMsg)
     } finally {
       setLoading(false)
     }
+  }
+
+  const handleRetry = () => {
+    setRetryCount((prev) => prev + 1)
   }
 
   const handleReview = (request: SavingsRequest) => {
