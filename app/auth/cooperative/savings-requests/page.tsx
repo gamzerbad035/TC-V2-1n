@@ -1,0 +1,42 @@
+import { redirect } from "next/navigation"
+import { createClient } from "@/lib/supabase/server"
+import { OrgNav } from "@/components/org/org-nav"
+import { SavingsRequestsManager } from "@/components/cooperative/savings-requests-manager"
+
+export default async function SavingsRequestsPage() {
+  const supabase = await createClient()
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+  if (!user) redirect("/auth/login")
+
+  const { data: orgAdmin } = await supabase
+    .from("organization_admins")
+    .select("organization_id")
+    .eq("user_id", user.id)
+    .single()
+
+  if (!orgAdmin) redirect("/auth/login")
+
+  const { data: organization } = await supabase
+    .from("organizations")
+    .select("*")
+    .eq("id", orgAdmin.organization_id)
+    .single()
+
+  if (!organization) redirect("/auth/login")
+
+  return (
+    <div className="min-h-screen bg-background">
+      <OrgNav user={user} organization={organization} />
+      <main className="container mx-auto p-6">
+        <div className="mb-6">
+          <h1 className="text-3xl font-bold text-foreground">Savings Requests</h1>
+          <p className="text-muted-foreground">Review and approve member savings requests</p>
+        </div>
+        <SavingsRequestsManager organizationId={organization.id} />
+      </main>
+    </div>
+  )
+}

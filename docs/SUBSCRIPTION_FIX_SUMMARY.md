@@ -2,12 +2,12 @@
 
 ## Issue
 Super admin subscription activation showed conflicting data:
-```
+\`\`\`
 Cooperative: Gamer
 Cooperative ID: COOP93598012
 Subscription: Annual Plan (1 Year)       ← Hardcoded display
 Plan Period: BASIC MONTHLY               ← Actual data
-```
+\`\`\`
 
 This contradiction indicates:
 1. One text was hardcoded (shouldn't be)
@@ -19,24 +19,24 @@ This contradiction indicates:
 ### Primary (CRITICAL):
 **Hardcoded Plan Overwrite** - The activation API was forcing ALL subscriptions to `"annual"` instead of preserving what the cooperative actually selected.
 
-```typescript
+\`\`\`typescript
 // OLD (Line 52 in activate/route.ts):
 subscription_plan: "annual", // Always set to annual plan
 
 // NEW:
 subscription_plan: currentPlan, // PRESERVE cooperative's actual selection
-```
+\`\`\`
 
 ### Secondary (HIGH):
 **Display Hardcoding** - The UI showed hardcoded "Annual Plan (1 Year)" text instead of using the actual plan data.
 
-```typescript
+\`\`\`typescript
 // OLD (Line 314 in subscription-management.tsx):
 <span className="font-medium">Annual Plan (1 Year)</span>
 
 // NEW:
 <span className="font-medium">{SUBSCRIPTION_PLANS[selectedOrg?.subscription_plan]?.name}</span>
-```
+\`\`\`
 
 ### Tertiary (MEDIUM):
 **Duration Calculation** - All plans got 12-month expiry regardless of type (monthly plans should be 1 month, annual plans 12 months).
@@ -113,7 +113,7 @@ subscription_plan: currentPlan, // PRESERVE cooperative's actual selection
 
 Run these verifications after deployment:
 
-```sql
+\`\`\`sql
 -- Check a recently activated cooperative
 SELECT id, name, subscription_plan, 
        subscription_start_date, subscription_end_date 
@@ -121,11 +121,11 @@ FROM organizations
 WHERE subscription_plan IN ('basic_monthly', 'premium_annual')
   AND subscription_status = 'active'
 LIMIT 5;
-```
+\`\`\`
 
 Expected: `subscription_plan` matches actual selected plan (e.g., not "annual")
 
-```sql
+\`\`\`sql
 -- Check no invalid plans exist
 SELECT COUNT(*) as invalid_count
 FROM organizations
@@ -134,7 +134,7 @@ WHERE subscription_plan NOT IN (
   'standard_monthly', 'standard_annual', 
   'premium_monthly', 'premium_annual'
 );
-```
+\`\`\`
 
 Expected: Count = 0 (after fixing any corrupted data)
 
@@ -154,11 +154,11 @@ See `/docs/SUBSCRIPTION_FIX_IMPLEMENTATION.md` for detailed steps.
 To prevent this in future:
 
 1. Add database CHECK constraint:
-   ```sql
+   \`\`\`sql
    ALTER TABLE organizations
    ADD CONSTRAINT valid_subscription_plan
    CHECK (subscription_plan IN ('trial', 'basic_monthly', ...));
-   ```
+   \`\`\`
 
 2. Add API-level validation against SUBSCRIPTION_PLANS constant
 

@@ -4,7 +4,7 @@ import type { User } from "@supabase/supabase-js"
 import type { Organization } from "@/lib/types"
 import Link from "next/link"
 import Image from "next/image"
-import { useState } from "react"
+import { useState, useMemo } from "react"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -32,9 +32,13 @@ import {
   Wallet,
   MessageSquare,
   Package,
+  PiggyBank,
+  FileCheck,
 } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
 import { useRouter, usePathname } from "next/navigation"
+import { getSubscriptionLimits } from "@/lib/utils/subscription-access"
+import { SUBSCRIPTION_PLANS } from "@/lib/utils/subscription"
 
 interface OrgNavProps {
   user: User
@@ -52,20 +56,45 @@ export function OrgNav({ user, organization }: OrgNavProps) {
     router.push("/auth/login")
   }
 
-  const navItems = [
-    { href: "/auth/cooperative", label: "Dashboard", icon: LayoutDashboard },
-    { href: "/auth/cooperative/members", label: "Members", icon: Users },
-    { href: "/auth/cooperative/deposits", label: "Deposits", icon: ArrowDownLeft },
-    { href: "/auth/cooperative/wallet", label: "Wallet", icon: Wallet },
-    { href: "/auth/cooperative/loans", label: "Loans", icon: TrendingUp },
-    { href: "/auth/cooperative/loan-types", label: "Products & Services", icon: Package },
-    { href: "/auth/cooperative/applications", label: "Applications", icon: ClipboardList },
-    { href: "/auth/cooperative/sms", label: "Send SMS", icon: MessageSquare },
-    { href: "/auth/cooperative/reports", label: "Reports", icon: BarChart3 },
-    { href: "/auth/cooperative/staff", label: "Staff", icon: UserCog },
-    { href: "/auth/cooperative/staff-monitoring", label: "Staff Activity", icon: Activity },
-    { href: "/auth/cooperative/subscription", label: "Subscription", icon: CreditCard },
+  // Get subscription limits and tier
+  const subscriptionPlan = organization.subscription_plan || "trial"
+  const limits = useMemo(() => getSubscriptionLimits(subscriptionPlan), [subscriptionPlan])
+  const tier = SUBSCRIPTION_PLANS[subscriptionPlan]?.tier || "trial"
+
+  // All navigation items with feature flags
+  const allNavItems = [
+    { href: "/auth/cooperative", label: "Dashboard", icon: LayoutDashboard, requiresFeature: null },
+    { href: "/auth/cooperative/members", label: "Members", icon: Users, requiresFeature: null },
+    { href: "/auth/cooperative/deposits", label: "Deposits", icon: ArrowDownLeft, requiresFeature: null },
+    { href: "/auth/cooperative/savings-programs", label: "Savings Programs", icon: PiggyBank, requiresFeature: null },
+    { href: "/auth/cooperative/savings-requests", label: "Savings Requests", icon: FileCheck, requiresFeature: null },
+    { href: "/auth/cooperative/wallet", label: "Wallet", icon: Wallet, requiresFeature: null },
+    { href: "/auth/cooperative/loans", label: "Loans", icon: TrendingUp, requiresFeature: null },
+    { href: "/auth/cooperative/loan-types", label: "Products & Services", icon: Package, requiresFeature: null },
+    { href: "/auth/cooperative/applications", label: "Applications", icon: ClipboardList, requiresFeature: null },
+    { href: "/auth/cooperative/sms", label: "Send SMS", icon: MessageSquare, requiresFeature: "sms" },
+    { href: "/auth/cooperative/reports", label: "Reports", icon: BarChart3, requiresFeature: null },
+    { href: "/auth/cooperative/staff", label: "Staff", icon: UserCog, requiresFeature: "staff" },
+    { href: "/auth/cooperative/staff-monitoring", label: "Staff Activity", icon: Activity, requiresFeature: "staff" },
+    { href: "/auth/cooperative/subscription", label: "Subscription", icon: CreditCard, requiresFeature: null },
   ]
+
+  // Filter navigation items based on subscription plan
+  const navItems = useMemo(() => {
+    return allNavItems.filter(item => {
+      if (!item.requiresFeature) return true
+      
+      if (item.requiresFeature === "sms") {
+        return limits.hasSMSNotifications
+      }
+      
+      if (item.requiresFeature === "staff") {
+        return limits.hasRoleBasedAccess
+      }
+      
+      return true
+    })
+  }, [limits, allNavItems])
 
   const NavLinks = ({ mobile = false }: { mobile?: boolean }) => (
     <>

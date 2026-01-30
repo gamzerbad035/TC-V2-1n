@@ -93,40 +93,58 @@ export async function POST(req: NextRequest) {
       let member = null
 
       if (data.channel === "dedicated_nuban") {
-        // Look up member by virtual account number
+        // Look up member by Paystack virtual account number
         const accountNumber = data.dedicated_account?.account_number || data.authorization?.receiver_bank_account_number
 
         console.log("[v0] DVA transfer - account number:", accountNumber)
 
         if (accountNumber) {
-          const { data: foundMember, error } = await adminSupabase
+          // Try looking up by paystack_account_number first (most accurate)
+          const { data: foundMemberPaystack, error: paystackError } = await adminSupabase
             .from("members")
             .select("*, member_wallets(*)")
-            .eq("virtual_account_number", accountNumber)
-            .single()
+            .eq("paystack_account_number", accountNumber)
+            .maybeSingle()
 
-          if (error) {
-            console.error("[v0] Member lookup error:", error)
+          if (paystackError) {
+            console.error("[v0] Member Paystack lookup error:", paystackError)
           }
-          member = foundMember
+          
+          member = foundMemberPaystack
+
+          // Fallback to virtual_account_number for backward compatibility
+          if (!member) {
+            const { data: foundMemberVirtual, error: virtualError } = await adminSupabase
+              .from("members")
+              .select("*, member_wallets(*)")
+              .eq("virtual_account_number", accountNumber)
+              .maybeSingle()
+
+            if (virtualError) {
+              console.error("[v0] Member virtual lookup error:", virtualError)
+            }
+            member = foundMemberVirtual
+          }
         }
 
-        // Fallback: try to find by paystack customer code
+        // Additional fallback: try to find by paystack customer code
         if (!member && data.customer?.customer_code) {
+          console.log("[v0] Trying customer code lookup:", data.customer.customer_code)
           const { data: foundMember } = await adminSupabase
             .from("members")
             .select("*, member_wallets(*)")
             .eq("paystack_customer_code", data.customer.customer_code)
-            .single()
+            .maybeSingle()
           member = foundMember
         }
       } else if (data.metadata?.member_id) {
         // For card payments with member_id in metadata
+        console.log("[v0] Card payment - member_id:", data.metadata.member_id)
         const { data: foundMember } = await adminSupabase
           .from("members")
           .select("*, member_wallets(*)")
           .eq("id", data.metadata.member_id)
-          .single()
+          .maybeSingle()
         member = foundMember
       }
 

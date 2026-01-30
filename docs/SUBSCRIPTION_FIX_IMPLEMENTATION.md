@@ -12,7 +12,7 @@
 - ✅ Uses `planMonths` parameter sent from frontend (fallback to calculated)
 
 **Key Changes:**
-```typescript
+\`\`\`typescript
 // BEFORE (BROKEN):
 subscription_plan: "annual", // Always set to annual plan
 const subscriptionEndDate = new Date()
@@ -23,11 +23,11 @@ subscription_plan: currentPlan, // PRESERVE cooperative's actual selected plan
 const durationMonths = planMonths || getSubscriptionDuration(currentPlan)
 const subscriptionEndDate = new Date()
 subscriptionEndDate.setMonth(subscriptionEndDate.getMonth() + durationMonths) // Dynamic
-```
+\`\`\`
 
 **Activity Logging:**
 Now captures actual plan details:
-```typescript
+\`\`\`typescript
 details: {
   plan: currentPlan,                    // e.g., "basic_monthly"
   plan_name: planDetails.name,          // e.g., "Basic - Monthly"
@@ -35,7 +35,7 @@ details: {
   months: durationMonths,               // e.g., 1 (not hardcoded 12)
   // ... more details
 }
-```
+\`\`\`
 
 ### 2. Subscription Management Component - `/components/owner/subscription-management.tsx`
 
@@ -47,17 +47,17 @@ details: {
 - ✅ Shows actual plan duration (1 month, 12 months, etc.)
 
 **Card Display Changes:**
-```typescript
+\`\`\`typescript
 // BEFORE:
 <span className="font-semibold">Annual Plan (1 Year)</span>
 
 // AFTER:
 <span className="font-semibold">{SUBSCRIPTION_PLANS[org.subscription_plan]?.name}</span>
 <span className="text-xs text-green-600">₦{SUBSCRIPTION_PLANS[org.subscription_plan]?.priceNaira.toLocaleString()}</span>
-```
+\`\`\`
 
 **Activation Dialog Changes:**
-```typescript
+\`\`\`typescript
 // BEFORE:
 <span className="font-medium">Annual Plan (1 Year)</span>  // Hardcoded
 <span className="font-medium">BASIC MONTHLY</span>           // From data (conflicting!)
@@ -66,7 +66,7 @@ details: {
 <span className="font-medium">{SUBSCRIPTION_PLANS[selectedOrg?.subscription_plan]?.name}</span>
 <span className="font-bold text-green-600">₦{SUBSCRIPTION_PLANS[selectedOrg?.subscription_plan]?.priceNaira.toLocaleString()}</span>
 <span className="font-medium">{SUBSCRIPTION_PLANS[selectedOrg?.subscription_plan]?.durationMonths} month(s)</span>
-```
+\`\`\`
 
 ### 3. New Verification Script - `/scripts/verify_subscription_consistency.sql`
 
@@ -80,28 +80,28 @@ Provides tools to:
 ## Data Flow - Before vs After
 
 ### BEFORE (Broken):
-```
+\`\`\`
 1. Cooperative selects: basic_monthly (₦30,000, 1 month)
 2. Super admin activates
 3. API IGNORES selection, forces: annual (invalid plan!)
 4. Result: Invalid plan stored, display confusion
 5. Display shows: "Annual Plan (1 Year)" + plan data showing "BASIC MONTHLY"
-```
+\`\`\`
 
 ### AFTER (Fixed):
-```
+\`\`\`
 1. Cooperative selects: basic_monthly (₦30,000, 1 month)
 2. Super admin activates
 3. API PRESERVES: basic_monthly (valid plan!)
 4. Result: Correct plan stored consistently
 5. Display shows: "Basic - Monthly" (₦30,000, 1 month)
 6. Expiry: +30 days (not +365 days)
-```
+\`\`\`
 
 ## Verification Steps
 
 ### 1. Check for Existing Invalid Data
-```sql
+\`\`\`sql
 -- Run this query to find problems:
 SELECT * FROM organizations
 WHERE subscription_plan NOT IN (
@@ -109,7 +109,7 @@ WHERE subscription_plan NOT IN (
   'standard_monthly', 'standard_annual',
   'premium_monthly', 'premium_annual'
 );
-```
+\`\`\`
 
 If results show `subscription_plan: 'annual'` or other invalid values:
 - These need manual correction
@@ -120,22 +120,22 @@ If results show `subscription_plan: 'annual'` or other invalid values:
 2. Select: "Premium - Annual" plan
 3. Click Activate
 4. Verify in database:
-   ```sql
+   \`\`\`sql
    SELECT id, name, subscription_plan, 
           subscription_start_date, subscription_end_date 
    FROM organizations 
    WHERE name = 'Test Cooperative';
-   ```
+   \`\`\`
 5. Expected: `subscription_plan` = `'premium_annual'`
 6. Expected: End date ≈ Start date + 365 days
 
 ### 3. Check Audit Logs
-```sql
+\`\`\`sql
 SELECT * FROM staff_activity_logs
 WHERE action = 'activate_subscription'
 ORDER BY created_at DESC
 LIMIT 10;
-```
+\`\`\`
 
 Verify `details` column contains:
 - `plan`: correct plan code (not "annual")
@@ -146,14 +146,14 @@ Verify `details` column contains:
 ## Data Migration (If Needed)
 
 ### Identify Corrupted Records:
-```sql
+\`\`\`sql
 SELECT COUNT(*) FROM organizations
 WHERE subscription_plan = 'annual'
   AND subscription_status = 'active';
-```
+\`\`\`
 
 ### Fix Corrupted Records (MANUAL - Adjust based on context):
-```sql
+\`\`\`sql
 -- Update invalid 'annual' plans to standard_annual
 UPDATE organizations
 SET subscription_plan = 'standard_annual'
@@ -167,7 +167,7 @@ SET subscription_plan = 'basic_annual'
 WHERE subscription_plan = 'annual'
   AND subscription_status = 'active'
   AND (subscription_end_date::date - subscription_start_date::date) < 400;
-```
+\`\`\`
 
 **⚠️ IMPORTANT**: Review each record individually before bulk updating. The fix script provides templates but you must verify context.
 
@@ -190,7 +190,7 @@ After deployment, verify:
 ## Preventing Future Issues
 
 1. **Database Constraint**: Add CHECK constraint validation
-   ```sql
+   \`\`\`sql
    ALTER TABLE organizations
    ADD CONSTRAINT valid_subscription_plan
    CHECK (subscription_plan IN (
@@ -198,14 +198,14 @@ After deployment, verify:
      'standard_monthly', 'standard_annual',
      'premium_monthly', 'premium_annual'
    ));
-   ```
+   \`\`\`
 
 2. **API Validation**: Import and validate against SUBSCRIPTION_PLANS:
-   ```typescript
+   \`\`\`typescript
    if (!SUBSCRIPTION_PLANS[currentPlan]) {
      throw new Error(`Invalid plan: ${currentPlan}`);
    }
-   ```
+   \`\`\`
 
 3. **Audit**: Log all plan changes with before/after values
 

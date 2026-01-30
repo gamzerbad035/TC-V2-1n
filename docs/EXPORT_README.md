@@ -139,7 +139,7 @@
 
 The export system has three layers:
 
-```
+\`\`\`
 Frontend (React Component)
     ↓
 Export API Routes (Next.js)
@@ -147,7 +147,7 @@ Export API Routes (Next.js)
 Export Utilities (TypeScript Library)
     ↓
 Database (Supabase)
-```
+\`\`\`
 
 ### Files Reference
 
@@ -161,7 +161,7 @@ Database (Supabase)
 ### API Endpoints
 
 #### Full Report Export
-```
+\`\`\`
 GET /api/cooperative/export/report
 Content-Type: text/csv
 Authorization: Bearer [token]
@@ -172,10 +172,10 @@ Response:
 - Status 403: Not organization admin
 - Status 404: Organization not found
 - Status 500: Server error
-```
+\`\`\`
 
 #### Individual Type Export
-```
+\`\`\`
 GET /api/cooperative/export/[type]
   where [type] = members | loans | transactions | summary
 
@@ -183,18 +183,18 @@ Content-Type: text/csv
 Authorization: Bearer [token]
 
 Response: Same as full report
-```
+\`\`\`
 
 ### Error Response Format
 
-```typescript
+\`\`\`typescript
 {
   error: "User-friendly message",
   code: "ERROR_CODE",           // Machine-readable code
   details: "Technical details", // For debugging
   requestId: "abc123def456"     // For tracking
 }
-```
+\`\`\`
 
 #### Error Codes
 
@@ -208,7 +208,7 @@ Response: Same as full report
 ### Usage Examples
 
 #### TypeScript/JavaScript
-```typescript
+\`\`\`typescript
 import { generateCSV, sanitizeFilename } from "@/lib/utils/export"
 
 // Generate CSV from data
@@ -225,10 +225,10 @@ const csv = generateCSV(data, headers, fieldMapping)
 
 // Sanitize organization name for filename
 const filename = sanitizeFilename(organization.name)
-```
+\`\`\`
 
 #### Frontend Component
-```typescript
+\`\`\`typescript
 import { useState } from "react"
 import { useToast } from "@/hooks/use-toast"
 
@@ -266,12 +266,12 @@ export function ExportButton() {
 
   return <button onClick={handleExport}>Export</button>
 }
-```
+\`\`\`
 
 ### Testing
 
 #### Unit Test Example
-```typescript
+\`\`\`typescript
 import { generateCSV, sanitizeFilename } from "@/lib/utils/export"
 
 describe("Export Utilities", () => {
@@ -298,7 +298,7 @@ describe("Export Utilities", () => {
     })
   })
 })
-```
+\`\`\`
 
 ### Performance Optimization Tips
 
@@ -325,15 +325,15 @@ describe("Export Utilities", () => {
 ### Monitoring & Debugging
 
 #### Check Export Logs
-```sql
+\`\`\`sql
 SELECT * FROM system_activity_logs
 WHERE action = 'export_cooperative_report'
 ORDER BY created_at DESC
 LIMIT 20;
-```
+\`\`\`
 
 #### Monitor Errors
-```sql
+\`\`\`sql
 SELECT 
   error_code,
   COUNT(*) as count,
@@ -342,10 +342,10 @@ FROM export_logs
 WHERE error_code IS NOT NULL
 GROUP BY error_code
 ORDER BY count DESC;
-```
+\`\`\`
 
 #### Performance Analysis
-```sql
+\`\`\`sql
 SELECT 
   export_type,
   AVG(EXTRACT(EPOCH FROM duration)) as avg_duration_sec,
@@ -353,17 +353,17 @@ SELECT
   COUNT(*) as total_exports
 FROM export_logs
 GROUP BY export_type;
-```
+\`\`\`
 
 #### Browser Console Debugging
-```javascript
+\`\`\`javascript
 // Enable detailed logging
 localStorage.debug = 'export:*'
 
 // Check latest export request
 const logs = localStorage.getItem('export:logs')
 console.log(JSON.parse(logs))
-```
+\`\`\`
 
 ### Extending Export Functionality
 

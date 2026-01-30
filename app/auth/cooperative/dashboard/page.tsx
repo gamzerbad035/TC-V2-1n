@@ -16,6 +16,7 @@ import {
 import { CooperativeNav } from "@/components/cooperative/cooperative-nav"
 import Link from "next/link"
 import { SUBSCRIPTION_PLANS } from "@/lib/utils/subscription"
+import { getSubscriptionLimits } from "@/lib/utils/subscription-access"
 
 export default async function CooperativeDashboardPage() {
   const supabase = await createClient()
@@ -38,6 +39,7 @@ export default async function CooperativeDashboardPage() {
 
   // Get subscription plan details
   const subscriptionPlan = SUBSCRIPTION_PLANS[org.subscription_plan as keyof typeof SUBSCRIPTION_PLANS] || SUBSCRIPTION_PLANS.standard_annual
+  const limits = getSubscriptionLimits(org.subscription_plan || "trial")
 
   if (org.subscription_status === "pending_payment") {
     return (
@@ -288,19 +290,21 @@ export default async function CooperativeDashboardPage() {
               </Card>
             </Link>
 
-            <Link href="/auth/cooperative/staff">
-              <Card className="cursor-pointer hover:border-primary/50 transition-colors">
-                <CardContent className="flex items-center gap-4 p-6">
-                  <div className="rounded-full bg-purple-100 p-3">
-                    <UserPlus className="h-6 w-6 text-purple-600" />
-                  </div>
-                  <div>
-                    <h3 className="font-semibold">Staff</h3>
-                    <p className="text-sm text-muted-foreground">Manage staff</p>
-                  </div>
-                </CardContent>
-              </Card>
-            </Link>
+            {limits.hasRoleBasedAccess && (
+              <Link href="/auth/cooperative/staff">
+                <Card className="cursor-pointer hover:border-primary/50 transition-colors">
+                  <CardContent className="flex items-center gap-4 p-6">
+                    <div className="rounded-full bg-purple-100 p-3">
+                      <UserPlus className="h-6 w-6 text-purple-600" />
+                    </div>
+                    <div>
+                      <h3 className="font-semibold">Staff</h3>
+                      <p className="text-sm text-muted-foreground">Manage staff</p>
+                    </div>
+                  </CardContent>
+                </Card>
+              </Link>
+            )}
 
             <Link href="/auth/cooperative/wallet">
               <Card className="cursor-pointer hover:border-primary/50 transition-colors">
@@ -330,19 +334,21 @@ export default async function CooperativeDashboardPage() {
               </Card>
             </Link>
 
-            <Link href="/auth/cooperative/sms">
-              <Card className="cursor-pointer hover:border-emerald-500/50 transition-colors">
-                <CardContent className="flex items-center gap-4 p-6">
-                  <div className="rounded-full bg-emerald-100 p-3">
-                    <MessageSquare className="h-6 w-6 text-emerald-600" />
-                  </div>
-                  <div>
-                    <h3 className="font-semibold">Send SMS</h3>
-                    <p className="text-sm text-muted-foreground">Notify members</p>
-                  </div>
-                </CardContent>
-              </Card>
-            </Link>
+            {limits.hasSMSNotifications && (
+              <Link href="/auth/cooperative/sms">
+                <Card className="cursor-pointer hover:border-emerald-500/50 transition-colors">
+                  <CardContent className="flex items-center gap-4 p-6">
+                    <div className="rounded-full bg-emerald-100 p-3">
+                      <MessageSquare className="h-6 w-6 text-emerald-600" />
+                    </div>
+                    <div>
+                      <h3 className="font-semibold">Send SMS</h3>
+                      <p className="text-sm text-muted-foreground">Notify members</p>
+                    </div>
+                  </CardContent>
+                </Card>
+              </Link>
+            )}
 
             <Link href="/auth/cooperative/settings">
               <Card className="cursor-pointer hover:border-gray-500/50 transition-colors">

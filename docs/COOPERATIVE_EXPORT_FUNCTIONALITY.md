@@ -118,9 +118,9 @@ Where `[type]` can be:
    - Shows data counts for each section
 
 2. **Export Handler (`handleExport`)**
-   ```typescript
+   \`\`\`typescript
    const handleExport = async (type: 'full' | 'members' | 'loans' | 'transactions' | 'summary')
-   ```
+   \`\`\`
    - Calls appropriate API endpoint
    - Handles blob download
    - Shows loading state
@@ -212,33 +212,33 @@ Where `[type]` can be:
 ### Server-Side
 
 1. **Authentication Errors (401)**
-   ```
+   \`\`\`
    { error: "Unauthorized" }
-   ```
+   \`\`\`
 
 2. **Permission Errors (403)**
-   ```
+   \`\`\`
    { error: "Only organization admins can export reports" }
-   ```
+   \`\`\`
 
 3. **Not Found Errors (404)**
-   ```
+   \`\`\`
    { error: "Organization not found" }
-   ```
+   \`\`\`
 
 4. **Data Errors (400)**
-   ```
+   \`\`\`
    { error: "Data exceeds maximum rows (100,000)" }
-   ```
+   \`\`\`
 
 5. **Server Errors (500)**
-   ```
+   \`\`\`
    {
      error: "Failed to export cooperative report",
      details: "Specific error message",
      requestId: "unique-id"
    }
-   ```
+   \`\`\`
 
 ### Client-Side
 
@@ -247,9 +247,9 @@ Where `[type]` can be:
    - Error: "Export Failed - [error message]"
 
 2. **Console Logging**
-   ```typescript
+   \`\`\`typescript
    console.log("[v0] Export error for {type}:", error)
-   ```
+   \`\`\`
 
 3. **Loading States**
    - Spinner during fetch
@@ -277,7 +277,7 @@ Where `[type]` can be:
 
 ### JavaScript/Fetch
 
-```typescript
+\`\`\`typescript
 // Export full report
 const response = await fetch('/api/cooperative/export/report');
 const blob = await response.blob();
@@ -288,17 +288,17 @@ const link = document.createElement('a');
 link.href = url;
 link.download = 'report.csv';
 link.click();
-```
+\`\`\`
 
 ### cURL
 
-```bash
+\`\`\`bash
 # Export members
 curl -X GET \
   'http://localhost:3000/api/cooperative/export/members' \
   -H 'Authorization: Bearer YOUR_TOKEN' \
   -o members_export.csv
-```
+\`\`\`
 
 ## Troubleshooting Guide
 

@@ -156,21 +156,21 @@ A **comprehensive, production-ready export system** for cooperative financial da
 ## File Output Examples
 
 ### Members Export
-```csv
+\`\`\`csv
 "Member ID","Full Name","Email","Phone","Status","Account Balance","Total Deposits","Joined Date"
 "MEM001","John Doe","john@example.com","+2348123456789","active","₦150,000.00","₦500,000.00","12/15/2023 02:30:45 PM"
 "MEM002","Jane Smith","jane@example.com","+2348987654321","active","₦250,000.00","₦750,000.00","01/10/2024 10:15:20 AM"
-```
+\`\`\`
 
 ### Loans Export
-```csv
+\`\`\`csv
 "Loan ID","Member ID","Amount","Interest Rate","Duration (Months)","Status","Disbursed Date","Due Date","Repayment Status"
 "LOAN001","MEM001","₦100,000.00","10%","12","active","01/15/2024 03:45:30 PM","01/15/2025 03:45:30 PM","In Progress"
 "LOAN002","MEM002","₦200,000.00","8%","12","paid","02/01/2024 09:20:15 AM","02/01/2025 09:20:15 AM","Completed"
-```
+\`\`\`
 
 ### Summary Export
-```csv
+\`\`\`csv
 "Metric","Value"
 "Organization Name","Gamer Cooperative"
 "Cooperative ID","COOP93598012"
@@ -186,7 +186,7 @@ A **comprehensive, production-ready export system** for cooperative financial da
 "Total Loans","45"
 "Active Loans","38"
 "Total Disbursed","₦3,500,000.00"
-```
+\`\`\`
 
 ## Browser Compatibility
 
@@ -200,9 +200,9 @@ Tested and working on:
 ## File Naming Convention
 
 All exports follow pattern:
-```
+\`\`\`
 {CooperativeName}_{ExportType}-export-{YYYY-MM-DD}.csv
-```
+\`\`\`
 
 Examples:
 - `Gamer_Cooperative_Members-export-2024-01-29.csv`

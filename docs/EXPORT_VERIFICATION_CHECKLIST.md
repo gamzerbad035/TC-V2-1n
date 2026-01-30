@@ -96,7 +96,7 @@ Test with organization names containing special characters:
 ### ✓ Field Mapping Tests
 
 **Members Export:**
-```
+\`\`\`
 Column Headers → Data Fields
 Member ID → member_id
 Full Name → full_name
@@ -106,7 +106,7 @@ Status → status
 Account Balance → account_balance
 Total Deposits → total_deposits
 Joined Date → joined_date
-```
+\`\`\`
 
 - [ ] All headers present
 - [ ] All data fields populated
@@ -114,7 +114,7 @@ Joined Date → joined_date
 - [ ] Correct column order
 
 **Loans Export:**
-```
+\`\`\`
 Loan ID → loan_id
 Member ID → member_id
 Amount → amount
@@ -124,7 +124,7 @@ Status → status
 Disbursed Date → disbursed_date
 Due Date → due_date
 Repayment Status → repayment_status
-```
+\`\`\`
 
 - [ ] All headers present
 - [ ] All data fields populated
@@ -132,7 +132,7 @@ Repayment Status → repayment_status
 - [ ] Correct column order
 
 **Transactions Export:**
-```
+\`\`\`
 Transaction ID → transaction_id
 Member ID → member_id
 Type → type
@@ -141,7 +141,7 @@ Status → status
 Balance After → balance_after
 Date → date
 Description → description
-```
+\`\`\`
 
 - [ ] All headers present
 - [ ] All data fields populated
@@ -351,7 +351,7 @@ Rollback immediately if:
 - [ ] Users report data loss from exports
 
 Rollback process:
-```bash
+\`\`\`bash
 # Revert specific files
 git revert <commit-hash>
 
@@ -360,7 +360,7 @@ git rollback <tag>
 
 # Redeploy previous version
 npm run deploy:staging
-```
+\`\`\`
 
 ---
 
@@ -389,7 +389,7 @@ npm run deploy:staging
 
 Before starting tests:
 
-```bash
+\`\`\`bash
 # Ensure test organization has data
 - [ ] 50+ members
 - [ ] 20+ loans
@@ -407,7 +407,7 @@ Before starting tests:
 - [ ] Set throttling: Slow 3G
 - [ ] Run export tests
 - [ ] Verify retry works
-```
+\`\`\`
 
 ---
 

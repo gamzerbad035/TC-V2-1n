@@ -105,8 +105,13 @@ export default async function SubscriptionPage() {
                   <CreditCard className="h-4 w-4" />
                   Plan
                 </div>
-                <p className="text-2xl font-bold text-foreground">Annual Subscription</p>
-                <p className="text-sm text-muted-foreground">{SUBSCRIPTION_PRICE.label} / year</p>
+                <p className="text-2xl font-bold text-foreground">
+                  {SUBSCRIPTION_PLANS[organization.subscription_plan]?.name || "Unknown Plan"}
+                </p>
+                <p className="text-sm text-muted-foreground">
+                  ₦{SUBSCRIPTION_PLANS[organization.subscription_plan]?.priceNaira.toLocaleString() || 0}
+                  {organization.subscription_plan?.includes("monthly") ? " / month" : " / year"}
+                </p>
               </div>
 
               <div className="space-y-2">

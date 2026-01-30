@@ -13,7 +13,7 @@ This document details all improvements made to the cooperative export functional
 **Function:** `generateCSV()`
 
 **What Changed:**
-```typescript
+\`\`\`typescript
 // BEFORE: Implicit header mapping (fragile)
 const key = header.toLowerCase().replace(/\s+/g, "_")
 
@@ -28,7 +28,7 @@ function generateCSV(
   fieldMapping?: FieldMapping,  // NEW: Explicit mapping parameter
   options
 )
-```
+\`\`\`
 
 **Why It Matters:**
 - Prevents silent data loss from field misalignment
@@ -36,14 +36,14 @@ function generateCSV(
 - Catches mapping errors immediately during development
 
 **Example Usage:**
-```typescript
+\`\`\`typescript
 const fieldMapping = {
   "Member ID": "member_id",
   "Full Name": "full_name",
   "Email": "email",
 }
 const csv = generateCSV(data, headers, fieldMapping)
-```
+\`\`\`
 
 ---
 
@@ -52,7 +52,7 @@ const csv = generateCSV(data, headers, fieldMapping)
 **Function:** `generateCSV()`
 
 **What Changed:**
-```typescript
+\`\`\`typescript
 // BEFORE: No type checking - arrays become "[object Object]"
 let value = row[key] ?? ""
 
@@ -67,7 +67,7 @@ if (value === null || value === undefined) {
 } else if (Array.isArray(value)) {
   value = value.join("; ")  // Join arrays instead of stringify
 }
-```
+\`\`\`
 
 **Why It Matters:**
 - NaN values won't corrupt Excel calculations
@@ -82,7 +82,7 @@ if (value === null || value === undefined) {
 **Function:** `generateCSV()`
 
 **What Changed:**
-```typescript
+\`\`\`typescript
 // BEFORE: Line breaks in data create multi-line CSV cells (problematic)
 const stringValue = String(value).replace(/"/g, '""')
 
@@ -90,7 +90,7 @@ const stringValue = String(value).replace(/"/g, '""')
 const stringValue = String(value)
   .replace(/"/g, '""')
   .replace(/[\r\n]+/g, " ")  // NEW: Remove line breaks
-```
+\`\`\`
 
 **Why It Matters:**
 - CSV rows stay on single lines
@@ -104,7 +104,7 @@ const stringValue = String(value)
 **Function:** `sanitizeFilename()` (NEW)
 
 **What Added:**
-```typescript
+\`\`\`typescript
 export function sanitizeFilename(filename: string): string {
   return filename
     .replace(/[/\\:*?"<>|]/g, "_")      // Invalid on Windows
@@ -114,7 +114,7 @@ export function sanitizeFilename(filename: string): string {
     .replace(/_+/g, "_")                  // Single underscores
     .substring(0, 200)                    // Limit length
 }
-```
+\`\`\`
 
 **Why It Matters:**
 - Windows users can save files with any organization name
@@ -122,10 +122,10 @@ export function sanitizeFilename(filename: string): string {
 - Special characters in org names are handled gracefully
 
 **Usage:**
-```typescript
+\`\`\`typescript
 const sanitizedName = sanitizeFilename(organization.name)
 const filename = `${sanitizedName}_Report`
-```
+\`\`\`
 
 ---
 
@@ -133,7 +133,7 @@ const filename = `${sanitizedName}_Report`
 **File:** `/app/api/cooperative/export/[type]/route.ts`
 
 **What Changed:**
-```typescript
+\`\`\`typescript
 // BEFORE: Generic error message
 return NextResponse.json({ error: "Failed to fetch members data" }, { status: 500 })
 
@@ -147,7 +147,7 @@ return NextResponse.json(
   }, 
   { status: 500 }
 )
-```
+\`\`\`
 
 **Why It Matters:**
 - Structured errors are easier to handle on frontend
@@ -160,7 +160,7 @@ return NextResponse.json(
 **File:** `/app/api/cooperative/export/[type]/route.ts`
 
 **What Added:**
-```typescript
+\`\`\`typescript
 async function exportMembers(supabase, orgId, org, requestId) {
   try {
     // ... existing code ...
@@ -177,7 +177,7 @@ async function exportMembers(supabase, orgId, org, requestId) {
     )
   }
 }
-```
+\`\`\`
 
 **Why It Matters:**
 - Prevents unhandled exceptions from crashing the API
@@ -192,7 +192,7 @@ async function exportMembers(supabase, orgId, org, requestId) {
 **File:** `/components/cooperative/cooperative-reports.tsx`
 
 **What Added:**
-```typescript
+\`\`\`typescript
 const handleExport = async (type, retryCount = 0) => {
   try {
     const response = await fetch(url)
@@ -214,7 +214,7 @@ const handleExport = async (type, retryCount = 0) => {
     }
   }
 }
-```
+\`\`\`
 
 **Why It Matters:**
 - Users understand exactly why export failed
@@ -227,14 +227,14 @@ const handleExport = async (type, retryCount = 0) => {
 **File:** `/components/cooperative/cooperative-reports.tsx`
 
 **What Added:**
-```typescript
+\`\`\`typescript
 } else if (response.status === 500 && retryCount < 2) {
   // Retry on server errors (up to 3 attempts total)
   console.log(`[v0] Retrying export (attempt ${retryCount + 2}/3)...`)
   await new Promise((resolve) => setTimeout(resolve, 1000 * (retryCount + 1)))
   return handleExport(type, retryCount + 1)
 }
-```
+\`\`\`
 
 **Why It Matters:**
 - Transient network errors don't cause exports to fail
@@ -252,7 +252,7 @@ const handleExport = async (type, retryCount = 0) => {
 **File:** `/components/cooperative/cooperative-reports.tsx`
 
 **What Added:**
-```typescript
+\`\`\`typescript
 let blob: Blob
 try {
   blob = await response.blob()
@@ -265,7 +265,7 @@ try {
 if (blob.size === 0) {
   throw new Error("Downloaded file is empty. Please try again.")
 }
-```
+\`\`\`
 
 **Why It Matters:**
 - Handles out-of-memory errors gracefully
@@ -278,7 +278,7 @@ if (blob.size === 0) {
 **File:** `/components/cooperative/cooperative-reports.tsx`
 
 **What Added:**
-```typescript
+\`\`\`typescript
 console.log(`[v0] Initiating ${type} export...`)
 
 console.error(`[v0] Export error [${requestId}]:`, {
@@ -289,7 +289,7 @@ console.error(`[v0] Export error [${requestId}]:`, {
 })
 
 console.log(`[v0] Export download triggered: ${link.download}`)
-```
+\`\`\`
 
 **Why It Matters:**
 - Easier debugging with detailed console logs
@@ -302,7 +302,7 @@ console.log(`[v0] Export download triggered: ${link.download}`)
 **File:** `/components/cooperative/cooperative-reports.tsx`
 
 **What Added:**
-```typescript
+\`\`\`typescript
 // Successful export
 toast({
   title: "✓ Export Successful",
@@ -316,7 +316,7 @@ toast({
   description: errorMessage,
   variant: "destructive",
 })
-```
+\`\`\`
 
 **Why It Matters:**
 - Visual confirmation of success/failure
@@ -330,7 +330,7 @@ toast({
 ### IMPROVEMENT 1: Explicit Field Mapping in All Export Routes
 
 **Members Export:**
-```typescript
+\`\`\`typescript
 const fieldMapping: FieldMapping = {
   "Member ID": "member_id",
   "Full Name": "full_name",
@@ -341,10 +341,10 @@ const fieldMapping: FieldMapping = {
   "Total Deposits": "total_deposits",
   "Joined Date": "joined_date",
 }
-```
+\`\`\`
 
 **Loans Export:**
-```typescript
+\`\`\`typescript
 const fieldMapping: FieldMapping = {
   "Loan ID": "loan_id",
   "Member ID": "member_id",
@@ -356,7 +356,7 @@ const fieldMapping: FieldMapping = {
   "Due Date": "due_date",
   "Repayment Status": "repayment_status",
 }
-```
+\`\`\`
 
 **Why It Matters:**
 - Guarantees headers match data fields
@@ -368,24 +368,24 @@ const fieldMapping: FieldMapping = {
 ### IMPROVEMENT 2: Filename Sanitization in All Routes
 
 **Before:**
-```typescript
+\`\`\`typescript
 const filename = `${organization.name.replace(/\s+/g, "_")}_Members`
 // Fails if name contains: /\:*?"<>|
-```
+\`\`\`
 
 **After:**
-```typescript
+\`\`\`typescript
 const sanitizedOrgName = sanitizeFilename(organization.name)
 const filename = `${sanitizedOrgName}_Members`
 // Works with any organization name
-```
+\`\`\`
 
 ---
 
 ## Part 4: Testing Recommendations
 
 ### Test Case 1: Special Characters in Organization Name
-```typescript
+\`\`\`typescript
 const testCases = [
   "Org & Co.",           // Ampersand
   "Test/Org",            // Slash
@@ -396,10 +396,10 @@ const testCases = [
 ]
 
 // Each should sanitize and export successfully
-```
+\`\`\`
 
 ### Test Case 2: Data Type Validation
-```typescript
+\`\`\`typescript
 const testData = [
   { value: null },       // Should become ""
   { value: undefined },  // Should become ""
@@ -410,29 +410,29 @@ const testData = [
 ]
 
 // All should export without error
-```
+\`\`\`
 
 ### Test Case 3: Line Breaks in Data
-```typescript
+\`\`\`typescript
 const testData = {
   description: "Line 1\nLine 2\r\nLine 3"
 }
 
 // Should export as: "Line 1 Line 2 Line 3"
 // Not as multi-line cell
-```
+\`\`\`
 
 ### Test Case 4: Permission Boundaries
-```typescript
+\`\`\`typescript
 // User A (Admin of Org 1)
 await fetch("/api/cooperative/export/members")  // ✓ Success
 
 // User B (Admin of Org 2, accessing as User A's token)
 // Should still export only Org 2 data, not Org 1
-```
+\`\`\`
 
 ### Test Case 5: Error Response Structure
-```typescript
+\`\`\`typescript
 // When export fails, response should include:
 {
   error: "User-friendly message",
@@ -440,10 +440,10 @@ await fetch("/api/cooperative/export/members")  // ✓ Success
   details: "Technical details", // For debugging
   requestId: "abc123"           // For tracking
 }
-```
+\`\`\`
 
 ### Test Case 6: Retry Logic
-```typescript
+\`\`\`typescript
 // Simulate transient network failure
 // Export should:
 // 1. Fail on first attempt
@@ -451,7 +451,7 @@ await fetch("/api/cooperative/export/members")  // ✓ Success
 // 3. Retry automatically
 // 4. Succeed on 2nd attempt
 // User should NOT see error in this case
-```
+\`\`\`
 
 ---
 
@@ -459,7 +459,7 @@ await fetch("/api/cooperative/export/members")  // ✓ Success
 
 ### Key Metrics to Track
 
-```sql
+\`\`\`sql
 -- Export success rate
 SELECT 
   COUNT(*) as total_exports,
@@ -488,7 +488,7 @@ WHERE error_code IS NOT NULL
   AND created_at > NOW() - INTERVAL '24 hours'
 GROUP BY error_code
 ORDER BY count DESC;
-```
+\`\`\`
 
 ### Alert Thresholds
 

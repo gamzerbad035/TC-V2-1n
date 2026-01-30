@@ -46,7 +46,7 @@ The cooperative export functionality has a **solid foundation** with proper auth
 **Function:** `generateCSV()`
 
 **Problem:**
-```typescript
+\`\`\`typescript
 // Current implementation
 const headerMap = headers.reduce(
   (acc, header) => {
@@ -61,7 +61,7 @@ const headerMap = headers.reduce(
 // But headers are "Member ID", "Full Name"
 // The mapping converts headers to snake_case, but the data already has snake_case keys
 // This works by accident, but is brittle
-```
+\`\`\`
 
 **Impact:**
 - Works only if data keys match lowercase headers
@@ -79,14 +79,14 @@ Pass explicit key-to-header mappings to prevent confusion.
 **Function:** `handleExport()`
 
 **Problem:**
-```typescript
+\`\`\`typescript
 const response = await fetch(url)
 
 if (!response.ok) {
   const errorData = await response.json().catch(() => ({}))
   throw new Error(errorData.error || `Export failed with status ${response.status}`)
 }
-```
+\`\`\`
 
 **Issues:**
 1. If response.json() fails, errorData is empty object `{}`
@@ -108,10 +108,10 @@ if (!response.ok) {
 **Function:** `handleExport()`
 
 **Problem:**
-```typescript
+\`\`\`typescript
 // This line can throw if response is not readable
 const blob = await response.blob()
-```
+\`\`\`
 
 **Issues:**
 - Memory issues with very large exports
@@ -126,7 +126,7 @@ const blob = await response.blob()
 **Functions:** `exportMembers()`, `exportLoans()`, `exportTransactions()`
 
 **Problem:**
-```typescript
+\`\`\`typescript
 // In exportMembers function
 const membersExport = membersList.map((member) => ({
   member_id: member.member_id || "",
@@ -137,7 +137,7 @@ const membersExport = membersList.map((member) => ({
 const headers = ["Member ID", "Full Name", "Email", "Phone", ...]
 // Header "Member ID" gets mapped to "member_id" which matches
 // But this is implicit and not guaranteed across all export types
-```
+\`\`\`
 
 **Impact:**
 - Silent data loss if field mapping is wrong
@@ -152,7 +152,7 @@ const headers = ["Member ID", "Full Name", "Email", "Phone", ...]
 **Function:** `generateCSV()`
 
 **Problem:**
-```typescript
+\`\`\`typescript
 let value = row[key] ?? ""
 
 // No type checking - could be:
@@ -162,7 +162,7 @@ let value = row[key] ?? ""
 // - nested object (becomes [object Object])
 // - NaN (becomes "NaN")
 // - Infinity (becomes "Infinity")
-```
+\`\`\`
 
 **Impact:**
 - Exported data can contain invalid values
@@ -187,7 +187,7 @@ let value = row[key] ?? ""
 **File:** Both export routes  
 
 **Problem:**
-```typescript
+\`\`\`typescript
 // Fetches all data into memory
 const { data: members, error: membersError } = await supabase
   .from("members")
@@ -197,7 +197,7 @@ const { data: members, error: membersError } = await supabase
 
 // No pagination or streaming
 // For cooperative with 10,000+ members, this could exceed memory
-```
+\`\`\`
 
 **Impact:**
 - Server runs out of memory with large datasets
@@ -222,12 +222,12 @@ const { data: members, error: membersError } = await supabase
 **File:** Export routes and frontend
 
 **Problem:**
-```typescript
+\`\`\`typescript
 // Organization name could contain special characters
 const filename = `${organization.name.replace(/\s+/g, "_")}_Report`
 // What if name contains: /\:*?"<>|
 // These break Windows filenames
-```
+\`\`\`
 
 **Impact:**
 - Windows users can't save files with certain org names
@@ -252,10 +252,10 @@ const filename = `${organization.name.replace(/\s+/g, "_")}_Report`
 ### Query Optimization Issues
 
 **Issue 1: Unindexed Organization Queries**
-```typescript
+\`\`\`typescript
 // These queries might be slow without indexes
 .eq("organization_id", organizationId)
-```
+\`\`\`
 
 **Recommendation:**
 - Ensure `organizations.id` is primary key
@@ -265,10 +265,10 @@ const filename = `${organization.name.replace(/\s+/g, "_")}_Report`
 - Index `system_activity_logs.organization_id`
 
 **Issue 2: No Query Pagination**
-```typescript
+\`\`\`typescript
 // Transactions limited to 5000, but could return entire result set
 .limit(5000)
-```
+\`\`\`
 
 **Recommendation:**
 - Use cursor-based pagination for very large datasets
@@ -357,7 +357,7 @@ const filename = `${organization.name.replace(/\s+/g, "_")}_Report`
 
 ### Test Cases to Add
 
-```typescript
+\`\`\`typescript
 // 1. Test with special characters in org name
 export const testSpecialCharacters = () => {
   const names = [
@@ -411,7 +411,7 @@ export const testPermissionBoundaries = () => {
   // User tries to export other org's data
   // Should fail with 403
 }
-```
+\`\`\`
 
 ---
 
@@ -451,7 +451,7 @@ export const testPermissionBoundaries = () => {
 
 ### Key Metrics to Track
 
-```sql
+\`\`\`sql
 -- Export success rate
 SELECT 
   COUNT(*) as total,
@@ -483,7 +483,7 @@ SELECT
 FROM system_activity_logs
 WHERE action = 'export_cooperative_report'
   AND created_at > NOW() - INTERVAL '7 days';
-```
+\`\`\`
 
 ### Alert Thresholds
 

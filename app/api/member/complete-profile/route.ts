@@ -1,5 +1,5 @@
 import { type NextRequest, NextResponse } from "next/server"
-import { createClient } from "@/lib/supabase/server"
+import { createAdminClient } from "@/lib/supabase/server"
 import { getMemberSession } from "@/lib/member-session"
 
 export async function POST(request: NextRequest) {
@@ -12,7 +12,7 @@ export async function POST(request: NextRequest) {
 
     const { fullName, phone, address, profilePictureUrl } = await request.json()
 
-    const supabase = await createClient()
+    const supabase = createAdminClient()
 
     // Update member profile
     const updateData: any = {

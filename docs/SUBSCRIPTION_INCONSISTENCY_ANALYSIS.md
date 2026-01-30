@@ -9,9 +9,9 @@ The super_admin subscription activation process displays inconsistent subscripti
 
 ### 1. **Hardcoded Activation Plan** (CRITICAL)
 **File**: `/app/api/super_admin/subscriptions/activate/route.ts` (Line 52)
-```typescript
+\`\`\`typescript
 subscription_plan: "annual", // Always set to annual plan
-```
+\`\`\`
 **Problem**: 
 - The activation route IGNORES the cooperative's actual selected plan
 - It forces ALL activations to "annual" instead of preserving the plan they selected
@@ -23,13 +23,13 @@ subscription_plan: "annual", // Always set to annual plan
 
 ### 2. **Display Logic Mismatch** (SECONDARY)
 **File**: `/components/owner/subscription-management.tsx` (Lines 225-230)
-```typescript
+\`\`\`typescript
 {/* Subscription Details - Fixed pricing */}
 <div className="flex items-center gap-2">
   <span className="text-muted-foreground">Plan:</span>
   <span className="font-semibold">Annual Plan (1 Year)</span>  // HARDCODED
 </div>
-```
+\`\`\`
 **Problem**:
 - Hardcoded display of "Annual Plan (1 Year)" regardless of actual plan
 - Doesn't use the cooperative's stored `subscription_plan` value
@@ -45,7 +45,7 @@ subscription_plan: "annual", // Always set to annual plan
 
 ### 4. **Missing Plan Details Calculation**
 **File**: `/components/owner/subscription-management.tsx` (Lines 63-72)
-```typescript
+\`\`\`typescript
 const planDetails = SUBSCRIPTION_PLANS[selectedOrg.subscription_plan as keyof typeof SUBSCRIPTION_PLANS]
 const response = await fetch("/api/super_admin/subscriptions/activate", {
   body: JSON.stringify({
@@ -54,7 +54,7 @@ const response = await fetch("/api/super_admin/subscriptions/activate", {
     planMonths: planDetails.durationMonths,  // Sent but IGNORED by API
   }),
 })
-```
+\`\`\`
 **Problem**:
 - Frontend calculates the correct duration months from the plan
 - API IGNORES this and uses hardcoded SUBSCRIPTION_MONTHS = 12
