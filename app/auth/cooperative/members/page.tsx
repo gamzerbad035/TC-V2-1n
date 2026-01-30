@@ -4,8 +4,10 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button"
 import { OrgNav } from "@/components/org/org-nav"
 import { MembersList } from "@/components/org/members-list"
+import { MemberStatistics } from "@/components/cooperative/member-statistics"
 import { PlusCircle } from "lucide-react"
 import Link from "next/link"
+import type { SubscriptionPlan } from "@/lib/utils/subscription"
 
 export default async function MembersPage() {
   const supabase = await createClient()
@@ -38,6 +40,39 @@ export default async function MembersPage() {
     .eq("organization_id", organization.id)
     .order("created_at", { ascending: false })
 
+  // Calculate member statistics based on subscription plan
+  const planLimits = {
+    trial: 10,
+    basic_monthly: 100,
+    basic_annual: 100,
+    standard_monthly: 500,
+    standard_annual: 500,
+    premium_monthly: null, // Unlimited
+    premium_annual: null, // Unlimited
+  }
+
+  const totalRegistered = members?.length || 0
+  const activeMembers = members?.filter((m) => m.status === "active").length || 0
+  const pendingMembers = members?.filter((m) => m.status === "pending").length || 0
+  const suspendedMembers = members?.filter((m) => m.status === "suspended").length || 0
+  const inactiveMembers = members?.filter((m) => m.status === "inactive").length || 0
+  const membersLeft = inactiveMembers + suspendedMembers
+
+  const maxMembers = planLimits[organization.subscription_plan as keyof typeof planLimits] || null
+  const percentageUsed = maxMembers ? Math.round((totalRegistered / maxMembers) * 100) : 0
+
+  const stats = {
+    totalRegistered,
+    activeMembers,
+    pendingMembers,
+    suspendedMembers,
+    inactiveMembers,
+    membersLeft,
+    maxMembers,
+    percentageUsed,
+    subscriptionPlan: organization.subscription_plan as SubscriptionPlan,
+  }
+
   return (
     <div className="min-h-screen bg-background">
       <OrgNav user={user} organization={organization} />
@@ -55,6 +90,9 @@ export default async function MembersPage() {
             </Button>
           </Link>
         </div>
+
+        {/* Member Statistics */}
+        <MemberStatistics stats={stats} />
 
         <Card>
           <CardHeader>
