@@ -190,13 +190,17 @@ export default function MemberWalletPage() {
           <p className="text-sm text-muted-foreground">Manage your account balance and transactions</p>
         </div>
 
-        <Card className="mb-6 border-2 border-dashed border-blue-200 bg-blue-50">
+        <Card className="mb-6 border-2 border-blue-200 bg-gradient-to-br from-blue-50 to-white shadow-sm">
           <CardHeader className="pb-2">
             <CardTitle className="flex items-center gap-2 text-[#000080]">
               <Building2 className="h-5 w-5" />
-              Your TrustCoop Account
+              {member.paystack_account_number ? "Your Virtual Bank Account" : "Your TrustCoop Account"}
             </CardTitle>
-            <CardDescription>Your unique cooperative account number for all transactions</CardDescription>
+            <CardDescription>
+              {member.paystack_account_number 
+                ? "Real Paystack virtual account - Transfer funds to this account to top up your wallet instantly"
+                : "Your unique cooperative account number for all transactions"}
+            </CardDescription>
           </CardHeader>
           <CardContent>
             {member.virtual_account_number ? (
@@ -205,34 +209,47 @@ export default function MemberWalletPage() {
                   <div>
                     <p className="text-xs text-muted-foreground mb-1">Account Number</p>
                     <div className="flex items-center gap-2">
-                      <p className="text-xl font-bold text-[#000080] font-mono tracking-wider">
-                        {member.virtual_account_number}
+                      <p className="text-xl md:text-2xl font-bold text-[#000080] font-mono tracking-wider">
+                        {member.paystack_account_number || member.virtual_account_number}
                       </p>
                       <Button variant="ghost" size="sm" onClick={copyAccountNumber} className="h-8 w-8 p-0">
                         {copied ? <Check className="h-4 w-4 text-green-500" /> : <Copy className="h-4 w-4" />}
                       </Button>
                     </div>
-                    <p className="text-xs text-muted-foreground mt-1">
-                      10-digit virtual account
-                    </p>
+                    {member.paystack_account_number && (
+                      <Badge className="mt-1 bg-green-500 hover:bg-green-600">
+                        ✓ Real Paystack Account
+                      </Badge>
+                    )}
                   </div>
                   <div>
-                    <p className="text-xs text-muted-foreground mb-1">Bank</p>
-                    <p className="font-semibold">{member.virtual_account_bank || "TrustCoop"}</p>
+                    <p className="text-xs text-muted-foreground mb-1">Bank Name</p>
+                    <p className="font-semibold text-base">
+                      {member.paystack_bank_name || member.virtual_account_bank || "TrustCoop"}
+                    </p>
                     <Badge variant="outline" className="mt-1 text-xs">
                       Virtual Account
                     </Badge>
                   </div>
                   <div>
                     <p className="text-xs text-muted-foreground mb-1">Account Name</p>
-                    <p className="font-semibold">{member.virtual_account_name || member.full_name}</p>
+                    <p className="font-semibold text-sm">
+                      {member.paystack_account_name || member.virtual_account_name || member.full_name}
+                    </p>
                   </div>
                 </div>
-                <Alert className="bg-blue-100 border-blue-300">
-                  <TrendingUp className="h-4 w-4 text-[#000080]" />
-                  <AlertDescription className="text-[#000080] text-sm">
-                    This is your cooperative wallet account. Use it to receive funds, make deposits, and manage your savings.
-                    All transactions are recorded in your history below.
+                <Alert className={member.paystack_account_number ? "bg-green-50 border-green-200" : "bg-blue-100 border-blue-300"}>
+                  <TrendingUp className={`h-4 w-4 ${member.paystack_account_number ? "text-green-600" : "text-[#000080]"}`} />
+                  <AlertDescription className={`text-sm ${member.paystack_account_number ? "text-green-800" : "text-[#000080]"}`}>
+                    {member.paystack_account_number ? (
+                      <>
+                        <strong>How to deposit:</strong> Transfer money from any bank app to this account number using bank transfer. 
+                        Your wallet will be credited automatically within seconds!
+                      </>
+                    ) : (
+                      <>This is your cooperative wallet account. Use it to receive funds, make deposits, and manage your savings.
+                      All transactions are recorded in your history below.</>
+                    )}
                   </AlertDescription>
                 </Alert>
               </div>
