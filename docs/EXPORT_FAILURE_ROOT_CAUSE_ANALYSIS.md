@@ -22,7 +22,7 @@ The cooperative export functionality was completely non-functional due to missin
 - No full report export endpoint
 
 **Solution Implemented:**
-```typescript
+\`\`\`typescript
 // Created two export routes:
 
 // 1. Full comprehensive report
@@ -34,7 +34,7 @@ The cooperative export functionality was completely non-functional due to missin
   - /export/loans
   - /export/transactions
   - /export/summary
-```
+\`\`\`
 
 **Benefits:**
 - Users can export full report or specific sections
@@ -59,7 +59,7 @@ The cooperative export functionality was completely non-functional due to missin
 - No data validation logic
 
 **Solution Implemented:**
-```typescript
+\`\`\`typescript
 // Created /lib/utils/export.ts with:
 - generateCSV() - CSV generation with escaping
 - generateExcelCSV() - Excel-compatible CSV with BOM
@@ -69,7 +69,7 @@ The cooperative export functionality was completely non-functional due to missin
 - formatDateForExport() - Date formatting
 - sanitizeExportData() - Sensitive data removal
 - chunkData() - Large dataset handling
-```
+\`\`\`
 
 **Benefits:**
 - Standard CSV format with proper escaping
@@ -96,7 +96,7 @@ The cooperative export functionality was completely non-functional due to missin
 - No standard presentation format
 
 **Solution Implemented:**
-```typescript
+\`\`\`typescript
 // Currency Formatting
 formatCurrencyForExport(150000) 
 // Returns: "₦150,000"
@@ -110,7 +110,7 @@ const membersExport = membersList.map((member) => ({
   account_balance: formatCurrencyForExport(member.account_balance),
   joined_date: formatDateForExport(member.created_at),
 }))
-```
+\`\`\`
 
 **Benefits:**
 - Professional looking exports
@@ -135,7 +135,7 @@ const membersExport = membersList.map((member) => ({
 - No pagination support
 
 **Solution Implemented:**
-```typescript
+\`\`\`typescript
 // Row limits per export type
 - Members: 50,000 max
 - Loans: 50,000 max
@@ -149,7 +149,7 @@ if (!validation.valid) {
 
 // Chunk support for batch processing
 export function chunkData<T>(data: T[], chunkSize: number): T[][]
-```
+\`\`\`
 
 **Benefits:**
 - Prevents memory exhaustion
@@ -174,7 +174,7 @@ export function chunkData<T>(data: T[], chunkSize: number): T[][]
 - No organization access check
 
 **Solution Implemented:**
-```typescript
+\`\`\`typescript
 // 1. Authentication check
 const { data: { user } } = await supabase.auth.getUser()
 if (!user) {
@@ -205,7 +205,7 @@ const { data: organization } = await supabase
 if (!organization) {
   return NextResponse.json({ error: "Organization not found" }, { status: 404 })
 }
-```
+\`\`\`
 
 **Benefits:**
 - Only authenticated users can export
@@ -228,7 +228,7 @@ if (!organization) {
 - No field exclusion logic
 
 **Solution Implemented:**
-```typescript
+\`\`\`typescript
 // Exclude sensitive fields
 export function sanitizeExportData(
   data: Record<string, any>[],
@@ -246,7 +246,7 @@ export function sanitizeExportData(
     return sanitized
   })
 }
-```
+\`\`\`
 
 **Benefits:**
 - Prevents accidental data exposure
@@ -269,7 +269,7 @@ export function sanitizeExportData(
 - No export activity record
 
 **Solution Implemented:**
-```typescript
+\`\`\`typescript
 // Log every export
 await supabase.from("system_activity_logs").insert({
   organization_id: organizationId,
@@ -286,7 +286,7 @@ await supabase.from("system_activity_logs").insert({
   },
   ip_address: request.headers.get("x-forwarded-for") || "unknown",
 })
-```
+\`\`\`
 
 **Benefits:**
 - Complete audit trail
@@ -313,7 +313,7 @@ await supabase.from("system_activity_logs").insert({
 - Generic error handling
 
 **Solution Implemented:**
-```typescript
+\`\`\`typescript
 // Comprehensive error handling
 
 // 1. Specific error catching
@@ -350,7 +350,7 @@ try {
 // 3. Server-side logging
 console.log(`[Export ${requestId}] Starting export`)
 console.error(`[Export ${requestId}] Error:`, error)
-```
+\`\`\`
 
 **Benefits:**
 - Users know exactly what failed
@@ -375,7 +375,7 @@ console.error(`[Export ${requestId}] Error:`, error)
 - No feedback component
 
 **Solution Implemented:**
-```typescript
+\`\`\`typescript
 // Loading state management
 const [exportLoading, setExportLoading] = useState<string | null>(null)
 
@@ -400,7 +400,7 @@ const handleExport = async (type: string) => {
   )}
   Export
 </Button>
-```
+\`\`\`
 
 **Benefits:**
 - Clear visual feedback
@@ -427,7 +427,7 @@ const handleExport = async (type: string) => {
 - No index usage
 
 **Solution Implemented:**
-```typescript
+\`\`\`typescript
 // Parallel data fetching
 const [
   { data: members },
@@ -445,7 +445,7 @@ const [
 .eq("organization_id", organizationId)  // Filtered query
 .order("created_at", { ascending: false })  // Indexed sort
 .limit(5000)  // Row limit
-```
+\`\`\`
 
 **Benefits:**
 - 4x faster than sequential fetching
@@ -469,10 +469,10 @@ const [
 - Large dataset processing
 
 **Solution Implemented:**
-```typescript
+\`\`\`typescript
 // Increase timeout for large exports
 export const maxDuration = 60  // 60 seconds for Next.js
-```
+\`\`\`
 
 **Benefits:**
 - Adequate time for large exports
@@ -499,7 +499,7 @@ export const maxDuration = 60  // 60 seconds for Next.js
 - No API client code
 
 **Solution Implemented:**
-```typescript
+\`\`\`typescript
 // Added comprehensive frontend
 import { useToast } from "@/hooks/use-toast"
 import { useState } from "react"
@@ -517,7 +517,7 @@ export function CooperativeReports(...) {
     </DropdownMenu>
   )
 }
-```
+\`\`\`
 
 **Benefits:**
 - Fully functional export UI

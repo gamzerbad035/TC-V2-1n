@@ -81,7 +81,7 @@ The cooperative export functionality has been comprehensively enhanced to addres
 
 ### Error Handling Flow
 
-```
+\`\`\`
 Client Request
     ↓
 API Route Receives
@@ -107,11 +107,11 @@ Display Specific Message
 Auto-Retry (for 500 errors, up to 3 attempts)
     ↓
 Download or Show Error
-```
+\`\`\`
 
 ### Data Transformation Pipeline
 
-```
+\`\`\`
 Database Records
     ↓
 Validate (Size, Type, Content)
@@ -129,14 +129,14 @@ Add UTF-8 BOM (for Excel)
 Create HTTP Response
     ↓
 Download to Client
-```
+\`\`\`
 
 ---
 
 ## Testing Strategy
 
 ### Unit Tests (Recommended)
-```typescript
+\`\`\`typescript
 // Test field mapping validation
 test("generateCSV with explicit mapping", () => {
   const data = [{ member_id: "M001", full_name: "John" }]
@@ -160,7 +160,7 @@ test("handleDifferentDataTypes", () => {
   expect(csv).not.toContain("NaN")
   expect(csv).not.toContain("Infinity")
 })
-```
+\`\`\`
 
 ### Integration Tests (Recommended)
 - Export full report and verify all sections
@@ -221,7 +221,7 @@ test("handleDifferentDataTypes", () => {
 ## Monitoring & Alerts
 
 ### Key Metrics
-```sql
+\`\`\`sql
 -- Success rate
 SELECT 
   DATE_TRUNC('hour', created_at) as hour,
@@ -247,7 +247,7 @@ SELECT
   PERCENTILE_CONT(0.95) WITHIN GROUP (ORDER BY duration_ms) as p95_duration
 FROM export_logs
 GROUP BY export_type;
-```
+\`\`\`
 
 ### Alert Thresholds
 - Success rate < 95% in 1 hour → Alert
@@ -260,12 +260,12 @@ GROUP BY export_type;
 ## Migration Path
 
 ### Step 1: Deploy Enhanced Code
-```bash
+\`\`\`bash
 git pull origin main
 npm install
 npm run build
 npm run deploy:production
-```
+\`\`\`
 
 ### Step 2: Monitor Closely (1 hour)
 - Watch error logs
@@ -308,10 +308,10 @@ If critical issues arise:
    - Minor UX issue? → Can fix forward
 
 3. **Rollback Command**
-   ```bash
+   \`\`\`bash
    git revert <commit-hash>
    npm run deploy:production
-   ```
+   \`\`\`
 
 4. **Verify Rollback**
    - Run test export

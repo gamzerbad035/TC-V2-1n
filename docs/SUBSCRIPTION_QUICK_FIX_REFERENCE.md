@@ -10,23 +10,23 @@ The super admin activation process was:
 ## What Was Fixed
 
 ### API Route: `/app/api/super_admin/subscriptions/activate/route.ts`
-```diff
+\`\`\`diff
 - subscription_plan: "annual"              // ❌ WRONG: Forced all to annual
 - const SUBSCRIPTION_MONTHS = 12           // ❌ WRONG: Hardcoded 12 months
 
 + subscription_plan: currentPlan           // ✅ RIGHT: Preserve actual plan
 + const durationMonths = 
 +   planMonths || getSubscriptionDuration(currentPlan)  // ✅ RIGHT: Dynamic
-```
+\`\`\`
 
 ### Component: `/components/owner/subscription-management.tsx`
-```diff
+\`\`\`diff
 - <span>Annual Plan (1 Year)</span>        // ❌ WRONG: Hardcoded display
 + <span>{SUBSCRIPTION_PLANS[plan].name}</span>  // ✅ RIGHT: Actual plan name
-```
+\`\`\`
 
 ## Valid Subscription Plans
-```
+\`\`\`
 ✅ trial
 ✅ basic_monthly
 ✅ basic_annual
@@ -37,15 +37,15 @@ The super admin activation process was:
 
 ❌ annual (INVALID - this was the bug)
 ❌ monthly (INVALID)
-```
+\`\`\`
 
 ## Quick Verification
 
 ### In Database:
-```sql
+\`\`\`sql
 -- Should see actual plans (not "annual"):
 SELECT DISTINCT subscription_plan FROM organizations;
-```
+\`\`\`
 
 ### In Browser:
 After activating a "Premium - Annual" plan, the display should show:
@@ -56,7 +56,7 @@ After activating a "Premium - Annual" plan, the display should show:
 ## If You Find Problems
 
 ### Old Invalid Plans in Database:
-```sql
+\`\`\`sql
 -- Find them:
 SELECT id, name, subscription_plan 
 FROM organizations 
@@ -65,7 +65,7 @@ WHERE subscription_plan = 'annual';
 -- Fix one at a time (verify context first):
 UPDATE organizations SET subscription_plan = 'standard_annual'
 WHERE id = '...' AND subscription_status = 'active';
-```
+\`\`\`
 
 ### Inconsistent Display After Update:
 1. Hard refresh browser (Cmd+Shift+R or Ctrl+Shift+R)
@@ -107,7 +107,7 @@ WHERE id = '...' AND subscription_status = 'active';
 ## Before & After Example
 
 ### Before (Broken):
-```
+\`\`\`
 User selects: Basic Monthly (₦30,000 / month)
     ↓ Payment processed
     ↓ Super admin activates
@@ -115,10 +115,10 @@ User selects: Basic Monthly (₦30,000 / month)
 Database now has: "annual" (invalid!)
 Display shows: "Annual Plan (1 Year)" + plan data "BASIC MONTHLY" ❌❌
 Expiry: +365 days (wrong for 1-month plan) ❌
-```
+\`\`\`
 
 ### After (Fixed):
-```
+\`\`\`
 User selects: Basic Monthly (₦30,000 / month)
     ↓ Payment processed  
     ↓ Super admin activates
@@ -126,7 +126,7 @@ User selects: Basic Monthly (₦30,000 / month)
 Database has: "basic_monthly" (valid!)
 Display shows: "Basic - Monthly" + "₦30,000" + "1 month" ✅✅
 Expiry: +30 days (correct for 1-month plan) ✅
-```
+\`\`\`
 
 ## One-Line Summary
 

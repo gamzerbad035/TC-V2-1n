@@ -10,18 +10,18 @@
 5. Check Downloads folder
 
 ### For Developers
-```bash
+\`\`\`bash
 # Test full report export
 curl -X GET http://localhost:3000/api/cooperative/export/report \
   -H "Authorization: Bearer YOUR_TOKEN"
 
 # Test members export
 curl -X GET http://localhost:3000/api/cooperative/export/members
-```
+\`\`\`
 
 ## 📁 File Structure
 
-```
+\`\`\`
 /lib/utils/export.ts                          # Export utilities
 /app/api/cooperative/export/report/route.ts   # Full report API
 /app/api/cooperative/export/[type]/route.ts   # Modular export APIs
@@ -30,7 +30,7 @@ curl -X GET http://localhost:3000/api/cooperative/export/members
 /docs/EXPORT_IMPLEMENTATION_GUIDE.md          # Implementation guide
 /docs/EXPORT_FAILURE_ROOT_CAUSE_ANALYSIS.md   # Root cause analysis
 /docs/EXPORT_IMPLEMENTATION_SUMMARY.md        # Summary
-```
+\`\`\`
 
 ## 🔌 API Endpoints
 
@@ -44,14 +44,14 @@ curl -X GET http://localhost:3000/api/cooperative/export/members
 
 ## 📊 Export Types
 
-```typescript
+\`\`\`typescript
 type ExportType = 
   | 'full'          // All data combined
   | 'members'       // Member directory
   | 'loans'         // Loan portfolio
   | 'transactions'  // Transaction history
   | 'summary'       // Statistics only
-```
+\`\`\`
 
 ## 🛡️ Security
 
@@ -74,54 +74,54 @@ type ExportType =
 ## 🐛 Troubleshooting
 
 ### Export button doesn't work
-```
+\`\`\`
 1. Check user is logged in
 2. Check user is organization admin
 3. Open browser console (F12)
 4. Check for error messages
-```
+\`\`\`
 
 ### File won't open in Excel
-```
+\`\`\`
 1. File should be .csv (not Excel format yet)
 2. Try LibreOffice Calc
 3. Check character encoding (UTF-8)
-```
+\`\`\`
 
 ### Export shows no data
-```
+\`\`\`
 1. Verify organization has data
 2. Check database directly
 3. Verify user has access
 4. Clear browser cache and retry
-```
+\`\`\`
 
 ### Export times out
-```
+\`\`\`
 1. Export individual sections instead of full
 2. Reduce dataset by date filtering
 3. Increase maxDuration in route.ts (up to 300s)
 4. Contact database admin for optimization
-```
+\`\`\`
 
 ## 🔍 Debugging
 
 ### Enable Request Logging
-```typescript
+\`\`\`typescript
 // Browser console
 localStorage.debug = '*'
-```
+\`\`\`
 
 ### Check Audit Log
-```sql
+\`\`\`sql
 SELECT * FROM system_activity_logs 
 WHERE action = 'export_cooperative_report'
 ORDER BY created_at DESC
 LIMIT 10;
-```
+\`\`\`
 
 ### Monitor Export Times
-```sql
+\`\`\`sql
 SELECT 
   DATE_TRUNC('hour', created_at) as hour,
   COUNT(*) as exports,
@@ -130,7 +130,7 @@ FROM system_activity_logs
 WHERE action = 'export_cooperative_report'
 GROUP BY hour
 ORDER BY hour DESC;
-```
+\`\`\`
 
 ## 📝 Data Formats
 
@@ -145,65 +145,65 @@ ORDER BY hour DESC;
 ## 🎯 Common Use Cases
 
 ### Audit & Compliance
-```
+\`\`\`
 Export Type: Full Report
 Frequency: Monthly
 Purpose: Regulatory compliance
-```
+\`\`\`
 
 ### Member Communication
-```
+\`\`\`
 Export Type: Members
 Frequency: As needed
 Purpose: Newsletter, reports
-```
+\`\`\`
 
 ### Loan Book Analysis
-```
+\`\`\`
 Export Type: Loans
 Frequency: Weekly
 Purpose: Portfolio review
-```
+\`\`\`
 
 ### Financial Reconciliation
-```
+\`\`\`
 Export Type: Transactions
 Frequency: Daily
 Purpose: Account verification
-```
+\`\`\`
 
 ### Executive Dashboard
-```
+\`\`\`
 Export Type: Summary
 Frequency: Daily
 Purpose: KPI tracking
-```
+\`\`\`
 
 ## 🔧 Configuration
 
 ### Row Limits (in route.ts)
-```typescript
+\`\`\`typescript
 validateExportData(membersExport, 50000)    // Change 50000 to new limit
 validateExportData(loansExport, 50000)      // Change 50000 to new limit
 validateExportData(transactionsExport, 100000) // Change 100000 to new limit
-```
+\`\`\`
 
 ### Request Timeout
-```typescript
+\`\`\`typescript
 export const maxDuration = 60  // Change 60 to new seconds
-```
+\`\`\`
 
 ### Sensitive Fields
-```typescript
+\`\`\`typescript
 const sensitiveFields = ["password", "token", "secret", "api_key"]
 // Add more as needed
-```
+\`\`\`
 
 ### Date Locale
-```typescript
+\`\`\`typescript
 // Currently: en-NG (Nigeria)
 // To change: Search "en-NG" in export.ts
-```
+\`\`\`
 
 ## 📊 HTTP Status Codes
 
@@ -218,7 +218,7 @@ const sensitiveFields = ["password", "token", "secret", "api_key"]
 
 ## 📤 Frontend Usage
 
-```typescript
+\`\`\`typescript
 import { useToast } from "@/hooks/use-toast"
 import { useState } from "react"
 
@@ -249,7 +249,7 @@ export function MyComponent() {
 
   return <button onClick={() => handleExport("members")}>Export Members</button>
 }
-```
+\`\`\`
 
 ## 🚨 Error Messages
 
@@ -272,32 +272,32 @@ export function MyComponent() {
 ## 💡 Tips & Tricks
 
 ### Faster Downloads
-```
+\`\`\`
 • Export summary instead of full report
 • Export one type instead of combined
 • Export only recent data if possible
-```
+\`\`\`
 
 ### Better File Organization
-```
+\`\`\`
 • Name convention: {Org}_{Type}_{Date}.csv
 • Store in cloud (Google Drive, Dropbox)
 • Version control with dates
-```
+\`\`\`
 
 ### Excel Integration
-```
+\`\`\`
 • Import into Excel via Data > From Text
 • Set delimiter to comma
 • Excel will auto-detect UTF-8 BOM
-```
+\`\`\`
 
 ### Automation
-```javascript
+\`\`\`javascript
 // Schedule weekly exports in Google Sheets
 // Use IMPORTDATA() to fetch CSV
 // Convert to Google Sheets format
-```
+\`\`\`
 
 ## 📞 Support
 
@@ -309,7 +309,7 @@ export function MyComponent() {
 5. Contact development team with request ID
 
 ### Reporting Issues
-```
+\`\`\`
 When reporting issues, provide:
 - Request ID (from error message)
 - Export type attempted
@@ -317,7 +317,7 @@ When reporting issues, provide:
 - Browser and OS
 - Steps to reproduce
 - Expected vs actual result
-```
+\`\`\`
 
 ## ✨ Key Features
 

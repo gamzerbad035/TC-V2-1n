@@ -31,18 +31,18 @@
 ## Files Modified/Created
 
 ### New Files Created
-```
+\`\`\`
 /lib/utils/export.ts
 /app/api/cooperative/export/report/route.ts
 /app/api/cooperative/export/[type]/route.ts
 /docs/COOPERATIVE_EXPORT_FUNCTIONALITY.md
 /docs/EXPORT_IMPLEMENTATION_GUIDE.md
-```
+\`\`\`
 
 ### Files Modified
-```
+\`\`\`
 /components/cooperative/cooperative-reports.tsx
-```
+\`\`\`
 
 ## Key Features
 
@@ -74,7 +74,7 @@
 ## Testing the Implementation
 
 ### 1. Test Full Report Export
-```bash
+\`\`\`bash
 # Browser console
 await fetch('/api/cooperative/export/report')
   .then(r => r.blob())
@@ -85,10 +85,10 @@ await fetch('/api/cooperative/export/report')
     a.download = 'test.csv';
     a.click();
   });
-```
+\`\`\`
 
 ### 2. Test Individual Exports
-```bash
+\`\`\`bash
 # Members export
 GET /api/cooperative/export/members
 
@@ -100,7 +100,7 @@ GET /api/cooperative/export/transactions
 
 # Summary export
 GET /api/cooperative/export/summary
-```
+\`\`\`
 
 ### 3. Test Error Scenarios
 - Without authentication: Should return 401
@@ -119,62 +119,62 @@ GET /api/cooperative/export/summary
 ## Configuration Options
 
 ### Export Limits (in route.ts files)
-```typescript
+\`\`\`typescript
 // Adjust maximum rows
 const membersValidation = validateExportData(membersExport, 50000) // default 50K
 const loansValidation = validateExportData(loansExport, 50000)     // default 50K
 const transactionsValidation = validateExportData(transactionsExport, 100000) // default 100K
-```
+\`\`\`
 
 ### Exclude Sensitive Fields
-```typescript
+\`\`\`typescript
 const sensitiveFields = ["password", "token", "secret", "api_key"];
 // Add more fields as needed
-```
+\`\`\`
 
 ### Adjust Request Timeout
-```typescript
+\`\`\`typescript
 // In route.ts
 export const maxDuration = 60 // seconds, increase for very large exports
-```
+\`\`\`
 
 ### Customize File Naming
-```typescript
+\`\`\`typescript
 const filename = `${organization.name.replace(/\s+/g, "_")}_Report`
 // Modify naming pattern as needed
-```
+\`\`\`
 
 ## Monitoring & Debugging
 
 ### Server-Side Logging
 All export operations log to console with format:
-```
+\`\`\`
 [Export {requestId}] {action}
-```
+\`\`\`
 
 Example:
-```
+\`\`\`
 [Export abc123] Starting cooperative report export
 [Export abc123] Exporting for organization: Gamer Cooperative
 [Export abc123] Fetching data...
 [Export abc123] Data fetched - Members: 150, Loans: 45, Transactions: 1200
 [Export abc123] Generating CSV content...
 [Export abc123] Export successful - File: attachment; filename="..."
-```
+\`\`\`
 
 ### Audit Logging
 Check `/system_activity_logs` table:
-```sql
+\`\`\`sql
 SELECT * FROM system_activity_logs 
 WHERE action = 'export_cooperative_report'
 ORDER BY created_at DESC;
-```
+\`\`\`
 
 ### Client-Side Debugging
 Enable console logs:
-```typescript
+\`\`\`typescript
 console.log("[v0] Export error for members:", error)
-```
+\`\`\`
 
 ## Common Issues & Solutions
 
@@ -215,13 +215,13 @@ console.log("[v0] Export error for members:", error)
 4. Monitor export times in production
 
 ### Database Optimization
-```sql
+\`\`\`sql
 -- Add indexes for export queries
 CREATE INDEX idx_members_org_created ON members(organization_id, created_at);
 CREATE INDEX idx_loans_org_created ON loans(organization_id, created_at);
 CREATE INDEX idx_transactions_org_created ON transactions(organization_id, created_at);
 CREATE INDEX idx_activity_logs_org_created ON system_activity_logs(organization_id, created_at);
-```
+\`\`\`
 
 ## Security Checklist
 
