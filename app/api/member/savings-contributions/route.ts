@@ -1,4 +1,4 @@
-import { createClient } from "@/lib/supabase/server"
+import { createClient, createAdminClient } from "@/lib/supabase/server"
 import { NextResponse } from "next/server"
 
 export async function POST(request: Request) {
@@ -99,8 +99,11 @@ export async function POST(request: Request) {
       console.error("Enrollment update error:", enrollmentError)
     }
 
+    // Use admin client for wallet operations to bypass RLS
+    const adminClient = createAdminClient()
+    
     // Deduct from wallet
-    const { error: walletUpdateError } = await supabase
+    const { error: walletUpdateError } = await adminClient
       .from("member_wallets")
       .update({ 
         balance: (wallet.balance || 0) - amount,
@@ -110,10 +113,11 @@ export async function POST(request: Request) {
 
     if (walletUpdateError) {
       console.error("Wallet update error:", walletUpdateError)
+      return NextResponse.json({ error: "Failed to update wallet balance" }, { status: 500 })
     }
 
     // Record transaction in the transactions table
-    const { error: txError } = await supabase.from("transactions").insert({
+    const { error: txError } = await adminClient.from("transactions").insert({
       wallet_id: wallet.id,
       member_id: body.member_id,
       organization_id: body.organization_id,
