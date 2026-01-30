@@ -74,33 +74,21 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 403 })
     }
 
-    // Get member's wallet - try both by member_id and id
-    let wallet = null
-    const { data: walletByMemberId } = await supabase
-      .from("wallets")
+    // Get member's wallet from member_wallets table
+    const { data: wallet, error: walletError } = await supabase
+      .from("member_wallets")
       .select("id, balance")
       .eq("member_id", body.member_id)
       .single()
-    
-    if (walletByMemberId) {
-      wallet = walletByMemberId
-    } else {
-      // Try finding wallet by id matching member_id
-      const { data: walletById } = await supabase
-        .from("wallets")
-        .select("id, balance")
-        .eq("id", body.member_id)
-        .single()
-      wallet = walletById
-    }
 
-    if (!wallet) {
+    if (walletError || !wallet) {
+      console.error("Wallet lookup error:", walletError)
       return NextResponse.json({ error: "Wallet not found. Please contact support." }, { status: 400 })
     }
 
-    if (wallet.balance < enrolledAmount) {
+    if ((wallet.balance || 0) < enrolledAmount) {
       return NextResponse.json({ 
-        error: `Insufficient wallet balance. Available: ₦${wallet.balance.toLocaleString()}` 
+        error: `Insufficient wallet balance. Available: ₦${(wallet.balance || 0).toLocaleString()}` 
       }, { status: 400 })
     }
 
@@ -156,25 +144,27 @@ export async function POST(request: Request) {
     }
 
     // Deduct from wallet
-    const { error: walletError } = await supabase
-      .from("wallets")
+    const { error: walletUpdateError } = await supabase
+      .from("member_wallets")
       .update({ 
-        balance: wallet.balance - enrolledAmount,
+        balance: (wallet.balance || 0) - enrolledAmount,
         updated_at: new Date().toISOString()
       })
       .eq("id", wallet.id)
 
-    if (walletError) {
-      console.error("Wallet update error:", walletError)
+    if (walletUpdateError) {
+      console.error("Wallet update error:", walletUpdateError)
     }
 
-    // Record wallet transaction
-    const { error: txError } = await supabase.from("wallet_transactions").insert({
+    // Record transaction in the transactions table
+    const { error: txError } = await supabase.from("transactions").insert({
       wallet_id: wallet.id,
       member_id: body.member_id,
       organization_id: body.organization_id,
-      transaction_type: "debit",
+      transaction_type: "savings_contribution",
       amount: enrolledAmount,
+      balance_before: wallet.balance || 0,
+      balance_after: (wallet.balance || 0) - enrolledAmount,
       description: `Enrolled in savings program`,
       status: "completed",
     })

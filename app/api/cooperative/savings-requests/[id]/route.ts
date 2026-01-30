@@ -59,22 +59,22 @@ export async function PATCH(request: Request, { params }: { params: { id: string
 
     // For approved contributions, transfer funds from wallet to savings
     if (action === "approve" && savingsRequest.request_type === "contribution") {
-      // Get member's wallet
+      // Get member's wallet from member_wallets table
       const { data: wallet } = await supabase
-        .from("wallets")
+        .from("member_wallets")
         .select("*")
         .eq("member_id", savingsRequest.member_id)
         .single()
 
-      if (!wallet || wallet.balance < savingsRequest.amount) {
+      if (!wallet || (wallet.balance || 0) < savingsRequest.amount) {
         return NextResponse.json({ error: "Insufficient wallet balance" }, { status: 400 })
       }
 
       // Start transaction: deduct from wallet, add to enrollment, record contribution
       const { error: walletError } = await supabase
-        .from("wallets")
+        .from("member_wallets")
         .update({
-          balance: wallet.balance - savingsRequest.amount,
+          balance: (wallet.balance || 0) - savingsRequest.amount,
         })
         .eq("id", wallet.id)
 
@@ -93,7 +93,7 @@ export async function PATCH(request: Request, { params }: { params: { id: string
       if (enrollmentError) {
         // Rollback wallet update
         await supabase
-          .from("wallets")
+          .from("member_wallets")
           .update({ balance: wallet.balance })
           .eq("id", wallet.id)
         return NextResponse.json({ error: "Failed to update enrollment" }, { status: 500 })
@@ -109,9 +109,13 @@ export async function PATCH(request: Request, { params }: { params: { id: string
 
       // Record wallet transaction
       await supabase.from("transactions").insert({
+        organization_id: orgAdmin.organization_id,
         member_id: savingsRequest.member_id,
+        wallet_id: wallet.id,
         transaction_type: "savings_contribution",
-        amount: -savingsRequest.amount,
+        amount: savingsRequest.amount,
+        balance_before: wallet.balance || 0,
+        balance_after: (wallet.balance || 0) - savingsRequest.amount,
         status: "completed",
         description: `Contribution to savings program`,
       })
@@ -123,9 +127,9 @@ export async function PATCH(request: Request, { params }: { params: { id: string
         return NextResponse.json({ error: "Insufficient savings balance" }, { status: 400 })
       }
 
-      // Get member's wallet
+      // Get member's wallet from member_wallets table
       const { data: wallet } = await supabase
-        .from("wallets")
+        .from("member_wallets")
         .select("*")
         .eq("member_id", savingsRequest.member_id)
         .single()
@@ -148,9 +152,9 @@ export async function PATCH(request: Request, { params }: { params: { id: string
 
       // Add to wallet
       const { error: walletError } = await supabase
-        .from("wallets")
+        .from("member_wallets")
         .update({
-          balance: wallet.balance + savingsRequest.amount,
+          balance: (wallet.balance || 0) + savingsRequest.amount,
         })
         .eq("id", wallet.id)
 
@@ -173,9 +177,13 @@ export async function PATCH(request: Request, { params }: { params: { id: string
 
       // Record wallet transaction
       await supabase.from("transactions").insert({
+        organization_id: orgAdmin.organization_id,
         member_id: savingsRequest.member_id,
+        wallet_id: wallet.id,
         transaction_type: "savings_withdrawal",
         amount: savingsRequest.amount,
+        balance_before: (wallet.balance || 0),
+        balance_after: (wallet.balance || 0) + savingsRequest.amount,
         status: "completed",
         description: `Withdrawal from savings program`,
       })
