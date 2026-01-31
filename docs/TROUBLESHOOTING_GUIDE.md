@@ -39,7 +39,7 @@
 - `/app/api/member/savings-contributions/route.ts` - Uses admin client for wallet updates
 
 ### How to Test
-```bash
+\`\`\`bash
 # 1. Login as a member
 # 2. Navigate to Savings page
 # 3. Try to enroll in a program with initial contribution
@@ -47,7 +47,7 @@
 
 # 4. Add an additional contribution to existing enrollment
 # Expected: Success, balance updated, contribution recorded
-```
+\`\`\`
 
 ---
 
@@ -71,7 +71,7 @@
 - File: `/app/api/member/complete-profile/route.ts`
 
 ### How to Test
-```bash
+\`\`\`bash
 # 1. Create a new member account or use existing incomplete profile
 # 2. Navigate to profile completion page
 # 3. Fill in: Full Name, Phone, Address
@@ -80,7 +80,7 @@
 
 # 5. Update existing profile
 # Expected: Changes saved successfully
-```
+\`\`\`
 
 ---
 
@@ -89,7 +89,7 @@
 ### Database Schema
 
 #### Member Wallets Table
-```sql
+\`\`\`sql
 member_wallets
 ├── id (uuid, primary key)
 ├── member_id (uuid, foreign key to members)
@@ -99,10 +99,10 @@ member_wallets
 ├── total_withdrawals (numeric, default 0)
 ├── created_at (timestamp)
 └── updated_at (timestamp)
-```
+\`\`\`
 
 #### RLS Policies Applied
-```sql
+\`\`\`sql
 -- Member Wallets
 - "Members can view their own wallet" (SELECT)
 - "Members can update their wallet" (UPDATE)
@@ -121,7 +121,7 @@ member_wallets
 - "Members can insert their own profile" (INSERT)
 - "Admins can view members" (SELECT)
 - "Admins can manage members" (ALL)
-```
+\`\`\`
 
 ### API Authentication Flow
 
@@ -159,7 +159,7 @@ member_wallets
 ## Verification Steps
 
 ### 1. Check RLS Policies
-```sql
+\`\`\`sql
 -- Verify policies exist
 SELECT tablename, policyname, cmd, roles
 FROM pg_policies 
@@ -167,10 +167,10 @@ WHERE tablename IN ('member_wallets', 'transactions', 'members')
 ORDER BY tablename, policyname;
 
 -- Should return all policies listed above
-```
+\`\`\`
 
 ### 2. Test Wallet Operations
-```sql
+\`\`\`sql
 -- Check wallet exists for member
 SELECT id, member_id, balance 
 FROM member_wallets 
@@ -181,15 +181,15 @@ SELECT * FROM transactions
 WHERE member_id = 'YOUR_MEMBER_ID'
 ORDER BY created_at DESC 
 LIMIT 5;
-```
+\`\`\`
 
 ### 3. Test Profile Updates
-```sql
+\`\`\`sql
 -- Check member profile
 SELECT id, user_id, full_name, phone, address, profile_completed
 FROM members
 WHERE id = 'YOUR_MEMBER_ID';
-```
+\`\`\`
 
 ---
 
@@ -238,9 +238,9 @@ WHERE id = 'YOUR_MEMBER_ID';
 2. **Validate authorization in application code** before using admin client - don't rely solely on RLS
 
 3. **Log errors with context** to help troubleshooting:
-   ```typescript
+   \`\`\`typescript
    console.error("[Savings Enrollment]", error, { memberId, programId, amount })
-   ```
+   \`\`\`
 
 4. **Test with real data** to ensure RLS policies work as expected
 

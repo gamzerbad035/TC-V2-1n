@@ -19,13 +19,13 @@ The `member_wallets` and `transactions` tables had **NO RLS policies** configure
 - All wallet-related operations returned authorization errors
 
 **Root Cause:**
-```sql
+\`\`\`sql
 -- Before fix: Tables had RLS enabled but NO policies
 ALTER TABLE member_wallets ENABLE ROW LEVEL SECURITY; -- ✅ Enabled
 -- ❌ NO SELECT policy
 -- ❌ NO UPDATE policy
 -- ❌ NO INSERT policy
-```
+\`\`\`
 
 ### 2. API Routes Using Wrong Supabase Client
 
@@ -79,7 +79,7 @@ Even with proper authentication, wallet updates failed because:
    - Enables transaction recording during wallet operations
 
 **Implementation:**
-```sql
+\`\`\`sql
 -- Example policy structure
 CREATE POLICY "Members can view their own wallet"
 ON member_wallets
@@ -95,7 +95,7 @@ FOR ALL
 TO public
 USING (auth.role() = 'service_role')
 WITH CHECK (auth.role() = 'service_role');
-```
+\`\`\`
 
 ### Solution 2: Updated API Routes to Use Admin Client
 
@@ -103,14 +103,14 @@ WITH CHECK (auth.role() = 'service_role');
 
 #### `/app/api/member/savings-enrollments/route.ts`
 **Before:**
-```typescript
+\`\`\`typescript
 const supabase = await createClient()
 // ... later in code
 await supabase.from("member_wallets").update({...}).eq("id", wallet.id)
-```
+\`\`\`
 
 **After:**
-```typescript
+\`\`\`typescript
 import { createClient, createAdminClient } from "@/lib/supabase/server"
 // ... authentication with regular client
 const supabase = await createClient()
@@ -119,7 +119,7 @@ const supabase = await createClient()
 // Use admin client for wallet operations
 const adminClient = createAdminClient()
 await adminClient.from("member_wallets").update({...}).eq("id", wallet.id)
-```
+\`\`\`
 
 **Rationale:**
 - Regular client for authentication and authorization checks
@@ -135,16 +135,16 @@ Applied the same pattern:
 
 #### `/app/api/member/complete-profile/route.ts`
 **Before:**
-```typescript
+\`\`\`typescript
 import { createClient } from "@/lib/supabase/server"
 const supabase = await createClient()
-```
+\`\`\`
 
 **After:**
-```typescript
+\`\`\`typescript
 import { createAdminClient } from "@/lib/supabase/server"
 const supabase = createAdminClient()
-```
+\`\`\`
 
 **Rationale:**
 Profile updates require modifying member records, which should use admin privileges after proper authentication.
@@ -154,7 +154,7 @@ Profile updates require modifying member records, which should use admin privile
 ### Why Admin Client is Safe Here
 
 1. **Pre-Authorization Checks:**
-   ```typescript
+   \`\`\`typescript
    // Always verify user owns the member record FIRST
    const { data: member } = await supabase
      .from("members")
@@ -169,7 +169,7 @@ Profile updates require modifying member records, which should use admin privile
    
    // ONLY THEN use admin client for wallet operations
    const adminClient = createAdminClient()
-   ```
+   \`\`\`
 
 2. **Principle of Least Privilege:**
    - Admin client only used for wallet/transaction operations
@@ -247,7 +247,7 @@ The RLS policies provide defense-in-depth:
 ## Database Schema References
 
 ### member_wallets Table
-```sql
+\`\`\`sql
 - id (uuid, primary key)
 - member_id (uuid, references members)
 - organization_id (uuid, references organizations)
@@ -255,10 +255,10 @@ The RLS policies provide defense-in-depth:
 - user_id (uuid, references auth.users)
 - created_at (timestamp)
 - updated_at (timestamp)
-```
+\`\`\`
 
 ### transactions Table
-```sql
+\`\`\`sql
 - id (uuid, primary key)
 - wallet_id (uuid, references member_wallets)
 - member_id (uuid, references members)
@@ -270,10 +270,10 @@ The RLS policies provide defense-in-depth:
 - description (text)
 - status (text)
 - created_at (timestamp)
-```
+\`\`\`
 
 ### member_program_enrollments Table
-```sql
+\`\`\`sql
 - id (uuid, primary key)
 - program_id (uuid, references savings_programs)
 - member_id (uuid, references members)
@@ -284,7 +284,7 @@ The RLS policies provide defense-in-depth:
 - enrollment_date (timestamp)
 - created_at (timestamp)
 - updated_at (timestamp)
-```
+\`\`\`
 
 ## Steps to Reproduce Original Issues
 
@@ -306,15 +306,15 @@ The RLS policies provide defense-in-depth:
 ## Verification Commands
 
 ### Check RLS Policies
-```sql
+\`\`\`sql
 SELECT tablename, policyname, cmd, roles
 FROM pg_policies 
 WHERE tablename IN ('member_wallets', 'transactions')
 ORDER BY tablename, policyname;
-```
+\`\`\`
 
 ### Check Wallet Balance After Operation
-```sql
+\`\`\`sql
 SELECT 
   m.full_name,
   mw.balance,
@@ -322,10 +322,10 @@ SELECT
 FROM member_wallets mw
 JOIN members m ON m.id = mw.member_id
 WHERE m.id = 'MEMBER_ID_HERE';
-```
+\`\`\`
 
 ### Verify Transaction Recording
-```sql
+\`\`\`sql
 SELECT 
   transaction_type,
   amount,
@@ -337,7 +337,7 @@ FROM transactions
 WHERE member_id = 'MEMBER_ID_HERE'
 ORDER BY created_at DESC
 LIMIT 10;
-```
+\`\`\`
 
 ## Future Enhancements
 

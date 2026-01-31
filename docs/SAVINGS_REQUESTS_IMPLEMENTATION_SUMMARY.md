@@ -81,17 +81,17 @@ The Savings Requests page has been completely overhauled to resolve the "Failed 
 ## Technical Improvements
 
 ### Before:
-```
+\`\`\`
 ❌ Silent failures with generic errors
 ❌ No retry mechanism
 ❌ Complex joins failing
 ❌ No timeout handling
 ❌ Poor error feedback
 ❌ RLS blocking queries
-```
+\`\`\`
 
 ### After:
-```
+\`\`\`
 ✅ Detailed error messages
 ✅ Auto-retry (2x) with manual option
 ✅ Reliable separate queries
@@ -100,7 +100,7 @@ The Savings Requests page has been completely overhauled to resolve the "Failed 
 ✅ Admin client bypasses RLS
 ✅ Comprehensive logging
 ✅ Graceful degradation
-```
+\`\`\`
 
 ---
 
@@ -251,7 +251,7 @@ The Savings Requests page has been completely overhauled to resolve the "Failed 
 5. **Request Volume**: Track trends
 
 ### Recommended Alerts
-```javascript
+\`\`\`javascript
 // Set up monitoring alerts:
 
 // 1. High Error Rate
@@ -273,7 +273,7 @@ if (retryRate > 20%) {
 if (pendingCount > 50 && oldestPendingAge > 48h) {
   alert("Savings Requests: Many old pending requests")
 }
-```
+\`\`\`
 
 ---
 
@@ -300,23 +300,23 @@ if (pendingCount > 50 && oldestPendingAge > 48h) {
 ### If Critical Issues Arise
 
 **Step 1: Immediate Rollback**
-```bash
+\`\`\`bash
 # Revert to previous API version
 git revert <commit-hash>
 git push origin main
 
 # Or use feature flag
 export ENABLE_NEW_REQUESTS_SYSTEM=false
-```
+\`\`\`
 
 **Step 2: Database Cleanup**
-```sql
+\`\`\`sql
 -- If any data corruption occurred
 -- (Hopefully not needed due to transactional updates)
 SELECT * FROM savings_contribution_requests 
 WHERE updated_at > NOW() - INTERVAL '1 hour'
 ORDER BY updated_at DESC;
-```
+\`\`\`
 
 **Step 3: Communicate**
 - Notify admins of temporary issues

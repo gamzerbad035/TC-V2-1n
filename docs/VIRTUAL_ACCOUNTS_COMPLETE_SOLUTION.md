@@ -115,13 +115,13 @@ This document provides a complete summary of the real Paystack virtual account i
 ### For Administrators:
 
 1. **Setup Paystack** (One-time)
-   ```
+   \`\`\`
    Navigate to: /auth/cooperative/settings/paystack
    - Enter Paystack Public Key
    - Enter Paystack Secret Key  
    - Click "Save Settings"
    - Configure webhook in Paystack dashboard
-   ```
+   \`\`\`
 
 2. **That's It!**
    - Members can now generate real virtual accounts
@@ -130,26 +130,26 @@ This document provides a complete summary of the real Paystack virtual account i
 ### For Members:
 
 1. **Generate Account** (One-time)
-   ```
+   \`\`\`
    Navigate to: /member/wallet
    - Click "Generate Virtual Account Number"
    - Wait 5-10 seconds
    - Account number is generated
-   ```
+   \`\`\`
 
 2. **Make Deposits**
-   ```
+   \`\`\`
    - Open any bank app
    - Transfer to your virtual account number
    - Your wallet is credited automatically (30 sec - 2 min)
-   ```
+   \`\`\`
 
 3. **Use Your Wallet**
-   ```
+   \`\`\`
    - Join savings programs
    - Apply for loans
    - Make payments
-   ```
+   \`\`\`
 
 ---
 
@@ -177,7 +177,7 @@ This document provides a complete summary of the real Paystack virtual account i
 
 ## 💳 Deposit Flow
 
-```
+\`\`\`
 1. Member transfers ₦5,000 from GTBank to virtual account
          ↓
 2. Transfer reaches Wema Bank (Paystack's provider)
@@ -193,7 +193,7 @@ This document provides a complete summary of the real Paystack virtual account i
 7. Transaction recorded in history
          ↓
 8. Member sees updated balance
-```
+\`\`\`
 
 **Total Time:** 30 seconds to 2 minutes
 
@@ -204,7 +204,7 @@ This document provides a complete summary of the real Paystack virtual account i
 ### Key Tables
 
 #### `members` table (enhanced)
-```sql
+\`\`\`sql
 paystack_customer_code  TEXT      -- Paystack customer ID
 paystack_account_number TEXT      -- Real DVA number
 paystack_bank_name     TEXT      -- Bank name (e.g., "Wema Bank")
@@ -212,27 +212,27 @@ paystack_account_name  TEXT      -- Account name
 virtual_account_number TEXT      -- Backward compatibility
 virtual_account_bank   TEXT      -- Backward compatibility
 virtual_account_name   TEXT      -- Backward compatibility
-```
+\`\`\`
 
 #### `paystack_settings` table
-```sql
+\`\`\`sql
 organization_id  UUID PRIMARY KEY
 public_key       TEXT  -- Paystack public key
 secret_key       TEXT  -- Encrypted secret key
 is_active        BOOLEAN
 webhook_url      TEXT
-```
+\`\`\`
 
 #### `member_wallets` table
-```sql
+\`\`\`sql
 member_id       UUID PRIMARY KEY
 balance         DECIMAL
 total_deposits  DECIMAL
 total_withdrawals DECIMAL
-```
+\`\`\`
 
 #### `transactions` table
-```sql
+\`\`\`sql
 wallet_id           UUID
 member_id           UUID
 transaction_type    TEXT -- 'savings_contribution', 'deposit', etc.
@@ -240,7 +240,7 @@ amount              DECIMAL
 balance_before      DECIMAL
 balance_after       DECIMAL
 status              TEXT -- 'completed', 'pending', 'failed'
-```
+\`\`\`
 
 ---
 

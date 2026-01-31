@@ -3,20 +3,20 @@
 ## Quick Diagnostic Steps
 
 ### Step 1: Check Browser Console
-```javascript
+\`\`\`javascript
 // Open browser DevTools (F12) and look for:
 [v0] Profile update request: { memberId: "...", fields: [...] }
 [v0] Submitting profile update...
-```
+\`\`\`
 
 ### Step 2: Check Server Logs
-```javascript
+\`\`\`javascript
 // Look for these log entries:
 [v0] Profile update request: { memberId, fields }
 [v0] Validation errors: [...]
 [v0] Updating member with data: [...]
 [v0] Profile updated successfully for member: ...
-```
+\`\`\`
 
 ### Step 3: Check Network Tab
 - Status Code should be 200 for success, 400 for validation errors, 500 for server errors
@@ -74,10 +74,10 @@
 4. If correct age but still fails, check system date/timezone
 
 **Calculation**:
-```javascript
+\`\`\`javascript
 const age = today.getFullYear() - new Date(date_of_birth).getFullYear()
 if (age < 18) → ERROR
-```
+\`\`\`
 
 ---
 
@@ -197,11 +197,11 @@ if (age < 18) → ERROR
 4. Firewall/proxy blocking
 
 **Solution**:
-```javascript
+\`\`\`javascript
 // Test API manually
 curl -X GET https://your-domain.com/api/member/profile \
   -H "Cookie: your-session-cookie"
-```
+\`\`\`
 
 ---
 
@@ -215,7 +215,7 @@ curl -X GET https://your-domain.com/api/member/profile \
 - Update still fails
 
 **Check RLS Policy**:
-```sql
+\`\`\`sql
 -- Verify policy exists
 SELECT * FROM pg_policies 
 WHERE tablename = 'members' 
@@ -224,7 +224,7 @@ AND cmd = 'UPDATE';
 -- Should show:
 -- policyname: "Members can update their own profile"
 -- qual: (user_id = auth.uid())
-```
+\`\`\`
 
 **Solution**:
 - Verify user_id matches auth.uid()
@@ -236,7 +236,7 @@ AND cmd = 'UPDATE';
 ## Testing Commands
 
 ### Test Validation (Browser Console)
-```javascript
+\`\`\`javascript
 // Test phone validation
 const phone = "+234 801 234 5678"
 const valid = /^[0-9+\-\s()]{10,15}$/.test(phone)
@@ -251,10 +251,10 @@ console.log("Age:", age, "Valid:", age >= 18)
 const account = "0123456789"
 const valid = /^\d{10}$/.test(account)
 console.log("Account valid:", valid)
-```
+\`\`\`
 
 ### Test API Directly
-```bash
+\`\`\`bash
 # Get profile
 curl -X GET https://your-domain.com/api/member/profile \
   -H "Cookie: your-session-cookie"
@@ -268,31 +268,31 @@ curl -X PUT https://your-domain.com/api/member/profile \
     "last_name": "Doe",
     "phone": "+234 801 234 5678"
   }'
-```
+\`\`\`
 
 ---
 
 ## Error Log Analysis
 
 ### Example Good Request
-```
+\`\`\`
 [v0] Profile update request: { memberId: "abc-123", fields: ["first_name", "last_name", "phone"] }
 [v0] Updating member with data: ["first_name", "last_name", "full_name", "phone"]
 [v0] Profile updated successfully for member: abc-123
-```
+\`\`\`
 
 ### Example Validation Failure
-```
+\`\`\`
 [v0] Profile update request: { memberId: "abc-123", fields: ["phone", "bank_account_number"] }
 [v0] Validation errors: ["Phone number must be 10-15 digits", "Bank account number must be exactly 10 digits"]
-```
+\`\`\`
 
 ### Example Database Error
-```
+\`\`\`
 [v0] Profile update request: { memberId: "abc-123", fields: ["first_name"] }
 [v0] Updating member with data: ["first_name", "full_name"]
 [v0] Database update error: { code: "23502", message: "null value in column 'full_name' violates not-null constraint" }
-```
+\`\`\`
 
 ---
 
@@ -306,7 +306,7 @@ curl -X PUT https://your-domain.com/api/member/profile \
 5. If still fails, contact support
 
 ### If Data Corruption Suspected
-```sql
+\`\`\`sql
 -- Check member record directly
 SELECT id, full_name, first_name, last_name, phone, email
 FROM members
@@ -316,10 +316,10 @@ WHERE id = 'member-id';
 SELECT id, full_name
 FROM members
 WHERE full_name IS NULL OR full_name = '';
-```
+\`\`\`
 
 ### Emergency Fix (Admin Only)
-```sql
+\`\`\`sql
 -- Fix missing full_name
 UPDATE members
 SET full_name = COALESCE(
@@ -329,7 +329,7 @@ SET full_name = COALESCE(
   'Unknown'
 )
 WHERE full_name IS NULL OR full_name = '';
-```
+\`\`\`
 
 ---
 

@@ -53,7 +53,7 @@ export function CooperativeNav({ user, organization, pendingCount = 0 }: Coopera
     { href: "/auth/cooperative/dashboard", label: "Dashboard", icon: LayoutDashboard },
     { href: "/auth/cooperative/members", label: "Members", icon: Users, badge: pendingCount },
     { href: "/auth/cooperative/wallet", label: "Wallet", icon: Wallet },
-    { href: "/auth/cooperative/loans", label: "Loans", icon: CreditCard },
+    { href: "/auth/cooperative/applications", label: "Applications", icon: CreditCard },
     { href: "/auth/cooperative/staff", label: "Staff", icon: Briefcase },
     { href: "/auth/cooperative/services", label: "Products", icon: Package },
     { href: "/auth/cooperative/broadcasts", label: "Broadcasts", icon: Bell },

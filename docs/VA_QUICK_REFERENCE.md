@@ -3,22 +3,22 @@
 ## 🚀 Quick Start (5 Minutes)
 
 ### Administrator
-```bash
+\`\`\`bash
 1. Login to cooperative dashboard
 2. Go to Settings > Paystack
 3. Enter API keys from Paystack
 4. Save
 5. Configure webhook in Paystack dashboard
-```
+\`\`\`
 
 ### Member
-```bash
+\`\`\`bash
 1. Login to member portal
 2. Go to Wallet
 3. Click "Generate Virtual Account Number"
 4. Wait 10 seconds
 5. Done! Start receiving deposits
-```
+\`\`\`
 
 ---
 
@@ -48,9 +48,9 @@
 
 ## 🌐 Webhook URL
 
-```
+\`\`\`
 https://your-domain.com/api/webhooks/paystack
-```
+\`\`\`
 
 **Events to enable:**
 - ✅ charge.success
@@ -71,20 +71,20 @@ https://your-domain.com/api/webhooks/paystack
 
 ## 🧪 Quick Test
 
-```bash
+\`\`\`bash
 1. Generate account (member portal)
 2. Open bank app
 3. Transfer ₦100 to virtual account
 4. Wait 1-2 minutes
 5. Check wallet balance increased
 6. ✅ Success!
-```
+\`\`\`
 
 ---
 
 ## 📊 Database Quick Check
 
-```sql
+\`\`\`sql
 -- Check if member has Paystack account
 SELECT 
   full_name,
@@ -102,7 +102,7 @@ LIMIT 5;
 -- Check Paystack settings
 SELECT organization_id, is_active 
 FROM paystack_settings;
-```
+\`\`\`
 
 ---
 
@@ -133,27 +133,27 @@ FROM paystack_settings;
 ## ⚡ Emergency Fixes
 
 ### Fix 1: Clear Error, Retry
-```typescript
+\`\`\`typescript
 // Members: Just click generate again
 // Usually fixes temporary issues
-```
+\`\`\`
 
 ### Fix 2: Verify API Keys
-```bash
+\`\`\`bash
 1. Admin: Go to Settings > Paystack
 2. Delete current keys
 3. Get new keys from Paystack
 4. Save and try again
-```
+\`\`\`
 
 ### Fix 3: Check Webhook Logs
-```bash
+\`\`\`bash
 1. Login to Paystack dashboard
 2. Settings > Webhooks
 3. Click on your webhook
 4. View logs
 5. Check for errors
-```
+\`\`\`
 
 ---
 

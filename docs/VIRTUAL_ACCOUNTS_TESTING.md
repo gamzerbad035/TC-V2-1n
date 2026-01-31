@@ -73,7 +73,7 @@ Before testing, ensure:
 - ✅ Copy button works correctly
 
 **Check Database:**
-```sql
+\`\`\`sql
 SELECT 
   full_name,
   email,
@@ -83,7 +83,7 @@ SELECT
   paystack_account_name
 FROM members
 WHERE email = 'member@example.com';
-```
+\`\`\`
 
 #### Test Case 2: Already Has Account
 - [ ] Member with existing virtual account
@@ -158,7 +158,7 @@ WHERE email = 'member@example.com';
 - ✅ Balance accurate
 
 **Check Database:**
-```sql
+\`\`\`sql
 -- Check wallet balance
 SELECT balance, total_deposits, updated_at 
 FROM member_wallets 
@@ -169,7 +169,7 @@ SELECT * FROM transactions
 WHERE member_id = 'member-uuid' 
 ORDER BY created_at DESC 
 LIMIT 1;
-```
+\`\`\`
 
 #### Test Case: Large Deposit
 - [ ] Repeat with ₦5,000
@@ -309,7 +309,7 @@ LIMIT 1;
 - [ ] Verify no sensitive data logged
 
 ### 10.2 Database Consistency
-```sql
+\`\`\`sql
 -- Check for members with mismatched data
 SELECT 
   id, 
@@ -331,7 +331,7 @@ FROM members
 WHERE paystack_customer_code IS NOT NULL
   AND paystack_account_number IS NULL;
 -- Should return no rows
-```
+\`\`\`
 
 ---
 

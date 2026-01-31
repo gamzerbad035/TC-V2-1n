@@ -65,7 +65,7 @@ Members can deposit funds using their virtual account:
 ### Database Schema
 
 **Members Table** - Stores virtual account details:
-```sql
+\`\`\`sql
 -- Paystack DVA columns
 paystack_customer_code TEXT      -- Paystack customer ID
 paystack_account_number TEXT     -- Real virtual account number
@@ -76,10 +76,10 @@ paystack_account_name TEXT       -- Account name
 virtual_account_number TEXT
 virtual_account_bank TEXT
 virtual_account_name TEXT
-```
+\`\`\`
 
 **Paystack Settings Table** - Stores API credentials:
-```sql
+\`\`\`sql
 CREATE TABLE paystack_settings (
   id UUID PRIMARY KEY,
   organization_id UUID NOT NULL,
@@ -89,7 +89,7 @@ CREATE TABLE paystack_settings (
   created_at TIMESTAMPTZ,
   updated_at TIMESTAMPTZ
 );
-```
+\`\`\`
 
 ---
 
@@ -101,7 +101,7 @@ CREATE TABLE paystack_settings (
 **Authentication:** Required (member session)
 
 **Response:**
-```json
+\`\`\`json
 {
   "success": true,
   "accountNumber": "1234567890",
@@ -111,11 +111,11 @@ CREATE TABLE paystack_settings (
   "message": "Real Paystack virtual account created successfully!",
   "isPaystackAccount": true
 }
-```
+\`\`\`
 
 **Error Responses:**
 
-```json
+\`\`\`json
 // Paystack not configured
 {
   "error": "Paystack Integration Required",
@@ -134,7 +134,7 @@ CREATE TABLE paystack_settings (
   "error": "Failed to create virtual account",
   "message": "Unable to create virtual account with Paystack..."
 }
-```
+\`\`\`
 
 #### 2. Paystack Webhook Handler
 **POST** `/api/webhooks/paystack`
@@ -158,7 +158,7 @@ CREATE TABLE paystack_settings (
 ### Paystack API Integration
 
 #### Step 1: Create Customer
-```typescript
+\`\`\`typescript
 POST https://api.paystack.co/customer
 Headers: {
   Authorization: Bearer sk_xxx,
@@ -176,10 +176,10 @@ Response: {
     customer_code: "CUS_xxxxx"
   }
 }
-```
+\`\`\`
 
 #### Step 2: Create Dedicated Virtual Account
-```typescript
+\`\`\`typescript
 POST https://api.paystack.co/dedicated_account
 Headers: {
   Authorization: Bearer sk_xxx,
@@ -200,7 +200,7 @@ Response: {
     }
   }
 }
-```
+\`\`\`
 
 ---
 
@@ -216,7 +216,7 @@ To receive automatic deposit notifications, configure the webhook URL in Paystac
    - ✅ `dedicatedaccount.assign.success`
 
 **Webhook Signature Verification:**
-```typescript
+\`\`\`typescript
 const hash = crypto
   .createHmac('sha512', paystackSecretKey)
   .update(requestBody)
@@ -225,7 +225,7 @@ const hash = crypto
 if (hash !== signature) {
   return { error: 'Invalid signature' };
 }
-```
+\`\`\`
 
 ---
 
@@ -310,7 +310,7 @@ For production, switch to live keys (`pk_live_` and `sk_live_`):
 
 ## API Flow Diagram
 
-```
+\`\`\`
 Member Action: "Generate Virtual Account"
     ↓
 Check if Paystack configured
@@ -340,7 +340,7 @@ Check if Paystack configured
        Record transaction
            ↓
        Send notification to member
-```
+\`\`\`
 
 ---
 

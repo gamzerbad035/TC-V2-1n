@@ -81,12 +81,12 @@ Once generated, you'll see:
 ### Method 3: USSD Quick Dial
 
 **Example (GTBank - *737#):**
-```
+\`\`\`
 1. Dial *737*2*AMOUNT*ACCOUNT_NUMBER#
 2. Example: *737*2*5000*1234567890#
 3. Enter your PIN
 4. Confirm transaction
-```
+\`\`\`
 
 **Other Banks:**
 - Access Bank: *901#
@@ -238,11 +238,11 @@ Once generated, you'll see:
 **Friend asks**: "What's your account number?"
 
 **You share**:
-```
+\`\`\`
 Bank: Wema Bank
 Account Number: 1234567890
 Account Name: John Doe
-```
+\`\`\`
 
 **Friend transfers**: ₦10,000
 
