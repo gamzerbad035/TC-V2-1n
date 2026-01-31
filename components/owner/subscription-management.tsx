@@ -3,7 +3,7 @@
 import type { Organization } from "@/lib/types"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Calendar, Mail, Phone, CheckCircle, XCircle, RefreshCw, Copy, CreditCard, Building2 } from "lucide-react"
+import { Calendar, Mail, Phone, CheckCircle, XCircle, RefreshCw, Copy, CreditCard, Building2, TrendingUp, ArrowUpCircle } from "lucide-react"
 import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { toast } from "@/hooks/use-toast"
@@ -18,6 +18,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { SUBSCRIPTION_PLANS } from "@/lib/utils/subscription"
 
 interface SubscriptionManagementProps {
@@ -29,9 +30,12 @@ export function SubscriptionManagement({ organizations, type }: SubscriptionMana
   const [loading, setLoading] = useState<string | null>(null)
   const [showActivateDialog, setShowActivateDialog] = useState(false)
   const [showDeactivateDialog, setShowDeactivateDialog] = useState(false)
+  const [showUpgradeDialog, setShowUpgradeDialog] = useState(false)
   const [selectedOrg, setSelectedOrg] = useState<Organization | null>(null)
   const [paymentReference, setPaymentReference] = useState("")
   const [deactivateReason, setDeactivateReason] = useState("")
+  const [upgradeNotes, setUpgradeNotes] = useState("")
+  const [selectedUpgradePlan, setSelectedUpgradePlan] = useState<string>("")
   const [copiedId, setCopiedId] = useState<string | null>(null)
   const router = useRouter()
 
@@ -51,6 +55,64 @@ export function SubscriptionManagement({ organizations, type }: SubscriptionMana
     setSelectedOrg(org)
     setDeactivateReason("")
     setShowDeactivateDialog(true)
+  }
+
+  const handleUpgradeClick = (org: Organization) => {
+    setSelectedOrg(org)
+    setSelectedUpgradePlan("")
+    setPaymentReference("")
+    setUpgradeNotes("")
+    setShowUpgradeDialog(true)
+  }
+
+  const handleUpgradeConfirm = async () => {
+    if (!selectedOrg || !selectedUpgradePlan) {
+      toast({
+        title: "Error",
+        description: "Please select a plan to upgrade to",
+        variant: "destructive",
+      })
+      return
+    }
+
+    setLoading(selectedOrg.id)
+
+    try {
+      const response = await fetch("/api/super_admin/subscriptions/upgrade", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          organizationId: selectedOrg.id,
+          newPlan: selectedUpgradePlan,
+          paymentReference,
+          notes: upgradeNotes,
+        }),
+      })
+
+      const data = await response.json()
+
+      if (!response.ok) {
+        throw new Error(data.error || "Failed to upgrade subscription")
+      }
+
+      toast({
+        title: "Subscription Upgraded",
+        description: data.message,
+      })
+
+      setShowUpgradeDialog(false)
+      setSelectedOrg(null)
+      router.refresh()
+    } catch (error) {
+      console.error("Error upgrading subscription:", error)
+      toast({
+        title: "Error",
+        description: error instanceof Error ? error.message : "Failed to upgrade subscription",
+        variant: "destructive",
+      })
+    } finally {
+      setLoading(null)
+    }
   }
 
   const handleActivateConfirm = async () => {
@@ -270,15 +332,27 @@ export function SubscriptionManagement({ organizations, type }: SubscriptionMana
                   )}
 
                   {type === "active" && (
-                    <Button
-                      variant="destructive"
-                      size="sm"
-                      onClick={() => handleDeactivateClick(org)}
-                      disabled={loading === org.id}
-                    >
-                      <XCircle className="h-4 w-4 mr-1" />
-                      Deactivate
-                    </Button>
+                    <>
+                      <Button
+                        variant="default"
+                        size="sm"
+                        onClick={() => handleUpgradeClick(org)}
+                        disabled={loading === org.id}
+                        className="bg-blue-600 hover:bg-blue-700 text-white"
+                      >
+                        <TrendingUp className="h-4 w-4 mr-1" />
+                        Upgrade Plan
+                      </Button>
+                      <Button
+                        variant="destructive"
+                        size="sm"
+                        onClick={() => handleDeactivateClick(org)}
+                        disabled={loading === org.id}
+                      >
+                        <XCircle className="h-4 w-4 mr-1" />
+                        Deactivate
+                      </Button>
+                    </>
                   )}
                 </div>
               </div>
@@ -416,6 +490,134 @@ export function SubscriptionManagement({ organizations, type }: SubscriptionMana
                 <>
                   <XCircle className="h-4 w-4 mr-2" />
                   Confirm Deactivation
+                </>
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Upgrade Dialog */}
+      <Dialog open={showUpgradeDialog} onOpenChange={setShowUpgradeDialog}>
+        <DialogContent className="sm:max-w-[600px] max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <ArrowUpCircle className="h-5 w-5 text-blue-600" />
+              Upgrade Subscription Plan
+            </DialogTitle>
+            <DialogDescription>
+              Upgrade {selectedOrg?.name} to a different subscription plan. The new plan will extend from their current expiry date if active.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-4 py-4">
+            <div className="rounded-lg border bg-muted/50 p-4 space-y-3">
+              <div className="flex justify-between text-sm">
+                <span className="text-muted-foreground">Cooperative:</span>
+                <span className="font-medium">{selectedOrg?.name}</span>
+              </div>
+              <div className="flex justify-between text-sm">
+                <span className="text-muted-foreground">Current Plan:</span>
+                <span className="font-medium">{SUBSCRIPTION_PLANS[selectedOrg?.subscription_plan as keyof typeof SUBSCRIPTION_PLANS]?.name || "Unknown"}</span>
+              </div>
+              <div className="flex justify-between text-sm">
+                <span className="text-muted-foreground">Current Price:</span>
+                <span className="font-medium">₦{SUBSCRIPTION_PLANS[selectedOrg?.subscription_plan as keyof typeof SUBSCRIPTION_PLANS]?.priceNaira.toLocaleString() || "N/A"}</span>
+              </div>
+              {selectedOrg?.subscription_end_date && (
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground">Current Expiry:</span>
+                  <span className="font-medium">{new Date(selectedOrg.subscription_end_date).toLocaleDateString()}</span>
+                </div>
+              )}
+            </div>
+
+            <div className="grid gap-2">
+              <Label htmlFor="upgrade_plan">Select New Plan *</Label>
+              <Select value={selectedUpgradePlan} onValueChange={setSelectedUpgradePlan}>
+                <SelectTrigger id="upgrade_plan">
+                  <SelectValue placeholder="Choose a plan..." />
+                </SelectTrigger>
+                <SelectContent>
+                  {Object.entries(SUBSCRIPTION_PLANS).map(([key, plan]) => (
+                    <SelectItem 
+                      key={key} 
+                      value={key}
+                      disabled={key === selectedOrg?.subscription_plan}
+                    >
+                      <div className="flex items-center justify-between gap-4">
+                        <span className="font-medium">{plan.name}</span>
+                        <span className="text-xs text-green-600">₦{plan.priceNaira.toLocaleString()}</span>
+                        <span className="text-xs text-muted-foreground">({plan.durationMonths}mo)</span>
+                      </div>
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground">
+                {selectedUpgradePlan && selectedOrg?.subscription_plan && (
+                  <>
+                    Price difference: ₦{(SUBSCRIPTION_PLANS[selectedUpgradePlan as keyof typeof SUBSCRIPTION_PLANS]?.priceNaira - SUBSCRIPTION_PLANS[selectedOrg.subscription_plan as keyof typeof SUBSCRIPTION_PLANS]?.priceNaira).toLocaleString()}
+                  </>
+                )}
+              </p>
+            </div>
+
+            {selectedUpgradePlan && (
+              <div className="rounded-lg border border-blue-200 bg-blue-50 p-4 space-y-2">
+                <div className="flex items-start gap-2">
+                  <TrendingUp className="h-5 w-5 text-blue-600 mt-0.5" />
+                  <div className="text-sm space-y-1">
+                    <p className="font-medium text-blue-900">New Plan Details:</p>
+                    <div className="text-blue-800 space-y-1">
+                      <p>Plan: <strong>{SUBSCRIPTION_PLANS[selectedUpgradePlan as keyof typeof SUBSCRIPTION_PLANS]?.name}</strong></p>
+                      <p>Price: <strong>₦{SUBSCRIPTION_PLANS[selectedUpgradePlan as keyof typeof SUBSCRIPTION_PLANS]?.priceNaira.toLocaleString()}</strong></p>
+                      <p>Duration: <strong>{SUBSCRIPTION_PLANS[selectedUpgradePlan as keyof typeof SUBSCRIPTION_PLANS]?.durationMonths} months</strong></p>
+                      <p className="text-xs mt-2">The subscription will be extended by {SUBSCRIPTION_PLANS[selectedUpgradePlan as keyof typeof SUBSCRIPTION_PLANS]?.durationMonths} months from the current expiry date.</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            <div className="grid gap-2">
+              <Label htmlFor="upgrade_reference">Payment Reference (Optional)</Label>
+              <Input
+                id="upgrade_reference"
+                placeholder="e.g., Bank transfer reference, Upgrade-2025-001"
+                value={paymentReference}
+                onChange={(e) => setPaymentReference(e.target.value)}
+              />
+            </div>
+
+            <div className="grid gap-2">
+              <Label htmlFor="upgrade_notes">Notes (Optional)</Label>
+              <Textarea
+                id="upgrade_notes"
+                placeholder="e.g., Requested by customer, Promotional upgrade..."
+                value={upgradeNotes}
+                onChange={(e) => setUpgradeNotes(e.target.value)}
+                rows={3}
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowUpgradeDialog(false)}>
+              Cancel
+            </Button>
+            <Button
+              onClick={handleUpgradeConfirm}
+              disabled={loading === selectedOrg?.id || !selectedUpgradePlan}
+              className="bg-blue-600 hover:bg-blue-700"
+            >
+              {loading === selectedOrg?.id ? (
+                <>
+                  <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
+                  Upgrading...
+                </>
+              ) : (
+                <>
+                  <ArrowUpCircle className="h-4 w-4 mr-2" />
+                  Confirm Upgrade
                 </>
               )}
             </Button>

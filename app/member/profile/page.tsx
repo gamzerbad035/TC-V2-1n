@@ -51,6 +51,8 @@ export default function MemberProfilePage() {
   const [organization, setOrganization] = useState<any>(null)
   const [formData, setFormData] = useState<any>({})
   const [saved, setSaved] = useState(false)
+  const [validationErrors, setValidationErrors] = useState<string[]>([])
+  const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
     fetchProfile()
@@ -74,9 +76,86 @@ export default function MemberProfilePage() {
     }
   }
 
+  const validateForm = (): boolean => {
+    const errors: string[] = []
+    setValidationErrors([])
+    setError(null)
+
+    // Validate required name fields
+    if (!formData.first_name?.trim() && !formData.last_name?.trim()) {
+      errors.push("At least first name or last name is required")
+    }
+
+    // Validate phone format
+    if (formData.phone && formData.phone.trim()) {
+      const phoneRegex = /^[0-9+\-\s()]{10,15}$/
+      if (!phoneRegex.test(formData.phone.trim())) {
+        errors.push("Phone number must be 10-15 digits")
+      }
+    }
+
+    // Validate date of birth
+    if (formData.date_of_birth) {
+      const dob = new Date(formData.date_of_birth)
+      const today = new Date()
+      const age = today.getFullYear() - dob.getFullYear()
+      
+      if (isNaN(dob.getTime())) {
+        errors.push("Invalid date of birth")
+      } else if (age < 18) {
+        errors.push("You must be at least 18 years old")
+      } else if (age > 120) {
+        errors.push("Please enter a valid date of birth")
+      }
+    }
+
+    // Validate bank account number
+    if (formData.bank_account_number && formData.bank_account_number.trim()) {
+      const accountNum = formData.bank_account_number.trim()
+      if (!/^\d{10}$/.test(accountNum)) {
+        errors.push("Bank account number must be exactly 10 digits")
+      }
+    }
+
+    // Validate bank details completeness
+    const hasBankNumber = formData.bank_account_number && formData.bank_account_number.trim()
+    const hasBankName = formData.bank_account_name && formData.bank_account_name.trim()
+    const hasBankCode = formData.bank_code && formData.bank_code.trim()
+
+    if ((hasBankNumber || hasBankName || hasBankCode) && !(hasBankNumber && hasBankName && hasBankCode)) {
+      errors.push("All bank details (account number, account name, and bank) must be provided together")
+    }
+
+    // Validate monthly income
+    if (formData.monthly_income !== undefined && formData.monthly_income !== null && formData.monthly_income !== "") {
+      const income = parseFloat(formData.monthly_income)
+      if (isNaN(income) || income < 0) {
+        errors.push("Monthly income must be a positive number")
+      }
+    }
+
+    if (errors.length > 0) {
+      setValidationErrors(errors)
+      toast.error("Please fix the validation errors")
+      return false
+    }
+
+    return true
+  }
+
   const handleSave = async () => {
+    // Validate before submitting
+    if (!validateForm()) {
+      return
+    }
+
     setSaving(true)
+    setError(null)
+    setValidationErrors([])
+
     try {
+      console.log("[v0] Submitting profile update...")
+      
       const res = await fetch("/api/member/profile", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
@@ -84,18 +163,31 @@ export default function MemberProfilePage() {
         body: JSON.stringify(formData),
       })
 
+      const data = await res.json()
+
       if (res.ok) {
         setSaved(true)
         toast.success("Profile updated successfully")
         setTimeout(() => setSaved(false), 3000)
-        fetchProfile()
+        await fetchProfile()
       } else {
-        const data = await res.json()
-        toast.error(data.error || "Failed to save profile")
+        console.error("[v0] Profile update failed:", data)
+        
+        // Handle validation errors from server
+        if (data.validationErrors && Array.isArray(data.validationErrors)) {
+          setValidationErrors(data.validationErrors)
+        }
+
+        // Set error message
+        const errorMsg = data.details || data.error || "Failed to save profile"
+        setError(errorMsg)
+        toast.error(errorMsg)
       }
-    } catch (error) {
-      console.error("Error saving profile:", error)
-      toast.error("Failed to save profile")
+    } catch (error: any) {
+      console.error("[v0] Error saving profile:", error)
+      const errorMsg = error?.message || "Network error. Please check your connection and try again."
+      setError(errorMsg)
+      toast.error(errorMsg)
     } finally {
       setSaving(false)
     }
@@ -125,6 +217,28 @@ export default function MemberProfilePage() {
           <h1 className="text-2xl font-bold text-foreground md:text-3xl">My Profile</h1>
           <p className="text-sm text-muted-foreground">View and update your personal information</p>
         </div>
+
+        {validationErrors.length > 0 && (
+          <Alert variant="destructive" className="mb-6">
+            <AlertTriangle className="h-4 w-4" />
+            <AlertTitle>Validation Errors</AlertTitle>
+            <AlertDescription>
+              <ul className="list-disc list-inside space-y-1">
+                {validationErrors.map((err, idx) => (
+                  <li key={idx}>{err}</li>
+                ))}
+              </ul>
+            </AlertDescription>
+          </Alert>
+        )}
+
+        {error && !validationErrors.length && (
+          <Alert variant="destructive" className="mb-6">
+            <AlertTriangle className="h-4 w-4" />
+            <AlertTitle>Update Failed</AlertTitle>
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        )}
 
         {!hasBankDetails && (
           <Alert variant="destructive" className="mb-6">
@@ -186,17 +300,27 @@ export default function MemberProfilePage() {
               <CardContent className="space-y-4">
                 <div className="grid gap-4 md:grid-cols-2">
                   <div className="space-y-2">
-                    <Label>First Name</Label>
+                    <Label>First Name *</Label>
                     <Input
                       value={formData.first_name || ""}
-                      onChange={(e) => setFormData({ ...formData, first_name: e.target.value })}
+                      onChange={(e) => {
+                        setFormData({ ...formData, first_name: e.target.value })
+                        setValidationErrors([])
+                        setError(null)
+                      }}
+                      className={validationErrors.some(e => e.includes("name")) ? "border-red-500" : ""}
                     />
                   </div>
                   <div className="space-y-2">
-                    <Label>Last Name</Label>
+                    <Label>Last Name *</Label>
                     <Input
                       value={formData.last_name || ""}
-                      onChange={(e) => setFormData({ ...formData, last_name: e.target.value })}
+                      onChange={(e) => {
+                        setFormData({ ...formData, last_name: e.target.value })
+                        setValidationErrors([])
+                        setError(null)
+                      }}
+                      className={validationErrors.some(e => e.includes("name")) ? "border-red-500" : ""}
                     />
                   </div>
                   <div className="space-y-2">
@@ -207,16 +331,32 @@ export default function MemberProfilePage() {
                     <Label>Phone</Label>
                     <Input
                       value={formData.phone || ""}
-                      onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                      onChange={(e) => {
+                        setFormData({ ...formData, phone: e.target.value })
+                        setValidationErrors([])
+                        setError(null)
+                      }}
+                      placeholder="e.g., +234 800 000 0000"
+                      className={validationErrors.some(e => e.includes("Phone") || e.includes("phone")) ? "border-red-500" : ""}
                     />
+                    {formData.phone && !/^[0-9+\-\s()]{10,15}$/.test(formData.phone) && (
+                      <p className="text-xs text-red-500">Phone number should be 10-15 digits</p>
+                    )}
                   </div>
                   <div className="space-y-2">
                     <Label>Date of Birth</Label>
                     <Input
                       type="date"
                       value={formData.date_of_birth || ""}
-                      onChange={(e) => setFormData({ ...formData, date_of_birth: e.target.value })}
+                      onChange={(e) => {
+                        setFormData({ ...formData, date_of_birth: e.target.value })
+                        setValidationErrors([])
+                        setError(null)
+                      }}
+                      max={new Date(new Date().setFullYear(new Date().getFullYear() - 18)).toISOString().split('T')[0]}
+                      className={validationErrors.some(e => e.includes("birth") || e.includes("age")) ? "border-red-500" : ""}
                     />
+                    <p className="text-xs text-muted-foreground">Must be at least 18 years old</p>
                   </div>
                   <div className="space-y-2">
                     <Label>Address</Label>
@@ -295,10 +435,16 @@ export default function MemberProfilePage() {
                       placeholder="Enter 10-digit account number"
                       maxLength={10}
                       value={formData.bank_account_number || ""}
-                      onChange={(e) =>
+                      onChange={(e) => {
                         setFormData({ ...formData, bank_account_number: e.target.value.replace(/\D/g, "") })
-                      }
+                        setValidationErrors([])
+                        setError(null)
+                      }}
+                      className={validationErrors.some(e => e.includes("account number")) ? "border-red-500" : ""}
                     />
+                    {formData.bank_account_number && formData.bank_account_number.length !== 10 && (
+                      <p className="text-xs text-red-500">Account number must be exactly 10 digits</p>
+                    )}
                   </div>
                   <div className="space-y-2 md:col-span-2">
                     <Label>Account Name *</Label>

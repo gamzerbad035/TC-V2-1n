@@ -35,6 +35,7 @@ export default function MemberLoansPage() {
   const [loanTypes, setLoanTypes] = useState<any[]>([])
   const [applyDialogOpen, setApplyDialogOpen] = useState(false)
   const [applying, setApplying] = useState(false)
+  const [error, setError] = useState<string | null>(null)
   const [formData, setFormData] = useState({
     loanTypeId: "",
     amount: "",
@@ -47,6 +48,9 @@ export default function MemberLoansPage() {
   }, [])
 
   const fetchData = async () => {
+    console.log("[v0] Fetching loans and loan types...")
+    setError(null)
+    
     try {
       const [loansRes, typesRes] = await Promise.all([
         fetch("/api/member/loans", { credentials: "include" }),
@@ -61,13 +65,34 @@ export default function MemberLoansPage() {
       const loansData = await loansRes.json()
       const typesData = await typesRes.json()
 
+      console.log("[v0] Loans data:", { 
+        memberFound: !!loansData.member, 
+        loanCount: loansData.loans?.length || 0 
+      })
+      console.log("[v0] Loan types data:", { 
+        typesCount: typesData.loanTypes?.length || 0,
+        error: typesData.error 
+      })
+
+      if (loansData.error) {
+        throw new Error(loansData.error)
+      }
+
+      if (typesData.error) {
+        console.error("[v0] Loan types error:", typesData.error)
+        setError("Failed to load loan types. " + (typesData.details || ""))
+        toast.error("Failed to load loan types: " + (typesData.details || typesData.error))
+      }
+
       setMember(loansData.member)
       setOrganization(loansData.organization)
       setLoans(loansData.loans || [])
       setLoanTypes(typesData.loanTypes || [])
-    } catch (error) {
-      console.error("Error fetching data:", error)
-      toast.error("Failed to load loan data")
+    } catch (error: any) {
+      console.error("[v0] Error fetching data:", error)
+      const errorMsg = error?.message || "Failed to load loan data"
+      setError(errorMsg)
+      toast.error(errorMsg)
     } finally {
       setLoading(false)
     }
@@ -308,7 +333,20 @@ export default function MemberLoansPage() {
           </Dialog>
         </div>
 
-        {!canApplyForLoan && (
+        {error && (
+          <Alert variant="destructive" className="mb-6">
+            <AlertTriangle className="h-4 w-4" />
+            <AlertTitle>Error Loading Data</AlertTitle>
+            <AlertDescription className="flex items-center justify-between">
+              <span>{error}</span>
+              <Button size="sm" variant="outline" className="ml-4" onClick={() => fetchData()}>
+                Retry
+              </Button>
+            </AlertDescription>
+          </Alert>
+        )}
+
+        {!canApplyForLoan && !error && (
           <Alert variant="destructive" className="mb-6">
             <AlertTriangle className="h-4 w-4" />
             <AlertTitle>Account Setup Required</AlertTitle>
@@ -317,6 +355,16 @@ export default function MemberLoansPage() {
               <Button asChild size="sm" variant="outline" className="ml-4 bg-transparent">
                 <Link href="/member/profile">Update Profile</Link>
               </Button>
+            </AlertDescription>
+          </Alert>
+        )}
+        
+        {loanTypes.length === 0 && !loading && !error && (
+          <Alert className="mb-6">
+            <AlertTriangle className="h-4 w-4" />
+            <AlertTitle>No Loan Types Available</AlertTitle>
+            <AlertDescription>
+              Your cooperative has not set up any loan types yet. Please contact your administrator.
             </AlertDescription>
           </Alert>
         )}
