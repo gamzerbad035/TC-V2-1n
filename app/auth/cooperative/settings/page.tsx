@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation"
 import { createClient } from "@/lib/supabase/server"
 import { CooperativeSettingsForm } from "@/components/cooperative/cooperative-settings-form"
-import { OrgNav } from "@/components/org/org-nav"
+import { CooperativeNav } from "@/components/cooperative/cooperative-nav"
 
 export default async function CooperativeSettingsPage() {
   const supabase = await createClient()
@@ -27,9 +27,16 @@ export default async function CooperativeSettingsPage() {
 
   if (!organization) redirect("/auth/login")
 
+  // Get pending members count
+  const { count: pendingMembers } = await supabase
+    .from("members")
+    .select("*", { count: "exact", head: true })
+    .eq("organization_id", organization.id)
+    .eq("status", "pending")
+
   return (
     <div className="min-h-screen bg-background">
-      <OrgNav user={user} organization={organization} />
+      <CooperativeNav user={user} organization={organization} pendingCount={pendingMembers || 0} />
       <main className="container mx-auto p-6">
         <div className="mb-8">
           <h1 className="text-3xl font-bold text-foreground">Cooperative Settings</h1>

@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation"
 import { createClient } from "@/lib/supabase/server"
-import { OrgNav } from "@/components/org/org-nav"
+import { CooperativeNav } from "@/components/cooperative/cooperative-nav"
 import { CooperativeStaffManagement } from "@/components/cooperative/cooperative-staff-management"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"

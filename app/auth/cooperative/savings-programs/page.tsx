@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation"
 import { createClient } from "@/lib/supabase/server"
-import { OrgNav } from "@/components/org/org-nav"
+import { CooperativeNav } from "@/components/cooperative/cooperative-nav"
 import { SavingsProgramsManager } from "@/components/cooperative/savings-programs-manager"
 
 export default async function CooperativeSavingsProgramsPage() {

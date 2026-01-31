@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation"
 import { createClient } from "@/lib/supabase/server"
-import { OrgNav } from "@/components/org/org-nav"
+import { CooperativeNav } from "@/components/cooperative/cooperative-nav"
 import { ProductsServicesManager } from "@/components/cooperative/products-services-manager"
 
 export default async function ProductsServicesPage() {
@@ -48,9 +48,16 @@ export default async function ProductsServicesPage() {
     .eq("organization_id", organization.id)
     .order("created_at", { ascending: false })
 
+  // Get pending members count
+  const { count: pendingMembers } = await supabase
+    .from("members")
+    .select("*", { count: "exact", head: true })
+    .eq("organization_id", organization.id)
+    .eq("status", "pending")
+
   return (
     <div className="min-h-screen bg-background">
-      <OrgNav user={user} organization={organization} />
+      <CooperativeNav user={user} organization={organization} pendingCount={pendingMembers || 0} />
 
       <main className="container mx-auto p-6">
         <div className="mb-8">

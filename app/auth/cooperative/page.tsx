@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation"
 import { createClient } from "@/lib/supabase/server"
-import { OrgNav } from "@/components/org/org-nav"
+import { CooperativeNav } from "@/components/cooperative/cooperative-nav"
 import { CooperativeDashboardContent } from "@/components/cooperative/dashboard-content"
 import type { Organization } from "@/lib/types"
 
@@ -92,9 +92,15 @@ export default async function OrgDashboardPage() {
     .eq("organization_id", organization.id)
     .eq("status", "pending")
 
+  const { count: pendingMembers } = await supabase
+    .from("members")
+    .select("*", { count: "exact", head: true })
+    .eq("organization_id", organization.id)
+    .eq("status", "pending")
+
   return (
     <div className="min-h-screen bg-background">
-      <OrgNav user={user} organization={organization} />
+      <CooperativeNav user={user} organization={organization} pendingCount={pendingMembers || 0} />
       <CooperativeDashboardContent
         organization={organization}
         stats={{
