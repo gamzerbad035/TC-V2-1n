@@ -92,7 +92,7 @@ export default async function OrgDashboardPage() {
     .eq("organization_id", organization.id)
     .eq("status", "pending")
 
-  const { count: pendingMembers } = await supabase
+  const { count: pendingMembersCount } = await supabase
     .from("members")
     .select("*", { count: "exact", head: true })
     .eq("organization_id", organization.id)
@@ -100,7 +100,7 @@ export default async function OrgDashboardPage() {
 
   return (
     <div className="min-h-screen bg-background">
-      <CooperativeNav user={user} organization={organization} pendingCount={pendingMembers || 0} />
+      <CooperativeNav user={user} organization={organization} pendingCount={pendingMembersCount || 0} />
       <CooperativeDashboardContent
         organization={organization}
         stats={{

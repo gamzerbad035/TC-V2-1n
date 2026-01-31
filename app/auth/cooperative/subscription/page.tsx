@@ -63,7 +63,7 @@ export default async function SubscriptionPage() {
 
   return (
     <div className="min-h-screen bg-background">
-      <OrgNav user={user} organization={organization} />
+      <CooperativeNav user={user} organization={organization} pendingCount={0} />
 
       <main className="container mx-auto max-w-4xl p-6">
         <div className="mb-8">

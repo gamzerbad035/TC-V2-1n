@@ -82,16 +82,9 @@ export default async function CooperativeWalletPage() {
     }).format(amount || 0)
   }
 
-  // Get pending members count
-  const { count: pendingMembers } = await adminClient
-    .from("members")
-    .select("*", { count: "exact", head: true })
-    .eq("organization_id", organization.id)
-    .eq("status", "pending")
-
   return (
     <div className="min-h-screen bg-gray-50">
-      <CooperativeNav user={user} organization={organization} pendingCount={pendingMembers || 0} />
+      <CooperativeNav user={user} organization={organization} pendingCount={0} />
 
       <main className="container mx-auto px-4 py-8">
         <div className="mb-8">
