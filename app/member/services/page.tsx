@@ -17,12 +17,16 @@ export default function MemberServicesPage() {
   const [member, setMember] = useState<any>(null)
   const [organization, setOrganization] = useState<any>(null)
   const [services, setServices] = useState<any[]>([])
+  const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
     fetchData()
   }, [])
 
   const fetchData = async () => {
+    console.log("[v0] Fetching services...")
+    setError(null)
+    
     try {
       const res = await fetch("/api/member/services", { credentials: "include" })
       if (res.status === 401) {
@@ -30,11 +34,24 @@ export default function MemberServicesPage() {
         return
       }
       const data = await res.json()
+      
+      console.log("[v0] Services data:", { 
+        memberFound: !!data.member, 
+        servicesCount: data.services?.length || 0,
+        error: data.error 
+      })
+      
+      if (data.error) {
+        throw new Error(data.error)
+      }
+      
       setMember(data.member)
       setOrganization(data.organization)
       setServices(data.services || [])
-    } catch (error) {
-      console.error("Error fetching services:", error)
+    } catch (error: any) {
+      console.error("[v0] Error fetching services:", error)
+      const errorMsg = error?.message || "Failed to load services"
+      setError(errorMsg)
     } finally {
       setLoading(false)
     }
@@ -76,7 +93,20 @@ export default function MemberServicesPage() {
           <p className="text-sm text-muted-foreground">Browse and apply for available cooperative services</p>
         </div>
 
-        {!hasBankDetails && (
+        {error && (
+          <Alert variant="destructive" className="mb-6">
+            <AlertTriangle className="h-4 w-4" />
+            <AlertTitle>Error Loading Services</AlertTitle>
+            <AlertDescription className="flex items-center justify-between">
+              <span>{error}</span>
+              <Button size="sm" variant="outline" className="ml-4" onClick={() => fetchData()}>
+                Retry
+              </Button>
+            </AlertDescription>
+          </Alert>
+        )}
+
+        {!hasBankDetails && !error && (
           <Alert variant="destructive" className="mb-6">
             <AlertTriangle className="h-4 w-4" />
             <AlertTitle>Bank Details Required</AlertTitle>

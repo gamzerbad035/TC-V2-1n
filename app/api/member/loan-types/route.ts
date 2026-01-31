@@ -12,12 +12,23 @@ export async function GET() {
 
     const supabase = createAdminClient()
 
-    const { data: loanTypes } = await supabase
+    // Use cooperativeId from session (same as organizationId)
+    const orgId = session.cooperativeId || session.organizationId
+    
+    const { data: loanTypes, error: loanTypesError } = await supabase
       .from("loan_types")
       .select("*")
-      .eq("organization_id", session.organizationId)
+      .eq("organization_id", orgId)
       .eq("status", "active")
       .order("name")
+    
+    if (loanTypesError) {
+      console.error("[v0] Error fetching loan types:", loanTypesError)
+      return NextResponse.json({ 
+        error: "Failed to fetch loan types",
+        details: loanTypesError.message 
+      }, { status: 500 })
+    }
 
     return NextResponse.json({
       loanTypes: loanTypes || [],
