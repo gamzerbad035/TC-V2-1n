@@ -46,8 +46,6 @@ export function canAccessFeature(
   const plan = SUBSCRIPTION_PLANS[subscriptionPlan]
   const tier = plan?.tier || "trial"
 
-  console.log("[v0] Checking feature access:", { subscriptionPlan, feature, tier, limits })
-
   switch (feature) {
     case "member_management":
       return { hasAccess: true } // All plans have basic member management
