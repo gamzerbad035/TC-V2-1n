@@ -20,12 +20,7 @@ import {
   LogOut,
   Settings,
   Users,
-  Wallet,
   Menu,
-  CreditCard,
-  Briefcase,
-  Package,
-  ChevronRight,
 } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
 import { useRouter, usePathname } from "next/navigation"
@@ -51,10 +46,6 @@ export function CooperativeNav({ user, organization, pendingCount = 0 }: Coopera
   const navItems = [
     { href: "/auth/cooperative/dashboard", label: "Dashboard", icon: LayoutDashboard },
     { href: "/auth/cooperative/members", label: "Members", icon: Users, badge: pendingCount },
-    { href: "/auth/cooperative/wallet", label: "Wallet", icon: Wallet },
-    { href: "/auth/cooperative/applications", label: "Applications", icon: CreditCard },
-    { href: "/auth/cooperative/staff", label: "Staff", icon: Briefcase },
-    { href: "/auth/cooperative/loan-types", label: "Products", icon: Package },
     { href: "/auth/cooperative/settings", label: "Settings", icon: Settings },
   ]
 
@@ -112,7 +103,7 @@ export function CooperativeNav({ user, organization, pendingCount = 0 }: Coopera
           </Link>
 
           <nav className="hidden items-center gap-1 lg:flex">
-            {navItems.slice(0, 4).map((item) => {
+            {navItems.map((item) => {
               const Icon = item.icon
               const active = isActive(item.href)
               return (
@@ -133,31 +124,6 @@ export function CooperativeNav({ user, organization, pendingCount = 0 }: Coopera
                 </Link>
               )
             })}
-
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  variant="ghost"
-                  className="flex h-auto items-center gap-1 rounded-lg px-3 py-2 text-sm font-medium text-gray-600 hover:bg-gray-50 hover:text-gray-900"
-                >
-                  More
-                  <ChevronRight className="h-4 w-4" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" className="w-48">
-                {navItems.slice(4).map((item) => {
-                  const Icon = item.icon
-                  return (
-                    <DropdownMenuItem key={item.href} asChild>
-                      <Link href={item.href} className="flex items-center gap-2">
-                        <Icon className="h-4 w-4" />
-                        {item.label}
-                      </Link>
-                    </DropdownMenuItem>
-                  )
-                })}
-              </DropdownMenuContent>
-            </DropdownMenu>
           </nav>
         </div>
 
