@@ -19,16 +19,25 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
-    // Fetch active programs with open enrollment
+    // Fetch ALL active programs regardless of enrollment status
+    // Members should see all programs to stay informed
     const { data: programs, error } = await supabase
       .from("savings_programs")
       .select("*")
       .eq("organization_id", orgId)
       .eq("is_active", true)
-      .eq("enrollment_open", true)
       .order("created_at", { ascending: false })
 
-    if (error) throw error
+    if (error) {
+      console.error("Error fetching savings programs:", error)
+      throw error
+    }
+
+    console.log("[v0] Fetched savings programs:", {
+      orgId,
+      count: programs?.length || 0,
+      programs: programs?.map(p => ({ id: p.id, name: p.program_name, enrollment_open: p.enrollment_open }))
+    })
 
     return NextResponse.json(programs || [])
   } catch (error) {

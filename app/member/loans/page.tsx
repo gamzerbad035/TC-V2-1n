@@ -296,20 +296,15 @@ export default function MemberLoansPage() {
                       />
                     </div>
 
-                    <div className="p-3 bg-green-50 rounded-lg text-sm border border-green-200">
-                      <p className="font-medium text-green-800 mb-1">Disbursement Account</p>
-                      {hasVirtualAccount ? (
-                        <>
-                          <p className="text-green-700">TrustCoop Wallet</p>
-                          <p className="text-green-700 font-mono">{member.virtual_account_number}</p>
-                          <p className="text-xs text-green-600 mt-1">Funds will be credited to your wallet</p>
-                        </>
-                      ) : (
-                        <>
-                          <p className="text-green-700">{member.bank_account_name}</p>
-                          <p className="text-green-700">{member.bank_account_number}</p>
-                        </>
-                      )}
+                    <div className="p-3 bg-blue-50 rounded-lg text-sm border border-blue-200">
+                      <p className="font-medium text-blue-800 mb-1">Disbursement Information</p>
+                      <p className="text-xs text-blue-600 mb-2">
+                        If approved, your loan will be disbursed to the cooperative's designated account for processing.
+                        The cooperative will then transfer funds to your registered bank account.
+                      </p>
+                      <p className="text-xs text-muted-foreground mt-2">
+                        Contact your cooperative administrator for more details about the disbursement process.
+                      </p>
                     </div>
                   </div>
                   <DialogFooter className="mt-4">

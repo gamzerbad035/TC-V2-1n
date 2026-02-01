@@ -286,95 +286,25 @@ export async function POST(request: NextRequest) {
     console.log("[v0] New loan ID:", loan.id)
     console.log("[v0] Status:", loan.status)
 
-    // Generate Paystack DVA for loan disbursement
-    console.log("[v0] Generating Paystack DVA for loan disbursement...")
-    let paystackAccount = null
-    
-    try {
-      // Get Paystack credentials for this cooperative
-      const paystackCreds = await getPaystackCredentials(supabase, member.organization_id)
-      
-      if (paystackCreds?.secretKey) {
-        console.log("[v0] Paystack credentials found, creating DVA...")
-        
-        // First, create or get customer
-        const customerRes = await fetch("https://api.paystack.co/customer", {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${paystackCreds.secretKey}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            email: member.email,
-            first_name: member.full_name?.split(" ")[0] || "Member",
-            last_name: member.full_name?.split(" ").slice(1).join(" ") || "",
-            phone: member.phone || "",
-            metadata: {
-              member_id: member.id,
-              organization_id: member.organization_id,
-              loan_id: loan.id,
-            },
-          }),
-        })
+    // Fetch organization's manual disbursement account settings
+    console.log("[v0] Fetching organization disbursement account settings...")
+    const { data: orgSettings } = await supabase
+      .from("organizations")
+      .select("disbursement_account_number, disbursement_account_name, disbursement_bank_name, disbursement_bank_code")
+      .eq("id", member.organization_id)
+      .single()
 
-        const customerData = await customerRes.json()
-        console.log("[v0] Paystack customer response:", customerData.status ? "success" : "failed")
+    const disbursementAccount = orgSettings ? {
+      account_number: orgSettings.disbursement_account_number,
+      account_name: orgSettings.disbursement_account_name,
+      bank_name: orgSettings.disbursement_bank_name,
+      bank_code: orgSettings.disbursement_bank_code,
+    } : null
 
-        if (customerData.status && customerData.data?.customer_code) {
-          // Create dedicated virtual account
-          const dvaRes = await fetch("https://api.paystack.co/dedicated_account", {
-            method: "POST",
-            headers: {
-              Authorization: `Bearer ${paystackCreds.secretKey}`,
-              "Content-Type": "application/json",
-            },
-            body: JSON.stringify({
-              customer: customerData.data.customer_code,
-              preferred_bank: "wema-bank", // or "titan-paystack" for Titan bank
-            }),
-          })
-
-          const dvaData = await dvaRes.json()
-          console.log("[v0] Paystack DVA response:", dvaData.status ? "success" : "failed")
-
-          if (dvaData.status && dvaData.data) {
-            paystackAccount = {
-              account_number: dvaData.data.account_number,
-              account_name: dvaData.data.account_name,
-              bank_name: dvaData.data.bank?.name || "Wema Bank",
-              bank_code: dvaData.data.bank?.slug || "wema-bank",
-              customer_code: customerData.data.customer_code,
-              dva_id: dvaData.data.id,
-            }
-
-            // Update loan with Paystack account details
-            const { error: updateError } = await supabase
-              .from("loans")
-              .update({
-                paystack_account_number: paystackAccount.account_number,
-                paystack_account_name: paystackAccount.account_name,
-                paystack_bank_name: paystackAccount.bank_name,
-                paystack_customer_code: paystackAccount.customer_code,
-              })
-              .eq("id", loan.id)
-
-            if (updateError) {
-              console.error("[v0] Failed to update loan with Paystack details:", updateError)
-            } else {
-              console.log("[v0] ✅ Paystack DVA assigned to loan:", paystackAccount.account_number)
-            }
-          } else {
-            console.error("[v0] Paystack DVA creation failed:", dvaData.message)
-          }
-        } else {
-          console.error("[v0] Paystack customer creation failed:", customerData.message)
-        }
-      } else {
-        console.log("[v0] No Paystack credentials configured for this cooperative")
-      }
-    } catch (paystackError) {
-      console.error("[v0] Paystack DVA generation error:", paystackError)
-      // Don't fail the loan application if DVA generation fails
+    if (disbursementAccount?.account_number) {
+      console.log("[v0] ✅ Manual disbursement account found:", disbursementAccount.account_number)
+    } else {
+      console.log("[v0] ⚠️ No manual disbursement account configured for organization")
     }
 
     console.log("[v0] ========== LOAN APPLY API END (SUCCESS) ==========")
@@ -383,9 +313,9 @@ export async function POST(request: NextRequest) {
       success: true,
       loan: {
         ...loan,
-        paystack_account: paystackAccount,
+        disbursement_account: disbursementAccount,
       },
-      message: "Loan application submitted successfully" + (paystackAccount ? " with disbursement account" : ""),
+      message: "Loan application submitted successfully",
     })
   } catch (error) {
     console.error("[v0] ❌ UNCAUGHT EXCEPTION in loan apply API")

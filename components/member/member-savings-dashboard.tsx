@@ -98,6 +98,8 @@ export function MemberSavingsDashboard({
 
   const fetchData = async () => {
     try {
+      console.log("[v0] Fetching savings data:", { memberId, organizationId })
+      
       // Fetch available programs
       const programsRes = await fetch(`/api/member/savings-programs?org_id=${organizationId}`, {
         credentials: "include",
@@ -105,7 +107,10 @@ export function MemberSavingsDashboard({
       })
       if (programsRes.ok) {
         const programs = await programsRes.json()
+        console.log("[v0] Available programs loaded:", programs.length)
         setAvailablePrograms(programs)
+      } else {
+        console.error("[v0] Failed to fetch programs:", programsRes.status, programsRes.statusText)
       }
 
       // Fetch my enrollments
@@ -115,10 +120,13 @@ export function MemberSavingsDashboard({
       })
       if (enrollmentsRes.ok) {
         const enrollments = await enrollmentsRes.json()
+        console.log("[v0] Member enrollments loaded:", enrollments.length)
         setMyEnrollments(enrollments)
+      } else {
+        console.error("[v0] Failed to fetch enrollments:", enrollmentsRes.status, enrollmentsRes.statusText)
       }
     } catch (error) {
-      console.error("Error fetching savings data:", error)
+      console.error("[v0] Error fetching savings data:", error)
     } finally {
       setLoading(false)
     }

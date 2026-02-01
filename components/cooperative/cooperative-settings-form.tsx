@@ -74,6 +74,12 @@ export function CooperativeSettingsForm({ organization }: CooperativeSettingsFor
     loan_disbursement_logic: organization.loan_disbursement_logic || "",
     allowed_loan_types: organization.allowed_loan_types?.join(", ") || "",
 
+    // Loan Disbursement Account
+    disbursement_account_number: organization.disbursement_account_number || "",
+    disbursement_account_name: organization.disbursement_account_name || "",
+    disbursement_bank_name: organization.disbursement_bank_name || "",
+    disbursement_bank_code: organization.disbursement_bank_code || "",
+
     // Branding
     primary_color: organization.primary_color || "#10b981",
     secondary_color: organization.secondary_color || "#3b82f6",
@@ -168,7 +174,7 @@ export function CooperativeSettingsForm({ organization }: CooperativeSettingsFor
   return (
     <form onSubmit={handleSubmit}>
       <Tabs defaultValue="profile" className="space-y-6">
-        <TabsList className="grid w-full grid-cols-6 h-auto p-1">
+        <TabsList className="grid w-full grid-cols-7 h-auto p-1">
           <TabsTrigger value="profile" className="text-xs sm:text-sm">
             Profile
           </TabsTrigger>
@@ -180,6 +186,9 @@ export function CooperativeSettingsForm({ organization }: CooperativeSettingsFor
           </TabsTrigger>
           <TabsTrigger value="policies" className="text-xs sm:text-sm">
             Policies
+          </TabsTrigger>
+          <TabsTrigger value="disbursement" className="text-xs sm:text-sm">
+            Disbursement
           </TabsTrigger>
           <TabsTrigger value="branding" className="text-xs sm:text-sm">
             Branding
@@ -539,6 +548,85 @@ export function CooperativeSettingsForm({ organization }: CooperativeSettingsFor
                   </SelectContent>
                 </Select>
               </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="disbursement" className="space-y-6">
+          <Card>
+            <CardHeader>
+              <CardTitle>Loan Disbursement Account</CardTitle>
+              <CardDescription>
+                Configure the manual bank account where loan disbursements will be made. Members will see these details when applying for loans.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <Alert className="border-blue-200 bg-blue-50">
+                <CreditCard className="h-4 w-4 text-blue-600" />
+                <AlertDescription className="text-blue-800">
+                  <strong>Important:</strong> This account will be displayed to members during loan applications for disbursement purposes. Ensure the account details are accurate and belong to your cooperative.
+                </AlertDescription>
+              </Alert>
+
+              <div className="grid gap-4 md:grid-cols-2">
+                <div className="space-y-2">
+                  <Label htmlFor="disbursement_account_number">Account Number *</Label>
+                  <Input
+                    id="disbursement_account_number"
+                    value={formData.disbursement_account_number}
+                    onChange={(e) => setFormData({ ...formData, disbursement_account_number: e.target.value })}
+                    placeholder="0123456789"
+                    maxLength={10}
+                  />
+                  <p className="text-xs text-muted-foreground">10-digit account number</p>
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="disbursement_account_name">Account Name *</Label>
+                  <Input
+                    id="disbursement_account_name"
+                    value={formData.disbursement_account_name}
+                    onChange={(e) => setFormData({ ...formData, disbursement_account_name: e.target.value })}
+                    placeholder="Cooperative Society Account"
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="disbursement_bank_name">Bank Name *</Label>
+                  <Input
+                    id="disbursement_bank_name"
+                    value={formData.disbursement_bank_name}
+                    onChange={(e) => setFormData({ ...formData, disbursement_bank_name: e.target.value })}
+                    placeholder="e.g. First Bank of Nigeria"
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="disbursement_bank_code">Bank Code (Optional)</Label>
+                  <Input
+                    id="disbursement_bank_code"
+                    value={formData.disbursement_bank_code}
+                    onChange={(e) => setFormData({ ...formData, disbursement_bank_code: e.target.value })}
+                    placeholder="e.g. 011"
+                  />
+                  <p className="text-xs text-muted-foreground">Bank sort code or routing number</p>
+                </div>
+              </div>
+
+              {formData.disbursement_account_number && formData.disbursement_account_name && formData.disbursement_bank_name && (
+                <div className="rounded-lg border-2 border-green-200 bg-green-50 p-4">
+                  <h4 className="font-semibold text-green-800 mb-2">Account Preview</h4>
+                  <p className="text-sm text-green-700">This is how members will see the disbursement account:</p>
+                  <div className="mt-3 space-y-1">
+                    <p className="text-sm"><strong>Account Name:</strong> {formData.disbursement_account_name}</p>
+                    <p className="text-sm"><strong>Account Number:</strong> {formData.disbursement_account_number}</p>
+                    <p className="text-sm"><strong>Bank:</strong> {formData.disbursement_bank_name}</p>
+                    {formData.disbursement_bank_code && (
+                      <p className="text-sm"><strong>Bank Code:</strong> {formData.disbursement_bank_code}</p>
+                    )}
+                  </div>
+                </div>
+              )}
             </CardContent>
           </Card>
         </TabsContent>
