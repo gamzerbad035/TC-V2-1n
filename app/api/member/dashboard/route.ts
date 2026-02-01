@@ -23,6 +23,22 @@ export async function GET() {
       return NextResponse.json({ error: "Member not found" }, { status: 404 })
     }
 
+    // Check if profile is complete - require essential fields
+    const isProfileComplete = !!(
+      member.date_of_birth &&
+      member.address &&
+      member.bank_account_number &&
+      member.bank_account_name &&
+      member.bank_code
+    )
+
+    if (!isProfileComplete) {
+      return NextResponse.json({ 
+        requireProfileCompletion: true,
+        message: "Please complete your profile to access your dashboard"
+      })
+    }
+
     // Get organization
     const { data: organization } = await supabase
       .from("organizations")

@@ -65,6 +65,12 @@ export default function MemberDashboardPage() {
         return
       }
 
+      // Check if profile completion is required
+      if (result.requireProfileCompletion) {
+        router.push("/member/complete-profile")
+        return
+      }
+
       setData(result)
     } catch (err) {
       setError("Failed to load dashboard")
