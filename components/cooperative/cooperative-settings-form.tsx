@@ -35,6 +35,13 @@ export function CooperativeSettingsForm({ organization }: CooperativeSettingsFor
     isEnabled: false,
   })
 
+  const [manualAccountData, setManualAccountData] = useState({
+    accountName: organization.manual_account_name || "",
+    accountNumber: organization.manual_account_number || "",
+    bankName: organization.manual_bank_name || "",
+    bankCode: organization.manual_bank_code || "",
+  })
+
   const [formData, setFormData] = useState({
     // Organization Profile
     name: organization.name || "",
@@ -73,12 +80,6 @@ export function CooperativeSettingsForm({ organization }: CooperativeSettingsFor
     contribution_validation_rules: organization.contribution_validation_rules || "",
     loan_disbursement_logic: organization.loan_disbursement_logic || "",
     allowed_loan_types: organization.allowed_loan_types?.join(", ") || "",
-
-    // Loan Disbursement Account
-    disbursement_account_number: organization.disbursement_account_number || "",
-    disbursement_account_name: organization.disbursement_account_name || "",
-    disbursement_bank_name: organization.disbursement_bank_name || "",
-    disbursement_bank_code: organization.disbursement_bank_code || "",
 
     // Branding
     primary_color: organization.primary_color || "#10b981",
@@ -171,10 +172,36 @@ export function CooperativeSettingsForm({ organization }: CooperativeSettingsFor
     }
   }
 
+  const handleManualAccountSave = async () => {
+    setLoading(true)
+    
+    try {
+      const response = await fetch("/api/cooperative/update-settings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          organizationId: organization.id,
+          manual_account_name: manualAccountData.accountName,
+          manual_account_number: manualAccountData.accountNumber,
+          manual_bank_name: manualAccountData.bankName,
+          manual_bank_code: manualAccountData.bankCode,
+        }),
+      })
+
+      if (response.ok) {
+        router.refresh()
+      }
+    } catch (error) {
+      console.error("Failed to save manual account settings:", error)
+    } finally {
+      setLoading(false)
+    }
+  }
+
   return (
     <form onSubmit={handleSubmit}>
       <Tabs defaultValue="profile" className="space-y-6">
-        <TabsList className="grid w-full grid-cols-7 h-auto p-1">
+        <TabsList className="grid w-full grid-cols-6 h-auto p-1">
           <TabsTrigger value="profile" className="text-xs sm:text-sm">
             Profile
           </TabsTrigger>
@@ -186,9 +213,6 @@ export function CooperativeSettingsForm({ organization }: CooperativeSettingsFor
           </TabsTrigger>
           <TabsTrigger value="policies" className="text-xs sm:text-sm">
             Policies
-          </TabsTrigger>
-          <TabsTrigger value="disbursement" className="text-xs sm:text-sm">
-            Disbursement
           </TabsTrigger>
           <TabsTrigger value="branding" className="text-xs sm:text-sm">
             Branding
@@ -552,85 +576,6 @@ export function CooperativeSettingsForm({ organization }: CooperativeSettingsFor
           </Card>
         </TabsContent>
 
-        <TabsContent value="disbursement" className="space-y-6">
-          <Card>
-            <CardHeader>
-              <CardTitle>Loan Disbursement Account</CardTitle>
-              <CardDescription>
-                Configure the manual bank account where loan disbursements will be made. Members will see these details when applying for loans.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <Alert className="border-blue-200 bg-blue-50">
-                <CreditCard className="h-4 w-4 text-blue-600" />
-                <AlertDescription className="text-blue-800">
-                  <strong>Important:</strong> This account will be displayed to members during loan applications for disbursement purposes. Ensure the account details are accurate and belong to your cooperative.
-                </AlertDescription>
-              </Alert>
-
-              <div className="grid gap-4 md:grid-cols-2">
-                <div className="space-y-2">
-                  <Label htmlFor="disbursement_account_number">Account Number *</Label>
-                  <Input
-                    id="disbursement_account_number"
-                    value={formData.disbursement_account_number}
-                    onChange={(e) => setFormData({ ...formData, disbursement_account_number: e.target.value })}
-                    placeholder="0123456789"
-                    maxLength={10}
-                  />
-                  <p className="text-xs text-muted-foreground">10-digit account number</p>
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="disbursement_account_name">Account Name *</Label>
-                  <Input
-                    id="disbursement_account_name"
-                    value={formData.disbursement_account_name}
-                    onChange={(e) => setFormData({ ...formData, disbursement_account_name: e.target.value })}
-                    placeholder="Cooperative Society Account"
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="disbursement_bank_name">Bank Name *</Label>
-                  <Input
-                    id="disbursement_bank_name"
-                    value={formData.disbursement_bank_name}
-                    onChange={(e) => setFormData({ ...formData, disbursement_bank_name: e.target.value })}
-                    placeholder="e.g. First Bank of Nigeria"
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="disbursement_bank_code">Bank Code (Optional)</Label>
-                  <Input
-                    id="disbursement_bank_code"
-                    value={formData.disbursement_bank_code}
-                    onChange={(e) => setFormData({ ...formData, disbursement_bank_code: e.target.value })}
-                    placeholder="e.g. 011"
-                  />
-                  <p className="text-xs text-muted-foreground">Bank sort code or routing number</p>
-                </div>
-              </div>
-
-              {formData.disbursement_account_number && formData.disbursement_account_name && formData.disbursement_bank_name && (
-                <div className="rounded-lg border-2 border-green-200 bg-green-50 p-4">
-                  <h4 className="font-semibold text-green-800 mb-2">Account Preview</h4>
-                  <p className="text-sm text-green-700">This is how members will see the disbursement account:</p>
-                  <div className="mt-3 space-y-1">
-                    <p className="text-sm"><strong>Account Name:</strong> {formData.disbursement_account_name}</p>
-                    <p className="text-sm"><strong>Account Number:</strong> {formData.disbursement_account_number}</p>
-                    <p className="text-sm"><strong>Bank:</strong> {formData.disbursement_bank_name}</p>
-                    {formData.disbursement_bank_code && (
-                      <p className="text-sm"><strong>Bank Code:</strong> {formData.disbursement_bank_code}</p>
-                    )}
-                  </div>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-        </TabsContent>
-
         <TabsContent value="branding" className="space-y-6">
           <Card>
             <CardHeader>
@@ -715,9 +660,75 @@ export function CooperativeSettingsForm({ organization }: CooperativeSettingsFor
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <CreditCard className="h-5 w-5" />
+                Manual Payment Account
+              </CardTitle>
+              <CardDescription>Configure your cooperative's bank account for loan disbursements and repayments</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <Alert className="border-amber-200 bg-amber-50">
+                <AlertDescription className="text-amber-800 text-sm">
+                  <strong>Important:</strong> This account will be displayed to members for loan applications and repayments. Ensure the details are accurate.
+                </AlertDescription>
+              </Alert>
+
+              <div className="space-y-4">
+                <div className="space-y-2">
+                  <Label htmlFor="account_name">Account Name *</Label>
+                  <Input
+                    id="account_name"
+                    value={manualAccountData.accountName}
+                    onChange={(e) => setManualAccountData({ ...manualAccountData, accountName: e.target.value })}
+                    placeholder="TrustCoop Savings & Loans"
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="account_number">Account Number *</Label>
+                  <Input
+                    id="account_number"
+                    value={manualAccountData.accountNumber}
+                    onChange={(e) => setManualAccountData({ ...manualAccountData, accountNumber: e.target.value })}
+                    placeholder="0123456789"
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="bank_name">Bank Name *</Label>
+                  <Input
+                    id="bank_name"
+                    value={manualAccountData.bankName}
+                    onChange={(e) => setManualAccountData({ ...manualAccountData, bankName: e.target.value })}
+                    placeholder="Access Bank"
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="bank_code">Bank Code (Optional)</Label>
+                  <Input
+                    id="bank_code"
+                    value={manualAccountData.bankCode}
+                    onChange={(e) => setManualAccountData({ ...manualAccountData, bankCode: e.target.value })}
+                    placeholder="044"
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    3-digit CBN bank code for integration purposes
+                  </p>
+                </div>
+              </div>
+
+              <Button type="button" onClick={handleManualAccountSave} disabled={loading} className="w-full">
+                {loading ? "Saving..." : "Save Account Details"}
+              </Button>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <CreditCard className="h-5 w-5" />
                 Paystack Payment Settings
               </CardTitle>
-              <CardDescription>Configure your Paystack API keys to enable wallet deposits and payments</CardDescription>
+              <CardDescription>Configure your Paystack API keys to enable wallet deposits and automated payments</CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">
               {paystackSuccess && (
