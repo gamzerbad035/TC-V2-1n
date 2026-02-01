@@ -54,10 +54,10 @@ export async function POST(request: Request) {
       }, { status: 400 })
     }
 
-    // Get enrollment with correct table and column names
+    // Get enrollment
     const { data: enrollment } = await supabase
-      .from("member_savings_enrollments")
-      .select("current_balance, total_contributed")
+      .from("member_program_enrollments")
+      .select("enrolled_amount")
       .eq("id", body.enrollment_id)
       .single()
 
@@ -65,10 +65,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Enrollment not found" }, { status: 404 })
     }
 
-    const currentBalance = enrollment.current_balance || 0
-    const totalContributed = enrollment.total_contributed || 0
-
-    // Create contribution with correct column names
+    // Create contribution
     const { data: contribution, error: contributionError } = await supabase
       .from("savings_contributions")
       .insert({
@@ -77,9 +74,7 @@ export async function POST(request: Request) {
         program_id: body.program_id,
         organization_id: body.organization_id,
         amount: amount,
-        balance_before: currentBalance,
-        balance_after: currentBalance + amount,
-        contribution_type: "contribution",
+        contribution_type: "manual",
         payment_method: body.payment_method || "wallet",
         status: "completed",
       })
@@ -91,12 +86,11 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: contributionError.message || "Failed to record contribution" }, { status: 500 })
     }
 
-    // Update enrollment balance and total contributions
+    // Update enrollment amount
     const { error: enrollmentError } = await supabase
-      .from("member_savings_enrollments")
+      .from("member_program_enrollments")
       .update({ 
-        current_balance: currentBalance + amount,
-        total_contributed: totalContributed + amount,
+        enrolled_amount: enrollment.enrolled_amount + amount,
         updated_at: new Date().toISOString()
       })
       .eq("id", body.enrollment_id)

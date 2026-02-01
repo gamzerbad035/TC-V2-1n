@@ -55,17 +55,11 @@ interface SavingsProgram {
 
 interface Enrollment {
   id: string
-  savings_program_id: string
-  member_id: string
-  organization_id: string
-  current_balance: number
-  total_contributions: number
-  total_interest_earned: number
-  total_withdrawals: number
+  program_id: string
+  enrolled_amount: number
   target_amount: number | null
-  status: string
+  enrollment_status: string
   enrollment_date: string
-  created_at: string
   savings_programs: SavingsProgram
 }
 
@@ -105,14 +99,20 @@ export function MemberSavingsDashboard({
   const fetchData = async () => {
     try {
       // Fetch available programs
-      const programsRes = await fetch(`/api/member/savings-programs?org_id=${organizationId}`)
+      const programsRes = await fetch(`/api/member/savings-programs?org_id=${organizationId}`, {
+        credentials: "include",
+        cache: "no-store" // Ensure fresh data
+      })
       if (programsRes.ok) {
         const programs = await programsRes.json()
         setAvailablePrograms(programs)
       }
 
       // Fetch my enrollments
-      const enrollmentsRes = await fetch(`/api/member/savings-enrollments?member_id=${memberId}`)
+      const enrollmentsRes = await fetch(`/api/member/savings-enrollments?member_id=${memberId}`, {
+        credentials: "include",
+        cache: "no-store" // Ensure fresh data
+      })
       if (enrollmentsRes.ok) {
         const enrollments = await enrollmentsRes.json()
         setMyEnrollments(enrollments)
@@ -240,10 +240,10 @@ export function MemberSavingsDashboard({
 
   const calculateProgress = (enrollment: Enrollment) => {
     if (!enrollment.target_amount) return 0
-    return Math.min((enrollment.current_balance / enrollment.target_amount) * 100, 100)
+    return Math.min((enrollment.enrolled_amount / enrollment.target_amount) * 100, 100)
   }
 
-  const totalSavings = myEnrollments.reduce((sum, e) => sum + (e.current_balance || 0), 0)
+  const totalSavings = myEnrollments.reduce((sum, e) => sum + e.enrolled_amount, 0)
 
   if (loading) {
     return (
@@ -363,7 +363,7 @@ export function MemberSavingsDashboard({
                         <div className="flex items-center justify-between text-sm">
                           <span className="text-muted-foreground">Current Balance</span>
                           <span className="font-bold text-lg">
-                            ₦{(enrollment.current_balance || 0).toLocaleString()}
+                            ₦{enrollment.enrolled_amount.toLocaleString()}
                           </span>
                         </div>
 
@@ -441,8 +441,8 @@ export function MemberSavingsDashboard({
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
               {availablePrograms
                 .filter((program) => {
-                  // Don't show programs already enrolled in - use savings_program_id
-                  return !myEnrollments.some((e) => e.savings_program_id === program.id)
+                  // Don't show programs already enrolled in
+                  return !myEnrollments.some((e) => e.program_id === program.id)
                 })
                 .map((program) => {
                   const canJoin =

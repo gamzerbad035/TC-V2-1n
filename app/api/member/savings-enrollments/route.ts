@@ -19,31 +19,21 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
-    // Fetch member's enrollments with program details using correct table and column names
+    // Fetch member's enrollments with program details
     const { data: enrollments, error } = await supabase
-      .from("member_savings_enrollments")
+      .from("member_program_enrollments")
       .select(`
-        id,
-        program_id,
-        member_id,
-        organization_id,
-        enrollment_date,
-        monthly_contribution_amount,
-        current_balance,
-        total_contributed,
-        interest_earned,
-        total_withdrawn,
-        auto_debit_enabled,
-        status,
-        approval_status,
-        created_at,
+        *,
         savings_programs (*)
       `)
       .eq("member_id", memberId)
-      .eq("status", "active")
+      .eq("enrollment_status", "active")
       .order("created_at", { ascending: false })
 
-    if (error) throw error
+    if (error) {
+      console.error("Error fetching enrollments:", error)
+      throw error
+    }
 
     return NextResponse.json(enrollments || [])
   } catch (error) {
@@ -105,9 +95,9 @@ export async function POST(request: Request) {
       }, { status: 400 })
     }
 
-    // Check if already enrolled - use correct table and column names
+    // Check if already enrolled
     const { data: existing } = await supabase
-      .from("member_savings_enrollments")
+      .from("member_program_enrollments")
       .select("id")
       .eq("program_id", body.program_id)
       .eq("member_id", body.member_id)
@@ -117,21 +107,19 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Already enrolled in this program" }, { status: 400 })
     }
 
-    // Parse monthly contribution amount
-    const monthlyContribution = body.monthly_contribution_amount ? Number(body.monthly_contribution_amount) : null
+    // Parse optional target amount
+    const targetAmount = body.target_amount ? Number(body.target_amount) : null
 
-    // Create enrollment - use correct table and column names matching the database schema
+    // Create enrollment
     const { data: enrollment, error: enrollmentError } = await supabase
-      .from("member_savings_enrollments")
+      .from("member_program_enrollments")
       .insert({
         program_id: body.program_id,
         member_id: body.member_id,
         organization_id: body.organization_id,
-        current_balance: enrolledAmount,
-        total_contributed: enrolledAmount,
-        monthly_contribution_amount: monthlyContribution,
-        status: "active",
-        approval_status: "approved",
+        enrolled_amount: enrolledAmount,
+        target_amount: targetAmount && !isNaN(targetAmount) ? targetAmount : null,
+        enrollment_status: "active",
         enrollment_date: new Date().toISOString(),
       })
       .select()
@@ -142,16 +130,14 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: enrollmentError.message || "Failed to create enrollment" }, { status: 500 })
     }
 
-    // Record the contribution with correct column names
+    // Record the contribution
     const { error: contributionError } = await supabase.from("savings_contributions").insert({
       enrollment_id: enrollment.id,
       member_id: body.member_id,
       program_id: body.program_id,
       organization_id: body.organization_id,
       amount: enrolledAmount,
-      balance_before: 0,
-      balance_after: enrolledAmount,
-      contribution_type: "enrollment",
+      contribution_type: "manual",
       payment_method: "wallet",
       status: "completed",
     })
@@ -192,6 +178,29 @@ export async function POST(request: Request) {
 
     if (txError) {
       console.error("Transaction recording error:", txError)
+    }
+
+    // Increment the savings program's current_participants count
+    const { error: participantError } = await adminClient.rpc('increment_savings_program_participants', {
+      program_id: body.program_id
+    })
+
+    if (participantError) {
+      // If RPC doesn't exist, use manual increment
+      const { data: program } = await adminClient
+        .from("savings_programs")
+        .select("current_participants")
+        .eq("id", body.program_id)
+        .single()
+
+      if (program) {
+        await adminClient
+          .from("savings_programs")
+          .update({ 
+            current_participants: (program.current_participants || 0) + 1 
+          })
+          .eq("id", body.program_id)
+      }
     }
 
     return NextResponse.json(enrollment)
