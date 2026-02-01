@@ -15,14 +15,26 @@ export async function POST(request: NextRequest) {
 
     // Build update object with all provided fields
     const updateData: any = {
-      date_of_birth: data.dateOfBirth || null,
+      first_name: data.first_name || null,
+      last_name: data.last_name || null,
+      phone: data.phone || null,
+      date_of_birth: data.date_of_birth || null,
       address: data.address || null,
       occupation: data.occupation || null,
       employer: data.employer || null,
-      monthly_income: data.monthlyIncome ? Number.parseFloat(data.monthlyIncome) : null,
-      next_of_kin_name: data.nextOfKinName || null,
-      next_of_kin_phone: data.nextOfKinPhone || null,
-      next_of_kin_relationship: data.nextOfKinRelationship || null,
+      monthly_income: data.monthly_income ? Number.parseFloat(data.monthly_income) : null,
+      bank_code: data.bank_code || null,
+      bank_name: data.bank_name || null,
+      bank_account_number: data.bank_account_number || null,
+      bank_account_name: data.bank_account_name || null,
+      next_of_kin_name: data.next_of_kin_name || null,
+      next_of_kin_phone: data.next_of_kin_phone || null,
+      next_of_kin_relationship: data.next_of_kin_relationship || null,
+    }
+
+    // Ensure full_name is set
+    if (data.first_name || data.last_name) {
+      updateData.full_name = `${data.first_name || ""} ${data.last_name || ""}`.trim()
     }
 
     // Add profile picture URL if provided

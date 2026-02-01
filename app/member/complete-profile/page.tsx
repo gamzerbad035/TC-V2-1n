@@ -503,21 +503,27 @@ export default function CompleteProfilePage() {
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="nextOfKinRelationship">Relationship *</Label>
+              <Label htmlFor="bankCode">Select Bank *</Label>
               <Select
-                value={formData.nextOfKinRelationship}
-                onValueChange={(value) => setFormData({ ...formData, nextOfKinRelationship: value })}
+                value={formData.bankCode}
+                onValueChange={(value) => {
+                  const selectedBank = NIGERIAN_BANKS.find(b => b.code === value)
+                  setFormData({ 
+                    ...formData, 
+                    bankCode: value,
+                    bankName: selectedBank?.name || ""
+                  })
+                }}
               >
-                <SelectTrigger className={validationErrors.some(e => e.includes("Relationship")) ? "border-red-500" : ""}>
-                  <SelectValue placeholder="Select relationship" />
+                <SelectTrigger className={validationErrors.some(e => e.includes("Bank name")) ? "border-red-500" : ""}>
+                  <SelectValue placeholder="Select your bank" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="spouse">Spouse</SelectItem>
-                  <SelectItem value="parent">Parent</SelectItem>
-                  <SelectItem value="sibling">Sibling</SelectItem>
-                  <SelectItem value="child">Child</SelectItem>
-                  <SelectItem value="friend">Friend</SelectItem>
-                  <SelectItem value="other">Other</SelectItem>
+                  {NIGERIAN_BANKS.map((bank) => (
+                    <SelectItem key={bank.code} value={bank.code}>
+                      {bank.name}
+                    </SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </div>
