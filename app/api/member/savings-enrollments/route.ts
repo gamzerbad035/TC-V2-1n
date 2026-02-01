@@ -19,15 +19,28 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
-    // Fetch member's enrollments with program details
+    // Fetch member's enrollments with program details using correct table and column names
     const { data: enrollments, error } = await supabase
-      .from("member_program_enrollments")
+      .from("member_savings_enrollments")
       .select(`
-        *,
+        id,
+        program_id,
+        member_id,
+        organization_id,
+        enrollment_date,
+        monthly_contribution_amount,
+        current_balance,
+        total_contributed,
+        interest_earned,
+        total_withdrawn,
+        auto_debit_enabled,
+        status,
+        approval_status,
+        created_at,
         savings_programs (*)
       `)
       .eq("member_id", memberId)
-      .eq("enrollment_status", "active")
+      .eq("status", "active")
       .order("created_at", { ascending: false })
 
     if (error) throw error
@@ -92,9 +105,9 @@ export async function POST(request: Request) {
       }, { status: 400 })
     }
 
-    // Check if already enrolled
+    // Check if already enrolled - use correct table and column names
     const { data: existing } = await supabase
-      .from("member_program_enrollments")
+      .from("member_savings_enrollments")
       .select("id")
       .eq("program_id", body.program_id)
       .eq("member_id", body.member_id)
@@ -104,19 +117,21 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Already enrolled in this program" }, { status: 400 })
     }
 
-    // Parse optional target amount
-    const targetAmount = body.target_amount ? Number(body.target_amount) : null
+    // Parse monthly contribution amount
+    const monthlyContribution = body.monthly_contribution_amount ? Number(body.monthly_contribution_amount) : null
 
-    // Create enrollment
+    // Create enrollment - use correct table and column names matching the database schema
     const { data: enrollment, error: enrollmentError } = await supabase
-      .from("member_program_enrollments")
+      .from("member_savings_enrollments")
       .insert({
         program_id: body.program_id,
         member_id: body.member_id,
         organization_id: body.organization_id,
-        enrolled_amount: enrolledAmount,
-        target_amount: targetAmount && !isNaN(targetAmount) ? targetAmount : null,
-        enrollment_status: "active",
+        current_balance: enrolledAmount,
+        total_contributed: enrolledAmount,
+        monthly_contribution_amount: monthlyContribution,
+        status: "active",
+        approval_status: "approved",
         enrollment_date: new Date().toISOString(),
       })
       .select()
@@ -127,14 +142,16 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: enrollmentError.message || "Failed to create enrollment" }, { status: 500 })
     }
 
-    // Record the contribution
+    // Record the contribution with correct column names
     const { error: contributionError } = await supabase.from("savings_contributions").insert({
       enrollment_id: enrollment.id,
       member_id: body.member_id,
       program_id: body.program_id,
       organization_id: body.organization_id,
       amount: enrolledAmount,
-      contribution_type: "manual",
+      balance_before: 0,
+      balance_after: enrolledAmount,
+      contribution_type: "enrollment",
       payment_method: "wallet",
       status: "completed",
     })

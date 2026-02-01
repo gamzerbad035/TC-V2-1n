@@ -55,11 +55,17 @@ interface SavingsProgram {
 
 interface Enrollment {
   id: string
-  program_id: string
-  enrolled_amount: number
+  savings_program_id: string
+  member_id: string
+  organization_id: string
+  current_balance: number
+  total_contributions: number
+  total_interest_earned: number
+  total_withdrawals: number
   target_amount: number | null
-  enrollment_status: string
+  status: string
   enrollment_date: string
+  created_at: string
   savings_programs: SavingsProgram
 }
 
@@ -234,10 +240,10 @@ export function MemberSavingsDashboard({
 
   const calculateProgress = (enrollment: Enrollment) => {
     if (!enrollment.target_amount) return 0
-    return Math.min((enrollment.enrolled_amount / enrollment.target_amount) * 100, 100)
+    return Math.min((enrollment.current_balance / enrollment.target_amount) * 100, 100)
   }
 
-  const totalSavings = myEnrollments.reduce((sum, e) => sum + e.enrolled_amount, 0)
+  const totalSavings = myEnrollments.reduce((sum, e) => sum + (e.current_balance || 0), 0)
 
   if (loading) {
     return (
@@ -357,7 +363,7 @@ export function MemberSavingsDashboard({
                         <div className="flex items-center justify-between text-sm">
                           <span className="text-muted-foreground">Current Balance</span>
                           <span className="font-bold text-lg">
-                            ₦{enrollment.enrolled_amount.toLocaleString()}
+                            ₦{(enrollment.current_balance || 0).toLocaleString()}
                           </span>
                         </div>
 
@@ -435,8 +441,8 @@ export function MemberSavingsDashboard({
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
               {availablePrograms
                 .filter((program) => {
-                  // Don't show programs already enrolled in
-                  return !myEnrollments.some((e) => e.program_id === program.id)
+                  // Don't show programs already enrolled in - use savings_program_id
+                  return !myEnrollments.some((e) => e.savings_program_id === program.id)
                 })
                 .map((program) => {
                   const canJoin =
