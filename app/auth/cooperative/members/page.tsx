@@ -2,7 +2,7 @@ import { redirect } from "next/navigation"
 import { createClient } from "@/lib/supabase/server"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
-import { OrgNav } from "@/components/org/org-nav"
+import { CooperativeNav } from "@/components/cooperative/cooperative-nav"
 import { MembersList } from "@/components/org/members-list"
 import { MemberStatistics } from "@/components/cooperative/member-statistics"
 import { PlusCircle } from "lucide-react"
@@ -75,7 +75,7 @@ export default async function MembersPage() {
 
   return (
     <div className="min-h-screen bg-background">
-      <OrgNav user={user} organization={organization} />
+      <CooperativeNav user={user} organization={organization} pendingCount={pendingMembers} />
 
       <main className="container mx-auto p-6">
         <div className="mb-8 flex items-center justify-between">

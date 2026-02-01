@@ -25,7 +25,7 @@ The API endpoint `/api/cooperative/savings-requests/route.ts` was using `!inner`
 4. **Enhanced error logging**: Added detailed error logging with JSON stringify for debugging
 5. **Added safe fallback**: Returns empty array `[]` instead of undefined if no data
 
-```typescript
+\`\`\`typescript
 // Before (BROKEN):
 .select(`
   *,
@@ -42,7 +42,7 @@ The API endpoint `/api/cooperative/savings-requests/route.ts` was using `!inner`
 `)
 .eq("organization_id", orgAdmin.organization_id)
 return NextResponse.json({ requests: requests || [] })
-```
+\`\`\`
 
 ### Testing Steps
 1. Navigate to cooperative dashboard → Savings Requests
@@ -72,7 +72,7 @@ The enrollment success handler was calling `fetchData()` but:
 3. **Auto-dismiss success message**: Shows for 3 seconds then clears
 4. **Better state management**: Ensures UI updates reflect data changes
 
-```typescript
+\`\`\`typescript
 // Before (BROKEN):
 if (response.ok) {
   setSuccess("Successfully enrolled in program!")
@@ -94,7 +94,7 @@ if (response.ok) {
   // Clear success message after 3 seconds
   setTimeout(() => setSuccess(""), 3000)
 }
-```
+\`\`\`
 
 ### Testing Steps
 1. Go to Member Dashboard → Savings
@@ -131,7 +131,7 @@ The wallet page had:
 5. **Removed unused imports**: `Copy`, `Check`, `Building2`, `TrendingUp`
 6. **Added clear Paystack deposit instructions**
 
-```typescript
+\`\`\`typescript
 // REMOVED: Entire virtual account card (lines 193-260)
 // REMOVED: GenerateAccountSection component
 // REMOVED: Copy account number functionality
@@ -146,7 +146,7 @@ The wallet page had:
     </AlertDescription>
   </Alert>
 )}
-```
+\`\`\`
 
 ### What Members See Now
 1. **Clear heading**: "My Wallet" with description

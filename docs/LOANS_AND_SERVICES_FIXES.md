@@ -44,7 +44,7 @@ Fixed critical integration issues preventing the Loans and Products & Services p
 
 **Location:** `/lib/member-auth.ts`
 
-```typescript
+\`\`\`typescript
 export interface MemberSession {
   memberId: string
   memberPublicId: string
@@ -56,7 +56,7 @@ export interface MemberSession {
   status: string
   expiresAt: number
 }
-```
+\`\`\`
 
 **The Problem:**
 - Both properties exist but may not always be set
@@ -78,17 +78,17 @@ export interface MemberSession {
 #### `/app/api/member/loan-types/route.ts`
 
 **Before:**
-```typescript
+\`\`\`typescript
 const { data: loanTypes } = await supabase
   .from("loan_types")
   .select("*")
   .eq("organization_id", session.organizationId)  // Could be undefined
   .eq("status", "active")
   .order("name")
-```
+\`\`\`
 
 **After:**
-```typescript
+\`\`\`typescript
 // Use cooperativeId from session (same as organizationId)
 const orgId = session.cooperativeId || session.organizationId
 
@@ -106,7 +106,7 @@ if (loanTypesError) {
     details: loanTypesError.message 
   }, { status: 500 })
 }
-```
+\`\`\`
 
 **Changes:**
 - Fallback to either property with `||` operator
@@ -117,7 +117,7 @@ if (loanTypesError) {
 #### `/app/api/member/services/route.ts`
 
 **Before:**
-```typescript
+\`\`\`typescript
 const { data: organization } = await supabase
   .from("organizations")
   .select("*")
@@ -129,10 +129,10 @@ const { data: services } = await supabase
   .select("*")
   .eq("organization_id", session.organizationId)
   .eq("status", "active")
-```
+\`\`\`
 
 **After:**
-```typescript
+\`\`\`typescript
 // Use cooperativeId from session (same as organizationId)
 const orgId = session.cooperativeId || session.organizationId
 
@@ -156,7 +156,7 @@ const { data: services, error: servicesError } = await supabase
 if (servicesError) {
   console.error("[v0] Error fetching services:", servicesError)
 }
-```
+\`\`\`
 
 ---
 
@@ -165,12 +165,12 @@ if (servicesError) {
 #### `/app/member/loans/page.tsx`
 
 **Added Error State:**
-```typescript
+\`\`\`typescript
 const [error, setError] = useState<string | null>(null)
-```
+\`\`\`
 
 **Improved Data Fetching:**
-```typescript
+\`\`\`typescript
 const fetchData = async () => {
   console.log("[v0] Fetching loans and loan types...")
   setError(null)
@@ -222,10 +222,10 @@ const fetchData = async () => {
     setLoading(false)
   }
 }
-```
+\`\`\`
 
 **Added Error UI:**
-```tsx
+\`\`\`tsx
 {error && (
   <Alert variant="destructive" className="mb-6">
     <AlertTriangle className="h-4 w-4" />
@@ -238,10 +238,10 @@ const fetchData = async () => {
     </AlertDescription>
   </Alert>
 )}
-```
+\`\`\`
 
 **Added Empty State Warning:**
-```tsx
+\`\`\`tsx
 {loanTypes.length === 0 && !loading && !error && (
   <Alert className="mb-6">
     <AlertTriangle className="h-4 w-4" />
@@ -251,7 +251,7 @@ const fetchData = async () => {
     </AlertDescription>
   </Alert>
 )}
-```
+\`\`\`
 
 #### `/app/member/services/page.tsx`
 

@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation"
 import { createClient } from "@/lib/supabase/server"
-import { OrgNav } from "@/components/org/org-nav"
+import { CooperativeNav } from "@/components/cooperative/cooperative-nav"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
@@ -102,7 +102,7 @@ export default async function CooperativeDepositsPage() {
 
   return (
     <div className="min-h-screen bg-gray-50">
-      <OrgNav user={user} organization={organization} />
+      <CooperativeNav user={user} organization={organization} pendingCount={0} />
 
       <main className="container mx-auto px-4 py-8">
         <div className="mb-8">

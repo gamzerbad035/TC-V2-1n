@@ -20,7 +20,7 @@
 ## Code Patterns
 
 ### ✅ Correct: Wallet Update
-```typescript
+\`\`\`typescript
 import { createClient, createAdminClient } from "@/lib/supabase/server"
 
 export async function POST(request: Request) {
@@ -53,16 +53,16 @@ export async function POST(request: Request) {
   
   return NextResponse.json({ success: true })
 }
-```
+\`\`\`
 
 ### ❌ Incorrect: Using Regular Client
-```typescript
+\`\`\`typescript
 // DON'T DO THIS - Will fail with RLS
 const { error } = await supabase
   .from("member_wallets")
   .update({ balance: newBalance })
   .eq("member_id", member.id)
-```
+\`\`\`
 
 ---
 
@@ -98,7 +98,7 @@ const { error } = await supabase
 ## Common Operations
 
 ### Enroll Member in Savings
-```typescript
+\`\`\`typescript
 // 1. Validate with regular client
 const { data: member } = await supabase.from("members").select("*").eq("user_id", user.id).single()
 
@@ -129,10 +129,10 @@ await adminClient.from("transactions").insert({
   amount: amount,
   status: "completed"
 })
-```
+\`\`\`
 
 ### Update Member Profile
-```typescript
+\`\`\`typescript
 // Use admin client for reliable updates
 const supabase = createAdminClient()
 
@@ -148,7 +148,7 @@ const { error } = await supabase
 if (error) {
   return NextResponse.json({ error: "Failed to update profile" }, { status: 500 })
 }
-```
+\`\`\`
 
 ---
 
@@ -183,12 +183,12 @@ Before deploying changes:
 ## RLS Policy Status
 
 Check if policies are active:
-```sql
+\`\`\`sql
 SELECT tablename, policyname 
 FROM pg_policies 
 WHERE tablename IN ('member_wallets', 'transactions')
 ORDER BY tablename;
-```
+\`\`\`
 
 Expected: 7+ policies (4 for member_wallets, 4 for transactions)
 
@@ -197,27 +197,27 @@ Expected: 7+ policies (4 for member_wallets, 4 for transactions)
 ## Common Mistakes
 
 ### ❌ Mistake 1: Using Regular Client for Wallet Ops
-```typescript
+\`\`\`typescript
 // WRONG
 await supabase.from("member_wallets").update({ balance: newBalance })
-```
+\`\`\`
 
 ### ✅ Correct
-```typescript
+\`\`\`typescript
 // RIGHT
 const adminClient = createAdminClient()
 await adminClient.from("member_wallets").update({ balance: newBalance })
-```
+\`\`\`
 
 ### ❌ Mistake 2: Not Checking Auth Before Admin Operations
-```typescript
+\`\`\`typescript
 // WRONG - Using admin client without auth check
 const adminClient = createAdminClient()
 await adminClient.from("member_wallets").update(...)
-```
+\`\`\`
 
 ### ✅ Correct
-```typescript
+\`\`\`typescript
 // RIGHT - Check auth first, then use admin client
 const supabase = await createClient()
 const { data: { user } } = await supabase.auth.getUser()
@@ -226,23 +226,23 @@ if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
 // Now safe to use admin client
 const adminClient = createAdminClient()
 await adminClient.from("member_wallets").update(...)
-```
+\`\`\`
 
 ### ❌ Mistake 3: Not Handling Errors
-```typescript
+\`\`\`typescript
 // WRONG - Silent failure
 await adminClient.from("member_wallets").update({ balance: newBalance })
-```
+\`\`\`
 
 ### ✅ Correct
-```typescript
+\`\`\`typescript
 // RIGHT - Check and handle errors
 const { error } = await adminClient.from("member_wallets").update({ balance: newBalance })
 if (error) {
   console.error("Wallet update failed:", error)
   return NextResponse.json({ error: "Failed to update wallet" }, { status: 500 })
 }
-```
+\`\`\`
 
 ---
 

@@ -4,7 +4,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { OrgNav } from "@/components/org/org-nav"
+import { CooperativeNav } from "@/components/cooperative/cooperative-nav"
 import { CheckCircle2, Calendar, CreditCard, AlertCircle, X } from "lucide-react"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { SUBSCRIPTION_PLANS } from "@/lib/utils/subscription"
@@ -63,7 +63,7 @@ export default async function SubscriptionPage() {
 
   return (
     <div className="min-h-screen bg-background">
-      <OrgNav user={user} organization={organization} />
+      <CooperativeNav user={user} organization={organization} pendingCount={0} />
 
       <main className="container mx-auto max-w-4xl p-6">
         <div className="mb-8">

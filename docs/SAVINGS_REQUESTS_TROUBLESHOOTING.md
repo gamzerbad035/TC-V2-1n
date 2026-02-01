@@ -21,7 +21,7 @@
 - API service temporarily down
 
 **Developer Actions:**
-```bash
+\`\`\`bash
 # Check API logs
 grep "Error fetching requests" logs/*.log
 
@@ -31,7 +31,7 @@ curl -H "Authorization: Bearer TOKEN" \
 
 # Check database connection
 # Verify Supabase project is running
-```
+\`\`\`
 
 ---
 
@@ -53,7 +53,7 @@ curl -H "Authorization: Bearer TOKEN" \
 - RLS policy blocking view
 
 **Developer Actions:**
-```sql
+\`\`\`sql
 -- Check if request exists
 SELECT * FROM savings_contribution_requests 
 WHERE organization_id = 'YOUR_ORG_ID'
@@ -64,7 +64,7 @@ SELECT status, COUNT(*)
 FROM savings_contribution_requests 
 WHERE organization_id = 'YOUR_ORG_ID'
 GROUP BY status;
-```
+\`\`\`
 
 ---
 
@@ -84,7 +84,7 @@ GROUP BY status;
 - Member ID mismatch
 
 **Developer Actions:**
-```sql
+\`\`\`sql
 -- Check member data
 SELECT id, full_name, first_name, last_name, email 
 FROM members 
@@ -98,7 +98,7 @@ UPDATE members
 SET full_name = CONCAT(first_name, ' ', last_name)
 WHERE full_name IS NULL 
   AND first_name IS NOT NULL;
-```
+\`\`\`
 
 ---
 
@@ -119,7 +119,7 @@ WHERE full_name IS NULL
 - Page data out of sync
 
 **Developer Actions:**
-```sql
+\`\`\`sql
 -- Check request status and history
 SELECT id, status, reviewed_at, reviewed_by 
 FROM savings_contribution_requests 
@@ -129,7 +129,7 @@ WHERE id = 'REQUEST_ID';
 UPDATE savings_contribution_requests 
 SET status = 'pending', reviewed_at = NULL, reviewed_by = NULL
 WHERE id = 'REQUEST_ID' AND status != 'pending';
-```
+\`\`\`
 
 ---
 
@@ -150,7 +150,7 @@ WHERE id = 'REQUEST_ID' AND status != 'pending';
 - Balance calculation error
 
 **Developer Actions:**
-```sql
+\`\`\`sql
 -- Check wallet balance
 SELECT m.full_name, w.balance, scr.amount
 FROM members m
@@ -162,7 +162,7 @@ WHERE scr.id = 'REQUEST_ID';
 UPDATE member_wallets 
 SET balance = balance + 10000 
 WHERE member_id = 'MEMBER_ID';
-```
+\`\`\`
 
 ---
 
@@ -184,7 +184,7 @@ WHERE member_id = 'MEMBER_ID';
 - Server overload
 
 **Developer Actions:**
-```sql
+\`\`\`sql
 -- Check request count
 SELECT COUNT(*) FROM savings_contribution_requests 
 WHERE organization_id = 'YOUR_ORG_ID';
@@ -195,7 +195,7 @@ WHERE organization_id = 'YOUR_ORG_ID';
 -- Add indexes if missing
 CREATE INDEX IF NOT EXISTS idx_scr_org_status_created 
 ON savings_contribution_requests(organization_id, status, created_at DESC);
-```
+\`\`\`
 
 ---
 
@@ -218,7 +218,7 @@ ON savings_contribution_requests(organization_id, status, created_at DESC);
 - Authentication token expired
 
 **Developer Actions:**
-```javascript
+\`\`\`javascript
 // Check browser console for errors
 // Look for:
 // - CORS errors
@@ -231,7 +231,7 @@ localStorage.getItem('supabase.auth.token')
 // Clear and re-login
 localStorage.clear()
 // Then login again
-```
+\`\`\`
 
 ---
 
@@ -252,7 +252,7 @@ localStorage.clear()
 - RLS policy error
 
 **Developer Actions:**
-```sql
+\`\`\`sql
 -- Check admin's organizations
 SELECT oa.organization_id, o.name 
 FROM organization_admins oa
@@ -265,14 +265,14 @@ FROM savings_contribution_requests scr
 JOIN organizations o ON o.id = scr.organization_id
 WHERE scr.organization_id = 'YOUR_ORG_ID'
 GROUP BY scr.organization_id, o.name;
-```
+\`\`\`
 
 ---
 
 ## Quick Diagnostic Commands
 
 ### Check System Health:
-```bash
+\`\`\`bash
 # API Status
 curl -I https://your-domain.com/api/cooperative/savings-requests
 
@@ -281,10 +281,10 @@ psql -h YOUR_DB_HOST -U postgres -c "SELECT 1"
 
 # Recent Errors (check logs)
 tail -f logs/error.log | grep "savings-requests"
-```
+\`\`\`
 
 ### Browser Console Checks:
-```javascript
+\`\`\`javascript
 // Check for API calls
 // Open DevTools → Network tab
 // Filter: "savings-requests"
@@ -298,10 +298,10 @@ fetch('/api/cooperative/savings-requests')
   .then(r => r.json())
   .then(console.log)
   .catch(console.error)
-```
+\`\`\`
 
 ### Database Health Checks:
-```sql
+\`\`\`sql
 -- Request statistics
 SELECT 
   status,
@@ -326,7 +326,7 @@ FROM savings_contribution_requests
 WHERE status = 'pending' 
   AND created_at < NOW() - INTERVAL '7 days'
 ORDER BY created_at;
-```
+\`\`\`
 
 ---
 
@@ -340,13 +340,13 @@ ORDER BY created_at;
    - Communicate with members via phone/email
 
 2. **Temporary Fix:**
-   ```sql
+   \`\`\`sql
    -- Reset all pending requests older than 1 hour
    UPDATE savings_contribution_requests
    SET status = 'pending'
    WHERE status = 'pending' 
      AND created_at < NOW() - INTERVAL '1 hour';
-   ```
+   \`\`\`
 
 3. **Full System Reset:**
    - Restart API server

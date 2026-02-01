@@ -25,7 +25,7 @@ This document details all fixes applied to resolve the "Failed to fetch requests
 - Added comprehensive error logging with details
 - Return enriched data with proper name handling (supports both `full_name` and `first_name`/`last_name`)
 
-```typescript
+\`\`\`typescript
 // Before (BROKEN):
 const { data: requests } = await supabase
   .from("savings_contribution_requests")
@@ -39,7 +39,7 @@ const { data: requests } = await adminClient
   .eq("organization_id", orgAdmin.organization_id)
 
 // Then fetch related data separately and combine
-```
+\`\`\`
 
 ---
 
@@ -63,7 +63,7 @@ const { data: requests } = await adminClient
 5. **Loading States**: Shows retry attempts in progress
 6. **Refresh Button**: Manual refresh option in header
 
-```typescript
+\`\`\`typescript
 // Timeout with auto-abort
 const controller = new AbortController()
 const timeoutId = setTimeout(() => controller.abort(), 15000)
@@ -72,7 +72,7 @@ const timeoutId = setTimeout(() => controller.abort(), 15000)
 if (retryCount < 2 && isNetworkError) {
   setTimeout(() => fetchRequests(true), 2000)
 }
-```
+\`\`\`
 
 ---
 
@@ -88,11 +88,11 @@ if (retryCount < 2 && isNetworkError) {
 
 ✅ **Fixes:**
 - Unified name display with fallback chain:
-  ```typescript
+  \`\`\`typescript
   {request.member?.full_name || 
    `${request.member?.first_name || ""} ${request.member?.last_name || ""}`.trim() || 
    "Unknown Member"}
-  ```
+  \`\`\`
 - Added null checks for all optional fields
 - Default values for missing enrollment/program data
 - Shows "N/A" for missing email addresses
@@ -148,15 +148,15 @@ if (retryCount < 2 && isNetworkError) {
 ## Technical Architecture Changes
 
 ### Before:
-```
+\`\`\`
 Component → API (with strict joins) → Database (blocked by RLS)
   ❌ Fails silently
   ❌ No retry logic
   ❌ Generic errors
-```
+\`\`\`
 
 ### After:
-```
+\`\`\`
 Component (with retry logic) → API (admin client) → Database
   ├─ Fetch requests ✓
   ├─ Fetch members separately ✓
@@ -168,7 +168,7 @@ Component (with retry logic) → API (admin client) → Database
   ├─ Auto-retry (2x) ✓
   ├─ Manual retry button ✓
   └─ Clear user feedback ✓
-```
+\`\`\`
 
 ---
 
@@ -188,7 +188,7 @@ The system now handles multiple schema variations:
 ## API Response Format
 
 ### Success Response:
-```json
+\`\`\`json
 {
   "requests": [
     {
@@ -214,15 +214,15 @@ The system now handles multiple schema variations:
     }
   ]
 }
-```
+\`\`\`
 
 ### Error Response:
-```json
+\`\`\`json
 {
   "error": "Failed to fetch requests",
   "details": "Specific error message here"
 }
-```
+\`\`\`
 
 ---
 
@@ -282,11 +282,11 @@ The system now handles multiple schema variations:
 ## Monitoring and Debugging
 
 ### Console Logs Added:
-```typescript
+\`\`\`typescript
 console.log("[v0] Successfully fetched", requests?.length || 0, "requests")
 console.error("[v0] Error fetching requests:", error)
 console.error("[v0] Error details:", JSON.stringify(error, null, 2))
-```
+\`\`\`
 
 ### Key Metrics to Monitor:
 - API response times

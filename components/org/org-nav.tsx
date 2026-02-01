@@ -17,7 +17,6 @@ import {
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet"
 import {
   Users,
-  TrendingUp,
   LayoutDashboard,
   Settings,
   LogOut,
@@ -69,7 +68,6 @@ export function OrgNav({ user, organization }: OrgNavProps) {
     { href: "/auth/cooperative/savings-programs", label: "Savings Programs", icon: PiggyBank, requiresFeature: null },
     { href: "/auth/cooperative/savings-requests", label: "Savings Requests", icon: FileCheck, requiresFeature: null },
     { href: "/auth/cooperative/wallet", label: "Wallet", icon: Wallet, requiresFeature: null },
-    { href: "/auth/cooperative/loans", label: "Loans", icon: TrendingUp, requiresFeature: null },
     { href: "/auth/cooperative/loan-types", label: "Products & Services", icon: Package, requiresFeature: null },
     { href: "/auth/cooperative/applications", label: "Applications", icon: ClipboardList, requiresFeature: null },
     { href: "/auth/cooperative/sms", label: "Send SMS", icon: MessageSquare, requiresFeature: "sms" },

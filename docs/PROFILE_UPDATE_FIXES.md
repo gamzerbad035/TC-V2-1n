@@ -36,7 +36,7 @@
 ### 1. API Enhancements (`/app/api/member/profile/route.ts`)
 
 #### ✅ Comprehensive Server-Side Validation
-```typescript
+\`\`\`typescript
 // Phone number validation
 if (data.phone && data.phone.trim()) {
   const phoneRegex = /^[0-9+\-\s()]{10,15}$/
@@ -61,10 +61,10 @@ if ((hasBankNumber || hasBankName || hasBankCode) &&
     !(hasBankNumber && hasBankName && hasBankCode)) {
   validationErrors.push("All bank details must be provided together")
 }
-```
+\`\`\`
 
 #### ✅ Critical full_name Handling
-```typescript
+\`\`\`typescript
 // ALWAYS set full_name when names are updated (NOT NULL constraint)
 if (data.first_name !== undefined || data.last_name !== undefined) {
   const firstName = (data.first_name?.trim() || currentMember.first_name || "").trim()
@@ -78,10 +78,10 @@ if (data.first_name !== undefined || data.last_name !== undefined) {
   
   updateData.full_name = `${firstName} ${lastName}`.trim()
 }
-```
+\`\`\`
 
 #### ✅ Data Type Conversions
-```typescript
+\`\`\`typescript
 // Convert monthly_income to number
 if (field === "monthly_income" && data[field] !== null && data[field] !== "") {
   updateData[field] = parseFloat(data[field])
@@ -91,10 +91,10 @@ if (field === "monthly_income" && data[field] !== null && data[field] !== "") {
 if (typeof data[field] === "string") {
   updateData[field] = data[field].trim() === "" ? null : data[field].trim()
 }
-```
+\`\`\`
 
 #### ✅ Enhanced Error Responses
-```typescript
+\`\`\`typescript
 if (error) {
   let errorMessage = "Failed to update profile"
   let details = error.message
@@ -114,24 +114,24 @@ if (error) {
     validationErrors
   }, { status: 500 })
 }
-```
+\`\`\`
 
 #### ✅ Comprehensive Logging
-```typescript
+\`\`\`typescript
 console.log("[v0] Profile update request:", { 
   memberId: session.memberId, 
   fields: Object.keys(data) 
 })
 console.log("[v0] Updating member with data:", Object.keys(updateData))
 console.log("[v0] Profile updated successfully for member:", session.memberId)
-```
+\`\`\`
 
 ---
 
 ### 2. Frontend Enhancements (`/app/member/profile/page.tsx`)
 
 #### ✅ Client-Side Validation Function
-```typescript
+\`\`\`typescript
 const validateForm = (): boolean => {
   const errors: string[] = []
   
@@ -169,10 +169,10 @@ const validateForm = (): boolean => {
   
   return true
 }
-```
+\`\`\`
 
 #### ✅ Enhanced Save Handler
-```typescript
+\`\`\`typescript
 const handleSave = async () => {
   // Validate before submitting
   if (!validateForm()) {
@@ -215,10 +215,10 @@ const handleSave = async () => {
     setSaving(false)
   }
 }
-```
+\`\`\`
 
 #### ✅ Visual Error Display
-```tsx
+\`\`\`tsx
 {/* Validation errors alert */}
 {validationErrors.length > 0 && (
   <Alert variant="destructive" className="mb-6">
@@ -242,10 +242,10 @@ const handleSave = async () => {
     <AlertDescription>{error}</AlertDescription>
   </Alert>
 )}
-```
+\`\`\`
 
 #### ✅ Inline Field Validation
-```tsx
+\`\`\`tsx
 {/* Name fields with required indicator */}
 <Label>First Name *</Label>
 <Input
@@ -294,7 +294,7 @@ const handleSave = async () => {
 {formData.bank_account_number && formData.bank_account_number.length !== 10 && (
   <p className="text-xs text-red-500">Account number must be exactly 10 digits</p>
 )}
-```
+\`\`\`
 
 ---
 
@@ -325,7 +325,7 @@ const handleSave = async () => {
 ## Error Response Format
 
 ### Success Response
-```json
+\`\`\`json
 {
   "success": true,
   "member": {
@@ -334,10 +334,10 @@ const handleSave = async () => {
     ...
   }
 }
-```
+\`\`\`
 
 ### Validation Error Response
-```json
+\`\`\`json
 {
   "error": "Validation failed",
   "details": "Phone number must be 10-15 digits, Bank account number must be exactly 10 digits",
@@ -346,16 +346,16 @@ const handleSave = async () => {
     "Bank account number must be exactly 10 digits"
   ]
 }
-```
+\`\`\`
 
 ### Server Error Response
-```json
+\`\`\`json
 {
   "error": "Required field missing",
   "details": "A required field was not provided",
   "code": "23502"
 }
-```
+\`\`\`
 
 ---
 
@@ -424,7 +424,7 @@ const handleSave = async () => {
 
 ## Database Schema Reference
 
-```sql
+\`\`\`sql
 -- Members table relevant columns
 CREATE TABLE members (
   id UUID PRIMARY KEY,
@@ -453,7 +453,7 @@ CREATE POLICY "Members can update their own profile"
 ON members FOR UPDATE
 USING (user_id = auth.uid())
 WITH CHECK (user_id = auth.uid());
-```
+\`\`\`
 
 ---
 

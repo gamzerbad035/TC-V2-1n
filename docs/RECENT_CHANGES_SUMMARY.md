@@ -73,7 +73,7 @@ Fixed critical authorization issues preventing members from creating savings and
 **Before**: No RLS policies (all operations blocked)
 
 **After**: 
-```sql
+\`\`\`sql
 -- Members can view their own wallet
 CREATE POLICY "Members can view their own wallet"
 ON member_wallets FOR SELECT
@@ -109,14 +109,14 @@ CREATE POLICY "System can manage wallets"
 ON member_wallets FOR ALL
 TO public
 USING (true);
-```
+\`\`\`
 
 #### Added RLS Policies for `transactions`
 
 **Before**: No RLS policies (all operations blocked)
 
 **After**:
-```sql
+\`\`\`sql
 -- Members can view their transactions
 CREATE POLICY "Members can view their transactions"
 ON transactions FOR SELECT
@@ -152,23 +152,23 @@ CREATE POLICY "System can manage transactions"
 ON transactions FOR ALL
 TO public
 USING (true);
-```
+\`\`\`
 
 ### 2. API Changes
 
 #### `/app/api/member/savings-enrollments/route.ts`
 
 **Before**:
-```typescript
+\`\`\`typescript
 // Used regular client for wallet updates
 const { error: walletError } = await supabase
   .from("member_wallets")
   .update({ balance: wallet.balance - enrolledAmount })
   .eq("id", wallet.id)
-```
+\`\`\`
 
 **After**:
-```typescript
+\`\`\`typescript
 // Use admin client for wallet operations to bypass RLS
 const adminClient = createAdminClient()
 
@@ -184,23 +184,23 @@ if (walletUpdateError) {
   console.error("Wallet update error:", walletUpdateError)
   return NextResponse.json({ error: "Failed to update wallet balance" }, { status: 500 })
 }
-```
+\`\`\`
 
 **Impact**: Wallet deductions now work reliably when members enroll in savings programs
 
 #### `/app/api/member/savings-contributions/route.ts`
 
 **Before**:
-```typescript
+\`\`\`typescript
 // Used regular client
 const { error: walletError } = await supabase
   .from("member_wallets")
   .update({ balance: wallet.balance - amount })
   .eq("id", wallet.id)
-```
+\`\`\`
 
 **After**:
-```typescript
+\`\`\`typescript
 // Use admin client for wallet operations
 const adminClient = createAdminClient()
 
@@ -216,21 +216,21 @@ if (walletUpdateError) {
   console.error("Wallet update error:", walletUpdateError)
   return NextResponse.json({ error: "Failed to update wallet balance" }, { status: 500 })
 }
-```
+\`\`\`
 
 **Impact**: Adding contributions to existing savings now works reliably
 
 #### `/app/api/member/complete-profile/route.ts`
 
 **Before**:
-```typescript
+\`\`\`typescript
 const supabase = await createClient()
-```
+\`\`\`
 
 **After**:
-```typescript
+\`\`\`typescript
 const supabase = createAdminClient()
-```
+\`\`\`
 
 **Impact**: Profile updates now work reliably without RLS blocking
 
@@ -274,7 +274,7 @@ const supabase = createAdminClient()
 
 Run these queries to verify the fixes:
 
-```sql
+\`\`\`sql
 -- 1. Verify RLS policies exist
 SELECT COUNT(*) as policy_count
 FROM pg_policies 
@@ -303,7 +303,7 @@ SELECT COUNT(*) as completed_profiles
 FROM members
 WHERE profile_completed = true
 AND updated_at > NOW() - INTERVAL '1 day';
-```
+\`\`\`
 
 ---
 
@@ -313,7 +313,7 @@ If issues arise, follow these steps:
 
 ### 1. Rollback Database Changes
 
-```sql
+\`\`\`sql
 -- Remove RLS policies
 DROP POLICY IF EXISTS "Members can view their own wallet" ON member_wallets;
 DROP POLICY IF EXISTS "Members can update their wallet" ON member_wallets;
@@ -328,7 +328,7 @@ DROP POLICY IF EXISTS "System can manage transactions" ON transactions;
 -- Disable RLS (if needed)
 ALTER TABLE member_wallets DISABLE ROW LEVEL SECURITY;
 ALTER TABLE transactions DISABLE ROW LEVEL SECURITY;
-```
+\`\`\`
 
 ### 2. Rollback API Changes
 

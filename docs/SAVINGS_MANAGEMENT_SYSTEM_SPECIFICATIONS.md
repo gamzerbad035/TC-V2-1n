@@ -46,7 +46,7 @@ The Savings Management System enables cooperative organizations to create and ma
 
 ### 2.1 High-Level Architecture
 
-```
+\`\`\`
 ┌─────────────────────────────────────────────────────────────────┐
 │                      FRONTEND (Next.js 16)                       │
 ├─────────────────────────────────────────────────────────────────┤
@@ -73,11 +73,11 @@ The Savings Management System enables cooperative organizations to create and ma
                     │   - RLS Policies      │
                     │   - Auth              │
                     └───────────────────────┘
-```
+\`\`\`
 
 ### 2.2 Component Structure
 
-```
+\`\`\`
 /components
 ├── cooperative/
 │   ├── savings-programs-manager.tsx    # Admin program management
@@ -107,7 +107,7 @@ The Savings Management System enables cooperative organizations to create and ma
     ├── savings-programs/route.ts       # List available programs
     ├── savings-enrollments/route.ts    # Member enrollments
     └── savings-contributions/route.ts  # Add contributions
-```
+\`\`\`
 
 ---
 
@@ -115,7 +115,7 @@ The Savings Management System enables cooperative organizations to create and ma
 
 ### 3.1 Entity Relationship Diagram
 
-```
+\`\`\`
 ┌─────────────────────┐       ┌─────────────────────────────┐
 │   organizations     │       │      savings_programs       │
 ├─────────────────────┤       ├─────────────────────────────┤
@@ -161,7 +161,7 @@ The Savings Management System enables cooperative organizations to create and ma
 │ type            │  │ reviewed_by             │
 │ status          │  │ reviewed_at             │
 └─────────────────┘  └─────────────────────────┘
-```
+\`\`\`
 
 ### 3.2 Table Definitions
 
@@ -380,7 +380,7 @@ For each enrollment:
 **Location:** Tabbed view in Savings Dashboard
 
 **Program Card Display:**
-```
+\`\`\`
 ┌─────────────────────────────────────┐
 │ [Type Badge]        [Interest: 5%] │
 │                                     │
@@ -392,7 +392,7 @@ For each enrollment:
 │                                     │
 │ [Participants: 45] [Join Program]  │
 └─────────────────────────────────────┘
-```
+\`\`\`
 
 #### 5.2.2 Program Detail Modal
 Full program information:
@@ -482,7 +482,7 @@ Full program information:
 
 ### 6.1 Contribution Request Workflow
 
-```
+\`\`\`
 ┌─────────────────┐
 │ Member submits  │
 │ contribution    │
@@ -521,11 +521,11 @@ Full program information:
 │ Notify      │
 │ member      │
 └─────────────┘
-```
+\`\`\`
 
 ### 6.2 Withdrawal Request Workflow
 
-```
+\`\`\`
 ┌─────────────────┐
 │ Member requests │
 │ withdrawal      │
@@ -577,7 +577,7 @@ Full program information:
 ├─────────────────┤
 │ Notify member   │
 └─────────────────┘
-```
+\`\`\`
 
 ---
 
@@ -600,7 +600,7 @@ Fetch all programs for organization.
 Create new savings program.
 
 **Body:** `SavingsProgramCreateInput`
-```typescript
+\`\`\`typescript
 {
   organization_id: string;
   program_name: string;
@@ -619,7 +619,7 @@ Create new savings program.
   is_active?: boolean;
   enrollment_open?: boolean;
 }
-```
+\`\`\`
 
 #### PATCH /api/cooperative/savings-programs/[id]
 Update existing program.
@@ -641,13 +641,13 @@ Fetch pending requests.
 Approve or reject request.
 
 **Body:**
-```typescript
+\`\`\`typescript
 {
   action: 'approve' | 'reject';
   review_notes?: string;  // Required for rejection
   penalty_amount?: number; // For early withdrawals
 }
-```
+\`\`\`
 
 ### 7.2 Member APIs
 
@@ -675,7 +675,7 @@ Fetch member's enrollments.
 Create new enrollment.
 
 **Body:**
-```typescript
+\`\`\`typescript
 {
   program_id: string;
   member_id: string;
@@ -686,13 +686,13 @@ Create new enrollment.
   auto_deduct_amount?: number;
   auto_deduct_frequency?: string;
 }
-```
+\`\`\`
 
 #### POST /api/member/savings-contributions
 Add contribution to enrollment.
 
 **Body:**
-```typescript
+\`\`\`typescript
 {
   enrollment_id: string;
   member_id: string;
@@ -701,7 +701,7 @@ Add contribution to enrollment.
   amount: number;
   payment_method: 'wallet' | 'bank_transfer' | 'card';
 }
-```
+\`\`\`
 
 ---
 
@@ -720,11 +720,11 @@ Add contribution to enrollment.
 **Problem:** Forms not scrollable on small screens
 **Solution:** Apply these styles to all Dialog components:
 
-```tsx
+\`\`\`tsx
 <DialogContent className="max-h-[90vh] overflow-y-auto">
   {/* Form content */}
 </DialogContent>
-```
+\`\`\`
 
 **Implementation Checklist:**
 - [x] `SavingsProgramsManager` - Create/Edit program dialog
@@ -734,29 +734,29 @@ Add contribution to enrollment.
 
 #### 8.1.3 Mobile-Specific Adaptations
 1. **Card Layouts:**
-   ```tsx
+   \`\`\`tsx
    <div className="grid gap-4 grid-cols-1 md:grid-cols-2 lg:grid-cols-3">
-   ```
+   \`\`\`
 
 2. **Button Groups:**
-   ```tsx
+   \`\`\`tsx
    <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
-   ```
+   \`\`\`
 
 3. **Form Fields:**
-   ```tsx
+   \`\`\`tsx
    <div className="grid gap-4 grid-cols-1 sm:grid-cols-2">
-   ```
+   \`\`\`
 
 4. **Stats Grid:**
-   ```tsx
+   \`\`\`tsx
    <div className="grid gap-4 grid-cols-2 lg:grid-cols-4">
-   ```
+   \`\`\`
 
 ### 8.2 Component Specifications
 
 #### 8.2.1 Program Card
-```
+\`\`\`
 Mobile (< 640px):
 ┌─────────────────────────────────┐
 │ [Type] Christmas Savings [5%]   │
@@ -783,10 +783,10 @@ Desktop (> 1024px):
 │                                         │
 │ 👥 45/100 members    [Join Program]    │
 └─────────────────────────────────────────┘
-```
+\`\`\`
 
 #### 8.2.2 Enrollment Card
-```
+\`\`\`
 ┌─────────────────────────────────────────┐
 │ Christmas Savings          [Active ●]  │
 │ Fixed | 5% interest                     │
@@ -800,7 +800,7 @@ Desktop (> 1024px):
 │                                         │
 │ [Add Funds]  [Withdraw]  [Details]     │
 └─────────────────────────────────────────┘
-```
+\`\`\`
 
 ### 8.3 Color Scheme
 | Element | Color | Tailwind Class |
@@ -828,7 +828,7 @@ Desktop (> 1024px):
 ### 9.1 Row Level Security (RLS) Policies
 
 #### 9.1.1 savings_programs
-```sql
+\`\`\`sql
 -- Admins: Full access to org's programs
 CREATE POLICY "Organizations can manage their programs"
   ON savings_programs FOR ALL
@@ -845,19 +845,19 @@ CREATE POLICY "Members can view active programs in their organization"
       SELECT organization_id FROM members WHERE user_id = auth.uid()
     )
   );
-```
+\`\`\`
 
 #### 9.1.2 member_program_enrollments
-```sql
+\`\`\`sql
 -- Admins: Full access
 -- Members: Own enrollments only (SELECT, INSERT)
-```
+\`\`\`
 
 #### 9.1.3 savings_contributions
-```sql
+\`\`\`sql
 -- Admins: Full access
 -- Members: Own contributions only (SELECT, INSERT)
-```
+\`\`\`
 
 ### 9.2 API Security
 
@@ -873,7 +873,7 @@ CREATE POLICY "Members can view active programs in their organization"
 ### 9.3 Transaction Integrity
 
 All fund transfers use transactional patterns:
-```typescript
+\`\`\`typescript
 // Pseudo-code for enrollment
 try {
   // 1. Verify wallet balance
@@ -885,7 +885,7 @@ try {
 } catch (error) {
   // Rollback and return error
 }
-```
+\`\`\`
 
 ---
 
@@ -908,7 +908,7 @@ try {
 | RLS policy blocking insert | Verify admin permission check |
 
 **Fixed Code Pattern:**
-```typescript
+\`\`\`typescript
 const handleSubmit = async () => {
   const payload = {
     ...formData,
@@ -927,7 +927,7 @@ const handleSubmit = async () => {
   
   // Submit payload
 };
-```
+\`\`\`
 
 ### 10.2 Issue: Forms Not Scrollable on Mobile
 
@@ -940,7 +940,7 @@ const handleSubmit = async () => {
 Dialog components missing overflow handling
 
 **Fix Applied:**
-```tsx
+\`\`\`tsx
 // Before (broken)
 <DialogContent>
   {/* Long form content */}
@@ -950,7 +950,7 @@ Dialog components missing overflow handling
 <DialogContent className="max-h-[90vh] overflow-y-auto">
   {/* Long form content - now scrollable */}
 </DialogContent>
-```
+\`\`\`
 
 **Files Updated:**
 - `/components/cooperative/savings-programs-manager.tsx`
@@ -967,7 +967,7 @@ Dialog components missing overflow handling
 Missing wallet balance refresh after transaction
 
 **Fix:**
-```typescript
+\`\`\`typescript
 // After successful contribution
 await supabase
   .from("wallets")
@@ -979,7 +979,7 @@ await supabase
 
 // Refresh displayed balance
 fetchData(); // Re-fetch all data including wallet
-```
+\`\`\`
 
 ---
 
@@ -1015,7 +1015,7 @@ fetchData(); // Re-fetch all data including wallet
 
 ## Appendix A: TypeScript Interfaces
 
-```typescript
+\`\`\`typescript
 interface SavingsProgram {
   id: string;
   organization_id: string;
@@ -1092,7 +1092,7 @@ interface WithdrawalRequest {
   transaction_reference: string | null;
   disbursed_at: string | null;
 }
-```
+\`\`\`
 
 ---
 

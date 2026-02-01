@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation"
 import { createClient } from "@/lib/supabase/server"
-import { OrgNav } from "@/components/org/org-nav"
+import { CooperativeNav } from "@/components/cooperative/cooperative-nav"
 import { SavingsProgramsManager } from "@/components/cooperative/savings-programs-manager"
 
 export default async function CooperativeSavingsProgramsPage() {
@@ -29,7 +29,7 @@ export default async function CooperativeSavingsProgramsPage() {
 
   return (
     <div className="min-h-screen bg-background">
-      <OrgNav user={user} organization={organization} />
+      <CooperativeNav user={user} organization={organization} pendingCount={0} />
       <main className="container mx-auto p-6">
         <SavingsProgramsManager organizationId={organization.id} />
       </main>

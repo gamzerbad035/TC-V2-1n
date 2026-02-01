@@ -320,15 +320,15 @@ export default async function CooperativeDashboardPage() {
               </Card>
             </Link>
 
-            <Link href="/auth/cooperative/loans">
+            <Link href="/auth/cooperative/applications">
               <Card className="cursor-pointer hover:border-primary/50 transition-colors">
                 <CardContent className="flex items-center gap-4 p-6">
                   <div className="rounded-full bg-blue-100 p-3">
                     <FileText className="h-6 w-6 text-blue-600" />
                   </div>
                   <div>
-                    <h3 className="font-semibold">Loans</h3>
-                    <p className="text-sm text-muted-foreground">Manage loans</p>
+                    <h3 className="font-semibold">Applications</h3>
+                    <p className="text-sm text-muted-foreground">Review applications</p>
                   </div>
                 </CardContent>
               </Card>

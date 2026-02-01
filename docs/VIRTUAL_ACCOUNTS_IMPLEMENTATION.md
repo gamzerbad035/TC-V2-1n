@@ -115,7 +115,7 @@ Successfully implemented a **real, functional virtual account number system** us
 ### For Cooperative Administrators:
 
 1. **Initial Setup (One-time):**
-   ```
+   \`\`\`
    1. Create Paystack account
    2. Get API keys (test or live)
    3. Log in to cooperative dashboard
@@ -123,39 +123,39 @@ Successfully implemented a **real, functional virtual account number system** us
    5. Enter public and secret keys
    6. Enable integration
    7. Configure webhook URL in Paystack
-   ```
+   \`\`\`
 
 2. **Webhook Configuration:**
-   ```
+   \`\`\`
    URL: https://your-domain.com/api/webhooks/paystack
    Events: charge.success, dedicatedaccount.assign.success
-   ```
+   \`\`\`
 
 ### For Members:
 
 1. **Generate Account:**
-   ```
+   \`\`\`
    1. Log in to member portal
    2. Go to Wallet page
    3. Click "Generate Virtual Account Number"
    4. Wait 5-10 seconds
    5. Receive real Wema Bank account number
-   ```
+   \`\`\`
 
 2. **Make Deposits:**
-   ```
+   \`\`\`
    1. Transfer from any bank to the account number
    2. Use Wema Bank as destination
    3. Funds credit wallet within seconds
    4. Receive notification
-   ```
+   \`\`\`
 
 ---
 
 ## Technical Flow
 
 ### Account Generation Flow:
-```
+\`\`\`
 Member clicks "Generate Account"
     ↓
 API checks if Paystack configured
@@ -188,10 +188,10 @@ API checks if Paystack configured
      Return account details to member
          ↓
      Display on screen
-```
+\`\`\`
 
 ### Deposit Processing Flow:
-```
+\`\`\`
 Member receives bank transfer
     ↓
 Paystack detects deposit
@@ -226,14 +226,14 @@ Found member?
      Return 200 OK to Paystack
          ↓
      Member sees updated balance
-```
+\`\`\`
 
 ---
 
 ## Database Schema Changes
 
 ### Members Table (Existing Columns Used):
-```sql
+\`\`\`sql
 -- Paystack-specific columns
 paystack_customer_code TEXT      -- Paystack customer ID
 paystack_account_number TEXT     -- Real DVA number
@@ -244,10 +244,10 @@ paystack_account_name TEXT       -- Account name
 virtual_account_number TEXT
 virtual_account_bank TEXT
 virtual_account_name TEXT
-```
+\`\`\`
 
 ### Paystack Settings Table (Existing):
-```sql
+\`\`\`sql
 CREATE TABLE paystack_settings (
   id UUID PRIMARY KEY,
   organization_id UUID NOT NULL,
@@ -257,14 +257,14 @@ CREATE TABLE paystack_settings (
   created_at TIMESTAMPTZ,
   updated_at TIMESTAMPTZ
 );
-```
+\`\`\`
 
 ---
 
 ## API Endpoints
 
 ### 1. Generate Virtual Account
-```
+\`\`\`
 POST /api/member/wallet/generate-account
 
 Headers:
@@ -293,10 +293,10 @@ Response (API Error):
   "error": "Failed to create virtual account",
   "message": "Unable to create virtual account with Paystack..."
 }
-```
+\`\`\`
 
 ### 2. Webhook Handler
-```
+\`\`\`
 POST /api/webhooks/paystack
 
 Headers:
@@ -319,7 +319,7 @@ Body (charge.success event):
 
 Response:
 { "received": true }
-```
+\`\`\`
 
 ---
 

@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation"
 import { createClient } from "@/lib/supabase/server"
-import { OrgNav } from "@/components/org/org-nav"
+import { CooperativeNav } from "@/components/cooperative/cooperative-nav"
 import { SMSManager } from "@/components/cooperative/sms-manager"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -43,7 +43,7 @@ export default async function SMSPage() {
     
     return (
       <div className="min-h-screen bg-background">
-        <OrgNav user={user} organization={organization} />
+        <CooperativeNav user={user} organization={organization} pendingCount={0} />
         <main className="container mx-auto p-6">
           <div className="max-w-2xl mx-auto">
             <Card className="border-amber-200 bg-amber-50">
@@ -126,7 +126,7 @@ export default async function SMSPage() {
 
   return (
     <div className="min-h-screen bg-background">
-      <OrgNav user={user} organization={organization} />
+      <CooperativeNav user={user} organization={organization} pendingCount={0} />
       <main className="container mx-auto p-6">
         <div className="mb-6 space-y-3">
           {smsConfigured ? (
