@@ -37,7 +37,7 @@ import { toast } from "sonner"
 
 interface SavingsProgram {
   id: string
-  name: string
+  program_name: string
   description: string
   contribution_frequency: string
   minimum_contribution: number
@@ -86,19 +86,26 @@ export function AvailableSavingsPrograms({
 
   const fetchPrograms = async () => {
     try {
+      console.log("[v0] Fetching available savings programs...")
       const res = await fetch("/api/member/savings-programs/available", {
         credentials: "include",
         cache: "no-store",
       })
       
+      console.log("[v0] API response status:", res.status)
+      
       if (res.ok) {
         const data = await res.json()
+        console.log("[v0] Received programs:", data.length, "programs")
+        console.log("[v0] Program data sample:", data[0])
         setPrograms(data)
       } else {
+        const errorData = await res.json()
+        console.error("[v0] API error:", errorData)
         toast.error("Failed to load programs")
       }
     } catch (error) {
-      console.error("Error fetching programs:", error)
+      console.error("[v0] Error fetching programs:", error)
       toast.error("Failed to load programs")
     } finally {
       setLoading(false)
@@ -146,6 +153,10 @@ export function AvailableSavingsPrograms({
 
     setProcessing(true)
     try {
+      console.log("[v0] Starting enrollment process...")
+      console.log("[v0] Program:", selectedProgram.program_name)
+      console.log("[v0] Amount:", amount)
+      
       const res = await fetch("/api/member/savings-enrollments", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -160,12 +171,15 @@ export function AvailableSavingsPrograms({
       })
 
       const data = await res.json()
+      console.log("[v0] Enrollment response:", res.status, data)
 
       if (!res.ok) {
+        console.error("[v0] Enrollment failed:", data.error)
         toast.error(data.error || "Failed to enroll")
         return
       }
 
+      console.log("[v0] Enrollment successful!")
       toast.success("Successfully enrolled in savings program!")
       setEnrollDialogOpen(false)
       setEnrollmentAmount("")
@@ -173,6 +187,7 @@ export function AvailableSavingsPrograms({
       fetchPrograms()
       onEnrollmentSuccess()
     } catch (error) {
+      console.error("[v0] Enrollment error:", error)
       toast.error("An error occurred")
     } finally {
       setProcessing(false)
@@ -244,7 +259,7 @@ export function AvailableSavingsPrograms({
             <CardHeader className="pb-3">
               <div className="flex items-start justify-between">
                 <div className="flex-1">
-                  <CardTitle className="text-lg">{program.name}</CardTitle>
+                  <CardTitle className="text-lg">{program.program_name}</CardTitle>
                   <CardDescription className="mt-1 line-clamp-2">{program.description}</CardDescription>
                 </div>
                 {program.isEnrolled && (

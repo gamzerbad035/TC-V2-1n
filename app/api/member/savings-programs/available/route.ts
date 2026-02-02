@@ -4,12 +4,15 @@ import { NextResponse } from "next/server"
 
 export async function GET() {
   try {
+    console.log("[v0] Available programs API called")
     const session = await getMemberSession()
 
     if (!session || !session.memberId) {
+      console.log("[v0] Unauthorized - no session")
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
+    console.log("[v0] Member ID:", session.memberId)
     const supabase = createAdminClient()
 
     // Get member's organization
@@ -20,8 +23,11 @@ export async function GET() {
       .single()
 
     if (!member) {
+      console.log("[v0] Member not found")
       return NextResponse.json({ error: "Member not found" }, { status: 404 })
     }
+
+    console.log("[v0] Organization ID:", member.organization_id)
 
     // Fetch all active savings programs for the organization
     const { data: programs, error } = await supabase
@@ -39,9 +45,11 @@ export async function GET() {
       .order("created_at", { ascending: false })
 
     if (error) {
-      console.error("Error fetching programs:", error)
+      console.error("[v0] Error fetching programs:", error)
       throw error
     }
+
+    console.log("[v0] Found", programs?.length || 0, "programs")
 
     // Filter and enhance programs with enrollment status
     const enhancedPrograms = programs?.map((program: any) => {
@@ -62,9 +70,11 @@ export async function GET() {
       }
     })
 
+    console.log("[v0] Returning", enhancedPrograms?.length || 0, "enhanced programs")
+    console.log("[v0] First program sample:", enhancedPrograms?.[0]?.program_name)
     return NextResponse.json(enhancedPrograms || [])
   } catch (error) {
-    console.error("Error fetching available programs:", error)
-    return NextResponse.json({ error: "Failed to fetch programs" }, { status: 500 })
+    console.error("[v0] Error fetching available programs:", error)
+    return NextResponse.json({ error: "Failed to fetch programs", details: error instanceof Error ? error.message : "Unknown error" }, { status: 500 })
   }
 }
