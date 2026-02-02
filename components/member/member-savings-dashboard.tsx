@@ -34,6 +34,8 @@ import {
   Users,
 } from "lucide-react"
 import { format } from "date-fns"
+import { AvailableSavingsPrograms } from "./available-savings-programs"
+import { MemberSavings } from "./member-savings"
 
 interface SavingsProgram {
   id: string
@@ -305,13 +307,36 @@ export function MemberSavingsDashboard({
         </Card>
       </div>
 
-      <Tabs defaultValue="my-savings" className="space-y-4">
-        <TabsList>
-          <TabsTrigger value="my-savings">My Savings</TabsTrigger>
-          <TabsTrigger value="available-programs">Available Programs</TabsTrigger>
+      <Tabs defaultValue="available" className="space-y-4">
+        <TabsList className="grid w-full max-w-md grid-cols-3">
+          <TabsTrigger value="available">Browse Programs</TabsTrigger>
+          <TabsTrigger value="personal">Personal Savings</TabsTrigger>
+          <TabsTrigger value="my-savings">My Enrollments</TabsTrigger>
         </TabsList>
 
-        {/* My Savings Tab */}
+        {/* Browse Available Programs Tab */}
+        <TabsContent value="available" className="space-y-4">
+          <AvailableSavingsPrograms
+            memberId={memberId}
+            organizationId={organizationId}
+            walletBalance={walletBalance}
+            onEnrollmentSuccess={() => {
+              fetchData()
+              setSuccess("Successfully enrolled in program!")
+              setTimeout(() => setSuccess(""), 3000)
+            }}
+          />
+        </TabsContent>
+
+        {/* Personal Savings Plans Tab */}
+        <TabsContent value="personal" className="space-y-4">
+          <MemberSavings
+            walletBalance={walletBalance}
+            onWalletUpdate={fetchData}
+          />
+        </TabsContent>
+
+        {/* My Enrollments Tab */}
         <TabsContent value="my-savings" className="space-y-4">
           {myEnrollments.length === 0 ? (
             <Card>
