@@ -36,9 +36,12 @@ import {
   CheckCircle2,
   AlertCircle,
   Percent,
+  Eye,
+  Target,
 } from "lucide-react"
 import { Switch } from "@/components/ui/switch"
 import { format } from "date-fns"
+import { SavingsProgramDetail } from "./savings-program-detail"
 
 interface SavingsProgram {
   id: string
@@ -73,6 +76,7 @@ export function SavingsProgramsManager({ organizationId }: SavingsProgramsManage
   const [editingProgram, setEditingProgram] = useState<SavingsProgram | null>(null)
   const [error, setError] = useState("")
   const [success, setSuccess] = useState("")
+  const [selectedProgramId, setSelectedProgramId] = useState<string | null>(null)
 
   // Form state
   const [formData, setFormData] = useState({
@@ -257,6 +261,19 @@ export function SavingsProgramsManager({ organizationId }: SavingsProgramsManage
       <div className="flex items-center justify-center p-8">
         <div className="text-muted-foreground">Loading savings programs...</div>
       </div>
+    )
+  }
+
+  // Show detail view if a program is selected
+  if (selectedProgramId) {
+    return (
+      <SavingsProgramDetail
+        programId={selectedProgramId}
+        onBack={() => {
+          setSelectedProgramId(null)
+          fetchPrograms()
+        }}
+      />
     )
   }
 
@@ -489,6 +506,37 @@ export function SavingsProgramsManager({ organizationId }: SavingsProgramsManage
                       }
                       placeholder="Unlimited"
                     />
+                    <p className="text-xs text-muted-foreground mt-1">
+                      Maximum number of members
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Target Settings */}
+              <div className="space-y-4">
+                <h3 className="font-semibold text-foreground">Target & Goals</h3>
+                <div className="grid gap-4 md:grid-cols-2">
+                  <div>
+                    <Label htmlFor="total_contributions_target">Total Contributions Target (₦)</Label>
+                    <Input
+                      id="total_contributions_target"
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      placeholder="Optional target amount"
+                    />
+                    <p className="text-xs text-muted-foreground mt-1">
+                      Target total from all members
+                    </p>
+                  </div>
+                  <div className="flex items-end">
+                    <Alert>
+                      <Target className="h-4 w-4" />
+                      <AlertDescription className="text-xs">
+                        Set targets to track program goals and member progress
+                      </AlertDescription>
+                    </Alert>
                   </div>
                 </div>
               </div>
@@ -598,7 +646,16 @@ export function SavingsProgramsManager({ organizationId }: SavingsProgramsManage
                     <Button
                       size="sm"
                       variant="ghost"
+                      onClick={() => setSelectedProgramId(program.id)}
+                      title="View Details"
+                    >
+                      <Eye className="h-4 w-4" />
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
                       onClick={() => handleEdit(program)}
+                      title="Edit"
                     >
                       <Edit2 className="h-4 w-4" />
                     </Button>
@@ -606,6 +663,7 @@ export function SavingsProgramsManager({ organizationId }: SavingsProgramsManage
                       size="sm"
                       variant="ghost"
                       onClick={() => handleDelete(program.id)}
+                      title="Delete"
                     >
                       <Trash2 className="h-4 w-4 text-red-600" />
                     </Button>
