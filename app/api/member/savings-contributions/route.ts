@@ -1,18 +1,18 @@
-import { createClient, createAdminClient } from "@/lib/supabase/server"
+import { createAdminClient } from "@/lib/supabase/server"
+import { getMemberSession } from "@/lib/member-auth"
 import { NextResponse } from "next/server"
 
 export async function POST(request: Request) {
   try {
-    const supabase = await createClient()
-    const body = await request.json()
+    const session = await getMemberSession()
 
-    const {
-      data: { user },
-    } = await supabase.auth.getUser()
-
-    if (!user) {
+    if (!session || !session.memberId) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
+
+    const body = await request.json()
+
+    const supabase = createAdminClient()
 
     // Validate required fields
     if (!body.enrollment_id || !body.member_id || !body.program_id || !body.organization_id) {
@@ -24,16 +24,20 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Invalid contribution amount" }, { status: 400 })
     }
 
-    // Verify member belongs to user
+    // Verify member belongs to session
+    if (body.member_id !== session.memberId) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 403 })
+    }
+
+    // Get member data
     const { data: member } = await supabase
       .from("members")
       .select("*")
-      .eq("id", body.member_id)
-      .eq("user_id", user.id)
+      .eq("id", session.memberId)
       .single()
 
     if (!member) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 403 })
+      return NextResponse.json({ error: "Member not found" }, { status: 404 })
     }
 
     // Get member's wallet from member_wallets table

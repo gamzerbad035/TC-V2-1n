@@ -44,13 +44,6 @@ export function FeatureGate({
     requiredTier = access.requiredTier
       ? `${access.requiredTier.charAt(0).toUpperCase() + access.requiredTier.slice(1)} Plan`
       : requiredPlan
-
-    console.log("[v0] FeatureGate check:", {
-      subscriptionPlan,
-      featureKey,
-      hasAccess,
-      reason: accessReason,
-    })
   }
 
   if (hasAccess) {

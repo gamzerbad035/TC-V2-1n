@@ -48,7 +48,6 @@ export default function MemberLoansPage() {
   }, [])
 
   const fetchData = async () => {
-    console.log("[v0] Fetching loans and loan types...")
     setError(null)
     
     try {
@@ -65,21 +64,12 @@ export default function MemberLoansPage() {
       const loansData = await loansRes.json()
       const typesData = await typesRes.json()
 
-      console.log("[v0] Loans data:", { 
-        memberFound: !!loansData.member, 
-        loanCount: loansData.loans?.length || 0 
-      })
-      console.log("[v0] Loan types data:", { 
-        typesCount: typesData.loanTypes?.length || 0,
-        error: typesData.error 
-      })
-
       if (loansData.error) {
         throw new Error(loansData.error)
       }
 
       if (typesData.error) {
-        console.error("[v0] Loan types error:", typesData.error)
+        console.error("Loan types error:", typesData.error)
         setError("Failed to load loan types. " + (typesData.details || ""))
         toast.error("Failed to load loan types: " + (typesData.details || typesData.error))
       }
@@ -89,7 +79,7 @@ export default function MemberLoansPage() {
       setLoans(loansData.loans || [])
       setLoanTypes(typesData.loanTypes || [])
     } catch (error: any) {
-      console.error("[v0] Error fetching data:", error)
+      console.error("Error fetching loan data:", error)
       const errorMsg = error?.message || "Failed to load loan data"
       setError(errorMsg)
       toast.error(errorMsg)
@@ -169,10 +159,8 @@ export default function MemberLoansPage() {
 
   const selectedLoanType = loanTypes.find((lt) => lt.id === formData.loanTypeId)
 
-  // Members can apply if they have a virtual account number (from wallet) OR bank details
-  const hasVirtualAccount = member?.virtual_account_number
-  const hasBankDetails = member?.bank_account_number && member?.bank_account_name && member?.bank_code
-  const canApplyForLoan = hasVirtualAccount || hasBankDetails
+  // Members can apply for loans once their membership is approved
+  const canApplyForLoan = member?.status === "approved" || member?.status === "active"
 
   if (loading) {
     return (
@@ -217,18 +205,14 @@ export default function MemberLoansPage() {
                 <>
                   <Alert variant="destructive" className="mt-4">
                     <AlertTriangle className="h-4 w-4" />
-                    <AlertTitle>Account Setup Required</AlertTitle>
+                    <AlertTitle>Account Approval Required</AlertTitle>
                     <AlertDescription>
-                      Your account is being set up. Please wait for your virtual account to be generated or add bank
-                      details to apply for a loan.
+                      Your membership application is pending approval. Please wait for the cooperative administrator to approve your account before applying for loans.
                     </AlertDescription>
                   </Alert>
                   <DialogFooter className="mt-4">
                     <Button variant="outline" onClick={() => setApplyDialogOpen(false)}>
                       Close
-                    </Button>
-                    <Button asChild>
-                      <Link href="/member/profile">Update Profile</Link>
                     </Button>
                   </DialogFooter>
                 </>
@@ -296,21 +280,11 @@ export default function MemberLoansPage() {
                       />
                     </div>
 
-                    <div className="p-3 bg-green-50 rounded-lg text-sm border border-green-200">
-                      <p className="font-medium text-green-800 mb-1">Disbursement Account</p>
-                      {hasVirtualAccount ? (
-                        <>
-                          <p className="text-green-700">TrustCoop Wallet</p>
-                          <p className="text-green-700 font-mono">{member.virtual_account_number}</p>
-                          <p className="text-xs text-green-600 mt-1">Funds will be credited to your wallet</p>
-                        </>
-                      ) : (
-                        <>
-                          <p className="text-green-700">{member.bank_account_name}</p>
-                          <p className="text-green-700">{member.bank_account_number}</p>
-                        </>
-                      )}
-                    </div>
+                    <Alert className="border-blue-200 bg-blue-50">
+                      <AlertDescription className="text-blue-800 text-sm">
+                        If approved, the loan will be disbursed according to your cooperative's policies. You will be notified of the disbursement method and account details.
+                      </AlertDescription>
+                    </Alert>
                   </div>
                   <DialogFooter className="mt-4">
                     <Button variant="outline" onClick={() => setApplyDialogOpen(false)} disabled={applying}>
@@ -349,12 +323,9 @@ export default function MemberLoansPage() {
         {!canApplyForLoan && !error && (
           <Alert variant="destructive" className="mb-6">
             <AlertTriangle className="h-4 w-4" />
-            <AlertTitle>Account Setup Required</AlertTitle>
-            <AlertDescription className="flex items-center justify-between">
-              <span>Your account is being set up. Please wait for approval or update your profile.</span>
-              <Button asChild size="sm" variant="outline" className="ml-4 bg-transparent">
-                <Link href="/member/profile">Update Profile</Link>
-              </Button>
+            <AlertTitle>Membership Approval Required</AlertTitle>
+            <AlertDescription>
+              Your membership application is pending approval from the cooperative administrator. You will be able to apply for loans once your membership is approved.
             </AlertDescription>
           </Alert>
         )}

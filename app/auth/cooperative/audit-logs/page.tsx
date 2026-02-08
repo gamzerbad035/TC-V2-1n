@@ -4,9 +4,11 @@ import { createAdminClient } from "@/lib/supabase/admin"
 import { CooperativeNav } from "@/components/cooperative/cooperative-nav"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
-import { FileCheck, Activity, Clock, User, Download, Filter } from "lucide-react"
+import { FileCheck, Activity, Clock, User, Download, Filter, Lock } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import Link from "next/link"
+import { getSubscriptionLimits } from "@/lib/utils/subscription-access"
+import { SUBSCRIPTION_PLANS } from "@/lib/utils/subscription"
 
 export default async function CooperativeAuditLogsPage() {
   try {
@@ -18,10 +20,10 @@ export default async function CooperativeAuditLogsPage() {
 
     const supabase = createAdminClient()
 
-    // Fetch organization details
+    // Fetch organization details including subscription info
     const { data: org, error: orgError } = await supabase
       .from("organizations")
-      .select("name")
+      .select("*")
       .eq("id", session.organizationId)
       .single()
 
@@ -35,6 +37,66 @@ export default async function CooperativeAuditLogsPage() {
     }
 
     const organizationName = org.name
+
+    // Check subscription access for audit logs
+    const limits = getSubscriptionLimits(org.subscription_plan || "trial")
+    
+    if (!limits.hasAuditTrail) {
+      const planName = SUBSCRIPTION_PLANS[org.subscription_plan as keyof typeof SUBSCRIPTION_PLANS]?.name || "Current Plan"
+      
+      return (
+        <div className="min-h-screen bg-muted/50">
+          <CooperativeNav organizationName={organizationName} />
+          <main className="mx-auto max-w-2xl px-4 py-8 sm:px-6 lg:px-8">
+            <Card className="border-amber-200 bg-amber-50">
+              <CardHeader className="text-center">
+                <div className="flex justify-center mb-4">
+                  <div className="rounded-full bg-amber-100 p-4">
+                    <Lock className="h-12 w-12 text-amber-600" />
+                  </div>
+                </div>
+                <CardTitle className="text-2xl text-amber-800">Audit Logs Not Available</CardTitle>
+                <CardDescription className="text-amber-700">
+                  Audit trail and activity logs are only available on Standard and Premium plans.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="rounded-lg border bg-white p-4 space-y-2">
+                  <div className="flex justify-between text-sm">
+                    <span className="text-muted-foreground">Current Plan:</span>
+                    <span className="font-semibold">{planName}</span>
+                  </div>
+                  <div className="flex justify-between text-sm">
+                    <span className="text-muted-foreground">Audit Logs:</span>
+                    <span className="font-medium text-red-600">Not Available</span>
+                  </div>
+                </div>
+
+                <div className="rounded-lg border-2 border-green-200 bg-green-50 p-4">
+                  <h4 className="font-semibold text-green-800 mb-2">Upgrade to Unlock Audit Logs</h4>
+                  <ul className="list-disc list-inside text-sm text-green-700 space-y-1">
+                    <li>Complete activity tracking for all users</li>
+                    <li>View detailed action history</li>
+                    <li>Monitor system changes and updates</li>
+                    <li>Ensure compliance and accountability</li>
+                    <li>Export audit logs for records</li>
+                  </ul>
+                </div>
+
+                <div className="flex gap-3">
+                  <Link href="/auth/cooperative/subscription" className="flex-1">
+                    <Button className="w-full">Upgrade Plan</Button>
+                  </Link>
+                  <Link href="/auth/cooperative" className="flex-1">
+                    <Button variant="outline" className="w-full">Back to Dashboard</Button>
+                  </Link>
+                </div>
+              </CardContent>
+            </Card>
+          </main>
+        </div>
+      )
+    }
 
     // Fetch system activity logs - all member and admin actions
     const { data: auditLogs, count, error: auditError } = await supabase

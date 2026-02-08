@@ -1,83 +1,85 @@
-import { createClient } from "@/lib/supabase/server"
+import { createAdminClient } from "@/lib/supabase/server"
+import { getMemberSession } from "@/lib/member-auth"
 import { NextResponse } from "next/server"
 
 // GET - Fetch member's savings plans
 export async function GET() {
-  const supabase = await createClient()
+  try {
+    const session = await getMemberSession()
 
-  const {
-    data: { session },
-  } = await supabase.auth.getSession()
+    if (!session || !session.memberId) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+    }
 
-  if (!session) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-  }
+    const supabase = createAdminClient()
 
-  // Get member data
-  const { data: member } = await supabase
-    .from("members")
-    .select("id, organization_id")
-    .eq("user_id", session.user.id)
-    .single()
+    // Get member data
+    const { data: member } = await supabase
+      .from("members")
+      .select("id, organization_id")
+      .eq("id", session.memberId)
+      .single()
 
-  if (!member) {
-    return NextResponse.json({ error: "Member not found" }, { status: 404 })
-  }
+    if (!member) {
+      return NextResponse.json({ error: "Member not found" }, { status: 404 })
+    }
 
-  // Fetch savings plans with transaction history
-  const { data: savingsPlans, error } = await supabase
-    .from("savings_plans")
-    .select(`
-      *,
-      savings_transactions (
-        id,
-        transaction_type,
-        amount,
-        balance_before,
-        balance_after,
-        description,
-        source,
-        status,
-        created_at
-      )
-    `)
-    .eq("member_id", member.id)
-    .order("created_at", { ascending: false })
+    // Fetch savings plans with transaction history
+    const { data: savingsPlans, error } = await supabase
+      .from("savings_plans")
+      .select(`
+        *,
+        savings_transactions (
+          id,
+          transaction_type,
+          amount,
+          balance_before,
+          balance_after,
+          description,
+          source,
+          status,
+          created_at
+        )
+      `)
+      .eq("member_id", member.id)
+      .order("created_at", { ascending: false })
 
-  if (error) {
-    console.error("Error fetching savings plans:", error)
+    if (error) {
+      console.error("Error fetching savings plans:", error)
+      return NextResponse.json({ error: "Failed to fetch savings plans" }, { status: 500 })
+    }
+
+    // Calculate totals
+    const totalSavings = savingsPlans?.reduce((sum, plan) => sum + Number(plan.current_amount || 0), 0) || 0
+    const activePlans = savingsPlans?.filter((p) => p.status === "active").length || 0
+
+    return NextResponse.json({
+      savingsPlans: savingsPlans || [],
+      totalSavings,
+      activePlans,
+    })
+  } catch (error) {
+    console.error("Error in savings GET:", error)
     return NextResponse.json({ error: "Failed to fetch savings plans" }, { status: 500 })
   }
-
-  // Calculate totals
-  const totalSavings = savingsPlans?.reduce((sum, plan) => sum + Number(plan.current_amount || 0), 0) || 0
-  const activePlans = savingsPlans?.filter((p) => p.status === "active").length || 0
-
-  return NextResponse.json({
-    savingsPlans: savingsPlans || [],
-    totalSavings,
-    activePlans,
-  })
 }
 
 // POST - Create a new savings plan
 export async function POST(request: Request) {
   try {
-    const supabase = await createClient()
+    const session = await getMemberSession()
 
-    const {
-      data: { session },
-    } = await supabase.auth.getSession()
-
-    if (!session) {
+    if (!session || !session.memberId) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
+
+    const supabase = createAdminClient()
 
     // Get member data
     const { data: member, error: memberError } = await supabase
       .from("members")
       .select("id, organization_id, full_name")
-      .eq("user_id", session.user.id)
+      .eq("id", session.memberId)
       .single()
 
     if (memberError || !member) {

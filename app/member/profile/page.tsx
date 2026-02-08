@@ -154,8 +154,6 @@ export default function MemberProfilePage() {
     setValidationErrors([])
 
     try {
-      console.log("[v0] Submitting profile update...")
-      
       const res = await fetch("/api/member/profile", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
@@ -171,8 +169,6 @@ export default function MemberProfilePage() {
         setTimeout(() => setSaved(false), 3000)
         await fetchProfile()
       } else {
-        console.error("[v0] Profile update failed:", data)
-        
         // Handle validation errors from server
         if (data.validationErrors && Array.isArray(data.validationErrors)) {
           setValidationErrors(data.validationErrors)
@@ -184,7 +180,7 @@ export default function MemberProfilePage() {
         toast.error(errorMsg)
       }
     } catch (error: any) {
-      console.error("[v0] Error saving profile:", error)
+      console.error("Error saving profile:", error)
       const errorMsg = error?.message || "Network error. Please check your connection and try again."
       setError(errorMsg)
       toast.error(errorMsg)

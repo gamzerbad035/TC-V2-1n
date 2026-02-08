@@ -36,9 +36,12 @@ import {
   CheckCircle2,
   AlertCircle,
   Percent,
+  Eye,
+  Target,
 } from "lucide-react"
 import { Switch } from "@/components/ui/switch"
 import { format } from "date-fns"
+import { SavingsProgramDetail } from "./savings-program-detail"
 
 interface SavingsProgram {
   id: string
@@ -73,6 +76,7 @@ export function SavingsProgramsManager({ organizationId }: SavingsProgramsManage
   const [editingProgram, setEditingProgram] = useState<SavingsProgram | null>(null)
   const [error, setError] = useState("")
   const [success, setSuccess] = useState("")
+  const [selectedProgramId, setSelectedProgramId] = useState<string | null>(null)
 
   // Form state
   const [formData, setFormData] = useState({
@@ -207,19 +211,73 @@ export function SavingsProgramsManager({ organizationId }: SavingsProgramsManage
       return
     }
 
+    console.log("[v0] Deleting program:", programId)
+
     try {
       const response = await fetch(`/api/cooperative/savings-programs/${programId}`, {
         method: "DELETE",
+        credentials: "include",
       })
+
+      const data = await response.json()
+      console.log("[v0] Delete response:", response.status, data)
 
       if (response.ok) {
         setSuccess("Program deleted successfully!")
+        setError("")
+        setTimeout(() => setSuccess(""), 3000)
         fetchPrograms()
       } else {
-        setError("Failed to delete program")
+        const errorMsg = data.error || data.details || "Failed to delete program"
+        console.error("[v0] Delete failed:", errorMsg)
+        setError(errorMsg)
       }
     } catch (error) {
+      console.error("[v0] Delete error:", error)
       setError("An error occurred while deleting the program")
+    }
+  }
+
+  const handleStatusChange = async (programId: string, action: string, programName: string) => {
+    const actionMessages = {
+      close_enrollment: "close enrollment for",
+      open_enrollment: "open enrollment for",
+      deactivate: "deactivate",
+      activate: "activate",
+    }
+
+    const confirmMessage = `Are you sure you want to ${actionMessages[action as keyof typeof actionMessages]} "${programName}"?`
+    
+    if (!confirm(confirmMessage)) {
+      return
+    }
+
+    console.log("[v0] Changing program status:", programId, action)
+
+    try {
+      const response = await fetch(`/api/cooperative/savings-programs/${programId}/status`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ action }),
+      })
+
+      const data = await response.json()
+      console.log("[v0] Status change response:", response.status, data)
+
+      if (response.ok) {
+        setSuccess(data.message || "Status updated successfully!")
+        setError("")
+        setTimeout(() => setSuccess(""), 3000)
+        fetchPrograms()
+      } else {
+        const errorMsg = data.error || data.details || "Failed to update status"
+        console.error("[v0] Status change failed:", errorMsg)
+        setError(errorMsg)
+      }
+    } catch (error) {
+      console.error("[v0] Status change error:", error)
+      setError("An error occurred while updating status")
     }
   }
 
@@ -257,6 +315,19 @@ export function SavingsProgramsManager({ organizationId }: SavingsProgramsManage
       <div className="flex items-center justify-center p-8">
         <div className="text-muted-foreground">Loading savings programs...</div>
       </div>
+    )
+  }
+
+  // Show detail view if a program is selected
+  if (selectedProgramId) {
+    return (
+      <SavingsProgramDetail
+        programId={selectedProgramId}
+        onBack={() => {
+          setSelectedProgramId(null)
+          fetchPrograms()
+        }}
+      />
     )
   }
 
@@ -489,6 +560,37 @@ export function SavingsProgramsManager({ organizationId }: SavingsProgramsManage
                       }
                       placeholder="Unlimited"
                     />
+                    <p className="text-xs text-muted-foreground mt-1">
+                      Maximum number of members
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Target Settings */}
+              <div className="space-y-4">
+                <h3 className="font-semibold text-foreground">Target & Goals</h3>
+                <div className="grid gap-4 md:grid-cols-2">
+                  <div>
+                    <Label htmlFor="total_contributions_target">Total Contributions Target (₦)</Label>
+                    <Input
+                      id="total_contributions_target"
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      placeholder="Optional target amount"
+                    />
+                    <p className="text-xs text-muted-foreground mt-1">
+                      Target total from all members
+                    </p>
+                  </div>
+                  <div className="flex items-end">
+                    <Alert>
+                      <Target className="h-4 w-4" />
+                      <AlertDescription className="text-xs">
+                        Set targets to track program goals and member progress
+                      </AlertDescription>
+                    </Alert>
                   </div>
                 </div>
               </div>
@@ -598,7 +700,16 @@ export function SavingsProgramsManager({ organizationId }: SavingsProgramsManage
                     <Button
                       size="sm"
                       variant="ghost"
+                      onClick={() => setSelectedProgramId(program.id)}
+                      title="View Details"
+                    >
+                      <Eye className="h-4 w-4" />
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
                       onClick={() => handleEdit(program)}
+                      title="Edit"
                     >
                       <Edit2 className="h-4 w-4" />
                     </Button>
@@ -606,6 +717,7 @@ export function SavingsProgramsManager({ organizationId }: SavingsProgramsManage
                       size="sm"
                       variant="ghost"
                       onClick={() => handleDelete(program.id)}
+                      title="Delete"
                     >
                       <Trash2 className="h-4 w-4 text-red-600" />
                     </Button>
@@ -619,84 +731,78 @@ export function SavingsProgramsManager({ organizationId }: SavingsProgramsManage
                   </p>
                 )}
 
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between text-sm">
-                    <span className="text-muted-foreground flex items-center gap-1">
-                      <DollarSign className="h-3 w-3" />
-                      Min. Contribution
-                    </span>
-                    <span className="font-medium">₦{program.minimum_contribution.toLocaleString()}</span>
+                <Separator />
+
+                <div className="grid grid-cols-2 gap-4 text-sm">
+                  <div className="space-y-1">
+                    <div className="text-muted-foreground">Frequency</div>
+                    <div className="font-medium capitalize">{program.contribution_frequency}</div>
                   </div>
-
-                  {program.interest_rate > 0 && (
-                    <div className="flex items-center justify-between text-sm">
-                      <span className="text-muted-foreground flex items-center gap-1">
-                        <Percent className="h-3 w-3" />
-                        Interest Rate
-                      </span>
-                      <span className="font-medium text-green-600">
-                        {program.interest_rate}% {program.interest_period}
-                      </span>
+                  <div className="space-y-1">
+                    <div className="text-muted-foreground">Interest Rate</div>
+                    <div className="font-medium">{program.interest_rate}% p.a.</div>
+                  </div>
+                  <div className="space-y-1">
+                    <div className="text-muted-foreground">Min Amount</div>
+                    <div className="font-medium">
+                      {new Intl.NumberFormat("en-NG", {
+                        style: "currency",
+                        currency: "NGN",
+                      }).format(program.minimum_contribution)}
                     </div>
-                  )}
-
-                  <div className="flex items-center justify-between text-sm">
-                    <span className="text-muted-foreground flex items-center gap-1">
-                      <Users className="h-3 w-3" />
-                      Participants
-                    </span>
-                    <span className="font-medium">
-                      {program.current_participants}
+                  </div>
+                  <div className="space-y-1">
+                    <div className="text-muted-foreground">Participants</div>
+                    <div className="font-medium">
+                      {program.current_participants || 0}
                       {program.max_participants && ` / ${program.max_participants}`}
-                    </span>
-                  </div>
-
-                  {program.lock_in_period_days > 0 && (
-                    <div className="flex items-center justify-between text-sm">
-                      <span className="text-muted-foreground flex items-center gap-1">
-                        <Lock className="h-3 w-3" />
-                        Lock-in Period
-                      </span>
-                      <span className="font-medium">{program.lock_in_period_days} days</span>
                     </div>
-                  )}
-
-                  <div className="flex items-center justify-between text-sm">
-                    <span className="text-muted-foreground flex items-center gap-1">
-                      <Calendar className="h-3 w-3" />
-                      Frequency
-                    </span>
-                    <span className="font-medium capitalize">{program.contribution_frequency}</span>
                   </div>
                 </div>
 
-                <div className="flex gap-2 pt-2">
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="flex-1"
-                    onClick={() => toggleProgramStatus(program, "is_active")}
-                  >
-                    {program.is_active ? (
-                      <>
-                        <Lock className="mr-1 h-3 w-3" />
-                        Deactivate
-                      </>
-                    ) : (
-                      <>
-                        <Unlock className="mr-1 h-3 w-3" />
-                        Activate
-                      </>
-                    )}
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="flex-1"
-                    onClick={() => toggleProgramStatus(program, "enrollment_open")}
-                  >
-                    {program.enrollment_open ? "Close" : "Open"} Enrollment
-                  </Button>
+                <Separator />
+
+                <div className="flex gap-2">
+                  {program.is_active && program.enrollment_open && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => handleStatusChange(program.id, "close_enrollment", program.program_name)}
+                    >
+                      <Lock className="mr-2 h-4 w-4" />
+                      Close Enrollment
+                    </Button>
+                  )}
+                  {program.is_active && !program.enrollment_open && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => handleStatusChange(program.id, "open_enrollment", program.program_name)}
+                    >
+                      <Unlock className="mr-2 h-4 w-4" />
+                      Open Enrollment
+                    </Button>
+                  )}
+                  {program.is_active && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => handleStatusChange(program.id, "deactivate", program.program_name)}
+                      className="text-orange-600"
+                    >
+                      Deactivate
+                    </Button>
+                  )}
+                  {!program.is_active && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => handleStatusChange(program.id, "activate", program.program_name)}
+                      className="text-green-600"
+                    >
+                      Activate
+                    </Button>
+                  )}
                 </div>
               </CardContent>
             </Card>

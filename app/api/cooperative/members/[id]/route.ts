@@ -1,5 +1,99 @@
 import { NextResponse } from "next/server"
 import { createAdminClient } from "@/lib/supabase/server"
+import { createClient } from "@/lib/supabase/server"
+
+// GET handler to fetch member details including savings
+export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  try {
+    const { id } = await params
+    const supabase = await createClient()
+    const adminClient = createAdminClient()
+
+    // Verify admin is logged in
+    const { data: { user } } = await supabase.auth.getUser()
+    if (!user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+    }
+
+    // Get admin's organization
+    const { data: admin } = await adminClient
+      .from("organization_admins")
+      .select("organization_id")
+      .eq("user_id", user.id)
+      .single()
+
+    if (!admin) {
+      return NextResponse.json({ error: "Not an admin" }, { status: 403 })
+    }
+
+    // Fetch member with organization validation
+    const { data: member, error: memberError } = await adminClient
+      .from("members")
+      .select("*")
+      .eq("id", id)
+      .eq("organization_id", admin.organization_id)
+      .single()
+
+    if (memberError || !member) {
+      return NextResponse.json({ error: "Member not found" }, { status: 404 })
+    }
+
+    // Fetch member's savings enrollments
+    const { data: savingsEnrollments } = await adminClient
+      .from("member_program_enrollments")
+      .select(`
+        *,
+        savings_programs (
+          id,
+          program_name,
+          program_type,
+          interest_rate,
+          interest_period,
+          lock_in_period_days
+        )
+      `)
+      .eq("member_id", id)
+      .order("created_at", { ascending: false })
+
+    // Fetch member's savings contributions
+    const { data: savingsContributions } = await adminClient
+      .from("savings_contributions")
+      .select(`
+        *,
+        member_program_enrollments (
+          savings_programs (program_name)
+        )
+      `)
+      .eq("member_id", id)
+      .order("created_at", { ascending: false })
+      .limit(20)
+
+    // Fetch member's wallet
+    const { data: wallet } = await adminClient
+      .from("member_wallets")
+      .select("*")
+      .eq("member_id", id)
+      .single()
+
+    // Calculate total savings
+    const totalSavings = (savingsEnrollments || []).reduce(
+      (sum: number, enrollment: any) => sum + (enrollment.enrolled_amount || 0),
+      0
+    )
+
+    return NextResponse.json({
+      member,
+      wallet,
+      savingsEnrollments: savingsEnrollments || [],
+      savingsContributions: savingsContributions || [],
+      totalSavings,
+      activeSavingsCount: (savingsEnrollments || []).filter((e: any) => e.enrollment_status === "active").length,
+    })
+  } catch (error: any) {
+    console.error("[v0] Error fetching member details:", error)
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
+  }
+}
 
 export async function PUT(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {

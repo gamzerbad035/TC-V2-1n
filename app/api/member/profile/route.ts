@@ -40,8 +40,6 @@ export async function PUT(request: NextRequest) {
     }
 
     const data = await request.json()
-    console.log("[v0] Profile update request:", { memberId: session.memberId, fields: Object.keys(data) })
-
     const supabase = createAdminClient()
 
     // Get current member data first
@@ -52,7 +50,7 @@ export async function PUT(request: NextRequest) {
       .single()
 
     if (fetchError || !currentMember) {
-      console.error("[v0] Failed to fetch current member:", fetchError)
+      console.error("Failed to fetch current member:", fetchError)
       return NextResponse.json({ 
         error: "Member not found",
         details: fetchError?.message 
@@ -112,7 +110,6 @@ export async function PUT(request: NextRequest) {
 
     // Return validation errors if any
     if (validationErrors.length > 0) {
-      console.log("[v0] Validation errors:", validationErrors)
       return NextResponse.json({ 
         error: "Validation failed",
         details: validationErrors.join(", "),
@@ -167,7 +164,6 @@ export async function PUT(request: NextRequest) {
       }
       
       updateData.full_name = `${firstName} ${lastName}`.trim()
-      console.log("[v0] Updating full_name to:", updateData.full_name)
     }
 
     // Verify we have at least one field to update
@@ -178,8 +174,6 @@ export async function PUT(request: NextRequest) {
       }, { status: 400 })
     }
 
-    console.log("[v0] Updating member with data:", Object.keys(updateData))
-
     const { data: updatedMember, error } = await supabase
       .from("members")
       .update(updateData)
@@ -188,7 +182,7 @@ export async function PUT(request: NextRequest) {
       .single()
 
     if (error) {
-      console.error("[v0] Database update error:", error)
+      console.error("Database update error:", error)
       
       // Provide specific error messages
       let errorMessage = "Failed to update profile"
@@ -212,14 +206,12 @@ export async function PUT(request: NextRequest) {
       }, { status: 500 })
     }
 
-    console.log("[v0] Profile updated successfully for member:", session.memberId)
-
     return NextResponse.json({ 
       success: true,
       member: updatedMember 
     })
   } catch (error: any) {
-    console.error("[v0] Profile PUT unexpected error:", error)
+    console.error("Profile PUT error:", error)
     return NextResponse.json({ 
       error: "Internal server error",
       details: error?.message || "An unexpected error occurred"

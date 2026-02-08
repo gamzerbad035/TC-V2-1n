@@ -1,0 +1,623 @@
+"use client"
+
+import { useState, useEffect } from "react"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Badge } from "@/components/ui/badge"
+import { Progress } from "@/components/ui/progress"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from "@/components/ui/dialog"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { Separator } from "@/components/ui/separator"
+import {
+  PiggyBank,
+  Users,
+  Target,
+  Calendar,
+  TrendingUp,
+  Lock,
+  Unlock,
+  CheckCircle2,
+  Percent,
+  Loader2,
+  AlertCircle,
+  Clock,
+  Info,
+  DollarSign,
+} from "lucide-react"
+import { toast } from "sonner"
+
+interface SavingsProgram {
+  id: string
+  program_name: string
+  description: string
+  contribution_frequency: string
+  minimum_contribution: number
+  maximum_contribution: number
+  interest_rate: number
+  program_duration_months: number
+  max_participants: number
+  current_participants: number
+  lock_in_period_days: number
+  maturity_benefits: string
+  isEnrolled: boolean
+  isFull: boolean
+  canJoin: boolean
+  spotsRemaining: number | null
+  status: string
+  created_at: string
+  total_contributions_target: number
+  total_contributions_current: number
+}
+
+interface AvailableSavingsProgramsProps {
+  memberId: string
+  organizationId: string
+  walletBalance: number
+  onEnrollmentSuccess: () => void
+}
+
+export function AvailableSavingsPrograms({
+  memberId,
+  organizationId,
+  walletBalance,
+  onEnrollmentSuccess,
+}: AvailableSavingsProgramsProps) {
+  const [programs, setPrograms] = useState<SavingsProgram[]>([])
+  const [loading, setLoading] = useState(true)
+  const [selectedProgram, setSelectedProgram] = useState<SavingsProgram | null>(null)
+  const [enrollDialogOpen, setEnrollDialogOpen] = useState(false)
+  const [detailsDialogOpen, setDetailsDialogOpen] = useState(false)
+  const [processing, setProcessing] = useState(false)
+  const [enrollmentAmount, setEnrollmentAmount] = useState("")
+  const [targetAmount, setTargetAmount] = useState("")
+
+  useEffect(() => {
+    fetchPrograms()
+  }, [])
+
+  const fetchPrograms = async () => {
+    try {
+      console.log("[v0] Fetching available savings programs...")
+      const res = await fetch("/api/member/savings-programs/available", {
+        credentials: "include",
+        cache: "no-store",
+      })
+      
+      console.log("[v0] API response status:", res.status)
+      
+      if (res.ok) {
+        const data = await res.json()
+        console.log("[v0] Received programs:", data.length, "programs")
+        console.log("[v0] Program data sample:", data[0])
+        setPrograms(data)
+      } else {
+        const errorData = await res.json()
+        console.error("[v0] API error:", errorData)
+        toast.error("Failed to load programs")
+      }
+    } catch (error) {
+      console.error("[v0] Error fetching programs:", error)
+      toast.error("Failed to load programs")
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const openEnrollDialog = (program: SavingsProgram) => {
+    setSelectedProgram(program)
+    setEnrollmentAmount(program.minimum_contribution?.toString() || "")
+    setTargetAmount("")
+    setEnrollDialogOpen(true)
+  }
+
+  const openDetailsDialog = (program: SavingsProgram) => {
+    setSelectedProgram(program)
+    setDetailsDialogOpen(true)
+  }
+
+  const handleEnroll = async () => {
+    if (!selectedProgram || !enrollmentAmount) {
+      toast.error("Please enter a contribution amount")
+      return
+    }
+
+    const amount = Number(enrollmentAmount)
+    if (isNaN(amount) || amount <= 0) {
+      toast.error("Please enter a valid amount")
+      return
+    }
+
+    if (selectedProgram.minimum_contribution && amount < selectedProgram.minimum_contribution) {
+      toast.error(`Minimum contribution is ₦${selectedProgram.minimum_contribution.toLocaleString()}`)
+      return
+    }
+
+    if (selectedProgram.maximum_contribution && amount > selectedProgram.maximum_contribution) {
+      toast.error(`Maximum contribution is ₦${selectedProgram.maximum_contribution.toLocaleString()}`)
+      return
+    }
+
+    if (amount > walletBalance) {
+      toast.error("Insufficient wallet balance")
+      return
+    }
+
+    setProcessing(true)
+    try {
+      console.log("[v0] Starting enrollment process...")
+      console.log("[v0] Program:", selectedProgram.program_name)
+      console.log("[v0] Amount:", amount)
+      
+      const res = await fetch("/api/member/savings-enrollments", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          program_id: selectedProgram.id,
+          member_id: memberId,
+          organization_id: organizationId,
+          enrolled_amount: amount,
+          target_amount: targetAmount ? Number(targetAmount) : null,
+        }),
+      })
+
+      const data = await res.json()
+      console.log("[v0] Enrollment response:", res.status, data)
+
+      if (!res.ok) {
+        console.error("[v0] Enrollment failed:", data.error)
+        toast.error(data.error || "Failed to enroll")
+        return
+      }
+
+      console.log("[v0] Enrollment successful!")
+      toast.success("Successfully enrolled in savings program!")
+      setEnrollDialogOpen(false)
+      setEnrollmentAmount("")
+      setTargetAmount("")
+      fetchPrograms()
+      onEnrollmentSuccess()
+    } catch (error) {
+      console.error("[v0] Enrollment error:", error)
+      toast.error("An error occurred")
+    } finally {
+      setProcessing(false)
+    }
+  }
+
+  const formatCurrency = (amount: number) => {
+    return new Intl.NumberFormat("en-NG", {
+      style: "currency",
+      currency: "NGN",
+    }).format(amount || 0)
+  }
+
+  const getFrequencyBadgeColor = (frequency: string) => {
+    switch (frequency.toLowerCase()) {
+      case "daily":
+        return "bg-blue-100 text-blue-800"
+      case "weekly":
+        return "bg-green-100 text-green-800"
+      case "monthly":
+        return "bg-purple-100 text-purple-800"
+      default:
+        return "bg-gray-100 text-gray-800"
+    }
+  }
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center py-12">
+        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+      </div>
+    )
+  }
+
+  if (programs.length === 0) {
+    return (
+      <Card className="border-dashed">
+        <CardContent className="text-center py-12">
+          <PiggyBank className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
+          <h3 className="text-lg font-medium mb-2">No Programs Available</h3>
+          <p className="text-sm text-muted-foreground">
+            Your cooperative hasn't created any savings programs yet. Check back later!
+          </p>
+        </CardContent>
+      </Card>
+    )
+  }
+
+  return (
+    <div className="space-y-6">
+      {/* Header */}
+      <div>
+        <h2 className="text-xl font-semibold flex items-center gap-2">
+          <PiggyBank className="h-5 w-5 text-[#000080]" />
+          Available Savings Programs
+        </h2>
+        <p className="text-sm text-muted-foreground">Browse and join savings programs from your cooperative</p>
+      </div>
+
+      {/* Programs Grid */}
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+        {programs.map((program) => (
+          <Card
+            key={program.id}
+            className={`relative ${program.isEnrolled ? "border-green-200 bg-green-50/30" : ""} ${
+              program.isFull ? "opacity-75" : ""
+            }`}
+          >
+            <CardHeader className="pb-3">
+              <div className="flex items-start justify-between">
+                <div className="flex-1">
+                  <CardTitle className="text-lg">{program.program_name}</CardTitle>
+                  <CardDescription className="mt-1 line-clamp-2">{program.description}</CardDescription>
+                </div>
+                {program.isEnrolled && (
+                  <Badge variant="default" className="bg-green-600 ml-2">
+                    <CheckCircle2 className="h-3 w-3 mr-1" />
+                    Enrolled
+                  </Badge>
+                )}
+                {program.isFull && !program.isEnrolled && (
+                  <Badge variant="secondary" className="ml-2">
+                    Full
+                  </Badge>
+                )}
+              </div>
+            </CardHeader>
+
+            <CardContent className="space-y-3">
+              {/* Contribution Details */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between text-sm">
+                  <span className="text-muted-foreground flex items-center gap-1">
+                    <DollarSign className="h-3.5 w-3.5" />
+                    Contribution
+                  </span>
+                  <Badge className={getFrequencyBadgeColor(program.contribution_frequency)}>
+                    {program.contribution_frequency}
+                  </Badge>
+                </div>
+                <div className="flex items-center justify-between text-sm">
+                  <span className="text-muted-foreground">Min - Max</span>
+                  <span className="font-medium">
+                    {formatCurrency(program.minimum_contribution)} - {formatCurrency(program.maximum_contribution)}
+                  </span>
+                </div>
+              </div>
+
+              <Separator />
+
+              {/* Key Features */}
+              <div className="space-y-2">
+                {program.interest_rate > 0 && (
+                  <div className="flex items-center justify-between text-sm">
+                    <span className="text-muted-foreground flex items-center gap-1">
+                      <Percent className="h-3.5 w-3.5" />
+                      Interest Rate
+                    </span>
+                    <span className="font-medium text-green-600">{program.interest_rate}% p.a.</span>
+                  </div>
+                )}
+
+                {program.program_duration_months > 0 && (
+                  <div className="flex items-center justify-between text-sm">
+                    <span className="text-muted-foreground flex items-center gap-1">
+                      <Calendar className="h-3.5 w-3.5" />
+                      Duration
+                    </span>
+                    <span className="font-medium">{program.program_duration_months} months</span>
+                  </div>
+                )}
+
+                {program.lock_in_period_days > 0 && (
+                  <div className="flex items-center justify-between text-sm">
+                    <span className="text-muted-foreground flex items-center gap-1">
+                      <Lock className="h-3.5 w-3.5" />
+                      Lock-in Period
+                    </span>
+                    <span className="font-medium">{program.lock_in_period_days} days</span>
+                  </div>
+                )}
+
+                <div className="flex items-center justify-between text-sm">
+                  <span className="text-muted-foreground flex items-center gap-1">
+                    <Users className="h-3.5 w-3.5" />
+                    Participants
+                  </span>
+                  <span className="font-medium">
+                    {program.current_participants || 0}
+                    {program.max_participants ? ` / ${program.max_participants}` : ""}
+                  </span>
+                </div>
+
+                {program.spotsRemaining !== null && program.spotsRemaining <= 5 && program.spotsRemaining > 0 && (
+                  <Alert className="py-2">
+                    <AlertCircle className="h-3.5 w-3.5" />
+                    <AlertDescription className="text-xs">
+                      Only {program.spotsRemaining} spot{program.spotsRemaining !== 1 ? "s" : ""} remaining!
+                    </AlertDescription>
+                  </Alert>
+                )}
+              </div>
+
+              {/* Progress Bar */}
+              {program.total_contributions_target > 0 && (
+                <div className="space-y-1">
+                  <div className="flex justify-between text-xs text-muted-foreground">
+                    <span>Total Contributions</span>
+                    <span>
+                      {formatCurrency(program.total_contributions_current || 0)} /{" "}
+                      {formatCurrency(program.total_contributions_target)}
+                    </span>
+                  </div>
+                  <Progress
+                    value={((program.total_contributions_current || 0) / program.total_contributions_target) * 100}
+                    className="h-1.5"
+                  />
+                </div>
+              )}
+            </CardContent>
+
+            <CardFooter className="flex gap-2 pt-0">
+              <Button size="sm" variant="outline" onClick={() => openDetailsDialog(program)} className="flex-1">
+                <Info className="h-3.5 w-3.5 mr-1" />
+                Details
+              </Button>
+              {program.canJoin && (
+                <Button
+                  size="sm"
+                  onClick={() => openEnrollDialog(program)}
+                  className="flex-1 bg-[#000080] hover:bg-[#000060]"
+                >
+                  <Target className="h-3.5 w-3.5 mr-1" />
+                  Join Program
+                </Button>
+              )}
+            </CardFooter>
+          </Card>
+        ))}
+      </div>
+
+      {/* Enrollment Dialog */}
+      <Dialog open={enrollDialogOpen} onOpenChange={setEnrollDialogOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Join Savings Program</DialogTitle>
+            <DialogDescription>Enter your initial contribution to join {selectedProgram?.name}</DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4 py-4">
+            {/* Program Summary */}
+            <div className="bg-blue-50 p-3 rounded-lg space-y-2">
+              <div className="flex justify-between text-sm">
+                <span className="text-muted-foreground">Frequency</span>
+                <span className="font-medium">{selectedProgram?.contribution_frequency}</span>
+              </div>
+              <div className="flex justify-between text-sm">
+                <span className="text-muted-foreground">Contribution Range</span>
+                <span className="font-medium">
+                  {formatCurrency(selectedProgram?.minimum_contribution || 0)} -{" "}
+                  {formatCurrency(selectedProgram?.maximum_contribution || 0)}
+                </span>
+              </div>
+              {selectedProgram?.interest_rate > 0 && (
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground">Interest Rate</span>
+                  <span className="font-medium text-green-600">{selectedProgram.interest_rate}% p.a.</span>
+                </div>
+              )}
+            </div>
+
+            {/* Wallet Balance */}
+            <Alert>
+              <Info className="h-4 w-4" />
+              <AlertTitle>Wallet Balance</AlertTitle>
+              <AlertDescription className="text-lg font-semibold text-foreground">
+                {formatCurrency(walletBalance)}
+              </AlertDescription>
+            </Alert>
+
+            {/* Enrollment Amount */}
+            <div className="space-y-2">
+              <Label htmlFor="enrollment_amount">Initial Contribution Amount (₦) *</Label>
+              <Input
+                id="enrollment_amount"
+                type="number"
+                placeholder={`Min: ${selectedProgram?.minimum_contribution || 0}`}
+                value={enrollmentAmount}
+                onChange={(e) => setEnrollmentAmount(e.target.value)}
+                min={selectedProgram?.minimum_contribution || 0}
+                max={selectedProgram?.maximum_contribution || undefined}
+              />
+              <p className="text-xs text-muted-foreground">
+                This amount will be deducted from your wallet immediately
+              </p>
+            </div>
+
+            {/* Optional Target Amount */}
+            <div className="space-y-2">
+              <Label htmlFor="target_amount">Personal Target Amount (Optional)</Label>
+              <Input
+                id="target_amount"
+                type="number"
+                placeholder="Set your personal savings goal"
+                value={targetAmount}
+                onChange={(e) => setTargetAmount(e.target.value)}
+              />
+              <p className="text-xs text-muted-foreground">Set a personal goal for this program</p>
+            </div>
+
+            {/* Lock-in Warning */}
+            {selectedProgram?.lock_in_period_days > 0 && (
+              <Alert>
+                <Lock className="h-4 w-4" />
+                <AlertTitle>Lock-in Period</AlertTitle>
+                <AlertDescription className="text-sm">
+                  Your contributions will be locked for {selectedProgram.lock_in_period_days} days from enrollment.
+                  Withdrawals before this period may incur penalties.
+                </AlertDescription>
+              </Alert>
+            )}
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setEnrollDialogOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              onClick={handleEnroll}
+              disabled={processing || !enrollmentAmount}
+              className="bg-[#000080] hover:bg-[#000060]"
+            >
+              {processing ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <CheckCircle2 className="h-4 w-4 mr-2" />}
+              Confirm Enrollment
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Details Dialog */}
+      <Dialog open={detailsDialogOpen} onOpenChange={setDetailsDialogOpen}>
+        <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              {selectedProgram?.name}
+              {selectedProgram?.isEnrolled && (
+                <Badge variant="default" className="bg-green-600">
+                  <CheckCircle2 className="h-3 w-3 mr-1" />
+                  Enrolled
+                </Badge>
+              )}
+            </DialogTitle>
+            <DialogDescription>{selectedProgram?.description}</DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-6 py-4">
+            {/* Contribution Details */}
+            <div>
+              <h3 className="font-semibold mb-3 flex items-center gap-2">
+                <DollarSign className="h-4 w-4" />
+                Contribution Details
+              </h3>
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-1">
+                  <p className="text-sm text-muted-foreground">Frequency</p>
+                  <p className="font-medium">{selectedProgram?.contribution_frequency}</p>
+                </div>
+                <div className="space-y-1">
+                  <p className="text-sm text-muted-foreground">Minimum Amount</p>
+                  <p className="font-medium">{formatCurrency(selectedProgram?.minimum_contribution || 0)}</p>
+                </div>
+                <div className="space-y-1">
+                  <p className="text-sm text-muted-foreground">Maximum Amount</p>
+                  <p className="font-medium">{formatCurrency(selectedProgram?.maximum_contribution || 0)}</p>
+                </div>
+                {selectedProgram?.interest_rate > 0 && (
+                  <div className="space-y-1">
+                    <p className="text-sm text-muted-foreground">Interest Rate</p>
+                    <p className="font-medium text-green-600">{selectedProgram?.interest_rate}% per annum</p>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <Separator />
+
+            {/* Program Terms */}
+            <div>
+              <h3 className="font-semibold mb-3 flex items-center gap-2">
+                <Calendar className="h-4 w-4" />
+                Program Terms
+              </h3>
+              <div className="grid grid-cols-2 gap-4">
+                {selectedProgram?.program_duration_months > 0 && (
+                  <div className="space-y-1">
+                    <p className="text-sm text-muted-foreground">Program Duration</p>
+                    <p className="font-medium">{selectedProgram.program_duration_months} months</p>
+                  </div>
+                )}
+                {selectedProgram?.lock_in_period_days > 0 && (
+                  <div className="space-y-1">
+                    <p className="text-sm text-muted-foreground">Lock-in Period</p>
+                    <p className="font-medium">{selectedProgram.lock_in_period_days} days</p>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <Separator />
+
+            {/* Participation Info */}
+            <div>
+              <h3 className="font-semibold mb-3 flex items-center gap-2">
+                <Users className="h-4 w-4" />
+                Participation
+              </h3>
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-1">
+                  <p className="text-sm text-muted-foreground">Current Participants</p>
+                  <p className="font-medium">{selectedProgram?.current_participants || 0}</p>
+                </div>
+                {selectedProgram?.max_participants > 0 && (
+                  <div className="space-y-1">
+                    <p className="text-sm text-muted-foreground">Maximum Participants</p>
+                    <p className="font-medium">{selectedProgram?.max_participants}</p>
+                  </div>
+                )}
+              </div>
+              {selectedProgram?.max_participants > 0 && (
+                <div className="mt-3">
+                  <Progress
+                    value={((selectedProgram?.current_participants || 0) / selectedProgram?.max_participants) * 100}
+                    className="h-2"
+                  />
+                  <p className="text-xs text-muted-foreground mt-1">
+                    {selectedProgram?.spotsRemaining !== null &&
+                      `${selectedProgram.spotsRemaining} spot${selectedProgram.spotsRemaining !== 1 ? "s" : ""} remaining`}
+                  </p>
+                </div>
+              )}
+            </div>
+
+            {/* Benefits */}
+            {selectedProgram?.maturity_benefits && (
+              <>
+                <Separator />
+                <div>
+                  <h3 className="font-semibold mb-3 flex items-center gap-2">
+                    <TrendingUp className="h-4 w-4" />
+                    Maturity Benefits
+                  </h3>
+                  <p className="text-sm text-muted-foreground">{selectedProgram.maturity_benefits}</p>
+                </div>
+              </>
+            )}
+          </div>
+
+          <DialogFooter>
+            {selectedProgram?.canJoin && (
+              <Button onClick={() => {
+                setDetailsDialogOpen(false)
+                openEnrollDialog(selectedProgram)
+              }} className="bg-[#000080] hover:bg-[#000060]">
+                <Target className="h-4 w-4 mr-2" />
+                Join This Program
+              </Button>
+            )}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  )
+}

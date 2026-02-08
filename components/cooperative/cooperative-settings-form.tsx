@@ -35,6 +35,13 @@ export function CooperativeSettingsForm({ organization }: CooperativeSettingsFor
     isEnabled: false,
   })
 
+  const [manualAccountData, setManualAccountData] = useState({
+    accountName: organization.manual_account_name || "",
+    accountNumber: organization.manual_account_number || "",
+    bankName: organization.manual_bank_name || "",
+    bankCode: organization.manual_bank_code || "",
+  })
+
   const [formData, setFormData] = useState({
     // Organization Profile
     name: organization.name || "",
@@ -106,9 +113,11 @@ export function CooperativeSettingsForm({ organization }: CooperativeSettingsFor
     setLoading(true)
 
     try {
+      console.log("[v0] Submitting settings update...")
       const response = await fetch("/api/cooperative/update-settings", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        credentials: "include",
         body: JSON.stringify({
           organizationId: organization.id,
           ...formData,
@@ -119,11 +128,20 @@ export function CooperativeSettingsForm({ organization }: CooperativeSettingsFor
         }),
       })
 
+      console.log("[v0] Settings update response:", response.status)
+
       if (response.ok) {
-        router.refresh()
+        console.log("[v0] Settings updated successfully")
+        // Use window.location.reload() instead of router.refresh() to prevent auth issues
+        window.location.reload()
+      } else {
+        const data = await response.json()
+        console.error("[v0] Settings update failed:", data)
+        alert("Failed to update settings: " + (data.error || "Unknown error"))
       }
     } catch (error) {
-      console.error("Failed to update settings:", error)
+      console.error("[v0] Error updating settings:", error)
+      alert("An error occurred while updating settings")
     } finally {
       setLoading(false)
     }
@@ -162,6 +180,43 @@ export function CooperativeSettingsForm({ organization }: CooperativeSettingsFor
       setPaystackError(error instanceof Error ? error.message : "Failed to save")
     } finally {
       setPaystackLoading(false)
+    }
+  }
+
+  const handleManualAccountSave = async () => {
+    setLoading(true)
+    
+    try {
+      console.log("[v0] Saving manual account settings...")
+      const response = await fetch("/api/cooperative/update-settings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          organizationId: organization.id,
+          manual_account_name: manualAccountData.accountName,
+          manual_account_number: manualAccountData.accountNumber,
+          manual_bank_name: manualAccountData.bankName,
+          manual_bank_code: manualAccountData.bankCode,
+        }),
+      })
+
+      console.log("[v0] Manual account save response:", response.status)
+
+      if (response.ok) {
+        console.log("[v0] Manual account settings saved successfully")
+        alert("Manual account settings saved successfully")
+        window.location.reload()
+      } else {
+        const data = await response.json()
+        console.error("[v0] Manual account save failed:", data)
+        alert("Failed to save settings: " + (data.error || "Unknown error"))
+      }
+    } catch (error) {
+      console.error("[v0] Error saving manual account settings:", error)
+      alert("An error occurred while saving settings")
+    } finally {
+      setLoading(false)
     }
   }
 
@@ -627,9 +682,75 @@ export function CooperativeSettingsForm({ organization }: CooperativeSettingsFor
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <CreditCard className="h-5 w-5" />
+                Manual Payment Account
+              </CardTitle>
+              <CardDescription>Configure your cooperative's bank account for loan disbursements and repayments</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <Alert className="border-amber-200 bg-amber-50">
+                <AlertDescription className="text-amber-800 text-sm">
+                  <strong>Important:</strong> This account will be displayed to members for loan applications and repayments. Ensure the details are accurate.
+                </AlertDescription>
+              </Alert>
+
+              <div className="space-y-4">
+                <div className="space-y-2">
+                  <Label htmlFor="account_name">Account Name *</Label>
+                  <Input
+                    id="account_name"
+                    value={manualAccountData.accountName}
+                    onChange={(e) => setManualAccountData({ ...manualAccountData, accountName: e.target.value })}
+                    placeholder="TrustCoop Savings & Loans"
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="account_number">Account Number *</Label>
+                  <Input
+                    id="account_number"
+                    value={manualAccountData.accountNumber}
+                    onChange={(e) => setManualAccountData({ ...manualAccountData, accountNumber: e.target.value })}
+                    placeholder="0123456789"
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="bank_name">Bank Name *</Label>
+                  <Input
+                    id="bank_name"
+                    value={manualAccountData.bankName}
+                    onChange={(e) => setManualAccountData({ ...manualAccountData, bankName: e.target.value })}
+                    placeholder="Access Bank"
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="bank_code">Bank Code (Optional)</Label>
+                  <Input
+                    id="bank_code"
+                    value={manualAccountData.bankCode}
+                    onChange={(e) => setManualAccountData({ ...manualAccountData, bankCode: e.target.value })}
+                    placeholder="044"
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    3-digit CBN bank code for integration purposes
+                  </p>
+                </div>
+              </div>
+
+              <Button type="button" onClick={handleManualAccountSave} disabled={loading} className="w-full">
+                {loading ? "Saving..." : "Save Account Details"}
+              </Button>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <CreditCard className="h-5 w-5" />
                 Paystack Payment Settings
               </CardTitle>
-              <CardDescription>Configure your Paystack API keys to enable wallet deposits and payments</CardDescription>
+              <CardDescription>Configure your Paystack API keys to enable wallet deposits and automated payments</CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">
               {paystackSuccess && (
