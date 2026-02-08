@@ -240,19 +240,33 @@ export function SavingsProgramsManager({ organizationId }: SavingsProgramsManage
 
   const toggleProgramStatus = async (program: SavingsProgram, field: "is_active" | "enrollment_open") => {
     try {
+      console.log("[v0] Toggling", field, "for program:", program.id)
+      const newValue = !program[field]
+      console.log("[v0] New value:", newValue)
+      
       const response = await fetch(`/api/cooperative/savings-programs/${program.id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
+        credentials: "include",
         body: JSON.stringify({
-          [field]: !program[field],
+          [field]: newValue,
         }),
       })
 
+      console.log("[v0] Toggle response:", response.status)
+
       if (response.ok) {
+        setSuccess(`Program ${field === 'is_active' ? 'status' : 'enrollment'} updated successfully!`)
+        setTimeout(() => setSuccess(""), 3000)
         fetchPrograms()
+      } else {
+        const data = await response.json()
+        console.error("[v0] Toggle failed:", data)
+        setError(data.error || "Failed to update program")
       }
     } catch (error) {
-      console.error("Error toggling status:", error)
+      console.error("[v0] Error toggling status:", error)
+      setError("An error occurred while updating the program")
     }
   }
 

@@ -97,15 +97,26 @@ export function SavingsProgramDetail({ programId, onBack }: ProgramDetailProps) 
 
   const fetchProgramData = async () => {
     try {
-      const response = await fetch(`/api/cooperative/savings-programs/${programId}/analytics`)
+      console.log("[v0] Fetching program analytics for:", programId)
+      const response = await fetch(`/api/cooperative/savings-programs/${programId}/analytics`, {
+        credentials: "include",
+        cache: "no-store",
+      })
+      
+      console.log("[v0] Analytics response status:", response.status)
+      
       if (response.ok) {
         const data = await response.json()
+        console.log("[v0] Analytics data received:", data)
         setAnalytics(data.analytics)
         setEnrollments(data.enrollments)
         setContributions(data.recentContributions)
+      } else {
+        const errorData = await response.json()
+        console.error("[v0] Analytics error:", errorData)
       }
     } catch (error) {
-      console.error("Error fetching program data:", error)
+      console.error("[v0] Error fetching program data:", error)
     } finally {
       setLoading(false)
     }
