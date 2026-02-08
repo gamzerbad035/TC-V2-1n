@@ -1,6 +1,57 @@
 import { createClient } from "@/lib/supabase/server"
 import { NextResponse } from "next/server"
 
+export async function GET(request: Request, { params }: { params: { id: string } }) {
+  try {
+    console.log("[v0] GET request for program:", params.id)
+    const supabase = await createClient()
+    const programId = params.id
+
+    const {
+      data: { user },
+    } = await supabase.auth.getUser()
+
+    if (!user) {
+      console.log("[v0] GET unauthorized - no user")
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+    }
+
+    // Get the program
+    const { data: program, error } = await supabase
+      .from("savings_programs")
+      .select("*")
+      .eq("id", programId)
+      .single()
+
+    if (error || !program) {
+      console.log("[v0] Program not found:", programId)
+      return NextResponse.json({ error: "Program not found" }, { status: 404 })
+    }
+
+    // Verify user is admin of this organization
+    const { data: admin } = await supabase
+      .from("organization_admins")
+      .select("*")
+      .eq("organization_id", program.organization_id)
+      .eq("user_id", user.id)
+      .single()
+
+    if (!admin) {
+      console.log("[v0] User not admin of organization")
+      return NextResponse.json({ error: "Unauthorized" }, { status: 403 })
+    }
+
+    console.log("[v0] Returning program:", program.program_name)
+    return NextResponse.json(program)
+  } catch (error: any) {
+    console.error("[v0] Error fetching program:", error)
+    return NextResponse.json({ 
+      error: "Failed to fetch program", 
+      details: error.message 
+    }, { status: 500 })
+  }
+}
+
 export async function PUT(request: Request, { params }: { params: { id: string } }) {
   try {
     const supabase = await createClient()

@@ -238,35 +238,64 @@ export function SavingsProgramsManager({ organizationId }: SavingsProgramsManage
     }
   }
 
-  const toggleProgramStatus = async (program: SavingsProgram, field: "is_active" | "enrollment_open") => {
+  const handleStatusChange = async (programId: string, action: string, programName: string) => {
+    const actionMessages = {
+      close_enrollment: "close enrollment for",
+      open_enrollment: "open enrollment for",
+      deactivate: "deactivate",
+      activate: "activate",
+    }
+
+    const confirmMessage = `Are you sure you want to ${actionMessages[action as keyof typeof actionMessages]} "${programName}"?`
+    
+    if (!confirm(confirmMessage)) {
+      return
+    }
+
+    console.log("[v0] Changing program status:", programId, action)
+
     try {
-      console.log("[v0] Toggling", field, "for program:", program.id)
-      const newValue = !program[field]
-      console.log("[v0] New value:", newValue)
-      
-      const response = await fetch(`/api/cooperative/savings-programs/${program.id}`, {
-        method: "PUT",
+      const response = await fetch(`/api/cooperative/savings-programs/${programId}/status`, {
+        method: "PATCH",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({
-          [field]: newValue,
-        }),
+        body: JSON.stringify({ action }),
       })
 
-      console.log("[v0] Toggle response:", response.status)
+      const data = await response.json()
+      console.log("[v0] Status change response:", response.status, data)
 
       if (response.ok) {
-        setSuccess(`Program ${field === 'is_active' ? 'status' : 'enrollment'} updated successfully!`)
+        setSuccess(data.message || "Status updated successfully!")
+        setError("")
         setTimeout(() => setSuccess(""), 3000)
         fetchPrograms()
       } else {
-        const data = await response.json()
-        console.error("[v0] Toggle failed:", data)
-        setError(data.error || "Failed to update program")
+        const errorMsg = data.error || data.details || "Failed to update status"
+        console.error("[v0] Status change failed:", errorMsg)
+        setError(errorMsg)
       }
     } catch (error) {
-      console.error("[v0] Error toggling status:", error)
-      setError("An error occurred while updating the program")
+      console.error("[v0] Status change error:", error)
+      setError("An error occurred while updating status")
+    }
+  }
+
+  const toggleProgramStatus = async (program: SavingsProgram, field: "is_active" | "enrollment_open") => {
+    try {
+      const response = await fetch(`/api/cooperative/savings-programs/${program.id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          [field]: !program[field],
+        }),
+      })
+
+      if (response.ok) {
+        fetchPrograms()
+      }
+    } catch (error) {
+      console.error("Error toggling status:", error)
     }
   }
 
@@ -702,84 +731,78 @@ export function SavingsProgramsManager({ organizationId }: SavingsProgramsManage
                   </p>
                 )}
 
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between text-sm">
-                    <span className="text-muted-foreground flex items-center gap-1">
-                      <DollarSign className="h-3 w-3" />
-                      Min. Contribution
-                    </span>
-                    <span className="font-medium">₦{program.minimum_contribution.toLocaleString()}</span>
+                <Separator />
+
+                <div className="grid grid-cols-2 gap-4 text-sm">
+                  <div className="space-y-1">
+                    <div className="text-muted-foreground">Frequency</div>
+                    <div className="font-medium capitalize">{program.contribution_frequency}</div>
                   </div>
-
-                  {program.interest_rate > 0 && (
-                    <div className="flex items-center justify-between text-sm">
-                      <span className="text-muted-foreground flex items-center gap-1">
-                        <Percent className="h-3 w-3" />
-                        Interest Rate
-                      </span>
-                      <span className="font-medium text-green-600">
-                        {program.interest_rate}% {program.interest_period}
-                      </span>
+                  <div className="space-y-1">
+                    <div className="text-muted-foreground">Interest Rate</div>
+                    <div className="font-medium">{program.interest_rate}% p.a.</div>
+                  </div>
+                  <div className="space-y-1">
+                    <div className="text-muted-foreground">Min Amount</div>
+                    <div className="font-medium">
+                      {new Intl.NumberFormat("en-NG", {
+                        style: "currency",
+                        currency: "NGN",
+                      }).format(program.minimum_contribution)}
                     </div>
-                  )}
-
-                  <div className="flex items-center justify-between text-sm">
-                    <span className="text-muted-foreground flex items-center gap-1">
-                      <Users className="h-3 w-3" />
-                      Participants
-                    </span>
-                    <span className="font-medium">
-                      {program.current_participants}
+                  </div>
+                  <div className="space-y-1">
+                    <div className="text-muted-foreground">Participants</div>
+                    <div className="font-medium">
+                      {program.current_participants || 0}
                       {program.max_participants && ` / ${program.max_participants}`}
-                    </span>
-                  </div>
-
-                  {program.lock_in_period_days > 0 && (
-                    <div className="flex items-center justify-between text-sm">
-                      <span className="text-muted-foreground flex items-center gap-1">
-                        <Lock className="h-3 w-3" />
-                        Lock-in Period
-                      </span>
-                      <span className="font-medium">{program.lock_in_period_days} days</span>
                     </div>
-                  )}
-
-                  <div className="flex items-center justify-between text-sm">
-                    <span className="text-muted-foreground flex items-center gap-1">
-                      <Calendar className="h-3 w-3" />
-                      Frequency
-                    </span>
-                    <span className="font-medium capitalize">{program.contribution_frequency}</span>
                   </div>
                 </div>
 
-                <div className="flex gap-2 pt-2">
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="flex-1"
-                    onClick={() => toggleProgramStatus(program, "is_active")}
-                  >
-                    {program.is_active ? (
-                      <>
-                        <Lock className="mr-1 h-3 w-3" />
-                        Deactivate
-                      </>
-                    ) : (
-                      <>
-                        <Unlock className="mr-1 h-3 w-3" />
-                        Activate
-                      </>
-                    )}
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="flex-1"
-                    onClick={() => toggleProgramStatus(program, "enrollment_open")}
-                  >
-                    {program.enrollment_open ? "Close" : "Open"} Enrollment
-                  </Button>
+                <Separator />
+
+                <div className="flex gap-2">
+                  {program.is_active && program.enrollment_open && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => handleStatusChange(program.id, "close_enrollment", program.program_name)}
+                    >
+                      <Lock className="mr-2 h-4 w-4" />
+                      Close Enrollment
+                    </Button>
+                  )}
+                  {program.is_active && !program.enrollment_open && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => handleStatusChange(program.id, "open_enrollment", program.program_name)}
+                    >
+                      <Unlock className="mr-2 h-4 w-4" />
+                      Open Enrollment
+                    </Button>
+                  )}
+                  {program.is_active && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => handleStatusChange(program.id, "deactivate", program.program_name)}
+                      className="text-orange-600"
+                    >
+                      Deactivate
+                    </Button>
+                  )}
+                  {!program.is_active && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => handleStatusChange(program.id, "activate", program.program_name)}
+                      className="text-green-600"
+                    >
+                      Activate
+                    </Button>
+                  )}
                 </div>
               </CardContent>
             </Card>
