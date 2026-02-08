@@ -1,20 +1,37 @@
-import { createAdminClient } from "@/lib/supabase/server"
-import { getCooperativeSession } from "@/lib/cooperative-auth"
+import { createClient } from "@/lib/supabase/server"
 import { NextResponse } from "next/server"
 
 // GET - Fetch loans pending review
 export async function GET(request: Request) {
   try {
-    const session = await getCooperativeSession()
+    const supabase = await createClient()
+    const { searchParams } = new URL(request.url)
+    const status = searchParams.get("status") || "pending_approval"
+    const orgId = searchParams.get("org_id")
 
-    if (!session || !session.organizationId) {
+    if (!orgId) {
+      return NextResponse.json({ error: "Organization ID is required" }, { status: 400 })
+    }
+
+    const {
+      data: { user },
+    } = await supabase.auth.getUser()
+
+    if (!user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
-    const { searchParams } = new URL(request.url)
-    const status = searchParams.get("status") || "pending_approval"
+    // Verify user is admin of this organization
+    const { data: admin } = await supabase
+      .from("organization_admins")
+      .select("*")
+      .eq("organization_id", orgId)
+      .eq("user_id", user.id)
+      .single()
 
-    const supabase = createAdminClient()
+    if (!admin) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 403 })
+    }
 
     // Fetch loans with member details and guarantors
     const { data: loans, error } = await supabase
@@ -50,7 +67,7 @@ export async function GET(request: Request) {
           notes
         )
       `)
-      .eq("organization_id", session.organizationId)
+      .eq("organization_id", orgId)
       .eq("status", status)
       .order("created_at", { ascending: false })
 
@@ -69,27 +86,40 @@ export async function GET(request: Request) {
 // POST - Approve or reject loan
 export async function POST(request: Request) {
   try {
-    const session = await getCooperativeSession()
-
-    if (!session || !session.organizationId) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-    }
-
+    const supabase = await createClient()
     const body = await request.json()
-    const { loanId, action, notes } = body
+    const { loanId, action, notes, organizationId } = body
 
-    if (!loanId || !action || !["approve", "reject"].includes(action)) {
+    if (!loanId || !action || !["approve", "reject"].includes(action) || !organizationId) {
       return NextResponse.json({ error: "Invalid request" }, { status: 400 })
     }
 
-    const supabase = createAdminClient()
+    const {
+      data: { user },
+    } = await supabase.auth.getUser()
+
+    if (!user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+    }
+
+    // Verify user is admin of this organization
+    const { data: admin } = await supabase
+      .from("organization_admins")
+      .select("*")
+      .eq("organization_id", organizationId)
+      .eq("user_id", user.id)
+      .single()
+
+    if (!admin) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 403 })
+    }
 
     // Verify loan belongs to organization
     const { data: loan } = await supabase
       .from("loans")
       .select("*, members!inner(id, full_name, email)")
       .eq("id", loanId)
-      .eq("organization_id", session.organizationId)
+      .eq("organization_id", organizationId)
       .single()
 
     if (!loan) {
@@ -105,7 +135,7 @@ export async function POST(request: Request) {
       .update({
         status: newStatus,
         approved_at: action === "approve" ? now : null,
-        approved_by: action === "approve" ? session.userId : null,
+        approved_by: action === "approve" ? user.id : null,
         rejection_reason: action === "reject" ? notes : null,
         updated_at: now,
       })
@@ -120,7 +150,7 @@ export async function POST(request: Request) {
     await supabase.from("loan_status_history").insert({
       loan_id: loanId,
       status: newStatus,
-      changed_by: session.userId,
+      changed_by: user.id,
       changed_at: now,
       notes,
     })
