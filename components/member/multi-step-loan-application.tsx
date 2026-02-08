@@ -1,0 +1,757 @@
+"use client"
+
+import { useState } from "react"
+import { useRouter } from "next/navigation"
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Textarea } from "@/components/ui/textarea"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import { Progress } from "@/components/ui/progress"
+import { Badge } from "@/components/ui/badge"
+import { Alert, AlertDescription } from "@/components/ui/alert"
+import { Checkbox } from "@/components/ui/checkbox"
+import {
+  ArrowLeft,
+  ArrowRight,
+  CheckCircle,
+  FileText,
+  Users,
+  Briefcase,
+  CreditCard,
+  Loader2,
+  AlertCircle,
+  CheckCircle2,
+} from "lucide-react"
+
+interface LoanType {
+  id: string
+  name: string
+  interest_rate: number
+  min_amount: number
+  max_amount: number
+  min_duration_months: number
+  max_duration_months: number
+}
+
+interface FormData {
+  // Step 1: Loan Details
+  loanTypeId: string
+  amount: string
+  duration: string
+  purpose: string
+  
+  // Step 2: Personal Details
+  applicantAddress: string
+  employmentStatus: string
+  employerName: string
+  employerAddress: string
+  monthlyIncome: string
+  
+  // Step 3: Guarantor 1
+  guarantorName: string
+  guarantorPhone: string
+  guarantorEmail: string
+  guarantorAddress: string
+  guarantorRelationship: string
+  guarantorOccupation: string
+  
+  // Step 4: Guarantor 2 (Optional)
+  guarantor2Name: string
+  guarantor2Phone: string
+  guarantor2Email: string
+  guarantor2Address: string
+  guarantor2Relationship: string
+  guarantor2Occupation: string
+  
+  // Step 5: Bank Details
+  bankAccountNumber: string
+  bankAccountName: string
+  bankCode: string
+  
+  additionalNotes: string
+  acceptTerms: boolean
+}
+
+interface MultiStepLoanApplicationProps {
+  loanTypes: LoanType[]
+  memberName: string
+  onSuccess?: () => void
+}
+
+const NIGERIAN_BANKS = [
+  { code: "044", name: "Access Bank" },
+  { code: "063", name: "Diamond Bank" },
+  { code: "050", name: "Ecobank Nigeria" },
+  { code: "070", name: "Fidelity Bank" },
+  { code: "011", name: "First Bank of Nigeria" },
+  { code: "214", name: "First City Monument Bank" },
+  { code: "058", name: "Guaranty Trust Bank" },
+  { code: "030", name: "Heritage Bank" },
+  { code: "301", name: "Jaiz Bank" },
+  { code: "082", name: "Keystone Bank" },
+  { code: "526", name: "Parallex Bank" },
+  { code: "076", name: "Polaris Bank" },
+  { code: "101", name: "Providus Bank" },
+  { code: "221", name: "Stanbic IBTC Bank" },
+  { code: "068", name: "Standard Chartered Bank" },
+  { code: "232", name: "Sterling Bank" },
+  { code: "100", name: "Suntrust Bank" },
+  { code: "032", name: "Union Bank of Nigeria" },
+  { code: "033", name: "United Bank for Africa" },
+  { code: "215", name: "Unity Bank" },
+  { code: "035", name: "Wema Bank" },
+  { code: "057", name: "Zenith Bank" },
+]
+
+export function MultiStepLoanApplication({ loanTypes, memberName, onSuccess }: MultiStepLoanApplicationProps) {
+  const router = useRouter()
+  const [currentStep, setCurrentStep] = useState(1)
+  const [loading, setLoading] = useState(false)
+  const [errors, setErrors] = useState<string[]>([])
+  
+  const [formData, setFormData] = useState<FormData>({
+    loanTypeId: "",
+    amount: "",
+    duration: "",
+    purpose: "",
+    applicantAddress: "",
+    employmentStatus: "",
+    employerName: "",
+    employerAddress: "",
+    monthlyIncome: "",
+    guarantorName: "",
+    guarantorPhone: "",
+    guarantorEmail: "",
+    guarantorAddress: "",
+    guarantorRelationship: "",
+    guarantorOccupation: "",
+    guarantor2Name: "",
+    guarantor2Phone: "",
+    guarantor2Email: "",
+    guarantor2Address: "",
+    guarantor2Relationship: "",
+    guarantor2Occupation: "",
+    bankAccountNumber: "",
+    bankAccountName: "",
+    bankCode: "",
+    additionalNotes: "",
+    acceptTerms: false,
+  })
+
+  const selectedType = loanTypes.find((lt) => lt.id === formData.loanTypeId)
+
+  const totalSteps = 5
+  const progress = (currentStep / totalSteps) * 100
+
+  const steps = [
+    { number: 1, title: "Loan Details", icon: FileText },
+    { number: 2, title: "Personal Info", icon: Briefcase },
+    { number: 3, title: "Guarantor", icon: Users },
+    { number: 4, title: "Bank Details", icon: CreditCard },
+    { number: 5, title: "Review", icon: CheckCircle },
+  ]
+
+  const validateStep = (step: number): boolean => {
+    const newErrors: string[] = []
+
+    switch (step) {
+      case 1:
+        if (!formData.loanTypeId) newErrors.push("Please select a loan type")
+        if (!formData.amount) newErrors.push("Please enter loan amount")
+        if (!formData.duration) newErrors.push("Please select repayment period")
+        if (!formData.purpose || formData.purpose.trim().length < 20) 
+          newErrors.push("Please provide a detailed purpose (at least 20 characters)")
+        break
+
+      case 2:
+        if (!formData.applicantAddress) newErrors.push("Please enter your address")
+        if (!formData.employmentStatus) newErrors.push("Please select employment status")
+        if (formData.employmentStatus === "employed" && !formData.employerName)
+          newErrors.push("Please enter employer name")
+        break
+
+      case 3:
+        if (!formData.guarantorName) newErrors.push("Guarantor name is required")
+        if (!formData.guarantorPhone || formData.guarantorPhone.length < 10)
+          newErrors.push("Valid guarantor phone number is required")
+        break
+
+      case 4:
+        if (!formData.bankAccountNumber || formData.bankAccountNumber.length !== 10)
+          newErrors.push("Valid bank account number (10 digits) is required")
+        if (!formData.bankAccountName) newErrors.push("Bank account name is required")
+        if (!formData.bankCode) newErrors.push("Please select your bank")
+        break
+
+      case 5:
+        if (!formData.acceptTerms) newErrors.push("You must accept the terms and conditions")
+        break
+    }
+
+    setErrors(newErrors)
+    return newErrors.length === 0
+  }
+
+  const handleNext = () => {
+    if (validateStep(currentStep)) {
+      setCurrentStep((prev) => Math.min(prev + 1, totalSteps))
+      window.scrollTo({ top: 0, behavior: "smooth" })
+    }
+  }
+
+  const handleBack = () => {
+    setCurrentStep((prev) => Math.max(prev - 1, 1))
+    setErrors([])
+    window.scrollTo({ top: 0, behavior: "smooth" })
+  }
+
+  const handleSubmit = async () => {
+    if (!validateStep(5)) return
+
+    setLoading(true)
+    setErrors([])
+
+    try {
+      const res = await fetch("/api/member/loans/apply", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          loanTypeId: formData.loanTypeId,
+          amount: formData.amount,
+          duration: formData.duration,
+          purpose: formData.purpose,
+          applicantAddress: formData.applicantAddress,
+          employmentStatus: formData.employmentStatus,
+          employerName: formData.employerName,
+          employerAddress: formData.employerAddress,
+          monthlyIncome: formData.monthlyIncome,
+          guarantorName: formData.guarantorName,
+          guarantorPhone: formData.guarantorPhone,
+          guarantorEmail: formData.guarantorEmail,
+          guarantorAddress: formData.guarantorAddress,
+          guarantorRelationship: formData.guarantorRelationship,
+          guarantorOccupation: formData.guarantorOccupation,
+          bankAccountNumber: formData.bankAccountNumber,
+          bankAccountName: formData.bankAccountName,
+          bankCode: formData.bankCode,
+          additionalNotes: formData.additionalNotes,
+        }),
+      })
+
+      const data = await res.json()
+
+      if (!res.ok) {
+        setErrors([data.error || "Failed to submit application"])
+        return
+      }
+
+      // Success
+      if (onSuccess) {
+        onSuccess()
+      } else {
+        router.push("/member/loans?success=true")
+      }
+    } catch (error) {
+      setErrors(["An error occurred while submitting your application. Please try again."])
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const renderStep = () => {
+    switch (currentStep) {
+      case 1:
+        return (
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="loanType">Loan Type *</Label>
+              <Select value={formData.loanTypeId} onValueChange={(value) => setFormData({ ...formData, loanTypeId: value })}>
+                <SelectTrigger id="loanType">
+                  <SelectValue placeholder="Select loan type" />
+                </SelectTrigger>
+                <SelectContent>
+                  {loanTypes.map((type) => (
+                    <SelectItem key={type.id} value={type.id}>
+                      <div className="flex flex-col">
+                        <span className="font-medium">{type.name}</span>
+                        <span className="text-xs text-muted-foreground">
+                          {type.interest_rate}% interest · ₦{type.min_amount.toLocaleString()} - ₦
+                          {type.max_amount.toLocaleString()}
+                        </span>
+                      </div>
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="grid gap-4 md:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="amount">Loan Amount (₦) *</Label>
+                <Input
+                  id="amount"
+                  type="number"
+                  placeholder="Enter amount"
+                  value={formData.amount}
+                  onChange={(e) => setFormData({ ...formData, amount: e.target.value })}
+                  min={selectedType?.min_amount}
+                  max={selectedType?.max_amount}
+                />
+                {selectedType && (
+                  <p className="text-xs text-muted-foreground">
+                    Min: ₦{selectedType.min_amount.toLocaleString()} | Max: ₦
+                    {selectedType.max_amount.toLocaleString()}
+                  </p>
+                )}
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="duration">Repayment Period *</Label>
+                <Select value={formData.duration} onValueChange={(value) => setFormData({ ...formData, duration: value })}>
+                  <SelectTrigger id="duration">
+                    <SelectValue placeholder="Select duration" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {selectedType &&
+                      Array.from(
+                        { length: selectedType.max_duration_months - selectedType.min_duration_months + 1 },
+                        (_, i) => selectedType.min_duration_months + i
+                      )
+                        .filter((m) => m % 3 === 0 || m === selectedType.min_duration_months)
+                        .map((months) => (
+                          <SelectItem key={months} value={months.toString()}>
+                            {months} months
+                          </SelectItem>
+                        ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="purpose">Purpose of Loan * (Min 20 characters)</Label>
+              <Textarea
+                id="purpose"
+                placeholder="Please explain why you need this loan..."
+                value={formData.purpose}
+                onChange={(e) => setFormData({ ...formData, purpose: e.target.value })}
+                rows={4}
+                maxLength={500}
+              />
+              <p className="text-xs text-muted-foreground">
+                {formData.purpose.length}/500 characters
+              </p>
+            </div>
+          </div>
+        )
+
+      case 2:
+        return (
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="address">Current Address *</Label>
+              <Textarea
+                id="address"
+                placeholder="Enter your full address"
+                value={formData.applicantAddress}
+                onChange={(e) => setFormData({ ...formData, applicantAddress: e.target.value })}
+                rows={3}
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="employment">Employment Status *</Label>
+              <Select
+                value={formData.employmentStatus}
+                onValueChange={(value) => setFormData({ ...formData, employmentStatus: value })}
+              >
+                <SelectTrigger id="employment">
+                  <SelectValue placeholder="Select employment status" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="employed">Employed</SelectItem>
+                  <SelectItem value="self-employed">Self-Employed</SelectItem>
+                  <SelectItem value="business-owner">Business Owner</SelectItem>
+                  <SelectItem value="unemployed">Unemployed</SelectItem>
+                  <SelectItem value="retired">Retired</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            {(formData.employmentStatus === "employed" || formData.employmentStatus === "self-employed") && (
+              <div className="grid gap-4 md:grid-cols-2">
+                <div className="space-y-2">
+                  <Label htmlFor="employer">Employer/Business Name</Label>
+                  <Input
+                    id="employer"
+                    placeholder="Enter employer name"
+                    value={formData.employerName}
+                    onChange={(e) => setFormData({ ...formData, employerName: e.target.value })}
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="employerAddress">Employer Address</Label>
+                  <Input
+                    id="employerAddress"
+                    placeholder="Enter employer address"
+                    value={formData.employerAddress}
+                    onChange={(e) => setFormData({ ...formData, employerAddress: e.target.value })}
+                  />
+                </div>
+              </div>
+            )}
+
+            <div className="space-y-2">
+              <Label htmlFor="income">Monthly Income (₦)</Label>
+              <Input
+                id="income"
+                type="number"
+                placeholder="Enter monthly income"
+                value={formData.monthlyIncome}
+                onChange={(e) => setFormData({ ...formData, monthlyIncome: e.target.value })}
+              />
+            </div>
+          </div>
+        )
+
+      case 3:
+        return (
+          <div className="space-y-4">
+            <Alert>
+              <Users className="h-4 w-4" />
+              <AlertDescription>
+                Your guarantor will receive a notification to approve standing as guarantor for your loan application.
+              </AlertDescription>
+            </Alert>
+
+            <div className="grid gap-4 md:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="guarantorName">Full Name *</Label>
+                <Input
+                  id="guarantorName"
+                  placeholder="Enter guarantor's full name"
+                  value={formData.guarantorName}
+                  onChange={(e) => setFormData({ ...formData, guarantorName: e.target.value })}
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="guarantorPhone">Phone Number *</Label>
+                <Input
+                  id="guarantorPhone"
+                  type="tel"
+                  placeholder="e.g., 08012345678"
+                  value={formData.guarantorPhone}
+                  onChange={(e) => setFormData({ ...formData, guarantorPhone: e.target.value })}
+                />
+              </div>
+            </div>
+
+            <div className="grid gap-4 md:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="guarantorEmail">Email Address</Label>
+                <Input
+                  id="guarantorEmail"
+                  type="email"
+                  placeholder="guarantor@example.com"
+                  value={formData.guarantorEmail}
+                  onChange={(e) => setFormData({ ...formData, guarantorEmail: e.target.value })}
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="guarantorRelationship">Relationship</Label>
+                <Input
+                  id="guarantorRelationship"
+                  placeholder="e.g., Friend, Colleague"
+                  value={formData.guarantorRelationship}
+                  onChange={(e) => setFormData({ ...formData, guarantorRelationship: e.target.value })}
+                />
+              </div>
+            </div>
+
+            <div className="grid gap-4 md:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="guarantorOccupation">Occupation</Label>
+                <Input
+                  id="guarantorOccupation"
+                  placeholder="Enter occupation"
+                  value={formData.guarantorOccupation}
+                  onChange={(e) => setFormData({ ...formData, guarantorOccupation: e.target.value })}
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="guarantorAddress">Address</Label>
+                <Input
+                  id="guarantorAddress"
+                  placeholder="Enter address"
+                  value={formData.guarantorAddress}
+                  onChange={(e) => setFormData({ ...formData, guarantorAddress: e.target.value })}
+                />
+              </div>
+            </div>
+          </div>
+        )
+
+      case 4:
+        return (
+          <div className="space-y-4">
+            <Alert>
+              <CreditCard className="h-4 w-4" />
+              <AlertDescription>
+                Loan disbursement will be made to the bank account provided below.
+              </AlertDescription>
+            </Alert>
+
+            <div className="space-y-2">
+              <Label htmlFor="bankCode">Select Bank *</Label>
+              <Select value={formData.bankCode} onValueChange={(value) => setFormData({ ...formData, bankCode: value })}>
+                <SelectTrigger id="bankCode">
+                  <SelectValue placeholder="Select your bank" />
+                </SelectTrigger>
+                <SelectContent>
+                  {NIGERIAN_BANKS.map((bank) => (
+                    <SelectItem key={bank.code} value={bank.code}>
+                      {bank.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="grid gap-4 md:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="accountNumber">Account Number *</Label>
+                <Input
+                  id="accountNumber"
+                  placeholder="Enter 10-digit account number"
+                  value={formData.bankAccountNumber}
+                  onChange={(e) => setFormData({ ...formData, bankAccountNumber: e.target.value })}
+                  maxLength={10}
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="accountName">Account Name *</Label>
+                <Input
+                  id="accountName"
+                  placeholder="Enter account name"
+                  value={formData.bankAccountName}
+                  onChange={(e) => setFormData({ ...formData, bankAccountName: e.target.value })}
+                />
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="additionalNotes">Additional Notes (Optional)</Label>
+              <Textarea
+                id="additionalNotes"
+                placeholder="Any additional information you'd like to provide..."
+                value={formData.additionalNotes}
+                onChange={(e) => setFormData({ ...formData, additionalNotes: e.target.value })}
+                rows={3}
+              />
+            </div>
+          </div>
+        )
+
+      case 5:
+        return (
+          <div className="space-y-6">
+            <Alert>
+              <CheckCircle2 className="h-4 w-4" />
+              <AlertDescription>
+                Please review your application carefully before submitting.
+              </AlertDescription>
+            </Alert>
+
+            {/* Loan Details Summary */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">Loan Details</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-2 text-sm">
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Loan Type:</span>
+                  <span className="font-medium">{selectedType?.name}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Amount:</span>
+                  <span className="font-medium">₦{Number(formData.amount).toLocaleString()}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Duration:</span>
+                  <span className="font-medium">{formData.duration} months</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Interest Rate:</span>
+                  <span className="font-medium">{selectedType?.interest_rate}% p.a.</span>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Personal Details Summary */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">Personal Information</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-2 text-sm">
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Applicant:</span>
+                  <span className="font-medium">{memberName}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Employment:</span>
+                  <span className="font-medium capitalize">{formData.employmentStatus}</span>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Guarantor Summary */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">Guarantor</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-2 text-sm">
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Name:</span>
+                  <span className="font-medium">{formData.guarantorName}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Phone:</span>
+                  <span className="font-medium">{formData.guarantorPhone}</span>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Terms and Conditions */}
+            <div className="flex items-start gap-3 p-4 rounded-lg border bg-muted/30">
+              <Checkbox
+                id="terms"
+                checked={formData.acceptTerms}
+                onCheckedChange={(checked) => setFormData({ ...formData, acceptTerms: checked === true })}
+              />
+              <label htmlFor="terms" className="text-sm leading-relaxed cursor-pointer">
+                I declare that all information provided is accurate and complete. I understand that this loan application
+                is subject to approval by the cooperative's loan committee and that my guarantor must approve standing as
+                guarantor. I agree to the loan terms and conditions including the interest rate and repayment schedule.
+              </label>
+            </div>
+          </div>
+        )
+
+      default:
+        return null
+    }
+  }
+
+  return (
+    <div className="max-w-3xl mx-auto space-y-6">
+      {/* Progress Header */}
+      <Card>
+        <CardContent className="pt-6">
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="font-semibold">Loan Application</h3>
+              <Badge variant="secondary">
+                Step {currentStep} of {totalSteps}
+              </Badge>
+            </div>
+            <Progress value={progress} className="h-2" />
+            <div className="flex justify-between gap-2">
+              {steps.map((step) => {
+                const Icon = step.icon
+                const isComplete = step.number < currentStep
+                const isCurrent = step.number === currentStep
+
+                return (
+                  <div key={step.number} className="flex flex-col items-center gap-1 flex-1">
+                    <div
+                      className={`w-8 h-8 rounded-full flex items-center justify-center border-2 ${
+                        isComplete
+                          ? "bg-primary border-primary text-primary-foreground"
+                          : isCurrent
+                          ? "border-primary text-primary"
+                          : "border-muted-foreground/20 text-muted-foreground"
+                      }`}
+                    >
+                      {isComplete ? <CheckCircle className="h-4 w-4" /> : <Icon className="h-4 w-4" />}
+                    </div>
+                    <span className="text-xs text-center hidden sm:block">{step.title}</span>
+                  </div>
+                )
+              })}
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Errors Display */}
+      {errors.length > 0 && (
+        <Alert variant="destructive">
+          <AlertCircle className="h-4 w-4" />
+          <AlertDescription>
+            <ul className="list-disc list-inside space-y-1">
+              {errors.map((error, idx) => (
+                <li key={idx}>{error}</li>
+              ))}
+            </ul>
+          </AlertDescription>
+        </Alert>
+      )}
+
+      {/* Form Card */}
+      <Card>
+        <CardHeader>
+          <CardTitle>{steps[currentStep - 1].title}</CardTitle>
+          <CardDescription>
+            {currentStep === 1 && "Provide details about the loan you're applying for"}
+            {currentStep === 2 && "Tell us about your employment and financial situation"}
+            {currentStep === 3 && "Provide guarantor information"}
+            {currentStep === 4 && "Enter your bank account details for loan disbursement"}
+            {currentStep === 5 && "Review and submit your application"}
+          </CardDescription>
+        </CardHeader>
+        <CardContent>{renderStep()}</CardContent>
+        <CardFooter className="flex justify-between gap-3">
+          <Button onClick={handleBack} variant="outline" disabled={currentStep === 1 || loading}>
+            <ArrowLeft className="h-4 w-4 mr-2" />
+            Back
+          </Button>
+
+          {currentStep < totalSteps ? (
+            <Button onClick={handleNext} disabled={loading}>
+              Next
+              <ArrowRight className="h-4 w-4 ml-2" />
+            </Button>
+          ) : (
+            <Button onClick={handleSubmit} disabled={loading || !formData.acceptTerms}>
+              {loading ? (
+                <>
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                  Submitting...
+                </>
+              ) : (
+                <>
+                  <CheckCircle className="h-4 w-4 mr-2" />
+                  Submit Application
+                </>
+              )}
+            </Button>
+          )}
+        </CardFooter>
+      </Card>
+    </div>
+  )
+}
