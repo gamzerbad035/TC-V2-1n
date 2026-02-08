@@ -113,9 +113,11 @@ export function CooperativeSettingsForm({ organization }: CooperativeSettingsFor
     setLoading(true)
 
     try {
+      console.log("[v0] Submitting settings update...")
       const response = await fetch("/api/cooperative/update-settings", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        credentials: "include",
         body: JSON.stringify({
           organizationId: organization.id,
           ...formData,
@@ -126,11 +128,20 @@ export function CooperativeSettingsForm({ organization }: CooperativeSettingsFor
         }),
       })
 
+      console.log("[v0] Settings update response:", response.status)
+
       if (response.ok) {
-        router.refresh()
+        console.log("[v0] Settings updated successfully")
+        // Use window.location.reload() instead of router.refresh() to prevent auth issues
+        window.location.reload()
+      } else {
+        const data = await response.json()
+        console.error("[v0] Settings update failed:", data)
+        alert("Failed to update settings: " + (data.error || "Unknown error"))
       }
     } catch (error) {
-      console.error("Failed to update settings:", error)
+      console.error("[v0] Error updating settings:", error)
+      alert("An error occurred while updating settings")
     } finally {
       setLoading(false)
     }
@@ -176,9 +187,11 @@ export function CooperativeSettingsForm({ organization }: CooperativeSettingsFor
     setLoading(true)
     
     try {
+      console.log("[v0] Saving manual account settings...")
       const response = await fetch("/api/cooperative/update-settings", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        credentials: "include",
         body: JSON.stringify({
           organizationId: organization.id,
           manual_account_name: manualAccountData.accountName,
@@ -188,11 +201,20 @@ export function CooperativeSettingsForm({ organization }: CooperativeSettingsFor
         }),
       })
 
+      console.log("[v0] Manual account save response:", response.status)
+
       if (response.ok) {
-        router.refresh()
+        console.log("[v0] Manual account settings saved successfully")
+        alert("Manual account settings saved successfully")
+        window.location.reload()
+      } else {
+        const data = await response.json()
+        console.error("[v0] Manual account save failed:", data)
+        alert("Failed to save settings: " + (data.error || "Unknown error"))
       }
     } catch (error) {
-      console.error("Failed to save manual account settings:", error)
+      console.error("[v0] Error saving manual account settings:", error)
+      alert("An error occurred while saving settings")
     } finally {
       setLoading(false)
     }

@@ -211,18 +211,29 @@ export function SavingsProgramsManager({ organizationId }: SavingsProgramsManage
       return
     }
 
+    console.log("[v0] Deleting program:", programId)
+
     try {
       const response = await fetch(`/api/cooperative/savings-programs/${programId}`, {
         method: "DELETE",
+        credentials: "include",
       })
+
+      const data = await response.json()
+      console.log("[v0] Delete response:", response.status, data)
 
       if (response.ok) {
         setSuccess("Program deleted successfully!")
+        setError("")
+        setTimeout(() => setSuccess(""), 3000)
         fetchPrograms()
       } else {
-        setError("Failed to delete program")
+        const errorMsg = data.error || data.details || "Failed to delete program"
+        console.error("[v0] Delete failed:", errorMsg)
+        setError(errorMsg)
       }
     } catch (error) {
+      console.error("[v0] Delete error:", error)
       setError("An error occurred while deleting the program")
     }
   }
