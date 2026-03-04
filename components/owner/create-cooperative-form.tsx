@@ -35,6 +35,28 @@ export function CreateCooperativeForm() {
     setError(null)
     setSuccess(null)
 
+    // Validate required fields
+    if (!formData.name || !formData.adminName || !formData.email || !formData.phone || !formData.password) {
+      setError("All fields marked with * are required. Please fill in all required fields.")
+      setIsLoading(false)
+      return
+    }
+
+    // Validate email format
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+    if (!emailRegex.test(formData.email)) {
+      setError("Please enter a valid email address")
+      setIsLoading(false)
+      return
+    }
+
+    // Validate password length
+    if (formData.password.length < 6) {
+      setError("Password must be at least 6 characters long")
+      setIsLoading(false)
+      return
+    }
+
     try {
       const response = await fetch("/api/admin/create-cooperative", {
         method: "POST",

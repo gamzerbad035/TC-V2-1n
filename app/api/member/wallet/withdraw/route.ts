@@ -1,24 +1,37 @@
 import { NextResponse } from "next/server"
-import { createClient } from "@/lib/supabase/server"
+import { createClient, createAdminClient } from "@/lib/supabase/server"
+import { getMemberSession } from "@/lib/member-auth"
 
 export async function POST(request: Request) {
   try {
-    const { memberId, amount, description, bankDetails } = await request.json()
+    const session = await getMemberSession()
+    
+    if (!session) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+    }
+
+    const { amount, description, bankDetails } = await request.json()
+    const memberId = session.memberId
 
     if (!memberId || !amount || amount <= 0) {
       return NextResponse.json({ error: "Invalid request" }, { status: 400 })
     }
 
-    const supabase = await createClient()
+    const adminClient = createAdminClient()
 
-    // Get member and wallet
-    const { data: member } = await supabase.from("members").select("*, member_wallets(*)").eq("id", memberId).single()
+    // Get member
+    const { data: member } = await adminClient.from("members").select("*").eq("id", memberId).single()
 
-    if (!member || !member.member_wallets || member.member_wallets.length === 0) {
-      return NextResponse.json({ error: "Member or wallet not found" }, { status: 404 })
+    if (!member) {
+      return NextResponse.json({ error: "Member not found" }, { status: 404 })
     }
 
-    const wallet = member.member_wallets[0]
+    // Get wallet
+    const { data: wallet } = await adminClient.from("member_wallets").select("*").eq("member_id", memberId).single()
+
+    if (!wallet) {
+      return NextResponse.json({ error: "Wallet not found" }, { status: 404 })
+    }
 
     if (Number(wallet.balance) < Number(amount)) {
       return NextResponse.json({ error: "Insufficient funds" }, { status: 400 })
@@ -28,7 +41,7 @@ export async function POST(request: Request) {
     const newTotalWithdrawals = Number(wallet.total_withdrawals) + Number(amount)
 
     // Update wallet
-    const { error: updateError } = await supabase
+    const { error: updateError } = await adminClient
       .from("member_wallets")
       .update({
         balance: newBalance,
@@ -43,7 +56,7 @@ export async function POST(request: Request) {
     }
 
     // Record transaction
-    await supabase.from("transactions").insert({
+    await adminClient.from("transactions").insert({
       organization_id: member.organization_id,
       member_id: memberId,
       wallet_id: wallet.id,
@@ -61,7 +74,7 @@ export async function POST(request: Request) {
     })
 
     // Notify admin
-    await supabase.from("notifications").insert({
+    await adminClient.from("notifications").insert({
       organization_id: member.organization_id,
       member_id: memberId,
       title: "Withdrawal Request",

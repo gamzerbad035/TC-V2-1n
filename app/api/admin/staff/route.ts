@@ -1,6 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server"
 import { createClient } from "@/lib/supabase/server"
 import { createAdminClient } from "@/lib/supabase/server"
+import { sendEmail, emailTemplates } from "@/lib/email"
 
 export async function POST(request: NextRequest) {
   try {
@@ -57,6 +58,33 @@ export async function POST(request: NextRequest) {
       // Cleanup auth user if staff creation fails
       await adminClient.auth.admin.deleteUser(authData.user.id)
       return NextResponse.json({ error: staffError.message }, { status: 400 })
+    }
+
+    // Send email notification to the new super admin
+    try {
+      const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://trustcoopapp.com"
+      const emailContent = emailTemplates.cooperativeCredentials({
+        adminName: full_name,
+        cooperativeName: "TrustCoop Platform",
+        cooperativeId: "PLATFORM_ADMIN",
+        email: email,
+        temporaryPassword: password,
+        loginUrl: `${siteUrl}/auth/login`,
+      })
+
+      await sendEmail({
+        to: email,
+        subject: `[TrustCoop] Super Admin Account Created - ${full_name}`,
+        html: emailContent.html,
+        tags: [
+          { name: "type", value: "admin_creation" },
+          { name: "role", value: role },
+        ],
+      })
+
+      console.log("[v0] Super admin notification email sent to:", email)
+    } catch (emailError) {
+      console.error("[v0] Failed to send super admin notification email:", emailError)
     }
 
     return NextResponse.json({ staff })

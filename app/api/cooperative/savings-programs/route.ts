@@ -84,24 +84,26 @@ export async function POST(request: Request) {
     // Prepare program data with proper null handling
     const programData = {
       organization_id: body.organization_id,
-      program_name: body.program_name.trim(),
-      description: body.description?.trim() || null,
-      program_type: body.program_type || "flexible",
+      program_name: String(body.program_name).trim(),
+      description: body.description ? String(body.description).trim() : null,
+      program_type: String(body.program_type || "flexible"),
       minimum_contribution: Number(body.minimum_contribution),
       maximum_contribution: body.maximum_contribution ? Number(body.maximum_contribution) : null,
       interest_rate: body.interest_rate ? Number(body.interest_rate) : 0,
-      interest_calculation_method: body.interest_calculation_method || "none",
-      interest_period: body.interest_period || "monthly",
+      interest_calculation_method: String(body.interest_calculation_method || "none"),
+      interest_period: String(body.interest_period || "monthly"),
       lock_in_period_days: body.lock_in_period_days ? Number(body.lock_in_period_days) : 0,
       program_duration_months: body.program_duration_months ? Number(body.program_duration_months) : null,
       maturity_date: body.maturity_date || null,
-      contribution_frequency: body.contribution_frequency || "flexible",
-      auto_deduct_enabled: body.auto_deduct_enabled || false,
+      contribution_frequency: String(body.contribution_frequency || "flexible"),
+      auto_deduct_enabled: Boolean(body.auto_deduct_enabled || false),
       max_participants: body.max_participants ? Number(body.max_participants) : null,
       current_participants: 0,
       is_active: body.is_active !== false,
       enrollment_open: body.enrollment_open !== false,
       created_by: user.id,
+      total_contributions_actual: 0,
+      total_contributions_target: body.maximum_contribution ? Number(body.maximum_contribution) : null,
     }
 
     // Create the program

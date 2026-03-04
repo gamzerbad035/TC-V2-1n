@@ -44,36 +44,48 @@ export async function POST(request: NextRequest) {
     const { plan_name, target_amount, withdrawal_date, auto_debit_enabled, auto_debit_amount, auto_debit_frequency } = body
 
     if (!plan_name || !target_amount || !withdrawal_date) {
-      return NextResponse.json({ error: "Missing required fields" }, { status: 400 })
+      return NextResponse.json({ error: "Missing required fields: plan_name, target_amount, and withdrawal_date are required" }, { status: 400 })
     }
 
     const supabase = createAdminClient()
 
+    // Prepare insert data with proper type conversions
+    const insertData = {
+      member_id: session.memberId,
+      organization_id: session.cooperativeId,
+      plan_name: String(plan_name).trim(),
+      target_amount: Number(target_amount),
+      current_amount: 0,
+      withdrawal_date: String(withdrawal_date),
+      start_date: new Date().toISOString().split('T')[0], // Format: YYYY-MM-DD
+      status: "active",
+      auto_debit_enabled: Boolean(auto_debit_enabled),
+      auto_debit_amount: auto_debit_enabled ? Number(auto_debit_amount) : null,
+      auto_debit_frequency: auto_debit_enabled ? String(auto_debit_frequency) : null,
+      contribution_frequency: "monthly",
+      lock_until_target: false,
+    }
+
+    console.log("[v0] Creating savings plan with data:", insertData)
+
     const { data: plan, error } = await supabase
       .from("savings_plans")
-      .insert({
-        member_id: session.memberId,
-        organization_id: session.cooperativeId,
-        plan_name,
-        target_amount: Number(target_amount),
-        current_amount: 0,
-        withdrawal_date,
-        status: "active",
-        auto_debit_enabled: auto_debit_enabled || false,
-        auto_debit_amount: auto_debit_enabled ? Number(auto_debit_amount) : null,
-        auto_debit_frequency: auto_debit_enabled ? auto_debit_frequency : null,
-      })
+      .insert(insertData)
       .select()
       .single()
 
     if (error) {
-      console.error("[v0] Create savings plan error:", error)
-      return NextResponse.json({ error: "Failed to create savings plan" }, { status: 500 })
+      console.error("[v0] Create savings plan database error:", error)
+      return NextResponse.json({ 
+        error: error.message || "Failed to create savings plan",
+        details: process.env.NODE_ENV === "development" ? error : undefined
+      }, { status: 500 })
     }
 
+    console.log("[v0] Savings plan created successfully:", plan.id)
     return NextResponse.json({ success: true, plan })
   } catch (error) {
     console.error("[v0] Create savings plan error:", error)
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
+    return NextResponse.json({ error: error instanceof Error ? error.message : "Internal server error" }, { status: 500 })
   }
 }

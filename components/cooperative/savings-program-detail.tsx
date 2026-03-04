@@ -100,54 +100,20 @@ export function SavingsProgramDetail({ programId, onBack }: ProgramDetailProps) 
       console.log("[v0] Fetching program analytics for:", programId)
       const response = await fetch(`/api/cooperative/savings-programs/${programId}/analytics`, {
         credentials: "include",
+        cache: "no-store",
       })
       
-      console.log("[v0] Analytics API response:", response.status)
+      console.log("[v0] Analytics response status:", response.status)
       
       if (response.ok) {
         const data = await response.json()
-        console.log("[v0] Analytics data:", data)
-        
-        // If analytics view is null, fetch program details directly as fallback
-        if (!data.analytics) {
-          console.log("[v0] Analytics null, fetching program details directly...")
-          const fallbackResponse = await fetch(`/api/cooperative/savings-programs/${programId}`, {
-            credentials: "include",
-          })
-          
-          if (fallbackResponse.ok) {
-            const programData = await fallbackResponse.json()
-            console.log("[v0] Fallback program data:", programData)
-            
-            // Create basic analytics object from program data
-            setAnalytics({
-              program_name: programData.program_name,
-              program_type: programData.program_type,
-              is_active: programData.is_active,
-              enrollment_open: programData.enrollment_open,
-              max_participants: programData.max_participants,
-              current_participants: programData.current_participants || 0,
-              total_contributions_target: programData.total_contributions_target,
-              total_contributions_actual: programData.total_contributions_actual || 0,
-              total_enrollments: 0,
-              active_enrollments: 0,
-              total_amount_contributed: 0,
-              avg_contribution_per_member: 0,
-              last_contribution_date: null,
-              total_contribution_transactions: 0,
-              capacity_percentage: null,
-              target_achievement_percentage: null,
-            })
-          }
-        } else {
-          setAnalytics(data.analytics)
-        }
-        
-        setEnrollments(data.enrollments || [])
-        setContributions(data.recentContributions || [])
+        console.log("[v0] Analytics data received:", data)
+        setAnalytics(data.analytics)
+        setEnrollments(data.enrollments)
+        setContributions(data.recentContributions)
       } else {
         const errorData = await response.json()
-        console.error("[v0] Failed to fetch analytics:", errorData)
+        console.error("[v0] Analytics error:", errorData)
       }
     } catch (error) {
       console.error("[v0] Error fetching program data:", error)

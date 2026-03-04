@@ -16,9 +16,26 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Organization ID is required" }, { status: 400 })
     }
 
+    // Validate required fields
+    if (!loanTypeData.name || loanTypeData.interest_rate === undefined) {
+      return NextResponse.json({ error: "Loan name and interest rate are required" }, { status: 400 })
+    }
+
     const insertData = {
-      ...loanTypeData,
       organization_id: orgId,
+      name: String(loanTypeData.name).trim(),
+      code: String(loanTypeData.code || loanTypeData.name).trim().substring(0, 20),
+      description: loanTypeData.description ? String(loanTypeData.description).trim() : null,
+      interest_type: String(loanTypeData.interest_type || "fixed").toLowerCase(),
+      interest_rate: Number(loanTypeData.interest_rate),
+      min_amount: loanTypeData.min_amount ? Number(loanTypeData.min_amount) : 10000,
+      max_amount: loanTypeData.max_amount ? Number(loanTypeData.max_amount) : 500000,
+      min_duration_months: loanTypeData.min_duration_months ? Number(loanTypeData.min_duration_months) : 1,
+      max_duration_months: loanTypeData.max_duration_months ? Number(loanTypeData.max_duration_months) : 36,
+      requires_collateral: Boolean(loanTypeData.requires_collateral),
+      requires_approval: Boolean(loanTypeData.requires_approval ?? true),
+      auto_approve_limit: loanTypeData.auto_approve_limit ? Number(loanTypeData.auto_approve_limit) : null,
+      status: loanTypeData.status || "active",
     }
 
     console.log("[v0] Inserting loan type data:", insertData)
@@ -27,14 +44,18 @@ export async function POST(request: NextRequest) {
 
     if (error) {
       console.error("[v0] Database error creating loan type:", error)
-      return NextResponse.json({ error: error.message }, { status: 400 })
+      return NextResponse.json({ 
+        error: error.message || "Failed to create loan type",
+        code: error.code,
+        details: process.env.NODE_ENV === "development" ? error : undefined
+      }, { status: 400 })
     }
 
     console.log("[v0] Loan type created successfully:", loanType.id)
     return NextResponse.json({ loanType })
   } catch (error: any) {
     console.error("[v0] POST loan-types error:", error)
-    return NextResponse.json({ error: error.message }, { status: 500 })
+    return NextResponse.json({ error: error.message || "Internal server error" }, { status: 500 })
   }
 }
 
