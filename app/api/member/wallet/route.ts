@@ -48,26 +48,18 @@ export async function GET() {
       wallet = newWallet
     }
 
-    // Get wallet transactions
-    const { data: walletTransactions } = await supabase
-      .from("wallet_transactions")
-      .select("*")
-      .eq("member_id", member.id)
-      .order("created_at", { ascending: false })
-      .limit(20)
-
-    // Get general transactions
-    const { data: generalTransactions } = await supabase
+    // Get general transactions (wallet transactions table may not exist)
+    let transactions = []
+    const { data: generalTransactions, error: txError } = await supabase
       .from("transactions")
       .select("*")
       .eq("member_id", member.id)
       .order("created_at", { ascending: false })
       .limit(20)
 
-    // Combine transactions
-    const transactions = [...(walletTransactions || []), ...(generalTransactions || [])]
-      .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
-      .slice(0, 20)
+    if (!txError && generalTransactions) {
+      transactions = generalTransactions
+    }
 
     // Get savings totals
     const { data: savingsPlans } = await supabase

@@ -239,7 +239,10 @@ export default function MemberFinancePage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({ amount }),
+        body: JSON.stringify({ 
+          amount,
+          description: "Wallet withdrawal request"
+        }),
       })
 
       const data = await res.json()

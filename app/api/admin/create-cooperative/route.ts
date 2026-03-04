@@ -156,7 +156,10 @@ export async function POST(request: NextRequest) {
 
     // Send email with credentials
     try {
-      await fetch(`${process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"}/api/send-credentials`, {
+      const sendCredentialsUrl = `${process.env.NEXT_PUBLIC_SITE_URL || "https://trustcoopapp.com"}/api/send-credentials`
+      console.log("[v0] Sending credentials to:", email)
+      
+      const emailRes = await fetch(sendCredentialsUrl, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -167,8 +170,15 @@ export async function POST(request: NextRequest) {
           temporaryPassword: cooperativePassword,
         }),
       })
+
+      if (!emailRes.ok) {
+        console.error("[v0] Email endpoint returned status:", emailRes.status)
+      } else {
+        const emailData = await emailRes.json()
+        console.log("[v0] Email result:", emailData)
+      }
     } catch (emailError) {
-      console.error("Failed to send email:", emailError)
+      console.error("[v0] Failed to send credentials email:", emailError)
     }
 
     return NextResponse.json({

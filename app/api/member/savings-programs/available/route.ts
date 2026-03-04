@@ -30,7 +30,8 @@ export async function GET() {
     console.log("[v0] Organization ID:", member.organization_id)
 
     // Fetch all active savings programs for the organization
-    const { data: programs, error} = await supabase
+    // Note: Using is_active field instead of status
+    const { data: programs, error } = await supabase
       .from("savings_programs")
       .select(`
         *,
@@ -49,7 +50,16 @@ export async function GET() {
       throw error
     }
 
-    console.log("[v0] Found", programs?.length || 0, "programs")
+    console.log("[v0] Found", programs?.length || 0, "active programs")
+    
+    if (programs && programs.length > 0) {
+      console.log("[v0] Sample program:", {
+        id: programs[0].id,
+        name: programs[0].program_name,
+        is_active: programs[0].is_active,
+        enrollment_open: programs[0].enrollment_open
+      })
+    }
 
     // Filter and enhance programs with enrollment status
     const enhancedPrograms = programs?.map((program: any) => {
@@ -59,7 +69,8 @@ export async function GET() {
 
       const isEnrolled = !!memberEnrollment
       const isFull = program.max_participants && program.current_participants >= program.max_participants
-      const canJoin = !isEnrolled && !isFull
+      // Can join if: not enrolled, not full, and enrollment is open
+      const canJoin = !isEnrolled && !isFull && program.enrollment_open
 
       return {
         ...program,
@@ -70,9 +81,24 @@ export async function GET() {
       }
     })
 
-    console.log("[v0] Returning", enhancedPrograms?.length || 0, "enhanced programs")
-    console.log("[v0] First program sample:", enhancedPrograms?.[0]?.program_name)
-    return NextResponse.json(enhancedPrograms || [])
+    // Filter to only show programs where enrollment is open OR member is already enrolled
+    const visiblePrograms = enhancedPrograms?.filter((p: any) => 
+      p.enrollment_open || p.isEnrolled
+    ) || []
+
+    console.log("[v0] Total programs:", programs?.length || 0)
+    console.log("[v0] Visible programs (enrollment open or enrolled):", visiblePrograms.length)
+    
+    if (visiblePrograms.length > 0) {
+      console.log("[v0] First visible program:", {
+        name: visiblePrograms[0].program_name,
+        canJoin: visiblePrograms[0].canJoin,
+        enrollmentOpen: visiblePrograms[0].enrollment_open,
+        isEnrolled: visiblePrograms[0].isEnrolled
+      })
+    }
+    
+    return NextResponse.json(visiblePrograms)
   } catch (error) {
     console.error("[v0] Error fetching available programs:", error)
     return NextResponse.json({ error: "Failed to fetch programs", details: error instanceof Error ? error.message : "Unknown error" }, { status: 500 })
