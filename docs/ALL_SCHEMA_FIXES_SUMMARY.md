@@ -51,7 +51,7 @@ Three separate schema errors were identified and resolved in the member profile 
 
 After all migrations, the `members` table includes:
 
-```sql
+\`\`\`sql
 -- Personal Information
 first_name TEXT
 last_name TEXT
@@ -76,7 +76,7 @@ bank_account_name TEXT
 next_of_kin_name TEXT
 next_of_kin_phone TEXT
 next_of_kin_relationship TEXT
-```
+\`\`\`
 
 ---
 

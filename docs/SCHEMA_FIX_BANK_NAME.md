@@ -50,7 +50,7 @@
 - Updated bank selection dropdown to automatically populate `bank_name` when user selects a bank
 - Now captures both `bank_code` and `bank_name` simultaneously
 
-```typescript
+\`\`\`typescript
 onValueChange={(value) => {
   const selectedBank = NIGERIAN_BANKS.find(b => b.code === value)
   setFormData({ 
@@ -59,7 +59,7 @@ onValueChange={(value) => {
     bankName: selectedBank?.name || ""
   })
 }}
-```
+\`\`\`
 
 #### Complete Profile API (`/app/api/member/auth/complete-profile/route.ts`)
 
@@ -147,7 +147,7 @@ Full list available in `NIGERIAN_BANKS` constant.
 
 ### Database Verification
 
-```sql
+\`\`\`sql
 -- Check if bank_name column exists
 SELECT column_name, data_type, is_nullable 
 FROM information_schema.columns 
@@ -172,7 +172,7 @@ SELECT
     ELSE 'Incomplete'
   END as profile_status
 FROM members;
-```
+\`\`\`
 
 ---
 

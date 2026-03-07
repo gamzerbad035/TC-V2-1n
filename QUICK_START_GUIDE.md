@@ -66,94 +66,94 @@ Your cooperative registration form now has **enterprise-grade validation** with:
 ## 🎯 How the Form Works
 
 ### Step 1: User Fills a Field
-```
+\`\`\`
 User types in "Cooperative Name" field
-```
+\`\`\`
 
 ### Step 2: User Leaves the Field (onBlur)
-```
+\`\`\`
 Validation runs automatically
 - If valid: Green checkmark appears
 - If invalid: Red error message appears
-```
+\`\`\`
 
 ### Step 3: User Types More (onChange)
-```
+\`\`\`
 Real-time validation continues
 Error message updates instantly
-```
+\`\`\`
 
 ### Step 4: All Fields Valid?
-```
+\`\`\`
 Submit button becomes enabled (green, clickable)
 Form is ready to submit
-```
+\`\`\`
 
 ### Step 5: Form Submission
-```
+\`\`\`
 All fields validated one final time
 If all valid: Form submits
 If any invalid: All errors highlighted
-```
+\`\`\`
 
 ---
 
 ## 🎨 Visual Indicators
 
 ### ✅ Valid Field
-```
+\`\`\`
 ┌─────────────────────────┐  ← Green border
 │ Cooperative Name        │ ✓ Green checkmark
 └─────────────────────────┘
 ├─ "Staff Marketplace..." (3 chars min)
 └─ Light green background
-```
+\`\`\`
 
 ### ❌ Invalid Field
-```
+\`\`\`
 ┌─────────────────────────┐  ← Red border
 │ Cooperative Nam         │
 └─────────────────────────┘
 ⚠️ Please enter at least 3 characters  ← Red error
 └─ Light red background
-```
+\`\`\`
 
 ### ⚪ Untouched Field
-```
+\`\`\`
 ┌─────────────────────────┐  ← Gray border
 │ Cooperative Name        │
 └─────────────────────────┘
 ├─ Enter the official name...  ← Gray hint text
 └─ Default background
-```
+\`\`\`
 
 ---
 
 ## 🔴 Submit Button States
 
 ### Disabled (Gray) ❌
-```
+\`\`\`
 ┌──────────────────────┐
 │ Create Cooperative   │  ← Can't click
 └──────────────────────┘
 Reason: Missing or invalid fields
-```
+\`\`\`
 
 ### Enabled (Green) ✅
-```
+\`\`\`
 ┌──────────────────────┐
 │ Create Cooperative   │  ← Can click
 └──────────────────────┘
 Reason: All fields valid
-```
+\`\`\`
 
 ### Loading (Spinner) ⏳
-```
+\`\`\`
 ┌──────────────────────┐
 │ ⟳ Creating Coop...   │  ← Disabled during submit
 └──────────────────────┘
 Reason: Submitting form
-```
+\`\`\`
 
 ---
 
@@ -247,7 +247,7 @@ For detailed information, see:
 ## 🎓 For Developers
 
 ### Import the Validation Module
-```typescript
+\`\`\`typescript
 import {
   validateCooperativeName,
   validateEmail,
@@ -256,10 +256,10 @@ import {
   validateAddress,
   validateCooperativeForm
 } from '@/lib/validation/cooperative-form'
-```
+\`\`\`
 
 ### Use FormFieldWrapper Component
-```typescript
+\`\`\`typescript
 <FormFieldWrapper
   label="Field Name"
   required
@@ -269,18 +269,18 @@ import {
 >
   <Input {...inputProps} />
 </FormFieldWrapper>
-```
+\`\`\`
 
 ### Validate Individual Field
-```typescript
+\`\`\`typescript
 const result = validateEmail('user@example.com')
 if (!result.isValid) {
   console.log(result.error) // "Please enter a valid email address"
 }
-```
+\`\`\`
 
 ### Validate Entire Form
-```typescript
+\`\`\`typescript
 const errors = validateCooperativeForm({
   name: formData.name,
   adminName: formData.adminName,
@@ -289,7 +289,7 @@ const errors = validateCooperativeForm({
 if (errors.length > 0) {
   console.log('Form has errors:', errors)
 }
-```
+\`\`\`
 
 ---
 

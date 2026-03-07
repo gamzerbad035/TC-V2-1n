@@ -36,11 +36,11 @@
 - `/components/cooperative/savings-programs-manager.tsx`
 
 **How It Works Now:**
-```typescript
+\`\`\`typescript
 // Toggles is_active or enrollment_open fields
 toggleProgramStatus(program, 'is_active')      // Deactivate/Activate
 toggleProgramStatus(program, 'enrollment_open') // Close/Open Enrollment
-```
+\`\`\`
 
 ### 3. Members Cannot See Savings Programs
 
@@ -97,14 +97,14 @@ toggleProgramStatus(program, 'enrollment_open') // Close/Open Enrollment
 ## Database Schema Notes
 
 ### Critical Fields:
-```sql
+\`\`\`sql
 savings_programs:
   - is_active (boolean) - Program is active/deactivated
   - enrollment_open (boolean) - New enrollments allowed
   - status (text) - Legacy field, not used for filtering
   - current_participants (integer) - Auto-updated by triggers
   - max_participants (integer) - Capacity limit
-```
+\`\`\`
 
 ## Testing Checklist
 
@@ -127,7 +127,7 @@ savings_programs:
 
 All fixes include `[v0]` prefixed console logs for troubleshooting:
 
-```javascript
+\`\`\`javascript
 // Cooperative side
 console.log("[v0] Fetching program analytics for:", programId)
 console.log("[v0] Analytics response status:", response.status)
@@ -138,7 +138,7 @@ console.log("[v0] Deleting program:", programId)
 console.log("[v0] Available programs API called")
 console.log("[v0] Found", programs?.length || 0, "active programs")
 console.log("[v0] Visible programs:", visiblePrograms.length)
-```
+\`\`\`
 
 ## API Endpoints Summary
 

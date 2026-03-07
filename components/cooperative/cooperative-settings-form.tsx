@@ -13,7 +13,7 @@ import { Switch } from "@/components/ui/switch"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Badge } from "@/components/ui/badge"
 import { Alert, AlertDescription } from "@/components/ui/alert"
-import { Upload, Save, Download, Eye, EyeOff, CheckCircle, AlertCircle, CreditCard } from "lucide-react"
+import { Save, Download, Eye, EyeOff, CheckCircle, AlertCircle, CreditCard } from "lucide-react"
 import { useRouter } from "next/navigation"
 
 interface CooperativeSettingsFormProps {
@@ -80,11 +80,6 @@ export function CooperativeSettingsForm({ organization }: CooperativeSettingsFor
     contribution_validation_rules: organization.contribution_validation_rules || "",
     loan_disbursement_logic: organization.loan_disbursement_logic || "",
     allowed_loan_types: organization.allowed_loan_types?.join(", ") || "",
-
-    // Branding
-    primary_color: organization.primary_color || "#10b981",
-    secondary_color: organization.secondary_color || "#3b82f6",
-    custom_greeting: organization.custom_greeting || "",
   })
 
   useEffect(() => {
@@ -223,7 +218,7 @@ export function CooperativeSettingsForm({ organization }: CooperativeSettingsFor
   return (
     <form onSubmit={handleSubmit}>
       <Tabs defaultValue="profile" className="space-y-6">
-        <TabsList className="grid w-full grid-cols-6 h-auto p-1">
+        <TabsList className="grid w-full grid-cols-5 h-auto p-1">
           <TabsTrigger value="profile" className="text-xs sm:text-sm">
             Profile
           </TabsTrigger>
@@ -235,9 +230,6 @@ export function CooperativeSettingsForm({ organization }: CooperativeSettingsFor
           </TabsTrigger>
           <TabsTrigger value="policies" className="text-xs sm:text-sm">
             Policies
-          </TabsTrigger>
-          <TabsTrigger value="branding" className="text-xs sm:text-sm">
-            Branding
           </TabsTrigger>
           <TabsTrigger value="payment" className="text-xs sm:text-sm">
             Payment
@@ -593,85 +585,6 @@ export function CooperativeSettingsForm({ organization }: CooperativeSettingsFor
                     <SelectItem value="committee">Committee Approval</SelectItem>
                   </SelectContent>
                 </Select>
-              </div>
-            </CardContent>
-          </Card>
-        </TabsContent>
-
-        <TabsContent value="branding" className="space-y-6">
-          <Card>
-            <CardHeader>
-              <CardTitle>Branding & Customization</CardTitle>
-              <CardDescription>Personalize your cooperative's appearance</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="grid gap-4 md:grid-cols-2">
-                <div className="space-y-2">
-                  <Label htmlFor="primary_color">Primary Color</Label>
-                  <div className="flex gap-2">
-                    <Input
-                      id="primary_color"
-                      type="color"
-                      value={formData.primary_color}
-                      onChange={(e) => setFormData({ ...formData, primary_color: e.target.value })}
-                      className="h-10 w-20 cursor-pointer p-1"
-                    />
-                    <Input
-                      value={formData.primary_color}
-                      onChange={(e) => setFormData({ ...formData, primary_color: e.target.value })}
-                      className="flex-1 font-mono"
-                    />
-                  </div>
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="secondary_color">Secondary Color</Label>
-                  <div className="flex gap-2">
-                    <Input
-                      id="secondary_color"
-                      type="color"
-                      value={formData.secondary_color}
-                      onChange={(e) => setFormData({ ...formData, secondary_color: e.target.value })}
-                      className="h-10 w-20 cursor-pointer p-1"
-                    />
-                    <Input
-                      value={formData.secondary_color}
-                      onChange={(e) => setFormData({ ...formData, secondary_color: e.target.value })}
-                      className="flex-1 font-mono"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="custom_greeting">Custom Welcome Message</Label>
-                <Textarea
-                  id="custom_greeting"
-                  value={formData.custom_greeting}
-                  onChange={(e) => setFormData({ ...formData, custom_greeting: e.target.value })}
-                  placeholder="Welcome message shown to members on the dashboard..."
-                  rows={3}
-                />
-              </div>
-
-              <div className="space-y-2">
-                <Label>Logo</Label>
-                <div className="flex items-center gap-4">
-                  <div className="flex h-24 w-24 items-center justify-center rounded-lg border-2 border-dashed">
-                    {organization.logo_url ? (
-                      <img
-                        src={organization.logo_url || "/placeholder.svg"}
-                        alt="Logo"
-                        className="h-full w-full rounded-lg object-contain"
-                      />
-                    ) : (
-                      <Upload className="h-8 w-8 text-muted-foreground" />
-                    )}
-                  </div>
-                  <Button type="button" variant="outline">
-                    <Upload className="mr-2 h-4 w-4" />
-                    Upload Logo
-                  </Button>
-                </div>
               </div>
             </CardContent>
           </Card>

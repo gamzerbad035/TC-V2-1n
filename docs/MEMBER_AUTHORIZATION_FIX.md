@@ -10,10 +10,10 @@ Members were encountering "Unauthorized" errors when attempting to create saving
 
 The member savings APIs (`/app/api/member/savings/route.ts`, `/app/api/member/savings-contributions/route.ts`, `/app/api/member/savings-enrollments/route.ts`) were using:
 
-```typescript
+\`\`\`typescript
 const supabase = await createClient()
 const { data: { session } } = await supabase.auth.getSession()
-```
+\`\`\`
 
 This approach was checking for a **Supabase Auth session** (OAuth-based), but the member system uses a **custom JWT session** stored in cookies via the `getMemberSession()` function.
 
@@ -36,7 +36,7 @@ This approach was checking for a **Supabase Auth session** (OAuth-based), but th
 ### Changes Made
 
 #### Before (Incorrect)
-```typescript
+\`\`\`typescript
 import { createClient } from "@/lib/supabase/server"
 
 const supabase = await createClient()
@@ -51,10 +51,10 @@ const { data: member } = await supabase
   .select("id, organization_id")
   .eq("user_id", session.user.id)
   .single()
-```
+\`\`\`
 
 #### After (Correct)
-```typescript
+\`\`\`typescript
 import { createAdminClient } from "@/lib/supabase/server"
 import { getMemberSession } from "@/lib/member-auth"
 
@@ -71,7 +71,7 @@ const { data: member } = await supabase
   .select("id, organization_id")
   .eq("id", session.memberId)
   .single()
-```
+\`\`\`
 
 ### Key Improvements
 
@@ -94,14 +94,14 @@ const { data: member } = await supabase
 
 Verified that loan applications are correctly routed to cooperatives:
 
-```typescript
+\`\`\`typescript
 const loanData = {
   member_id: member.id,
   organization_id: member.organization_id,  // ✅ Routes to cooperative
   loan_type_id: loanTypeId,
   // ... other fields
 }
-```
+\`\`\`
 
 The `organization_id` field ensures:
 - Loans are associated with the correct cooperative
@@ -116,12 +116,12 @@ The `organization_id` field ensures:
 - Automatic session cleanup on expiration
 
 ### Member Verification
-```typescript
+\`\`\`typescript
 // Verify member belongs to session
 if (body.member_id !== session.memberId) {
   return NextResponse.json({ error: "Unauthorized" }, { status: 403 })
 }
-```
+\`\`\`
 
 ### Organization Scoping
 All financial operations include:
@@ -132,17 +132,17 @@ All financial operations include:
 ## Testing
 
 ### Test Case 1: Create Savings Plan
-```bash
+\`\`\`bash
 # Should succeed for authenticated member
 POST /api/member/savings
 Cookie: member_session=<jwt_token>
 Body: { name: "Emergency Fund", targetAmount: 100000 }
 
 Expected: 200 OK with savings plan data
-```
+\`\`\`
 
 ### Test Case 2: Enroll in Savings Program
-```bash
+\`\`\`bash
 # Should succeed for authenticated member
 POST /api/member/savings-enrollments
 Cookie: member_session=<jwt_token>
@@ -154,26 +154,26 @@ Body: {
 }
 
 Expected: 200 OK with enrollment data
-```
+\`\`\`
 
 ### Test Case 3: Unauthorized Access
-```bash
+\`\`\`bash
 # Should fail without session
 POST /api/member/savings
 Body: { name: "Test Plan" }
 
 Expected: 401 Unauthorized
-```
+\`\`\`
 
 ### Test Case 4: Cross-Member Access
-```bash
+\`\`\`bash
 # Should fail when member_id doesn't match session
 POST /api/member/savings-contributions
 Cookie: member_session=<jwt_token_for_member_A>
 Body: { member_id: "member_B_id", ... }
 
 Expected: 403 Forbidden
-```
+\`\`\`
 
 ## Best Practices Applied
 

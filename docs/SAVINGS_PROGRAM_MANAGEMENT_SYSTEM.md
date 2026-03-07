@@ -55,7 +55,7 @@ Database triggers ensure:
 ## Database Schema Enhancements
 
 ### New Columns - `savings_programs` Table
-```sql
+\`\`\`sql
 total_contributions_target    -- Target amount from all members
 total_contributions_actual    -- Actual amount contributed
 enrollment_start_date         -- When enrollment opens
@@ -64,15 +64,15 @@ requires_approval             -- Manual approval flag
 service_categories            -- Associated service types
 program_rules                 -- Custom JSON configurations
 metadata                      -- Additional program data
-```
+\`\`\`
 
 ### New Columns - `member_program_enrollments` Table
-```sql
+\`\`\`sql
 total_contributed            -- Member's total contributions
 last_contribution_date       -- Date of last contribution
 contribution_count           -- Number of contributions made
 enrollment_notes             -- Admin notes on enrollment
-```
+\`\`\`
 
 ### Analytics View
 `savings_program_analytics` - Comprehensive read-only view providing:
@@ -212,7 +212,7 @@ All management endpoints verify:
 ## Usage Examples
 
 ### Creating a Program with Full Configuration
-```typescript
+\`\`\`typescript
 const program = {
   program_name: "Emergency Savings Fund",
   description: "Save for unexpected expenses",
@@ -231,7 +231,7 @@ const program = {
   is_active: true,
   enrollment_open: true
 }
-```
+\`\`\`
 
 ### Viewing Program Analytics
 Navigate to program detail page to see:

@@ -176,7 +176,7 @@ You're reading it! This file serves as:
 
 ## 📂 File Structure
 
-```
+\`\`\`
 /docs/
 ├── README.md (this file)
 ├── FORM_UPDATE_SUMMARY.md
@@ -195,7 +195,7 @@ You're reading it! This file serves as:
 │   └── create-cooperative-form.tsx (450+ lines - main form)
 └── cooperative/
     └── form-field-wrapper.tsx (84 lines - field wrapper)
-```
+\`\`\`
 
 ---
 
