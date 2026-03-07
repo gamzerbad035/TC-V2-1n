@@ -10,8 +10,7 @@ import { Button } from "@/components/ui/button"
 import { Switch } from "@/components/ui/switch"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Badge } from "@/components/ui/badge"
-import { Save, Shield, Bell, Database, TrendingUp, Lock, CreditCard, Eye, EyeOff, UserPlus, Users, Loader2 } from "lucide-react"
-import { Alert, AlertDescription } from "@/components/ui/alert"
+import { Save, Shield, Bell, Database, TrendingUp, Lock, CreditCard, Eye, EyeOff } from "lucide-react"
 import { useRouter } from "next/navigation"
 
 interface SuperAdminSettingsFormProps {
@@ -71,21 +70,6 @@ export function SuperAdminSettingsForm({ systemSettings, paystackSettings }: Sup
     is_enabled: paystackSettings?.is_enabled || false,
   })
 
-  // Super admin management state
-  const [adminLoading, setAdminLoading] = useState(false)
-  const [adminSuccess, setAdminSuccess] = useState<string | null>(null)
-  const [adminError, setAdminError] = useState<string | null>(null)
-  const [showNewAdminPassword, setShowNewAdminPassword] = useState(false)
-  const [superAdmins, setSuperAdmins] = useState<any[]>([])
-  const [adminsLoaded, setAdminsLoaded] = useState(false)
-  const [newAdmin, setNewAdmin] = useState({
-    fullName: "",
-    email: "",
-    phone: "",
-    password: "",
-    role: "admin",
-  })
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setLoading(true)
@@ -135,60 +119,14 @@ export function SuperAdminSettingsForm({ systemSettings, paystackSettings }: Sup
     }
   }
 
-  // Fetch super admins list
-  const fetchSuperAdmins = async () => {
-    try {
-      const response = await fetch("/api/super_admin/create")
-      if (response.ok) {
-        const data = await response.json()
-        setSuperAdmins(data.admins || [])
-      }
-    } catch (error) {
-      console.error("[v0] Failed to fetch super admins:", error)
-    } finally {
-      setAdminsLoaded(true)
-    }
-  }
-
-  // Create new super admin
-  const handleCreateAdmin = async (e: React.FormEvent) => {
-    e.preventDefault()
-    setAdminLoading(true)
-    setAdminError(null)
-    setAdminSuccess(null)
-
-    try {
-      const response = await fetch("/api/super_admin/create", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(newAdmin),
-      })
-
-      const data = await response.json()
-
-      if (!response.ok) {
-        throw new Error(data.error || "Failed to create super admin")
-      }
-
-      setAdminSuccess(`Super admin ${data.admin.fullName} created successfully! Credentials have been sent to ${data.admin.email}.`)
-      setNewAdmin({ fullName: "", email: "", phone: "", password: "", role: "admin" })
-      fetchSuperAdmins()
-    } catch (error: any) {
-      setAdminError(error.message)
-    } finally {
-      setAdminLoading(false)
-    }
-  }
-
   return (
     <div className="space-y-6">
       <Tabs defaultValue="system" className="space-y-6">
-        <TabsList className="grid w-full grid-cols-7">
+        <TabsList className="grid w-full grid-cols-6">
           <TabsTrigger value="system">System</TabsTrigger>
           <TabsTrigger value="payments">Payments</TabsTrigger>
           <TabsTrigger value="subscription">Subscription</TabsTrigger>
           <TabsTrigger value="security">Security</TabsTrigger>
-          <TabsTrigger value="admins">Admins</TabsTrigger>
           <TabsTrigger value="monitoring">Monitoring</TabsTrigger>
           <TabsTrigger value="smart">Smart Features</TabsTrigger>
         </TabsList>
@@ -554,157 +492,6 @@ export function SuperAdminSettingsForm({ systemSettings, paystackSettings }: Sup
               </CardContent>
             </Card>
           </form>
-        </TabsContent>
-
-        {/* Admins Management Tab */}
-        <TabsContent value="admins" className="space-y-6">
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <UserPlus className="h-5 w-5" />
-                Create New Super Admin
-              </CardTitle>
-              <CardDescription>Add a new super admin with full system access</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <form onSubmit={handleCreateAdmin} className="space-y-4">
-                {adminSuccess && (
-                  <Alert className="border-green-200 bg-green-50 dark:border-green-900 dark:bg-green-950/30">
-                    <AlertDescription className="text-green-800 dark:text-green-300">{adminSuccess}</AlertDescription>
-                  </Alert>
-                )}
-
-                {adminError && (
-                  <Alert variant="destructive">
-                    <AlertDescription>{adminError}</AlertDescription>
-                  </Alert>
-                )}
-
-                <div className="grid gap-4 md:grid-cols-2">
-                  <div className="space-y-2">
-                    <Label htmlFor="admin_fullName">Full Name *</Label>
-                    <Input
-                      id="admin_fullName"
-                      value={newAdmin.fullName}
-                      onChange={(e) => setNewAdmin({ ...newAdmin, fullName: e.target.value })}
-                      placeholder="John Doe"
-                      required
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="admin_email">Email Address *</Label>
-                    <Input
-                      id="admin_email"
-                      type="email"
-                      value={newAdmin.email}
-                      onChange={(e) => setNewAdmin({ ...newAdmin, email: e.target.value })}
-                      placeholder="admin@example.com"
-                      required
-                    />
-                  </div>
-                </div>
-
-                <div className="grid gap-4 md:grid-cols-2">
-                  <div className="space-y-2">
-                    <Label htmlFor="admin_phone">Phone Number</Label>
-                    <Input
-                      id="admin_phone"
-                      type="tel"
-                      value={newAdmin.phone}
-                      onChange={(e) => setNewAdmin({ ...newAdmin, phone: e.target.value })}
-                      placeholder="+234 XXX XXX XXXX"
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="admin_password">Password *</Label>
-                    <div className="relative">
-                      <Input
-                        id="admin_password"
-                        type={showNewAdminPassword ? "text" : "password"}
-                        value={newAdmin.password}
-                        onChange={(e) => setNewAdmin({ ...newAdmin, password: e.target.value })}
-                        placeholder="Min. 8 characters"
-                        required
-                        minLength={8}
-                      />
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        className="absolute right-2 top-1/2 -translate-y-1/2"
-                        onClick={() => setShowNewAdminPassword(!showNewAdminPassword)}
-                      >
-                        {showNewAdminPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                      </Button>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 dark:border-amber-900 dark:bg-amber-950">
-                  <p className="text-sm text-amber-700 dark:text-amber-300">
-                    <strong>Note:</strong> The new super admin will receive their login credentials via email. They will have full access to manage cooperatives, subscriptions, and system settings.
-                  </p>
-                </div>
-
-                <Button type="submit" disabled={adminLoading} className="w-full">
-                  {adminLoading ? (
-                    <>
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                      Creating Admin...
-                    </>
-                  ) : (
-                    <>
-                      <UserPlus className="mr-2 h-4 w-4" />
-                      Create Super Admin
-                    </>
-                  )}
-                </Button>
-              </form>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Users className="h-5 w-5" />
-                Super Admin List
-              </CardTitle>
-              <CardDescription>All super administrators with system access</CardDescription>
-            </CardHeader>
-            <CardContent>
-              {!adminsLoaded ? (
-                <div className="flex items-center justify-center py-8">
-                  <Button variant="outline" onClick={fetchSuperAdmins}>
-                    Load Super Admins
-                  </Button>
-                </div>
-              ) : superAdmins.length === 0 ? (
-                <div className="text-center py-8 text-muted-foreground">
-                  No super admins found
-                </div>
-              ) : (
-                <div className="space-y-3">
-                  {superAdmins.map((admin) => (
-                    <div key={admin.id} className="flex items-center justify-between rounded-lg border p-4">
-                      <div>
-                        <p className="font-medium">{admin.full_name}</p>
-                        <p className="text-sm text-muted-foreground">{admin.email}</p>
-                        {admin.phone && <p className="text-sm text-muted-foreground">{admin.phone}</p>}
-                      </div>
-                      <div className="text-right">
-                        <Badge variant={admin.status === "active" ? "default" : "secondary"}>
-                          {admin.status}
-                        </Badge>
-                        <p className="text-xs text-muted-foreground mt-1">
-                          {admin.last_login ? `Last login: ${new Date(admin.last_login).toLocaleDateString()}` : "Never logged in"}
-                        </p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </CardContent>
-          </Card>
         </TabsContent>
 
         {/* Monitoring Tab */}
