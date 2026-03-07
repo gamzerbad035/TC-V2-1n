@@ -2,6 +2,7 @@ import { type NextRequest, NextResponse } from "next/server"
 import { createClient } from "@/lib/supabase/server"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { SUBSCRIPTION_PLANS, type SubscriptionPlan, calculateSubscriptionEndDate } from "@/lib/utils/subscription"
+import { sendEmail, emailTemplates } from "@/lib/email"
 
 // Generate unique cooperative ID
 function generateCooperativeId(): string {
@@ -177,6 +178,22 @@ export async function POST(request: NextRequest) {
         const emailData = await emailRes.json()
         console.log("[v0] Email result:", emailData)
       }
+
+      // Also send a registration confirmation email
+      console.log("[v0] Sending registration confirmation email to:", email)
+      const confirmationEmail = emailTemplates.cooperativeRegistrationConfirmation({
+        cooperativeName: name,
+        adminName,
+        cooperativeId,
+        email,
+        planName: planDetails.name,
+      })
+      await sendEmail({
+        to: email,
+        subject: confirmationEmail.subject,
+        html: confirmationEmail.html,
+      })
+      console.log("[v0] Registration confirmation email sent successfully")
     } catch (emailError) {
       console.error("[v0] Failed to send credentials email:", emailError)
     }

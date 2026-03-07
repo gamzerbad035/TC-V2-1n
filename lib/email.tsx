@@ -106,6 +106,92 @@ function emailWrapper(content: string, title: string, subtitle?: string): string
 }
 
 export const emailTemplates = {
+  // Member registration confirmation (sent to the member)
+  memberRegistrationConfirmation: (data: {
+    memberName: string
+    cooperativeName: string
+    memberId: string
+    email: string
+  }) => ({
+    subject: `[${BRAND_NAME}] Registration Received - ${data.cooperativeName}`,
+    html: emailWrapper(
+      `
+      <p style="margin: 0 0 20px 0; font-size: 16px;">Dear <strong>${data.memberName}</strong>,</p>
+      
+      <p style="margin: 0 0 20px 0;">Thank you for registering with <strong>${data.cooperativeName}</strong>! Your application has been received and is currently being reviewed by the cooperative administrators.</p>
+      
+      <div style="background: #f0f9ff; padding: 20px; border-radius: 8px; border: 2px solid ${BRAND_COLOR}; margin: 20px 0; text-align: center;">
+        <p style="margin: 0; color: #6b7280; font-size: 14px;">Your Member ID</p>
+        <p style="margin: 5px 0 0 0; font-size: 28px; font-weight: bold; color: ${BRAND_COLOR}; font-family: monospace; letter-spacing: 2px;">${data.memberId}</p>
+      </div>
+      
+      <h3 style="margin: 25px 0 15px 0; color: #111827;">What's Next?</h3>
+      <ol style="margin: 0; padding-left: 20px; color: #4b5563;">
+        <li style="margin-bottom: 8px;">Your application will be reviewed by the cooperative administrators</li>
+        <li style="margin-bottom: 8px;">You will receive an email notification once your membership is approved</li>
+        <li style="margin-bottom: 8px;">After approval, you can log in and access all member features</li>
+      </ol>
+      
+      <div style="background: #f3f4f6; padding: 15px; border-radius: 8px; margin: 20px 0;">
+        <p style="margin: 0; color: #6b7280; font-size: 14px;"><strong>Registration Details:</strong></p>
+        <p style="margin: 5px 0 0 0;">Email: ${data.email}</p>
+        <p style="margin: 5px 0 0 0;">Cooperative: ${data.cooperativeName}</p>
+      </div>
+      
+      <p style="margin: 20px 0 0 0; color: #6b7280;">If you did not register for this account, please ignore this email.</p>
+    `,
+      "Registration Received",
+      `Welcome to ${data.cooperativeName}`,
+    ),
+  }),
+
+  // Cooperative registration confirmation (sent to the cooperative applicant)
+  cooperativeRegistrationConfirmation: (data: {
+    cooperativeName: string
+    adminName: string
+    cooperativeId: string
+    email: string
+    planName: string
+  }) => ({
+    subject: `[${BRAND_NAME}] Your Cooperative Registration - ${data.cooperativeName}`,
+    html: emailWrapper(
+      `
+      <p style="margin: 0 0 20px 0; font-size: 16px;">Dear <strong>${data.adminName}</strong>,</p>
+      
+      <p style="margin: 0 0 20px 0;">Welcome to ${BRAND_NAME}! Your cooperative <strong>${data.cooperativeName}</strong> has been successfully registered on our platform.</p>
+      
+      <div style="background: #f0f9ff; padding: 20px; border-radius: 8px; border: 2px solid ${BRAND_COLOR}; margin: 20px 0; text-align: center;">
+        <p style="margin: 0; color: #6b7280; font-size: 14px;">Your Cooperative ID</p>
+        <p style="margin: 5px 0 0 0; font-size: 28px; font-weight: bold; color: ${BRAND_COLOR}; font-family: monospace; letter-spacing: 2px;">${data.cooperativeId}</p>
+      </div>
+      
+      <div style="background: #f0fdf4; padding: 15px; border-radius: 8px; border: 1px solid #bbf7d0; margin: 20px 0;">
+        <p style="margin: 0; color: #166534;"><strong>Subscription Plan:</strong> ${data.planName}</p>
+      </div>
+      
+      <h3 style="margin: 25px 0 15px 0; color: #111827;">Account Details</h3>
+      <table style="width: 100%; border-collapse: collapse;">
+        <tr>
+          <td style="padding: 12px 0; border-bottom: 1px solid #e5e7eb; color: #6b7280;">Admin Email</td>
+          <td style="padding: 12px 0; border-bottom: 1px solid #e5e7eb; font-weight: 600;">${data.email}</td>
+        </tr>
+        <tr>
+          <td style="padding: 12px 0; border-bottom: 1px solid #e5e7eb; color: #6b7280;">Cooperative ID</td>
+          <td style="padding: 12px 0; border-bottom: 1px solid #e5e7eb; font-family: monospace; font-weight: 600; color: ${BRAND_COLOR};">${data.cooperativeId}</td>
+        </tr>
+      </table>
+      
+      <p style="margin: 20px 0;">You will receive your login credentials in a separate email shortly. Use your email address and Cooperative ID to log in to your dashboard.</p>
+      
+      <div style="margin-top: 30px; text-align: center;">
+        <a href="https://${BRAND_DOMAIN}/auth/cooperative" style="display: inline-block; background: ${BRAND_COLOR}; color: white; padding: 14px 28px; text-decoration: none; border-radius: 8px; font-weight: 600;">Go to Login Page</a>
+      </div>
+    `,
+      "Registration Successful!",
+      `Welcome to ${BRAND_NAME}`,
+    ),
+  }),
+
   // New member registration notification to admin
   newMemberRegistration: (data: {
     cooperativeName: string
