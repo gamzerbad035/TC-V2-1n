@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { useRouter, useSearchParams } from "next/navigation"
+import { useRouter } from "next/navigation"
 import { MemberNav } from "@/components/member/member-nav"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -68,7 +68,6 @@ const NIGERIAN_BANKS = [
 
 export default function MemberFinancePage() {
   const router = useRouter()
-  const searchParams = useSearchParams()
   const [loading, setLoading] = useState(true)
   const [member, setMember] = useState<any>(null)
   const [organization, setOrganization] = useState<any>(null)
@@ -114,6 +113,28 @@ export default function MemberFinancePage() {
     additionalNotes: "",
   })
 
+  // Debug function to test API connectivity - defined early so it can be called in useEffect
+  const testApiConnection = async () => {
+    try {
+      const res = await fetch("/api/member/loans/test", {
+        method: "GET",
+        credentials: "include",
+      })
+      const data = await res.json()
+      if (!data.success) {
+        console.error("[v0] API test failed:", data.error)
+      }
+    } catch (error) {
+      console.error("[v0] API test exception:", error)
+    }
+  }
+
+  useEffect(() => {
+    fetchData()
+    // Test API connection on page load (silent - just logs)
+    testApiConnection()
+  }, [])
+
   const fetchData = async () => {
     try {
       const [walletRes, loansRes, typesRes, transactionsRes] = await Promise.all([
@@ -140,7 +161,7 @@ export default function MemberFinancePage() {
       setLoanTypes(typesData.loanTypes || [])
       setTransactions(transactionsData.transactions || [])
     } catch (error) {
-      console.error("Error fetching finance data:", error)
+      console.error("[v0] Error fetching finance data:", error)
       toast.error("Failed to load finance data")
     } finally {
       setLoading(false)
@@ -292,7 +313,10 @@ export default function MemberFinancePage() {
     try {
       const res = await fetch("/api/member/loans/apply", {
         method: "POST",
-        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        headers: { 
+          "Content-Type": "application/json",
+          "Accept": "application/json"
+        },
         credentials: "include",
         body: JSON.stringify(loanForm),
       })
@@ -305,28 +329,64 @@ export default function MemberFinancePage() {
         return
       }
 
-      const data = await res.json()
-
-      if (!res.ok) {
-        toast.error(data.error || `Application failed (Error ${res.status})`)
+      let data
+      try {
+        const responseText = await res.text()
+        if (!responseText) {
+          toast.error("Server returned empty response. Please try again.")
+          return
+        }
+        data = JSON.parse(responseText)
+      } catch {
+        toast.error("Invalid response from server. Please try again later.")
         return
       }
 
-      toast.success("Loan application submitted successfully! Your application is now pending review.", { duration: 5000 })
+      if (!res.ok) {
+        if (data.bankDetailsRequired) {
+          toast.error("Please provide your bank account details for loan disbursement.")
+        } else {
+          toast.error(data.error || `Application failed (Error ${res.status})`)
+        }
+        return
+      }
+
+      toast.success("Loan application submitted successfully! Your application is now pending review.", {
+        duration: 5000,
+      })
+      
       setLoanDialogOpen(false)
       setLoanStep(1)
       setLoanForm({
-        loanTypeId: "", amount: "", duration: "", purpose: "",
-        applicantAddress: "", employmentStatus: "", employerName: "",
-        employerAddress: "", monthlyIncome: "", guarantorName: "",
-        guarantorPhone: "", guarantorEmail: "", guarantorAddress: "",
-        guarantorRelationship: "", guarantorOccupation: "",
-        bankAccountNumber: "", bankAccountName: "", bankCode: "", additionalNotes: "",
+        loanTypeId: "",
+        amount: "",
+        duration: "",
+        purpose: "",
+        applicantAddress: "",
+        employmentStatus: "",
+        employerName: "",
+        employerAddress: "",
+        monthlyIncome: "",
+        guarantorName: "",
+        guarantorPhone: "",
+        guarantorEmail: "",
+        guarantorAddress: "",
+        guarantorRelationship: "",
+        guarantorOccupation: "",
+        bankAccountNumber: "",
+        bankAccountName: "",
+        bankCode: "",
+        additionalNotes: "",
       })
+      
       await fetchData()
     } catch (error) {
       toast.dismiss(loadingToast)
-      toast.error(`An error occurred: ${error instanceof Error ? error.message : "Unknown error"}`)
+      if (error instanceof TypeError && error.message.includes("fetch")) {
+        toast.error("Network error. Please check your internet connection and try again.")
+      } else {
+        toast.error(`An error occurred: ${error instanceof Error ? error.message : "Unknown error"}`)
+      }
     } finally {
       setProcessing(false)
     }

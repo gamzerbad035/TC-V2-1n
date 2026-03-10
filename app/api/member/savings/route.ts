@@ -94,6 +94,7 @@ export async function POST(request: Request) {
       description,
       targetAmount,
       targetDate,
+      withdrawalDate,
       autoDebitEnabled,
       autoDebitAmount,
       autoDebitFrequency,
@@ -125,7 +126,9 @@ export async function POST(request: Request) {
       }
     }
 
-    // Create savings plan
+    // Create savings plan — map targetDate/withdrawalDate to the DB column `withdrawal_date`
+    const resolvedWithdrawalDate = withdrawalDate || targetDate || null
+
     const insertData = {
       member_id: member.id,
       organization_id: member.organization_id,
@@ -133,8 +136,8 @@ export async function POST(request: Request) {
       description: description?.trim() || null,
       target_amount: targetAmountNum,
       current_amount: 0,
-      start_date: new Date().toISOString().split('T')[0],
-      target_date: targetDate || null,
+      start_date: new Date().toISOString().split("T")[0],
+      withdrawal_date: resolvedWithdrawalDate || null,
       auto_debit_enabled: autoDebitEnabled || false,
       auto_debit_amount: autoDebitAmount ? Number(autoDebitAmount) : null,
       auto_debit_frequency: autoDebitFrequency || null,

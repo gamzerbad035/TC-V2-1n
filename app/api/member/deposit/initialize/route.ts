@@ -1,14 +1,22 @@
+import { cookies } from "next/headers"
 import { type NextRequest, NextResponse } from "next/server"
-import { createAdminClient } from "@/lib/supabase/server"
-import { getMemberSession } from "@/lib/member-auth"
+import { createClient, createAdminClient } from "@/lib/supabase/server"
 import { generatePaystackReference, initializePaystackPayment } from "@/lib/paystack"
 
 export async function POST(request: NextRequest) {
   try {
-    const session = await getMemberSession()
+    const cookieStore = await cookies()
+    const sessionCookie = cookieStore.get("member_session")
 
-    if (!session) {
+    if (!sessionCookie?.value) {
       return NextResponse.json({ error: "Not authenticated" }, { status: 401 })
+    }
+
+    let session
+    try {
+      session = JSON.parse(sessionCookie.value)
+    } catch {
+      return NextResponse.json({ error: "Invalid session" }, { status: 401 })
     }
 
     const { amount } = await request.json()
@@ -17,13 +25,13 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Minimum deposit is ₦100" }, { status: 400 })
     }
 
-    const supabase = createAdminClient()
+    const supabase = await createClient()
 
-    // Get member with organization using the correct session field
+    // Get member with organization
     const { data: member, error: memberError } = await supabase
       .from("members")
       .select("*, organizations(*)")
-      .eq("id", session.memberId)
+      .eq("id", session.memberDbId)
       .single()
 
     if (memberError || !member) {
@@ -31,28 +39,13 @@ export async function POST(request: NextRequest) {
     }
 
     const adminClient = createAdminClient()
-
-    // Try cooperative-specific Paystack settings first, fallback to global
-    let paystackSettings = null
-
-    const { data: coopSettings } = await adminClient
+    const { data: paystackSettings } = await adminClient
       .from("paystack_settings")
       .select("*")
-      .eq("organization_id", member.organization_id)
+      .is("organization_id", null)
       .maybeSingle()
 
-    if (coopSettings?.secret_key && (coopSettings?.is_active || coopSettings?.is_enabled)) {
-      paystackSettings = coopSettings
-    } else {
-      const { data: globalSettings } = await adminClient
-        .from("paystack_settings")
-        .select("*")
-        .is("organization_id", null)
-        .maybeSingle()
-      paystackSettings = globalSettings
-    }
-
-    // Check if Paystack is enabled and has keys
+    // Check if Paystack is enabled and has keys (support both is_active and is_enabled column names)
     const paystackActive = paystackSettings?.is_active || paystackSettings?.is_enabled
     if (!paystackActive || !paystackSettings?.secret_key) {
       return NextResponse.json(
@@ -87,9 +80,9 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Failed to create transaction" }, { status: 500 })
     }
 
-    // Get callback URL — points to the API verify endpoint
+    // Get callback URL
     const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || request.headers.get("origin") || "http://localhost:3000"
-    const callbackUrl = `${baseUrl}/api/member/wallet/verify-deposit`
+    const callbackUrl = `${baseUrl}/member/wallet/deposit/verify`
 
     // Initialize Paystack payment
     const paystackResponse = await initializePaystackPayment({
