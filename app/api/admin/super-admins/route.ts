@@ -104,15 +104,17 @@ export async function POST(request: NextRequest) {
         full_name,
         email: email.toLowerCase(),
         phone: phone || null,
+        role: "super_admin",
         status: "active",
         permissions: permissions || {
           manage_cooperatives: true,
           manage_subscriptions: true,
           view_reports: true,
           manage_settings: true,
-          create_super_admins: false, // Only primary super admin can create others by default
+          create_super_admins: false,
         },
         created_by: user.id,
+        updated_at: new Date().toISOString(),
       })
       .select()
       .single()
