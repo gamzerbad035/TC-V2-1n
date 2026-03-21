@@ -37,9 +37,9 @@ export async function POST(
       return NextResponse.json({ error: "Savings plan not found" }, { status: 404 })
     }
 
-    // Get member wallet
+    // Get member wallet — correct table name is member_wallets
     const { data: wallet, error: walletError } = await supabase
-      .from("wallets")
+      .from("member_wallets")
       .select("*")
       .eq("member_id", session.memberId)
       .single()
@@ -53,13 +53,13 @@ export async function POST(
     }
 
     // Update wallet
-    const newBalance = wallet.balance - Number(amount)
+    const newBalance = Number(wallet.balance) - Number(amount)
     await supabase
-      .from("wallets")
-      .update({ 
+      .from("member_wallets")
+      .update({
         balance: newBalance,
-        total_withdrawals: (wallet.total_withdrawals || 0) + Number(amount),
-        updated_at: new Date().toISOString()
+        total_withdrawals: Number(wallet.total_withdrawals || 0) + Number(amount),
+        updated_at: new Date().toISOString(),
       })
       .eq("id", wallet.id)
 

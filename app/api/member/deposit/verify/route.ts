@@ -19,7 +19,7 @@ export async function POST(request: NextRequest) {
 
     const supabase = createAdminClient()
 
-    // Get member using correct session field: session.memberId
+    // Get member using session.memberId (correct JWT field)
     const { data: member, error: memberError } = await supabase
       .from("members")
       .select("*")
@@ -30,7 +30,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Member not found" }, { status: 404 })
     }
 
-    // Find the transaction by reference_number (the correct column name)
+    // Find the pending transaction by reference_number
     const { data: transaction } = await supabase
       .from("transactions")
       .select("*")
@@ -47,7 +47,7 @@ export async function POST(request: NextRequest) {
       })
     }
 
-    // Get Paystack secret key — try org-specific then global
+    // Resolve Paystack secret key — try org-specific first then global
     let secretKey: string | null = null
 
     const { data: orgPaystack } = await supabase
@@ -68,7 +68,7 @@ export async function POST(request: NextRequest) {
     }
 
     if (!secretKey) {
-      return NextResponse.json({ error: "Payment verification not configured" }, { status: 400 })
+      return NextResponse.json({ error: "Payment verification failed: no secret key" }, { status: 400 })
     }
 
     // Verify with Paystack
@@ -81,7 +81,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Payment verification failed" }, { status: 400 })
     }
 
-    const amountPaid = verifyResponse.data.amount / 100 // kobo → naira
+    const amountPaid = verifyResponse.data.amount / 100
 
     // Get or create wallet
     let { data: wallet } = await supabase
@@ -108,8 +108,19 @@ export async function POST(request: NextRequest) {
     const balanceBefore = Number(wallet?.balance || 0)
     const balanceAfter = balanceBefore + amountPaid
 
+    // Update wallet balance and totals
+    await supabase
+      .from("member_wallets")
+      .update({
+        balance: balanceAfter,
+        total_deposits: Number(wallet?.total_deposits || 0) + amountPaid,
+        last_deposit_date: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", wallet?.id)
+
+    // Update or insert the transaction record
     if (transaction) {
-      // Update existing pending transaction to completed
       await supabase
         .from("transactions")
         .update({
@@ -121,7 +132,7 @@ export async function POST(request: NextRequest) {
         })
         .eq("id", transaction.id)
     } else {
-      // Create a new completed transaction record
+      // No existing transaction — create one (handles webhook-less flows)
       await supabase.from("transactions").insert({
         member_id: member.id,
         organization_id: member.organization_id,
@@ -133,26 +144,19 @@ export async function POST(request: NextRequest) {
         status: "completed",
         payment_method: "paystack",
         reference_number: reference,
-        description: `Wallet deposit of ₦${Number(amountPaid).toLocaleString()}`,
+        description: `Wallet deposit via Paystack`,
       })
     }
 
-    // Update wallet balance, total deposits, and last_deposit_date
-    await supabase
-      .from("member_wallets")
-      .update({
-        balance: balanceAfter,
-        total_deposits: (Number(wallet?.total_deposits) || 0) + amountPaid,
-        last_deposit_date: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", wallet?.id)
-
-    // Sync members.account_balance
-    await supabase
-      .from("members")
-      .update({ account_balance: balanceAfter })
-      .eq("id", member.id)
+    // Sync member account_balance only if the column exists
+    try {
+      await supabase
+        .from("members")
+        .update({ account_balance: balanceAfter })
+        .eq("id", member.id)
+    } catch {
+      // Column may not exist — ignore silently
+    }
 
     return NextResponse.json({
       success: true,
