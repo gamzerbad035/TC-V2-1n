@@ -19,7 +19,7 @@ export async function POST(request: NextRequest) {
 
     const supabase = createAdminClient()
 
-    // Get member using session.memberId (JWT-based session field)
+    // Get member using correct session field: session.memberId
     const { data: member, error: memberError } = await supabase
       .from("members")
       .select("*")
@@ -30,47 +30,41 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Member not found" }, { status: 404 })
     }
 
-    // Find transaction by reference_number OR paystack_reference (support both)
+    // Find the transaction by reference_number (the correct column name)
     const { data: transaction } = await supabase
       .from("transactions")
       .select("*")
+      .eq("reference_number", reference)
       .eq("member_id", member.id)
-      .or(`reference_number.eq.${reference},paystack_reference.eq.${reference}`)
       .maybeSingle()
 
     // If already completed, return success immediately
     if (transaction?.status === "completed") {
-      const { data: wallet } = await supabase
-        .from("member_wallets")
-        .select("balance")
-        .eq("member_id", member.id)
-        .single()
       return NextResponse.json({
         success: true,
         amount: transaction.amount,
-        balance: wallet?.balance,
         message: "Payment already processed",
       })
     }
 
-    // Get Paystack settings — org-specific first, then global
+    // Get Paystack secret key — try org-specific then global
     let secretKey: string | null = null
 
-    const { data: orgSettings } = await supabase
+    const { data: orgPaystack } = await supabase
       .from("paystack_settings")
       .select("secret_key, is_active, is_enabled")
       .eq("organization_id", member.organization_id)
       .maybeSingle()
 
-    if (orgSettings?.secret_key && (orgSettings?.is_active || orgSettings?.is_enabled)) {
-      secretKey = orgSettings.secret_key
+    if (orgPaystack?.secret_key && (orgPaystack?.is_active || orgPaystack?.is_enabled)) {
+      secretKey = orgPaystack.secret_key
     } else {
-      const { data: globalSettings } = await supabase
+      const { data: globalPaystack } = await supabase
         .from("paystack_settings")
-        .select("secret_key, is_active, is_enabled")
+        .select("secret_key")
         .is("organization_id", null)
         .maybeSingle()
-      secretKey = globalSettings?.secret_key || process.env.PAYSTACK_SECRET_KEY || null
+      secretKey = globalPaystack?.secret_key || process.env.PAYSTACK_SECRET_KEY || null
     }
 
     if (!secretKey) {
@@ -80,14 +74,14 @@ export async function POST(request: NextRequest) {
     // Verify with Paystack
     const verifyResponse = await verifyPaystackPayment(reference, secretKey)
 
-    if (!verifyResponse.status || verifyResponse.data.status !== "success") {
+    if (!verifyResponse.status || verifyResponse.data?.status !== "success") {
       if (transaction) {
         await supabase.from("transactions").update({ status: "failed" }).eq("id", transaction.id)
       }
       return NextResponse.json({ error: "Payment verification failed" }, { status: 400 })
     }
 
-    const amountPaid = verifyResponse.data.amount / 100 // Convert from kobo
+    const amountPaid = verifyResponse.data.amount / 100 // kobo → naira
 
     // Get or create wallet
     let { data: wallet } = await supabase
@@ -111,26 +105,11 @@ export async function POST(request: NextRequest) {
       wallet = newWallet
     }
 
-    const balanceBefore = Number(wallet?.balance) || 0
+    const balanceBefore = Number(wallet?.balance || 0)
     const balanceAfter = balanceBefore + amountPaid
 
-    // Update wallet balance atomically
-    const { error: walletUpdateError } = await supabase
-      .from("member_wallets")
-      .update({
-        balance: balanceAfter,
-        total_deposits: (Number(wallet?.total_deposits) || 0) + amountPaid,
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", wallet?.id)
-
-    if (walletUpdateError) {
-      console.error("[v0] Wallet update error:", walletUpdateError)
-      return NextResponse.json({ error: "Failed to update wallet balance" }, { status: 500 })
-    }
-
-    // Update or create transaction record
     if (transaction) {
+      // Update existing pending transaction to completed
       await supabase
         .from("transactions")
         .update({
@@ -142,6 +121,7 @@ export async function POST(request: NextRequest) {
         })
         .eq("id", transaction.id)
     } else {
+      // Create a new completed transaction record
       await supabase.from("transactions").insert({
         member_id: member.id,
         organization_id: member.organization_id,
@@ -153,11 +133,22 @@ export async function POST(request: NextRequest) {
         status: "completed",
         payment_method: "paystack",
         reference_number: reference,
-        description: `Wallet deposit of ₦${amountPaid.toLocaleString()}`,
+        description: `Wallet deposit of ₦${Number(amountPaid).toLocaleString()}`,
       })
     }
 
-    // Sync account_balance on members table
+    // Update wallet balance, total deposits, and last_deposit_date
+    await supabase
+      .from("member_wallets")
+      .update({
+        balance: balanceAfter,
+        total_deposits: (Number(wallet?.total_deposits) || 0) + amountPaid,
+        last_deposit_date: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", wallet?.id)
+
+    // Sync members.account_balance
     await supabase
       .from("members")
       .update({ account_balance: balanceAfter })

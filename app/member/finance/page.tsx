@@ -113,26 +113,8 @@ export default function MemberFinancePage() {
     additionalNotes: "",
   })
 
-  // Debug function to test API connectivity - defined early so it can be called in useEffect
-  const testApiConnection = async () => {
-    try {
-      const res = await fetch("/api/member/loans/test", {
-        method: "GET",
-        credentials: "include",
-      })
-      const data = await res.json()
-      if (!data.success) {
-        console.error("[v0] API test failed:", data.error)
-      }
-    } catch (error) {
-      console.error("[v0] API test exception:", error)
-    }
-  }
-
   useEffect(() => {
     fetchData()
-    // Test API connection on page load (silent - just logs)
-    testApiConnection()
   }, [])
 
   const fetchData = async () => {
