@@ -5,8 +5,6 @@ import { getStaffSession } from "@/lib/staff-auth"
 export const dynamic = "force-dynamic"
 
 export async function GET() {
-  console.log("[v0] Cooperative wallet API called")
-  
   try {
     const session = await getStaffSession()
     
@@ -20,12 +18,11 @@ export async function GET() {
 
     const supabase = createAdminClient()
 
-    // Fetch cooperative wallet
+    // Fetch cooperative wallet from correct table
     const { data: wallet, error: walletError } = await supabase
-      .from("wallets")
+      .from("cooperative_wallets")
       .select("*")
       .eq("organization_id", session.organizationId)
-      .is("member_id", null)
       .single()
 
     if (walletError) {
