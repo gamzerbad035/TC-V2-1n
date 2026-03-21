@@ -62,11 +62,12 @@ export async function POST(request: NextRequest) {
 
     const amount = verifyData.data.amount / 100 // Convert from kobo
 
-    // Check if already processed using reference_number
+    // Check if already processed using reference_number (correct column name)
     const { data: existing } = await supabase
       .from("transactions")
       .select("id")
-      .eq("reference_number", reference)
+      .or(`reference_number.eq.${reference},paystack_reference.eq.${reference}`)
+      .eq("status", "completed")
       .maybeSingle()
 
     if (existing) {
@@ -99,6 +100,7 @@ export async function POST(request: NextRequest) {
     const newBalance = (wallet?.balance || 0) + amount
     const newTotalDeposits = (wallet?.total_deposits || 0) + amount
 
+    // Update wallet balance with last_deposit_date for immediate sync
     await supabase
       .from("member_wallets")
       .update({
@@ -109,13 +111,7 @@ export async function POST(request: NextRequest) {
       })
       .eq("id", wallet?.id)
 
-    // Sync member account_balance
-    await supabase
-      .from("members")
-      .update({ account_balance: newBalance })
-      .eq("id", session.memberId)
-
-    // Create transaction record
+    // Create transaction record using reference_number (correct column)
     await supabase.from("transactions").insert({
       member_id: session.memberId,
       organization_id: session.organizationId,
