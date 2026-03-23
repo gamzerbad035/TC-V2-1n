@@ -159,8 +159,6 @@ export default function RegisterOrgPage() {
         .filter(Boolean)
         .join(", ")
 
-      console.log("[v0] Submitting registration with plan:", formData.selectedPlan)
-
       const response = await fetch("/api/cooperative/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -200,16 +198,16 @@ export default function RegisterOrgPage() {
       setRegistrationData({
         cooperativeId: data.cooperativeId,
         email: formData.adminEmail,
+        isTrial: data.isTrial,
+        status: data.status,
+        trialEndDate: data.trialEndDate,
       })
       setSuccess(true)
     } catch (error: unknown) {
-      console.error("Registration error:", error)
       const errorMessage =
         error instanceof Error ? error.message : "An error occurred during registration. Please contact support."
 
       setError(errorMessage)
-
-      // Show toast for better visibility
       toast.error("Registration failed", {
         description: errorMessage.slice(0, 100) + (errorMessage.length > 100 ? "..." : ""),
       })
@@ -222,6 +220,15 @@ export default function RegisterOrgPage() {
   const selectedPlanDetails = SUBSCRIPTION_PLANS[formData.selectedPlan]
 
   if (success && registrationData) {
+    const isTrial = registrationData.isTrial
+    const trialEndFormatted = registrationData.trialEndDate
+      ? new Date(registrationData.trialEndDate).toLocaleDateString("en-NG", {
+          day: "numeric",
+          month: "long",
+          year: "numeric",
+        })
+      : null
+
     return (
       <div className="flex min-h-screen w-full items-center justify-center bg-muted/50 p-6">
         <Card className="w-full max-w-lg">
@@ -231,7 +238,9 @@ export default function RegisterOrgPage() {
             </div>
             <CardTitle className="text-center text-2xl">Registration Successful!</CardTitle>
             <CardDescription className="text-center">
-              Your cooperative has been registered and is pending approval.
+              {isTrial
+                ? "Your cooperative is active. You can log in immediately."
+                : "Your registration is pending admin approval."}
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-6">
@@ -247,63 +256,98 @@ export default function RegisterOrgPage() {
                 <span className="font-medium">{registrationData.email}</span>
               </div>
               <div className="flex justify-between text-sm">
-                <span className="text-muted-foreground">Subscription:</span>
+                <span className="text-muted-foreground">Plan:</span>
                 <span className="font-medium">{selectedPlanDetails.name}</span>
               </div>
-              <div className="flex justify-between text-sm border-t pt-3">
-                <span className="font-semibold">Amount to Pay:</span>
-                <span className="font-bold text-lg text-primary">
-                  ₦{selectedPlanDetails.priceNaira.toLocaleString()}
+              <div className="flex justify-between text-sm">
+                <span className="text-muted-foreground">Status:</span>
+                <span className={`font-semibold ${isTrial ? "text-green-600" : "text-amber-600"}`}>
+                  {isTrial ? "Active (Trial)" : "Pending Approval"}
                 </span>
               </div>
+              {isTrial && trialEndFormatted && (
+                <div className="flex justify-between text-sm border-t pt-3">
+                  <span className="text-muted-foreground">Trial Expires:</span>
+                  <span className="font-semibold">{trialEndFormatted}</span>
+                </div>
+              )}
+              {!isTrial && (
+                <div className="flex justify-between text-sm border-t pt-3">
+                  <span className="font-semibold">Amount to Pay:</span>
+                  <span className="font-bold text-lg text-primary">
+                    ₦{selectedPlanDetails.priceNaira.toLocaleString()}
+                  </span>
+                </div>
+              )}
             </div>
 
-            {/* Approval & Payment Instructions */}
-            <Alert>
-              <AlertCircle className="h-4 w-4" />
-              <AlertDescription className="text-sm">
-                <strong>What happens next:</strong>
-                <ol className="list-decimal list-inside mt-2 space-y-1">
-                  <li>TrustCoop admin will review and approve your registration</li>
-                  <li>Once approved, you can login with your email and password</li>
-                  <li>
-                    Make payment of <strong>₦{selectedPlanDetails.priceNaira.toLocaleString()}</strong> to activate your account
-                  </li>
-                  <li>
-                    Send proof of payment to <strong>support@trustcoopapp.com</strong>
-                  </li>
-                  <li>
-                    Include your Cooperative ID: <strong>{registrationData.cooperativeId}</strong>
-                  </li>
-                </ol>
-              </AlertDescription>
-            </Alert>
+            {/* Trial: immediate access notice */}
+            {isTrial && (
+              <Alert className="border-green-200 bg-green-50">
+                <CheckCircle2 className="h-4 w-4 text-green-600" />
+                <AlertDescription className="text-sm text-green-800">
+                  <strong>You&apos;re all set!</strong>
+                  <ol className="list-decimal list-inside mt-2 space-y-1">
+                    <li>Your 7-day free trial is now active — no payment required</li>
+                    <li>Log in immediately using your registered email and password</li>
+                    <li>Your login credentials have been sent to <strong>{registrationData.email}</strong></li>
+                    <li>Upgrade to a paid plan before the trial ends to keep your account active</li>
+                  </ol>
+                </AlertDescription>
+              </Alert>
+            )}
 
-            {/* Bank Details */}
-            <div className="rounded-lg border bg-blue-50 p-4 space-y-2">
-              <h4 className="font-semibold text-blue-800">Payment Account Details</h4>
-              <div className="text-sm space-y-1">
-                <p>
-                  <span className="text-muted-foreground">Bank:</span> <strong>Access Bank</strong>
-                </p>
-                <p>
-                  <span className="text-muted-foreground">Account Name:</span>{" "}
-                  <strong>TrustCoop Technologies Ltd</strong>
-                </p>
-                <p>
-                  <span className="text-muted-foreground">Account Number:</span>{" "}
-                  <strong className="font-mono">1234567890</strong>
-                </p>
-              </div>
-            </div>
+            {/* Paid plan: approval + payment instructions */}
+            {!isTrial && (
+              <>
+                <Alert>
+                  <AlertCircle className="h-4 w-4" />
+                  <AlertDescription className="text-sm">
+                    <strong>What happens next:</strong>
+                    <ol className="list-decimal list-inside mt-2 space-y-1">
+                      <li>TrustCoop admin will review and approve your registration</li>
+                      <li>Once approved, you can log in with your email and password</li>
+                      <li>
+                        Make payment of <strong>₦{selectedPlanDetails.priceNaira.toLocaleString()}</strong> to activate your subscription
+                      </li>
+                      <li>
+                        Send proof of payment to <strong>support@trustcoopapp.com</strong> with your Cooperative ID:{" "}
+                        <strong>{registrationData.cooperativeId}</strong>
+                      </li>
+                    </ol>
+                  </AlertDescription>
+                </Alert>
+
+                <div className="rounded-lg border bg-blue-50 p-4 space-y-2">
+                  <h4 className="font-semibold text-blue-800">Payment Account Details</h4>
+                  <div className="text-sm space-y-1">
+                    <p>
+                      <span className="text-muted-foreground">Bank:</span> <strong>Access Bank</strong>
+                    </p>
+                    <p>
+                      <span className="text-muted-foreground">Account Name:</span>{" "}
+                      <strong>TrustCoop Technologies Ltd</strong>
+                    </p>
+                    <p>
+                      <span className="text-muted-foreground">Account Number:</span>{" "}
+                      <strong className="font-mono">1234567890</strong>
+                    </p>
+                  </div>
+                </div>
+              </>
+            )}
 
             <div className="flex flex-col gap-3">
               <Button asChild className="w-full">
-                <Link href="/auth/login">Go to Login</Link>
+                <Link href="/auth/login">
+                  {isTrial ? "Log In Now" : "Go to Login"}
+                </Link>
               </Button>
-              <p className="text-center text-xs text-muted-foreground">
-                You can login after your registration is approved by TrustCoop admin.
-              </p>
+              {!isTrial && (
+                <p className="text-center text-xs text-muted-foreground">
+                  You can log in after your registration is approved by TrustCoop admin.
+                </p>
+              )}
             </div>
           </CardContent>
         </Card>
@@ -364,8 +408,9 @@ export default function RegisterOrgPage() {
                   <Alert className="border-blue-200 bg-blue-50">
                     <AlertCircle className="h-4 w-4 text-blue-600" />
                     <AlertDescription className="text-sm text-blue-800">
-                      After completing registration and approval, you'll receive payment instructions to activate your subscription.
-                      You'll have access to a 7-day trial period while payment is being processed.
+                      {formData.selectedPlan === "trial"
+                        ? "The 7-day free trial is activated immediately after registration — no payment or admin approval required. You can log in right away."
+                        : "After completing registration, TrustCoop admin will review and approve your account. Payment instructions will be provided to activate your subscription."}
                     </AlertDescription>
                   </Alert>
                 </div>
