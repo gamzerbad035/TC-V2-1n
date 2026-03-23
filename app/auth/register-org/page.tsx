@@ -59,6 +59,9 @@ export default function RegisterOrgPage() {
   const [registrationData, setRegistrationData] = useState<{
     cooperativeId: string
     email: string
+    isTrial?: boolean
+    status?: string
+    trialEndDate?: string
   } | null>(null)
 
   const handleChange = (field: string, value: string) => {
