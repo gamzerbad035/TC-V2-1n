@@ -130,6 +130,26 @@ export async function POST(request: NextRequest) {
 
     const memberFullName = `${firstName} ${lastName}`
 
+    // Send registration confirmation email to the new member
+    try {
+      console.log("[v0] Sending registration confirmation email to member:", email)
+      const memberConfirmationEmail = emailTemplates.memberRegistrationConfirmation({
+        memberName: memberFullName,
+        cooperativeName: org?.name || "Your Cooperative",
+        memberId: memberId,
+        email: email,
+      })
+      const memberEmailResult = await sendEmail({
+        to: email,
+        subject: memberConfirmationEmail.subject,
+        html: memberConfirmationEmail.html,
+      })
+      console.log("[v0] Member registration confirmation email result:", memberEmailResult)
+    } catch (emailError) {
+      console.error("[v0] Failed to send member registration confirmation email:", emailError)
+      // Don't fail the registration if email fails
+    }
+
     if (org?.sms_alerts_enabled !== false) {
       const notifyPhone = org?.notification_phone || org?.phone
       if (notifyPhone) {

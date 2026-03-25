@@ -28,7 +28,7 @@
 
 The form uses React hooks for state management:
 
-```typescript
+\`\`\`typescript
 // Form data state
 const [formData, setFormData] = useState({
   name: "",
@@ -53,11 +53,11 @@ const [showPassword, setShowPassword] = useState(false)
 const [isLoading, setIsLoading] = useState(false)
 const [error, setError] = useState<string | null>(null)
 const [success, setSuccess] = useState<{ cooperativeId: string; email: string } | null>(null)
-```
+\`\`\`
 
 ### Validation Flow
 
-```
+\`\`\`
 User Input
     ↓
 onChange → Update formData state
@@ -73,11 +73,11 @@ onBlur → Mark field as touched
 Run validateField()
     ↓
 Update fieldErrors and re-render
-```
+\`\`\`
 
 ### Form Submission Flow
 
-```
+\`\`\`
 User clicks "Create Cooperative"
     ↓
 Mark all fields as touched
@@ -91,44 +91,44 @@ If all valid: Send POST request to API
 On success: Clear form and redirect
     ↓
 On error: Display error message
-```
+\`\`\`
 
 ## Validation Utilities
 
 ### Available Functions
 
 #### Text Field Validation
-```typescript
+\`\`\`typescript
 validateTextField(value: string, fieldName: string, options?: {
   minLength?: number,
   maxLength?: number,
   allowNumbers?: boolean
 }): ValidationResult
-```
+\`\`\`
 
 #### Email Validation
-```typescript
+\`\`\`typescript
 validateEmail(email: string): ValidationResult
-```
+\`\`\`
 
 #### Phone Number Validation
-```typescript
+\`\`\`typescript
 validatePhone(phone: string): ValidationResult
-```
+\`\`\`
 
 #### Password Validation
-```typescript
+\`\`\`typescript
 validatePassword(password: string): ValidationResult
-```
+\`\`\`
 
 #### Complete Form Validation
-```typescript
+\`\`\`typescript
 validateCooperativeForm(formData: Partial<CooperativeFormData>): ValidationError[]
-```
+\`\`\`
 
 ### Using Validators in New Components
 
-```typescript
+\`\`\`typescript
 import {
   validateEmail,
   validatePhone,
@@ -142,13 +142,13 @@ const handleEmailChange = (value: string) => {
     setError(result.error)
   }
 }
-```
+\`\`\`
 
 ## Component Integration
 
 ### FormFieldWrapper Usage
 
-```typescript
+\`\`\`typescript
 <FormFieldWrapper
   label="Field Name"
   required={true}
@@ -167,7 +167,7 @@ const handleEmailChange = (value: string) => {
     className="border-0 focus-visible:ring-2"
   />
 </FormFieldWrapper>
-```
+\`\`\`
 
 ### Key Props
 
@@ -182,7 +182,7 @@ const handleEmailChange = (value: string) => {
 ## Event Handlers
 
 ### Field Change Handler
-```typescript
+\`\`\`typescript
 const handleFieldChange = (
   e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
   fieldName: string
@@ -195,18 +195,18 @@ const handleFieldChange = (
     validateField(fieldName, value)
   }
 }
-```
+\`\`\`
 
 ### Field Blur Handler
-```typescript
+\`\`\`typescript
 const handleFieldBlur = (fieldName: string, value: string) => {
   setTouched((prev) => ({ ...prev, [fieldName]: true }))
   validateField(fieldName, value)
 }
-```
+\`\`\`
 
 ### Form Submission
-```typescript
+\`\`\`typescript
 const handleSubmit = async (e: React.FormEvent) => {
   e.preventDefault()
 
@@ -239,22 +239,22 @@ const handleSubmit = async (e: React.FormEvent) => {
   setIsLoading(true)
   // ... API call code
 }
-```
+\`\`\`
 
 ## Extending the Form
 
 ### Adding a New Required Field
 
 1. **Update FormData Type**:
-```typescript
+\`\`\`typescript
 const [formData, setFormData] = useState({
   // ... existing fields
   newField: "",
 })
-```
+\`\`\`
 
 2. **Create Validation Function** (if needed):
-```typescript
+\`\`\`typescript
 export const validateNewField = (value: string): ValidationResult => {
   if (!value || value.trim().length === 0) {
     return { isValid: false, error: "New field is required" }
@@ -262,10 +262,10 @@ export const validateNewField = (value: string): ValidationResult => {
   // ... additional validation
   return { isValid: true }
 }
-```
+\`\`\`
 
 3. **Add to FormFieldWrapper**:
-```typescript
+\`\`\`typescript
 <FormFieldWrapper
   label="New Field"
   required
@@ -281,10 +281,10 @@ export const validateNewField = (value: string): ValidationResult => {
     className="border-0 focus-visible:ring-2"
   />
 </FormFieldWrapper>
-```
+\`\`\`
 
 4. **Update validateField Switch**:
-```typescript
+\`\`\`typescript
 const validateField = (fieldName: string, value: string) => {
   switch (fieldName) {
     case "newField":
@@ -293,31 +293,31 @@ const validateField = (fieldName: string, value: string) => {
     // ... existing cases
   }
 }
-```
+\`\`\`
 
 5. **Update Form Validation Check**:
-```typescript
+\`\`\`typescript
 const isSubmitDisabled =
   !isFormValid() ||
   isLoading ||
   Object.keys(fieldErrors).length > 0 ||
   // ... existing checks
   !formData.newField
-```
+\`\`\`
 
 ### Making a Field Optional
 
 1. **Remove Required Indicator**:
-```typescript
+\`\`\`typescript
 <FormFieldWrapper
   label="Optional Field"
   required={false}  // Changed to false
   // ... rest unchanged
 >
-```
+\`\`\`
 
 2. **Update Validation**:
-```typescript
+\`\`\`typescript
 const validateField = (fieldName: string, value: string) => {
   switch (fieldName) {
     case "optionalField":
@@ -328,18 +328,18 @@ const validateField = (fieldName: string, value: string) => {
       break
   }
 }
-```
+\`\`\`
 
 3. **Update Submit Validation**:
-```typescript
+\`\`\`typescript
 const isSubmitDisabled =
   // Remove check for optionalField
-```
+\`\`\`
 
 ## Error Handling
 
 ### Field-Level Errors
-```typescript
+\`\`\`typescript
 // Error appears below field
 {touched.fieldName && fieldErrors.fieldName && (
   <div className="flex items-start gap-2" role="alert">
@@ -347,20 +347,20 @@ const isSubmitDisabled =
     <p className="text-sm text-red-600">{fieldErrors.fieldName}</p>
   </div>
 )}
-```
+\`\`\`
 
 ### Form-Level Errors
-```typescript
+\`\`\`typescript
 {error && (
   <Alert variant="destructive">
     <AlertCircle className="h-4 w-4" />
     <AlertDescription>{error}</AlertDescription>
   </Alert>
 )}
-```
+\`\`\`
 
 ### API Errors
-```typescript
+\`\`\`typescript
 const response = await fetch("/api/admin/create-cooperative", {
   method: "POST",
   headers: { "Content-Type": "application/json" },
@@ -373,7 +373,7 @@ if (!response.ok) {
   setError(data.error || "Failed to create cooperative")
   throw new Error(data.error)
 }
-```
+\`\`\`
 
 ## Testing Checklist
 
@@ -470,26 +470,26 @@ if (!response.ok) {
 ## Browser DevTools Tips
 
 ### Debugging Validation State
-```javascript
+\`\`\`javascript
 // In console
 $('input[id="name"]').value = "Test Coop"
 // Then blur field to trigger validation
-```
+\`\`\`
 
 ### Inspecting Form Data
-```javascript
+\`\`\`javascript
 // In React DevTools
 // Inspect CreateCooperativeForm component
 // Look at formData, touched, and fieldErrors states
-```
+\`\`\`
 
 ### Network Testing
-```javascript
+\`\`\`javascript
 // Open Network tab
 // Submit form
 // Check API request payload
 // Verify response structure
-```
+\`\`\`
 
 ## Maintenance Schedule
 

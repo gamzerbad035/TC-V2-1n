@@ -52,9 +52,9 @@ export async function POST(
       return NextResponse.json({ error: "Insufficient savings balance" }, { status: 400 })
     }
 
-    // Get member wallet
+    // Get member wallet - correct table name is member_wallets
     const { data: wallet, error: walletError } = await supabase
-      .from("wallets")
+      .from("member_wallets")
       .select("*")
       .eq("member_id", session.memberId)
       .single()
@@ -74,13 +74,14 @@ export async function POST(
       })
       .eq("id", planId)
 
-    // Update wallet
-    const newBalance = wallet.balance + Number(amount)
+    // Credit back to wallet
+    const newBalance = Number(wallet.balance) + Number(amount)
     await supabase
-      .from("wallets")
+      .from("member_wallets")
       .update({ 
         balance: newBalance,
-        total_deposits: (wallet.total_deposits || 0) + Number(amount),
+        total_deposits: (Number(wallet.total_deposits) || 0) + Number(amount),
+        last_deposit_date: new Date().toISOString(),
         updated_at: new Date().toISOString()
       })
       .eq("id", wallet.id)

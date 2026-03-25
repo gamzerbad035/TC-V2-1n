@@ -129,7 +129,7 @@ High-level summary of all changes and their impact
 
 ### State Management
 
-```typescript
+\`\`\`typescript
 interface FormState {
   formData: {
     name: string
@@ -147,11 +147,11 @@ interface FormState {
   error: string | null                 // Form-level error
   success: SuccessData | null          // Success message data
 }
-```
+\`\`\`
 
 ### Validation Pipeline
 
-```
+\`\`\`
 User Input
   ↓
 onChange → Update formData
@@ -163,11 +163,11 @@ Update fieldErrors → Trigger re-render
 Display visual feedback (border color, icon, error message)
   ↓
 Update submit button disabled state
-```
+\`\`\`
 
 ### Form Submission Flow
 
-```
+\`\`\`
 Submit Button Click
   ↓
 Mark all fields as touched
@@ -183,7 +183,7 @@ POST to /api/admin/create-cooperative
 Success?
   ├─ Yes → Show success message, clear form, redirect
   └─ No → Display error message
-```
+\`\`\`
 
 ## Form Fields & Validation Rules
 
@@ -405,7 +405,7 @@ Success?
 **POST** `/api/admin/create-cooperative`
 
 ### Request Payload
-```json
+\`\`\`json
 {
   "name": "Staff Marketplace Cooperative Society",
   "adminName": "John Okoro",
@@ -415,24 +415,24 @@ Success?
   "password": "SecurePassword123",
   "subscriptionPlan": "standard_annual"
 }
-```
+\`\`\`
 
 ### Response (Success)
-```json
+\`\`\`json
 {
   "success": true,
   "cooperativeId": "COOP_12345",
   "email": "admin@cooperative.com",
   "message": "Cooperative created successfully"
 }
-```
+\`\`\`
 
 ### Response (Error)
-```json
+\`\`\`json
 {
   "error": "Error message describing the issue"
 }
-```
+\`\`\`
 
 ## File Changes Summary
 

@@ -124,7 +124,7 @@
 
 All colors include dark mode variants:
 
-```css
+\`\`\`css
 /* Example: Error state */
 .error-state {
   @apply border-red-500 bg-red-50 dark:bg-red-950/20;
@@ -139,7 +139,7 @@ All colors include dark mode variants:
 .error-text {
   @apply text-red-600 dark:text-red-400;
 }
-```
+\`\`\`
 
 ### Responsive Design
 
@@ -236,7 +236,7 @@ The PlanSelector component is wrapped with:
 
 ### Utility Classes Used
 
-```tailwind
+\`\`\`tailwind
 /* Spacing */
 space-y-5      /* Vertical gap between fields */
 space-y-4      /* Vertical gap within fields */
@@ -283,13 +283,13 @@ disabled       /* Disabled state styling */
 focus-visible  /* Focus ring */
 hover          /* Hover effects */
 dark:          /* Dark mode variants */
-```
+\`\`\`
 
 ### CSS Custom Properties
 
 The form uses CSS custom properties (CSS variables) from the design system:
 
-```css
+\`\`\`css
 /* Available in globals.css */
 --foreground
 --background
@@ -304,7 +304,7 @@ The form uses CSS custom properties (CSS variables) from the design system:
 color: hsl(var(--foreground));
 background-color: hsl(var(--background));
 border-color: hsl(var(--input));
-```
+\`\`\`
 
 ### Print Styles
 

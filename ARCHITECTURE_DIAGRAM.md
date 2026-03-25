@@ -2,7 +2,7 @@
 
 ## System Architecture
 
-```
+\`\`\`
 ┌─────────────────────────────────────────────────────────────────┐
 │                    Browser / Client Side                        │
 ├─────────────────────────────────────────────────────────────────┤
@@ -116,13 +116,13 @@
 │    }                                                          │
 │                                                                 │
 └─────────────────────────────────────────────────────────────────┘
-```
+\`\`\`
 
 ---
 
 ## Data Flow Diagram
 
-```
+\`\`\`
 User Interacts
     ↓
 ┌─ onFocus ──────────────────────────────────┐
@@ -188,13 +188,13 @@ User Interacts
         │               └──→ Show error message
         │                    Stay on page
         └─────────────────────┘
-```
+\`\`\`
 
 ---
 
 ## Validation Flow Chart
 
-```
+\`\`\`
 ┌─────────────────────────────┐
 │  Field Value Changes        │
 └──────────────┬──────────────┘
@@ -224,13 +224,13 @@ User Interacts
          Update isFormValid()
                 ↓
         Enable/Disable submit
-```
+\`\`\`
 
 ---
 
 ## Component Hierarchy
 
-```
+\`\`\`
 CreateCooperativeForm
 │
 ├─ Alert (Error)
@@ -277,13 +277,13 @@ CreateCooperativeForm
    │  └─ Text ("Creating..." or "Create")
    │
    └─ Cancel Button
-```
+\`\`\`
 
 ---
 
 ## State Management Structure
 
-```
+\`\`\`
 FormState = {
   // Form Data (7 fields)
   formData: {
@@ -317,13 +317,13 @@ FormState = {
   // Password State
   showPassword: boolean              // Toggle password visibility
 }
-```
+\`\`\`
 
 ---
 
 ## Validation Rules Matrix
 
-```
+\`\`\`
 ┌──────────────────┬─────────────┬─────────────┬──────────────────┐
 │ Field            │ Min Length  │ Max Length  │ Validation Rule  │
 ├──────────────────┼─────────────┼─────────────┼──────────────────┤
@@ -341,13 +341,13 @@ U = Uppercase letter
 L = Lowercase letter
 N = Number
 S = Special character
-```
+\`\`\`
 
 ---
 
 ## Error State Handling
 
-```
+\`\`\`
 ┌─────────────────────────────────────────────┐
 │         Field in Error State                │
 ├─────────────────────────────────────────────┤
@@ -374,13 +374,13 @@ S = Special character
 │  • Re-triggers on every validation          │
 │                                             │
 └─────────────────────────────────────────────┘
-```
+\`\`\`
 
 ---
 
 ## Success State Handling
 
-```
+\`\`\`
 ┌─────────────────────────────────────────────┐
 │        Field in Success State               │
 ├─────────────────────────────────────────────┤
@@ -406,13 +406,13 @@ S = Special character
 │  • Input value is non-empty                 │
 │                                             │
 └─────────────────────────────────────────────┘
-```
+\`\`\`
 
 ---
 
 ## Form Submission Flow
 
-```
+\`\`\`
 User Clicks Submit
         ↓
 ┌─────────────────────┐
@@ -457,13 +457,13 @@ User Clicks Submit
 │            └──────────────┘    └──────────────┘
 │
 └─────────────────────────────────────────
-```
+\`\`\`
 
 ---
 
 ## Responsive Layout Breakpoints
 
-```
+\`\`\`
 Mobile (< 768px)
 ┌──────────────────┐
 │  Single Column   │
@@ -526,13 +526,13 @@ Desktop (> 1024px)
 ├────────────┴────────────────────┤
 │ [Submit Button] [Cancel Button] │
 └────────────────────────────────┘
-```
+\`\`\`
 
 ---
 
 ## Color Scheme
 
-```
+\`\`\`
 Validation States:
 ┌─────────────┬──────────────┬─────────────┐
 │ State       │ Border Color │ Background  │
@@ -554,7 +554,7 @@ Text Colors:
 • Error: Red-600
 • Hint: Muted-Foreground
 • Success: Green-600
-```
+\`\`\`
 
 ---
 

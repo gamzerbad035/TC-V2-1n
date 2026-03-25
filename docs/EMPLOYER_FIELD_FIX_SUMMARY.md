@@ -15,11 +15,11 @@ The application code attempted to save three employment-related fields that didn
 Created and executed migration: `/scripts/add_employment_fields_to_members.sql`
 
 ### Columns Added:
-```sql
+\`\`\`sql
 occupation TEXT           -- Job title or profession
 employer TEXT            -- Company/organization name
 monthly_income DECIMAL   -- Monthly income for loan eligibility
-```
+\`\`\`
 
 ### Additional Features:
 - Index on occupation field for performance

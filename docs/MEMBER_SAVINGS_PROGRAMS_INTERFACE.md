@@ -35,7 +35,7 @@ The member-facing savings programs interface provides a comprehensive, intuitive
 ### API Endpoints
 
 #### 1. `/api/member/savings-programs/available` (GET)
-```typescript
+\`\`\`typescript
 // Fetch all active savings programs from the cooperative
 // Returns programs with enrollment status and availability
 Response: {
@@ -55,10 +55,10 @@ Response: {
   canJoin: boolean     // Eligibility to join
   spotsRemaining: number | null
 }
-```
+\`\`\`
 
 #### 2. `/api/member/savings-enrollments` (POST)
-```typescript
+\`\`\`typescript
 // Enroll member in a savings program
 Request: {
   program_id: string
@@ -77,7 +77,7 @@ Process:
 6. Records contribution
 7. Updates program participant count
 8. Returns enrollment confirmation
-```
+\`\`\`
 
 ## User Experience Flow
 
@@ -180,16 +180,16 @@ Process:
 ## Technical Implementation
 
 ### Authentication Flow
-```typescript
+\`\`\`typescript
 1. Get member session via getMemberSession()
 2. Verify session.memberId exists
 3. Fetch member's organization_id
 4. Scope all queries to organization
 5. Check enrollment status per program
-```
+\`\`\`
 
 ### Enrollment Transaction
-```typescript
+\`\`\`typescript
 1. Validate contribution amount
 2. Check wallet balance (member_wallets table)
 3. Create enrollment record (member_program_enrollments)
@@ -198,7 +198,7 @@ Process:
 6. Log transaction (transactions table)
 7. Increment program participants
 8. Return success confirmation
-```
+\`\`\`
 
 ### State Management
 - Component-level state with hooks

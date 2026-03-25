@@ -73,13 +73,13 @@ Cooperative administrators can now configure manual bank account details in Sett
 - Replaces automated virtual account generation
 
 **Database Schema Required:**
-```sql
+\`\`\`sql
 ALTER TABLE organizations 
 ADD COLUMN manual_account_name VARCHAR(255),
 ADD COLUMN manual_account_number VARCHAR(20),
 ADD COLUMN manual_bank_name VARCHAR(100),
 ADD COLUMN manual_bank_code VARCHAR(10);
-```
+\`\`\`
 
 ### 2. Improved Loan Application Process
 
@@ -100,7 +100,7 @@ ADD COLUMN manual_bank_code VARCHAR(10);
 
 ### Loan Application Flow (Updated)
 
-```
+\`\`\`
 Member applies for loan
     ↓
 Validates membership status (approved/active)
@@ -114,11 +114,11 @@ Notifies member: "Wait for admin review"
 (Admin reviews and approves)
     ↓
 Admin manually disburses using configured account
-```
+\`\`\`
 
 ### Savings Programs Flow (Verified)
 
-```
+\`\`\`
 Cooperative creates savings program
     ↓
 Program saved to database (savings_programs table)
@@ -134,7 +134,7 @@ Participant count incremented
 Dashboard refreshes automatically
     ↓
 Member sees enrollment immediately
-```
+\`\`\`
 
 ---
 
@@ -187,13 +187,13 @@ Member sees enrollment immediately
 
 Run the following SQL to add manual account fields:
 
-```sql
+\`\`\`sql
 ALTER TABLE organizations 
 ADD COLUMN IF NOT EXISTS manual_account_name VARCHAR(255),
 ADD COLUMN IF NOT EXISTS manual_account_number VARCHAR(20),
 ADD COLUMN IF NOT EXISTS manual_bank_name VARCHAR(100),
 ADD COLUMN IF NOT EXISTS manual_bank_code VARCHAR(10);
-```
+\`\`\`
 
 ### Cooperative Settings
 

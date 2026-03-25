@@ -174,7 +174,7 @@ A comprehensive loan management system has been implemented for the cooperative 
 
 ### Complete Loan Lifecycle
 
-```
+\`\`\`
 1. Member checks eligibility
    ↓
 2. Member uses calculator to plan loan
@@ -200,7 +200,7 @@ A comprehensive loan management system has been implemented for the cooperative 
 12. System tracks payments and updates balances
     ↓
 13. Loan completes when fully paid
-```
+\`\`\`
 
 ## Security Features
 
@@ -214,7 +214,7 @@ A comprehensive loan management system has been implemented for the cooperative 
 ## Configuration Options
 
 ### Eligibility Rules (Configurable per Cooperative)
-```sql
+\`\`\`sql
 -- Set in loan_eligibility_rules table
 - minimum_membership_months (default: 6)
 - minimum_savings_balance (default: varies)
@@ -222,7 +222,7 @@ A comprehensive loan management system has been implemented for the cooperative 
 - minimum_credit_score (default: 600)
 - debt_to_income_ratio_max (default: 0.4)
 - savings_to_loan_ratio_min (default: 0.2)
-```
+\`\`\`
 
 ### Interest Rate Models
 - Fixed rate per loan application

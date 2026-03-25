@@ -16,7 +16,7 @@
 - Enrollment Process
 
 **What You'll See in Console:**
-```
+\`\`\`
 [v0] Available programs API called
 [v0] Member ID: xxx
 [v0] Organization ID: xxx
@@ -24,7 +24,7 @@
 [v0] Fetching available savings programs...
 [v0] API response status: 200
 [v0] Received programs: X programs
-```
+\`\`\`
 
 ## Feature Status
 
@@ -97,19 +97,19 @@
 
 ### If No Programs Show:
 **Check Console Logs:**
-```
+\`\`\`
 [v0] Found 0 programs  ← No programs created yet
-```
+\`\`\`
 
 **Action:** Cooperative admin needs to create programs
 
 ### If Error Occurs:
 **Check Console for:**
-```
+\`\`\`
 [v0] API response status: 401  ← Not logged in
 [v0] API response status: 404  ← Member not found
 [v0] API response status: 500  ← Server error
-```
+\`\`\`
 
 ## Enrollment Validation
 
@@ -165,11 +165,11 @@
 
 Once verified working, remove debug logs:
 
-```bash
+\`\`\`bash
 # Search for debug logs
 grep -r "\[v0\]" components/member/available-savings-programs.tsx
 grep -r "\[v0\]" app/api/member/savings-programs/available/route.ts
-```
+\`\`\`
 
 Then remove all `console.log("[v0] ...")` statements.
 
