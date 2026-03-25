@@ -11,8 +11,6 @@ export async function POST(request: Request) {
   try {
     const { email, password } = await request.json()
 
-    console.log("[v0] Super admin login attempt:", { email })
-
     if (!email || !password) {
       return NextResponse.json({ error: "Email and password are required" }, { status: 400 })
     }
@@ -25,8 +23,6 @@ export async function POST(request: Request) {
     })
 
     if (authError || !authData.user) {
-      console.log("[v0] Authentication failed:", authError?.message)
-      
       // Log failed attempt
       const adminClient = createAdminClient()
       await adminClient.from("staff_activity_logs").insert({
@@ -54,8 +50,6 @@ export async function POST(request: Request) {
       .single()
 
     if (superAdminError || !superAdmin) {
-      console.log("[v0] User is not a super admin:", authData.user.email)
-      
       // Sign out the user
       await supabase.auth.signOut()
       
@@ -82,8 +76,6 @@ export async function POST(request: Request) {
 
     // Check if super admin account is active
     if (superAdmin.status !== "active") {
-      console.log("[v0] Super admin account is not active:", superAdmin.status)
-      
       await adminClient.from("staff_activity_logs").insert({
         user_id: authData.user.id,
         staff_name: superAdmin.full_name,
@@ -114,10 +106,8 @@ export async function POST(request: Request) {
         superAdminId: superAdmin.id,
       })
         .setProtectedHeader({ alg: "HS256" })
-        .setExpirationTime("10m") // 10 minutes to complete MFA
+        .setExpirationTime("10m")
         .sign(MFA_SECRET)
-
-      console.log("[v0] MFA required for super admin:", superAdmin.email)
 
       // Log MFA challenge
       await adminClient.from("staff_activity_logs").insert({
@@ -167,8 +157,6 @@ export async function POST(request: Request) {
       },
       is_platform_level: true,
     })
-
-    console.log("[v0] Super admin login successful:", superAdmin.email)
 
     return NextResponse.json({
       success: true,

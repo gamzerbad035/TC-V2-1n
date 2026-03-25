@@ -37,105 +37,33 @@ export default function LoginPage() {
     setPendingStatus(null)
 
     try {
-      const { error: signInError, data } = await supabase.auth.signInWithPassword({
-        email,
-        password,
+      // Step 1: Authenticate with Supabase
+      const { error: signInError, data } = await supabase.auth.signInWithPassword({ email, password })
+      if (signInError) throw new Error("Invalid email or password. Please try again.")
+      if (!data.user) throw new Error("Login failed. Please try again.")
+
+      // Step 2: Resolve role server-side (uses admin client, bypasses RLS)
+      const res = await fetch("/api/auth/resolve-role", { method: "POST" })
+      const result = await res.json()
+
+      if (!res.ok) {
+        if (result.type === "pending") {
+          setPendingStatus({ type: "pending", message: result.message })
+          return
+        }
+        if (result.type === "rejected") {
+          setPendingStatus({ type: "rejected", message: result.message, reason: result.reason })
+          return
+        }
+        throw new Error(result.error || "No account found. Please register or contact your administrator.")
+      }
+
+      toast.success("Login successful!", {
+        description: `Welcome back${result.orgName ? ` to ${result.orgName}` : ""}!`,
+        icon: <CheckCircle2 className="h-4 w-4 text-green-500" />,
       })
-
-      if (signInError) throw new Error("Invalid email or password")
-      if (!data.user) throw new Error("Login failed")
-
-      const { data: superAdmin } = await supabase
-        .from("super_admins")
-        .select("*")
-        .eq("user_id", data.user.id)
-        .maybeSingle()
-
-      if (superAdmin) {
-        toast.success("Login successful!", {
-          description: "Welcome back, Super Admin!",
-          icon: <CheckCircle2 className="h-4 w-4 text-green-500" />,
-        })
-        router.push("/auth/super_admin")
-        router.refresh()
-        return
-      }
-
-      const { data: orgAdmin } = await supabase
-        .from("organization_admins")
-        .select("*")
-        .eq("user_id", data.user.id)
-        .maybeSingle()
-
-      if (orgAdmin) {
-        const { data: org } = await supabase
-          .from("organizations")
-          .select("*")
-          .eq("id", orgAdmin.organization_id)
-          .single()
-
-        if (org && (org.status === "active" || org.status === "approved")) {
-          toast.success("Login successful!", {
-            description: `Welcome back to ${org.name}!`,
-            icon: <CheckCircle2 className="h-4 w-4 text-green-500" />,
-          })
-          router.push("/auth/cooperative")
-          router.refresh()
-          return
-        }
-
-        if (org?.status === "pending") {
-          await supabase.auth.signOut()
-          setPendingStatus({
-            type: "pending",
-            message:
-              "Your cooperative registration is pending approval. Please wait for TrustCoop admin to review your application.",
-          })
-          return
-        }
-
-        if (org?.status === "rejected") {
-          await supabase.auth.signOut()
-          setPendingStatus({
-            type: "rejected",
-            message: "Your cooperative registration was rejected.",
-            reason: org.rejection_reason || "Please contact support for more information.",
-          })
-          return
-        }
-      }
-
-      const { data: coopUser } = await supabase
-        .from("cooperative_users")
-        .select("*")
-        .eq("user_id", data.user.id)
-        .maybeSingle()
-
-      if (coopUser) {
-        const { data: org } = await supabase
-          .from("organizations")
-          .select("*")
-          .eq("id", coopUser.organization_id)
-          .single()
-
-        if (org && (org.status === "active" || org.status === "approved")) {
-          toast.success("Login successful!", {
-            description: `Welcome back to ${org.name}!`,
-            icon: <CheckCircle2 className="h-4 w-4 text-green-500" />,
-          })
-          const roleRedirects: Record<string, string> = {
-            admin: `/auth/cooperative`,
-            loan_officer: `/staff/loan-management`,
-            auditor: `/staff/audit`,
-          }
-          router.push(roleRedirects[coopUser.role] || "/auth/cooperative")
-          router.refresh()
-          return
-        }
-      }
-
-      await supabase.auth.signOut()
-      throw new Error("No account found. Please register or contact your administrator.")
+      router.push(result.redirectTo)
+      router.refresh()
     } catch (error: unknown) {
       setError(error instanceof Error ? error.message : "Login failed")
     } finally {
@@ -151,60 +79,47 @@ export default function LoginPage() {
     setPendingStatus(null)
 
     try {
-      // First, look up the organization by cooperative ID to get the admin email
-      const { data: orgs } = await supabase
-        .from("organizations")
-        .select("*, organization_admins(email, is_primary)")
-        .or(`cooperative_id.eq.${cooperativeId.toUpperCase()},slug.eq.${cooperativeId.toLowerCase()}`)
+      // Step 1: Resolve the admin email for this cooperative ID via the server
+      // (uses admin client so it always works regardless of RLS)
+      const lookupRes = await fetch(
+        `/api/auth/lookup-coop?id=${encodeURIComponent(cooperativeId.toUpperCase())}`,
+      )
+      const lookupData = await lookupRes.json()
 
-      const org = orgs?.[0]
-      if (!org) {
-        throw new Error("Invalid Cooperative ID. Please check and try again.")
+      if (!lookupRes.ok || !lookupData.adminEmail) {
+        throw new Error(lookupData.error || "Invalid Cooperative ID. Please check and try again.")
       }
 
-      // Get the primary admin email
-      const primaryAdmin = org.organization_admins?.find((a: { is_primary: boolean }) => a.is_primary)
-      const adminEmail = primaryAdmin?.email || org.email
-      
-      if (!adminEmail) {
-        throw new Error("No admin account found for this cooperative. Contact support.")
-      }
-
-      // Now authenticate with the admin email and provided password
+      // Step 2: Authenticate with the resolved email
       const { error: signInError, data: authData } = await supabase.auth.signInWithPassword({
-        email: adminEmail,
+        email: lookupData.adminEmail,
         password,
       })
 
       if (signInError) throw new Error("Invalid password. Please try again.")
-      if (!authData.user) throw new Error("Authentication failed")
+      if (!authData.user) throw new Error("Authentication failed.")
 
-      if (org.status !== "active" && org.status !== "approved") {
-        await supabase.auth.signOut()
-        if (org.status === "pending") {
-          setPendingStatus({
-            type: "pending",
-            message: "Your cooperative registration is pending approval.",
-          })
+      // Step 3: Resolve role (same server-side route as email login)
+      const res = await fetch("/api/auth/resolve-role", { method: "POST" })
+      const result = await res.json()
+
+      if (!res.ok) {
+        if (result.type === "pending") {
+          setPendingStatus({ type: "pending", message: result.message })
           return
         }
-        if (org.status === "rejected") {
-          setPendingStatus({
-            type: "rejected",
-            message: "Your cooperative registration was rejected.",
-            reason: org.rejection_reason,
-          })
+        if (result.type === "rejected") {
+          setPendingStatus({ type: "rejected", message: result.message, reason: result.reason })
           return
         }
-        throw new Error(`Cooperative status: ${org.status}`)
+        throw new Error(result.error || "Login failed. Please contact your administrator.")
       }
 
       toast.success("Login successful!", {
-        description: `Welcome back to ${org.name}!`,
+        description: `Welcome back to ${result.orgName || lookupData.orgName}!`,
         icon: <CheckCircle2 className="h-4 w-4 text-green-500" />,
       })
-
-      router.push("/auth/cooperative")
+      router.push(result.redirectTo)
       router.refresh()
     } catch (error: unknown) {
       setError(error instanceof Error ? error.message : "Login failed")

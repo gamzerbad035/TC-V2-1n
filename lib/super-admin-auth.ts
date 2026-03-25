@@ -15,7 +15,7 @@ export interface SuperAdminSession {
 }
 
 export async function createSuperAdminSession(data: Omit<SuperAdminSession, "expiresAt">): Promise<string> {
-  const expiresAt = Date.now() + 8 * 60 * 60 * 1000 // 8 hours (shorter than staff/members for security)
+  const expiresAt = Date.now() + 8 * 60 * 60 * 1000
 
   const token = await new SignJWT({ ...data, expiresAt })
     .setProtectedHeader({ alg: "HS256" })
@@ -27,12 +27,11 @@ export async function createSuperAdminSession(data: Omit<SuperAdminSession, "exp
   cookieStore.set("super_admin_session", token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
-    sameSite: "strict", // Stricter than staff/members for security
-    maxAge: 8 * 60 * 60, // 8 hours
+    sameSite: "strict",
+    maxAge: 8 * 60 * 60,
     path: "/",
   })
 
-  console.log("[v0] Super admin session created for:", data.email)
   return token
 }
 
@@ -41,24 +40,18 @@ export async function getSuperAdminSession(): Promise<SuperAdminSession | null> 
     const cookieStore = await cookies()
     const token = cookieStore.get("super_admin_session")?.value
 
-    if (!token) {
-      console.log("[v0] No super_admin_session cookie found")
-      return null
-    }
+    if (!token) return null
 
     const { payload } = await jwtVerify(token, JWT_SECRET)
     const session = payload as unknown as SuperAdminSession
 
     if (session.expiresAt < Date.now()) {
-      console.log("[v0] Super admin session expired")
       await clearSuperAdminSession()
       return null
     }
 
-    console.log("[v0] Super admin session valid:", session.email, "Role:", session.role)
     return session
-  } catch (error) {
-    console.error("[v0] Error getting super admin session:", error)
+  } catch {
     return null
   }
 }
@@ -66,7 +59,6 @@ export async function getSuperAdminSession(): Promise<SuperAdminSession | null> 
 export async function clearSuperAdminSession(): Promise<void> {
   const cookieStore = await cookies()
   cookieStore.delete("super_admin_session")
-  console.log("[v0] Super admin session cleared")
 }
 
 export function isSuperAdminRole(role: string): boolean {
