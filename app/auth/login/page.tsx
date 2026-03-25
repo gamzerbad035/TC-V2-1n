@@ -151,24 +151,33 @@ export default function LoginPage() {
     setPendingStatus(null)
 
     try {
-      const { error: signInError, data: authData } = await supabase.auth.signInWithPassword({
-        email,
-        password,
-      })
-
-      if (signInError) throw new Error("Invalid email or password")
-      if (!authData.user) throw new Error("Authentication failed")
-
+      // First, look up the organization by cooperative ID to get the admin email
       const { data: orgs } = await supabase
         .from("organizations")
-        .select("*")
+        .select("*, organization_admins(email, is_primary)")
         .or(`cooperative_id.eq.${cooperativeId.toUpperCase()},slug.eq.${cooperativeId.toLowerCase()}`)
 
       const org = orgs?.[0]
       if (!org) {
-        await supabase.auth.signOut()
-        throw new Error("Invalid Cooperative ID")
+        throw new Error("Invalid Cooperative ID. Please check and try again.")
       }
+
+      // Get the primary admin email
+      const primaryAdmin = org.organization_admins?.find((a: { is_primary: boolean }) => a.is_primary)
+      const adminEmail = primaryAdmin?.email || org.email
+      
+      if (!adminEmail) {
+        throw new Error("No admin account found for this cooperative. Contact support.")
+      }
+
+      // Now authenticate with the admin email and provided password
+      const { error: signInError, data: authData } = await supabase.auth.signInWithPassword({
+        email: adminEmail,
+        password,
+      })
+
+      if (signInError) throw new Error("Invalid password. Please try again.")
+      if (!authData.user) throw new Error("Authentication failed")
 
       if (org.status !== "active" && org.status !== "approved") {
         await supabase.auth.signOut()
@@ -316,22 +325,6 @@ export default function LoginPage() {
         <TabsContent value="coop-id" className="mt-6">
           <form onSubmit={handleCoopIdLogin} className="space-y-5">
             <div className="space-y-2">
-              <Label htmlFor="coop-email" className="text-gray-300 flex items-center gap-2">
-                <Mail className="h-4 w-4 text-gray-500" />
-                Email Address
-              </Label>
-              <Input
-                id="coop-email"
-                type="email"
-                placeholder="admin@cooperative.com"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="bg-white/5 border-white/10 text-white placeholder:text-gray-500 focus:border-[#000080] focus:ring-[#000080]/20 h-12"
-              />
-            </div>
-
-            <div className="space-y-2">
               <Label htmlFor="cooperative-id" className="text-gray-300 flex items-center gap-2">
                 <Building2 className="h-4 w-4 text-gray-500" />
                 Cooperative ID
@@ -345,13 +338,19 @@ export default function LoginPage() {
                 onChange={(e) => setCooperativeId(e.target.value.toUpperCase())}
                 className="bg-white/5 border-white/10 text-white placeholder:text-gray-500 focus:border-[#000080] focus:ring-[#000080]/20 h-12 font-mono"
               />
+              <p className="text-xs text-gray-500">Your Cooperative ID was sent to you during registration</p>
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="coop-password" className="text-gray-300 flex items-center gap-2">
-                <Lock className="h-4 w-4 text-gray-500" />
-                Password
-              </Label>
+              <div className="flex items-center justify-between">
+                <Label htmlFor="coop-password" className="text-gray-300 flex items-center gap-2">
+                  <Lock className="h-4 w-4 text-gray-500" />
+                  Password
+                </Label>
+                <Link href="/auth/forgot-password" className="text-sm text-indigo-400 hover:text-indigo-300">
+                  Forgot password?
+                </Link>
+              </div>
               <div className="relative">
                 <Input
                   id="coop-password"
