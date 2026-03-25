@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation"
 import { createClient, createAdminClient } from "@/lib/supabase/server"
 import { SuperAdminSettingsForm } from "@/components/owner/super-admin-settings-form"
+import { SuperAdminManagement } from "@/components/owner/super-admin-management"
 import { OwnerNav } from "@/components/owner/owner-nav"
 
 export default async function SuperAdminSettingsPage() {
@@ -35,6 +36,12 @@ export default async function SuperAdminSettingsPage() {
           <h1 className="text-3xl font-bold text-foreground">Super Admin Settings</h1>
           <p className="text-muted-foreground">Manage system-wide configurations and advanced features</p>
         </div>
+        
+        {/* Super Admin Management Section */}
+        <div className="mb-8">
+          <SuperAdminManagement currentUserId={user.id} />
+        </div>
+        
         <SuperAdminSettingsForm systemSettings={systemSettings || []} paystackSettings={paystackSettings} />
       </main>
     </div>

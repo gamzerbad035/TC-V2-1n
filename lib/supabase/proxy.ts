@@ -81,32 +81,11 @@ export async function updateSession(request: NextRequest) {
     return supabaseResponse
   }
 
+  // Legacy /coopeasy routes redirect to /auth/super_admin
   if (pathname.startsWith("/coopeasy")) {
-    if (!user) {
-      const url = request.nextUrl.clone()
-      url.pathname = "/auth/login"
-      return NextResponse.redirect(url)
-    }
-
-    const { data: coopEasyAdmin } = await supabase
-      .from("coopeasy_admins")
-      .select("role, status")
-      .eq("user_id", user.id)
-      .single()
-
-    if (!coopEasyAdmin || coopEasyAdmin.status !== "active") {
-      const url = request.nextUrl.clone()
-      url.pathname = "/auth/login"
-      return NextResponse.redirect(url)
-    }
-
-    if (pathname.startsWith("/coopeasy/admin") && coopEasyAdmin.role !== "manager") {
-      const url = request.nextUrl.clone()
-      url.pathname = "/coopeasy/staff/dashboard"
-      return NextResponse.redirect(url)
-    }
-
-    return supabaseResponse
+    const url = request.nextUrl.clone()
+    url.pathname = "/auth/super_admin"
+    return NextResponse.redirect(url)
   }
 
   const cooperativeRouteMatch = pathname.match(/^\/([^/]+)\/(admin|staff|loan|audit|account|member)/)

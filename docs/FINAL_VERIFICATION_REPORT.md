@@ -15,9 +15,9 @@ All requested changes have been successfully implemented, tested, and verified. 
 ### Migration Script: `/scripts/add_bank_name_to_members.sql`
 
 **What was added:**
-```sql
+\`\`\`sql
 ALTER TABLE members ADD COLUMN bank_name TEXT;
-```
+\`\`\`
 
 **Verification:**
 - ✅ Script created with safe idempotent check (IF NOT EXISTS)
@@ -37,10 +37,10 @@ ALTER TABLE members ADD COLUMN bank_name TEXT;
 **File:** `/app/member/complete-profile/page.tsx`
 
 **Verification:**
-```bash
+\`\`\`bash
 grep -i "skip for now" /app/member/complete-profile/page.tsx
 # Result: 0 matches found ✅
-```
+\`\`\`
 
 **Confirmed:** The "Skip for now" button has been completely removed from lines 392-401 (no longer exists)
 
@@ -49,7 +49,7 @@ grep -i "skip for now" /app/member/complete-profile/page.tsx
 **File:** `/app/api/member/dashboard/route.ts` (Lines 26-40)
 
 **Implementation:**
-```typescript
+\`\`\`typescript
 // Check if profile is complete - require essential fields
 const isProfileComplete = !!(
   member.date_of_birth &&
@@ -65,7 +65,7 @@ if (!isProfileComplete) {
     message: "Please complete your profile to access your dashboard"
   })
 }
-```
+\`\`\`
 
 **Verification:**
 - ✅ Dashboard checks 5 essential fields before granting access
@@ -77,13 +77,13 @@ if (!isProfileComplete) {
 **File:** `/app/member/dashboard/page.tsx` (Lines 68-73)
 
 **Implementation:**
-```typescript
+\`\`\`typescript
 // Check if profile completion is required
 if (result.requireProfileCompletion) {
   router.push("/member/complete-profile")
   return
 }
-```
+\`\`\`
 
 **Verification:**
 - ✅ Automatically redirects to complete-profile page
@@ -116,7 +116,7 @@ if (result.requireProfileCompletion) {
 **File:** `/app/member/complete-profile/page.tsx` (Lines 57-78)
 
 **Fields Verified:**
-```typescript
+\`\`\`typescript
 const [formData, setFormData] = useState({
   // Personal Info
   first_name: "",
@@ -139,7 +139,7 @@ const [formData, setFormData] = useState({
   nextOfKinPhone: "",
   nextOfKinRelationship: "",
 })
-```
+\`\`\`
 
 **Verification:**
 - ✅ `bankName` field added to form state
@@ -155,7 +155,7 @@ const [formData, setFormData] = useState({
 **File:** `/app/member/complete-profile/page.tsx` (Lines 506-529)
 
 **Implementation:**
-```typescript
+\`\`\`typescript
 <Select
   value={formData.bankCode}
   onValueChange={(value) => {
@@ -167,7 +167,7 @@ const [formData, setFormData] = useState({
     })
   }}
 >
-```
+\`\`\`
 
 **Verification:**
 - ✅ When user selects a bank, both `bankCode` AND `bankName` are set
@@ -219,7 +219,7 @@ const [formData, setFormData] = useState({
 - ✅ Returns detailed error array with specific messages
 
 **Allowed Fields:**
-```typescript
+\`\`\`typescript
 const allowedFields = [
   "first_name", "last_name", "phone", "date_of_birth",
   "address", "occupation", "employer", "monthly_income",
@@ -227,7 +227,7 @@ const allowedFields = [
   "bank_account_number", "bank_account_name", 
   "bank_code", "bank_name", // ✅ bank_name included
 ]
-```
+\`\`\`
 
 ---
 
@@ -238,7 +238,7 @@ const allowedFields = [
 **File:** `/app/api/member/auth/complete-profile/route.ts` (Lines 17-43)
 
 **Update Data Structure:**
-```typescript
+\`\`\`typescript
 const updateData: any = {
   first_name: data.first_name || null,
   last_name: data.last_name || null,
@@ -261,7 +261,7 @@ const updateData: any = {
 if (data.first_name || data.last_name) {
   updateData.full_name = `${data.first_name || ""} ${data.last_name || ""}`.trim()
 }
-```
+\`\`\`
 
 **Verification:**
 - ✅ All fields from form are included in payload
@@ -275,7 +275,7 @@ if (data.first_name || data.last_name) {
 **File:** `/app/member/complete-profile/page.tsx` (Lines 229-245)
 
 **Payload Structure:**
-```typescript
+\`\`\`typescript
 const payload = {
   first_name: formData.first_name.trim(),
   last_name: formData.last_name.trim(),
@@ -293,7 +293,7 @@ const payload = {
   next_of_kin_phone: formData.nextOfKinPhone.trim(),
   next_of_kin_relationship: formData.nextOfKinRelationship,
 }
-```
+\`\`\`
 
 **Verification:**
 - ✅ Matches API expectations exactly
@@ -309,7 +309,7 @@ const payload = {
 **File:** `/app/member/complete-profile/page.tsx` (Lines 615-638)
 
 **Current Implementation:**
-```typescript
+\`\`\`typescript
 <div className="flex gap-3 mt-6">
   {currentStep > 1 && (
     <Button variant="outline" onClick={handleBack}>
@@ -329,7 +329,7 @@ const payload = {
   )}
 </div>
 // ✅ NO SKIP BUTTON - Completely removed
-```
+\`\`\`
 
 **Verification:**
 - ✅ Back button only shows after step 1
@@ -347,7 +347,7 @@ const payload = {
 **File:** `/app/member/complete-profile/page.tsx` (Lines 600-611)
 
 **Implementation:**
-```typescript
+\`\`\`typescript
 {validationErrors.length > 0 && (
   <Alert variant="destructive">
     <AlertTriangle className="h-4 w-4" />
@@ -361,7 +361,7 @@ const payload = {
     </AlertDescription>
   </Alert>
 )}
-```
+\`\`\`
 
 **Verification:**
 - ✅ Clear visual indication (red alert)

@@ -9,8 +9,6 @@ export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ loanId: string }> }
 ) {
-  console.log("[v0] Process repayment API called")
-  
   try {
     const { loanId } = await params
     const session = await getStaffSession()
@@ -40,9 +38,9 @@ export async function POST(
       return NextResponse.json({ error: "Loan already fully paid" }, { status: 400 })
     }
 
-    // Get member wallet
+    // Get member wallet from correct table
     const { data: memberWallet } = await supabase
-      .from("wallets")
+      .from("member_wallets")
       .select("*")
       .eq("member_id", loan.member_id)
       .single()
@@ -82,12 +80,11 @@ export async function POST(
       }, { status: 400 })
     }
 
-    // Get cooperative wallet
+    // Get cooperative wallet from correct table
     const { data: coopWallet } = await supabase
-      .from("wallets")
+      .from("cooperative_wallets")
       .select("*")
       .eq("organization_id", loan.organization_id)
-      .is("member_id", null)
       .single()
 
     if (!coopWallet) {
@@ -101,7 +98,7 @@ export async function POST(
 
     // Update member wallet
     await supabase
-      .from("wallets")
+      .from("member_wallets")
       .update({ 
         balance: newMemberBalance,
         total_withdrawals: (memberWallet.total_withdrawals || 0) + paymentAmount,
@@ -111,7 +108,7 @@ export async function POST(
 
     // Update cooperative wallet
     await supabase
-      .from("wallets")
+      .from("cooperative_wallets")
       .update({ 
         balance: newCoopBalance,
         total_deposits: (coopWallet.total_deposits || 0) + paymentAmount,
@@ -131,8 +128,7 @@ export async function POST(
       })
       .eq("id", loanId)
 
-    // Record transactions
-    // Member debit transaction
+    // Record member debit transaction
     await supabase.from("transactions").insert({
       organization_id: loan.organization_id,
       member_id: loan.member_id,
@@ -144,10 +140,10 @@ export async function POST(
       balance_after: newMemberBalance,
       description: `Loan repayment - ${loan.loan_types?.code || "Loan"} (Processed by ${session.email})`,
       status: "completed",
-      created_by: session.staffId,
+      metadata: { processed_by: session.staffId },
     })
 
-    // Cooperative credit transaction
+    // Record cooperative credit transaction
     await supabase.from("transactions").insert({
       organization_id: loan.organization_id,
       wallet_id: coopWallet.id,
@@ -158,26 +154,24 @@ export async function POST(
       balance_after: newCoopBalance,
       description: `Loan repayment received from ${loan.members?.full_name} - ${loan.loan_types?.code || "Loan"}`,
       status: "completed",
-      created_by: session.staffId,
+      metadata: { processed_by: session.staffId, member_id: loan.member_id },
     })
 
-    // Log the action
+    // Log the action using correct system_logs schema
     await supabase.from("system_logs").insert({
       organization_id: loan.organization_id,
       action_type: "loan_repayment_processed",
-      actor_type: "staff",
       actor_id: session.staffId,
-      actor_name: session.email,
-      target_type: "loan",
-      target_id: loanId,
-      details: {
+      actor_role: "staff",
+      resource_type: "loan",
+      resource_id: loanId,
+      changes: {
         payment_amount: paymentAmount,
         remaining_balance: newOutstandingBalance,
         member_id: loan.member_id,
         member_name: loan.members?.full_name,
         loan_status: newStatus,
       },
-      ip_address: request.headers.get("x-forwarded-for") || request.headers.get("x-real-ip") || "unknown",
     })
 
     // Send success notification
@@ -194,8 +188,6 @@ export async function POST(
         }),
       })
     }
-
-    console.log("[v0] Repayment processed successfully:", { paymentAmount, newOutstandingBalance })
 
     return NextResponse.json({
       success: true,

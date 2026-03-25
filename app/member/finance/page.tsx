@@ -115,18 +115,13 @@ export default function MemberFinancePage() {
 
   // Debug function to test API connectivity - defined early so it can be called in useEffect
   const testApiConnection = async () => {
-    console.log("[v0] Testing API connection...")
     try {
       const res = await fetch("/api/member/loans/test", {
         method: "GET",
         credentials: "include",
       })
       const data = await res.json()
-      console.log("[v0] API test result:", data)
-      
-      if (data.success) {
-        console.log("[v0] API connected successfully for:", data.session.email)
-      } else {
+      if (!data.success) {
         console.error("[v0] API test failed:", data.error)
       }
     } catch (error) {
@@ -141,7 +136,6 @@ export default function MemberFinancePage() {
   }, [])
 
   const fetchData = async () => {
-    console.log("[v0] ========== FETCHING FINANCE DATA ==========")
     try {
       const [walletRes, loansRes, typesRes, transactionsRes] = await Promise.all([
         fetch("/api/member/wallet", { credentials: "include" }),
@@ -150,13 +144,7 @@ export default function MemberFinancePage() {
         fetch("/api/member/transactions", { credentials: "include" }),
       ])
 
-      console.log("[v0] Wallet response:", walletRes.status)
-      console.log("[v0] Loans response:", loansRes.status)
-      console.log("[v0] Types response:", typesRes.status)
-      console.log("[v0] Transactions response:", transactionsRes.status)
-
       if (walletRes.status === 401) {
-        console.log("[v0] Unauthorized, redirecting to login")
         router.push("/member/login")
         return
       }
@@ -166,20 +154,14 @@ export default function MemberFinancePage() {
       const typesData = await typesRes.json()
       const transactionsData = await transactionsRes.json()
 
-      console.log("[v0] Loans fetched:", loansData.loans?.length || 0)
-      console.log("[v0] Loan types:", typesData.loanTypes?.length || 0)
-      console.log("[v0] Transactions:", transactionsData.transactions?.length || 0)
-
       setMember(walletData.member || loansData.member)
       setOrganization(walletData.organization || loansData.organization)
       setWallet(walletData.wallet)
       setLoans(loansData.loans || [])
       setLoanTypes(typesData.loanTypes || [])
       setTransactions(transactionsData.transactions || [])
-      
-      console.log("[v0] ========== FINANCE DATA LOADED ==========")
     } catch (error) {
-      console.error("[v0] Error fetching data:", error)
+      console.error("[v0] Error fetching finance data:", error)
       toast.error("Failed to load finance data")
     } finally {
       setLoading(false)
@@ -307,49 +289,28 @@ export default function MemberFinancePage() {
   }
 
   const handleLoanApply = async () => {
-    console.log("[v0] ========== LOAN APPLICATION STARTED ==========")
-    console.log("[v0] Timestamp:", new Date().toISOString())
-    console.log("[v0] Current loan form state:", JSON.stringify(loanForm, null, 2))
-    console.log("[v0] Member status:", member?.status)
-    console.log("[v0] Member ID:", member?.id)
-
-    // Pre-flight checks
     if (!member) {
-      console.error("[v0] ABORT: No member data available")
       toast.error("Session expired. Please log in again.")
       router.push("/member/login")
       return
     }
 
     if (member.status !== "approved" && member.status !== "active") {
-      console.error("[v0] ABORT: Member not approved, status:", member.status)
       toast.error("Your membership is not yet approved. Please contact your cooperative administrator.")
       return
     }
 
-    if (!validateStep(4)) {
-      console.log("[v0] ABORT: Step 4 validation failed")
-      return
-    }
+    if (!validateStep(4)) return
 
-    // Check loan types available
     if (loanTypes.length === 0) {
-      console.error("[v0] ABORT: No loan types available")
       toast.error("No loan products available. Please contact your cooperative.")
       return
     }
 
     setProcessing(true)
-    console.log("[v0] Processing set to true, making API request...")
-    
-    // Show loading toast
     const loadingToast = toast.loading("Submitting your loan application...")
 
     try {
-      const requestBody = JSON.stringify(loanForm)
-      console.log("[v0] Request body prepared, length:", requestBody.length)
-      console.log("[v0] Making fetch to /api/member/loans/apply")
-
       const res = await fetch("/api/member/loans/apply", {
         method: "POST",
         headers: { 
@@ -357,23 +318,12 @@ export default function MemberFinancePage() {
           "Accept": "application/json"
         },
         credentials: "include",
-        body: requestBody,
+        body: JSON.stringify(loanForm),
       })
 
-      console.log("[v0] Fetch completed!")
-      console.log("[v0] Response status:", res.status)
-      console.log("[v0] Response ok:", res.ok)
-      console.log("[v0] Response headers:", {
-        contentType: res.headers.get("content-type"),
-        contentLength: res.headers.get("content-length"),
-      })
-
-      // Dismiss loading toast
       toast.dismiss(loadingToast)
 
-      // Handle different response statuses
       if (res.status === 401) {
-        console.error("[v0] 401 Unauthorized - Session expired")
         toast.error("Your session has expired. Please log in again.")
         router.push("/member/login")
         return
@@ -382,26 +332,17 @@ export default function MemberFinancePage() {
       let data
       try {
         const responseText = await res.text()
-        console.log("[v0] Raw response text (first 500 chars):", responseText.substring(0, 500))
-        
         if (!responseText) {
-          console.error("[v0] Empty response from server")
           toast.error("Server returned empty response. Please try again.")
           return
         }
-        
         data = JSON.parse(responseText)
-        console.log("[v0] Parsed response data:", data)
-      } catch (parseError) {
-        console.error("[v0] JSON parse error:", parseError)
+      } catch {
         toast.error("Invalid response from server. Please try again later.")
         return
       }
 
       if (!res.ok) {
-        console.error("[v0] API error:", res.status, data.error)
-        
-        // Handle specific error cases
         if (data.bankDetailsRequired) {
           toast.error("Please provide your bank account details for loan disbursement.")
         } else {
@@ -410,10 +351,6 @@ export default function MemberFinancePage() {
         return
       }
 
-      // Success!
-      console.log("[v0] SUCCESS! Loan application submitted")
-      console.log("[v0] New loan ID:", data.loan?.id)
-      
       toast.success("Loan application submitted successfully! Your application is now pending review.", {
         duration: 5000,
       })
@@ -442,20 +379,9 @@ export default function MemberFinancePage() {
         additionalNotes: "",
       })
       
-      // Refresh data to show new loan
       await fetchData()
-      console.log("[v0] Data refreshed after successful submission")
-      
     } catch (error) {
-      // Dismiss loading toast
       toast.dismiss(loadingToast)
-      
-      console.error("[v0] ========== EXCEPTION CAUGHT ==========")
-      console.error("[v0] Error type:", error instanceof Error ? error.constructor.name : typeof error)
-      console.error("[v0] Error message:", error instanceof Error ? error.message : String(error))
-      console.error("[v0] Error stack:", error instanceof Error ? error.stack : "N/A")
-      
-      // Check for network errors
       if (error instanceof TypeError && error.message.includes("fetch")) {
         toast.error("Network error. Please check your internet connection and try again.")
       } else {
@@ -463,7 +389,6 @@ export default function MemberFinancePage() {
       }
     } finally {
       setProcessing(false)
-      console.log("[v0] ========== LOAN APPLICATION ENDED ==========")
     }
   }
 

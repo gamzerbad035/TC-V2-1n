@@ -1,47 +1,67 @@
 import { type NextRequest, NextResponse } from "next/server"
-import { createClient } from "@/lib/supabase/server"
-import crypto from "crypto"
+import { createAdminClient } from "@/lib/supabase/server"
+import { sendEmail, emailTemplates } from "@/lib/email"
+
+function generateTempPassword(): string {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789"
+  let result = ""
+  for (let i = 0; i < 8; i++) {
+    result += chars.charAt(Math.floor(Math.random() * chars.length))
+  }
+  return result
+}
 
 export async function POST(req: NextRequest) {
   try {
-    const supabase = await createClient()
+    const supabase = createAdminClient()
     const { memberId, email } = await req.json()
 
-    const { data: member, error } = await supabase
-      .from("members")
-      .select("*, organizations(name, slug)")
-      .eq("member_id", memberId)
-      .eq("email", email)
-      .single()
-
-    if (error || !member) {
-      return NextResponse.json({ success: true })
+    if (!memberId || !email) {
+      return NextResponse.json({ success: true }) // Don't reveal validation errors
     }
 
-    const token = crypto.randomBytes(32).toString("hex")
-    const expiresAt = new Date(Date.now() + 60 * 60 * 1000) // 1 hour
+    const { data: member } = await supabase
+      .from("members")
+      .select("*, organizations(name, slug, cooperative_id)")
+      .eq("member_id", memberId.toUpperCase())
+      .eq("email", email.toLowerCase().trim())
+      .maybeSingle()
 
+    if (!member) {
+      return NextResponse.json({ success: true }) // Don't reveal if member exists
+    }
+
+    // Generate temporary password
+    const tempPassword = generateTempPassword()
+
+    // Update member with temp password
     await supabase
       .from("members")
       .update({
-        verification_token: token,
+        temporary_password: tempPassword,
+        password_changed: false,
       })
       .eq("id", member.id)
 
-    const resetLink = `${process.env.NEXT_PUBLIC_SITE_URL}/member/reset-password?token=${token}&memberId=${memberId}`
+    // Send email with temp password
+    const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://trustcoopapp.com"
+    const emailContent = emailTemplates.passwordReset({
+      memberName: member.full_name || "Member",
+      cooperativeName: member.organizations?.name || "Your Cooperative",
+      tempPassword,
+      loginUrl: `${siteUrl}/member/login`,
+    })
 
-    console.log("[v0] Password Reset Email")
-    console.log("To:", email)
-    console.log("Member:", member.full_name)
-    console.log("Member ID:", memberId)
-    console.log("Reset Link:", resetLink)
-    console.log("Expires:", expiresAt.toLocaleString())
-
-    // TODO: Integrate with email service (Resend, SendGrid, etc.)
+    await sendEmail({
+      to: member.email,
+      subject: emailContent.subject,
+      html: emailContent.html,
+      tags: [{ name: "type", value: "password-reset" }],
+    })
 
     return NextResponse.json({ success: true })
-  } catch (error: any) {
-    console.error("Forgot password error:", error)
+  } catch (error) {
+    console.error("[v0] Forgot password error:", error)
     return NextResponse.json({ error: "Failed to process request" }, { status: 500 })
   }
 }

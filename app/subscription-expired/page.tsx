@@ -17,8 +17,8 @@ export default function SubscriptionExpiredPage() {
         <CardContent className="space-y-6">
           <div className="rounded-lg border border-destructive/50 bg-destructive/10 p-4 text-center">
             <p className="text-sm text-foreground">
-              To continue using CoopEasy, please renew your subscription. Contact your organization administrator or
-              CoopEasy support.
+              To continue using TrustCoop, please renew your subscription. Contact your organization administrator or
+              TrustCoop support.
             </p>
           </div>
 
@@ -34,7 +34,7 @@ export default function SubscriptionExpiredPage() {
           </div>
 
           <p className="text-center text-xs text-muted-foreground">
-            Need help? Contact CoopEasy support at support@coopeasy.ng
+            Need help? Contact TrustCoop support at support@trustcoopapp.com
           </p>
         </CardContent>
       </Card>

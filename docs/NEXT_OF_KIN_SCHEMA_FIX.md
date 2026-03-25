@@ -3,9 +3,9 @@
 ## Error Analysis
 
 **Error Message:**
-```
+\`\`\`
 Could not find the 'next_of_kin_name' column of 'members' in the schema cache
-```
+\`\`\`
 
 **Date Identified:** February 2, 2026  
 **Status:** ✅ RESOLVED
@@ -24,21 +24,21 @@ The application code was attempting to write to three next of kin columns that d
 These fields were referenced in multiple locations:
 
 **Complete Profile API** (`/app/api/member/auth/complete-profile/route.ts`):
-```typescript
+\`\`\`typescript
 next_of_kin_name: data.next_of_kin_name || null,
 next_of_kin_phone: data.next_of_kin_phone || null,
 next_of_kin_relationship: data.next_of_kin_relationship || null,
-```
+\`\`\`
 
 **Profile Update API** (`/app/api/member/profile/route.ts`):
-```typescript
+\`\`\`typescript
 const allowedFields = [
   // ... other fields
   "next_of_kin_name",
   "next_of_kin_phone",
   "next_of_kin_relationship",
 ]
-```
+\`\`\`
 
 **Complete Profile Form** (`/app/member/complete-profile/page.tsx`):
 - Step 5: Next of Kin section collects these three fields
@@ -67,7 +67,7 @@ const allowedFields = [
 
 **Execution Status:** ✅ Successfully executed
 
-```sql
+\`\`\`sql
 ALTER TABLE members 
 ADD COLUMN IF NOT EXISTS next_of_kin_name TEXT;
 
@@ -76,7 +76,7 @@ ADD COLUMN IF NOT EXISTS next_of_kin_phone TEXT;
 
 ALTER TABLE members 
 ADD COLUMN IF NOT EXISTS next_of_kin_relationship TEXT;
-```
+\`\`\`
 
 ---
 
@@ -108,13 +108,13 @@ ADD COLUMN IF NOT EXISTS next_of_kin_relationship TEXT;
 - Relationship (required dropdown: spouse, parent, sibling, child, friend, other)
 
 **Data Mapping:**
-```typescript
+\`\`\`typescript
 {
   next_of_kin_name: formData.nextOfKinName,
   next_of_kin_phone: formData.nextOfKinPhone,
   next_of_kin_relationship: formData.nextOfKinRelationship
 }
-```
+\`\`\`
 
 ---
 
@@ -122,7 +122,7 @@ ADD COLUMN IF NOT EXISTS next_of_kin_relationship TEXT;
 
 ### 1. Schema-First Development Workflow
 
-```
+\`\`\`
 1. Design database schema first
    ↓
 2. Create and test migration script
@@ -136,7 +136,7 @@ ADD COLUMN IF NOT EXISTS next_of_kin_relationship TEXT;
 6. Test end-to-end
    ↓
 7. Execute migration in production
-```
+\`\`\`
 
 ### 2. Migration Management
 
@@ -148,7 +148,7 @@ ADD COLUMN IF NOT EXISTS next_of_kin_relationship TEXT;
 - [ ] Document column purposes
 
 **Migration Checklist:**
-```sql
+\`\`\`sql
 -- 1. Check if column exists
 ALTER TABLE [table] 
 ADD COLUMN IF NOT EXISTS [column_name] [data_type];
@@ -164,7 +164,7 @@ COMMENT ON COLUMN [table].[column_name] IS '[description]';
 CREATE INDEX IF NOT EXISTS [index_name] 
 ON [table]([column_name]) 
 WHERE [condition];
-```
+\`\`\`
 
 ### 3. Cache Management
 
@@ -181,10 +181,10 @@ WHERE [condition];
    - Test API endpoints directly
 
 3. **TypeScript Types:**
-   ```bash
+   \`\`\`bash
    # Regenerate types from database
    npx supabase gen types typescript --project-id [project-id]
-   ```
+   \`\`\`
 
 ### 4. Code Review Checklist
 
@@ -200,7 +200,7 @@ WHERE [condition];
 ### 5. Testing Strategy
 
 **Database Schema Tests:**
-```typescript
+\`\`\`typescript
 // Verify column exists before using it
 const { data: columns } = await supabase
   .rpc('get_table_columns', { table_name: 'members' })
@@ -209,10 +209,10 @@ const hasNextOfKinName = columns?.some(col => col.name === 'next_of_kin_name')
 if (!hasNextOfKinName) {
   throw new Error('Schema migration required: next_of_kin_name column missing')
 }
-```
+\`\`\`
 
 **API Integration Tests:**
-```typescript
+\`\`\`typescript
 // Test profile completion with next of kin
 const response = await fetch('/api/member/auth/complete-profile', {
   method: 'POST',
@@ -224,7 +224,7 @@ const response = await fetch('/api/member/auth/complete-profile', {
 })
 
 expect(response.ok).toBe(true)
-```
+\`\`\`
 
 ### 6. Documentation Standards
 
@@ -292,7 +292,7 @@ The `members` table now includes all required profile fields:
 
 ### 1. Schema Audit Tool
 Create a script to validate schema completeness:
-```typescript
+\`\`\`typescript
 // scripts/audit-schema.ts
 const requiredFields = [
   'first_name', 'last_name', 'phone', 'date_of_birth',
@@ -302,11 +302,11 @@ const requiredFields = [
 ]
 
 // Check all fields exist in database schema
-```
+\`\`\`
 
 ### 2. Pre-commit Hook
 Add git hook to check for schema changes:
-```bash
+\`\`\`bash
 #!/bin/bash
 # .git/hooks/pre-commit
 
@@ -314,16 +314,16 @@ Add git hook to check for schema changes:
 if git diff --cached | grep -q "ADD COLUMN\|new column"; then
   echo "Schema changes detected. Ensure migration script is included."
 fi
-```
+\`\`\`
 
 ### 3. Automated Migration Testing
-```typescript
+\`\`\`typescript
 // Run migrations in test environment before deploying
 beforeAll(async () => {
   await runPendingMigrations()
   await verifySchemaIntegrity()
 })
-```
+\`\`\`
 
 ---
 

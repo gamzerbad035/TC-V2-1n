@@ -41,9 +41,10 @@ export default function ForgotPasswordPage() {
         throw new Error("Invalid Cooperative ID or email address. Please check your credentials.")
       }
 
-      // Send password reset email
+      // Send password reset email with production redirect URL
+      const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://trustcoopapp.com"
       const { error: resetError } = await supabase.auth.resetPasswordForEmail(email, {
-        redirectTo: `${window.location.origin}/auth/reset-password`,
+        redirectTo: `${siteUrl}/auth/reset-password`,
       })
 
       if (resetError) throw resetError

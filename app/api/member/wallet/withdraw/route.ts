@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server"
-import { createClient, createAdminClient } from "@/lib/supabase/server"
+import { createAdminClient } from "@/lib/supabase/server"
 import { getMemberSession } from "@/lib/member-auth"
 
 export async function POST(request: Request) {
@@ -13,8 +13,12 @@ export async function POST(request: Request) {
     const { amount, description, bankDetails } = await request.json()
     const memberId = session.memberId
 
-    if (!memberId || !amount || amount <= 0) {
-      return NextResponse.json({ error: "Invalid request" }, { status: 400 })
+    const parsedAmount = Number(amount)
+    if (!memberId) {
+      return NextResponse.json({ error: "Session invalid. Please log in again." }, { status: 401 })
+    }
+    if (!parsedAmount || parsedAmount <= 0 || isNaN(parsedAmount)) {
+      return NextResponse.json({ error: "Please enter a valid withdrawal amount greater than zero." }, { status: 400 })
     }
 
     const adminClient = createAdminClient()
@@ -33,12 +37,12 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Wallet not found" }, { status: 404 })
     }
 
-    if (Number(wallet.balance) < Number(amount)) {
+    if (Number(wallet.balance) < parsedAmount) {
       return NextResponse.json({ error: "Insufficient funds" }, { status: 400 })
     }
 
-    const newBalance = Number(wallet.balance) - Number(amount)
-    const newTotalWithdrawals = Number(wallet.total_withdrawals) + Number(amount)
+    const newBalance = Number(wallet.balance) - parsedAmount
+    const newTotalWithdrawals = Number(wallet.total_withdrawals) + parsedAmount
 
     // Update wallet
     const { error: updateError } = await adminClient
@@ -61,7 +65,7 @@ export async function POST(request: Request) {
       member_id: memberId,
       wallet_id: wallet.id,
       transaction_type: "member_withdrawal",
-      amount: amount,
+      amount: parsedAmount,
       balance_before: wallet.balance,
       balance_after: newBalance,
       description: description || "Member wallet withdrawal",

@@ -39,9 +39,9 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: authError.message }, { status: 400 })
     }
 
-    // Create staff record
+    // Create staff record in super_admins table
     const { data: staff, error: staffError } = await adminClient
-      .from("coopeasy_admins")
+      .from("super_admins")
       .insert({
         user_id: authData.user.id,
         full_name,

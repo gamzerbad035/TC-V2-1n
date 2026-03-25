@@ -42,7 +42,7 @@ This document provides a comprehensive review of the TCSystem (TrustCoop) cooper
    - ❌ `audit_trails` - Comprehensive audit logging
 
 2. **Duplicate/Inconsistent Tables**
-   - ⚠️ `super_admins` and `coopeasy_admins` serve similar purposes
+   - ✅ RESOLVED: `coopeasy_admins` merged into `super_admins` (migration 017)
    - ⚠️ `staff_activity_logs` and `system_logs` have overlapping functionality
 
 3. **Missing Indexes**
