@@ -50,19 +50,16 @@ export default function NewMemberPage() {
         .eq("user_id", user.id)
         .maybeSingle()
 
-      console.log("[v0] Org admin check:", orgAdmin, "Error:", orgAdminError)
-
       let organizationId = orgAdmin?.organization_id
 
       if (!organizationId) {
-        const { data: coopUser, error: coopUserError } = await supabase
+        const { data: coopUser } = await supabase
           .from("cooperative_users")
           .select("organization_id")
           .eq("user_id", user.id)
           .in("role", ["admin", "cooperative_admin"])
           .maybeSingle()
 
-        console.log("[v0] Coop user check:", coopUser, "Error:", coopUserError)
         organizationId = coopUser?.organization_id
       }
 
@@ -72,13 +69,11 @@ export default function NewMemberPage() {
         return
       }
 
-      const { data: organization, error: orgError } = await supabase
+      const { data: organization } = await supabase
         .from("organizations")
         .select("cooperative_id")
         .eq("id", organizationId)
         .single()
-
-      console.log("[v0] Organization:", organization, "Error:", orgError)
 
       if (!organization) {
         setError("Organization not found. Please contact your administrator.")

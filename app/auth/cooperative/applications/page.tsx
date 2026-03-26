@@ -192,8 +192,6 @@ export default async function ApplicationsPage() {
     .eq("organization_id", organization.id)
     .eq("status", "pending")
 
-  console.log("[v0] Loaded:", loans.length, "loans,", services.length, "services")
-
   return (
     <div className="min-h-screen bg-background">
       <CooperativeNav user={user} organization={organization} pendingCount={pendingMembersCount || 0} />

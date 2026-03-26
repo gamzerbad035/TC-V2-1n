@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation"
-import { createClient } from "@/lib/supabase/server"
+import { createClient, createAdminClient } from "@/lib/supabase/server"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Building2, Users, AlertCircle, CheckSquare, Shield } from "lucide-react"
 import { OwnerNav } from "@/components/owner/owner-nav"
@@ -15,13 +15,14 @@ export default async function OwnerDashboardPage() {
   } = await supabase.auth.getUser()
   if (!user) redirect("/auth/login")
 
-  // Check if user is super admin
-  const { data: superAdmin } = await supabase.from("super_admins").select("*").eq("user_id", user.id).single()
+  // Use admin client to bypass RLS for auth check (user is already authenticated)
+  const adminClient = createAdminClient()
+  const { data: superAdmin } = await adminClient.from("super_admins").select("*").eq("user_id", user.id).single()
 
   if (!superAdmin) redirect("/auth/login")
 
-  // Get statistics
-  const { data: organizations } = await supabase.from("organizations").select("*")
+  // Get statistics using admin client to bypass RLS
+  const { data: organizations } = await adminClient.from("organizations").select("*")
 
   const totalOrgs = organizations?.length || 0
   const activeOrgs = organizations?.filter((org) => org.status === "active").length || 0
@@ -36,13 +37,13 @@ export default async function OwnerDashboardPage() {
   const expiredSubscriptions = organizations?.filter((org) => org.subscription_status === "expired").length || 0
   const pendingPayment = organizations?.filter((org) => org.subscription_status === "pending_payment").length || 0
 
-  const { count: totalSuperAdmins } = await supabase.from("super_admins").select("*", { count: "exact", head: true })
+  const { count: totalSuperAdmins } = await adminClient.from("super_admins").select("*", { count: "exact", head: true })
 
   // Get total members across all organizations
-  const { count: totalMembers } = await supabase.from("members").select("*", { count: "exact", head: true })
+  const { count: totalMembers } = await adminClient.from("members").select("*", { count: "exact", head: true })
 
   // Get total loans across all organizations
-  const { count: totalLoans } = await supabase.from("loans").select("*", { count: "exact", head: true })
+  const { count: totalLoans } = await adminClient.from("loans").select("*", { count: "exact", head: true })
 
   return (
     <div className="min-h-screen bg-background">

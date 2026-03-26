@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation"
-import { createClient } from "@/lib/supabase/server"
+import { createClient, createAdminClient } from "@/lib/supabase/server"
 import { CooperativeNav } from "@/components/cooperative/cooperative-nav"
 import { CooperativeDashboardContent } from "@/components/cooperative/dashboard-content"
 import type { Organization } from "@/lib/types"
@@ -11,31 +11,27 @@ export default async function OrgDashboardPage() {
     data: { user },
   } = await supabase.auth.getUser()
 
-  console.log("[v0] Cooperative page - User:", user?.id)
-
   if (!user) {
-    console.log("[v0] No user found, redirecting to login")
     redirect("/auth/login")
   }
 
-  const { data: orgAdmin, error: orgAdminError } = await supabase
+  // Use admin client to bypass RLS for auth check (user is already authenticated)
+  const adminClient = createAdminClient()
+
+  const { data: orgAdmin } = await adminClient
     .from("organization_admins")
     .select("organization_id")
     .eq("user_id", user.id)
     .maybeSingle()
 
-  console.log("[v0] Organization admin check:", orgAdmin, "Error:", orgAdminError)
-
   let organization: Organization | null = null
 
   if (orgAdmin?.organization_id) {
-    const { data: org, error: orgError } = await supabase
+    const { data: org } = await adminClient
       .from("organizations")
       .select("*")
       .eq("id", orgAdmin.organization_id)
       .single()
-
-    console.log("[v0] Organization fetch:", org?.name, "Error:", orgError)
 
     if (org) {
       organization = org as Organization
@@ -43,17 +39,19 @@ export default async function OrgDashboardPage() {
   }
 
   if (!organization) {
-    const { data: coopUser, error: coopUserError } = await supabase
+    const { data: coopUser } = await adminClient
       .from("cooperative_users")
       .select("organization_id")
       .eq("user_id", user.id)
       .eq("role", "admin")
       .maybeSingle()
 
-    console.log("[v0] Cooperative user check:", coopUser, "Error:", coopUserError)
-
     if (coopUser?.organization_id) {
-      const { data: org } = await supabase.from("organizations").select("*").eq("id", coopUser.organization_id).single()
+      const { data: org } = await adminClient
+        .from("organizations")
+        .select("*")
+        .eq("id", coopUser.organization_id)
+        .single()
 
       if (org) {
         organization = org as Organization
@@ -62,11 +60,8 @@ export default async function OrgDashboardPage() {
   }
 
   if (!organization) {
-    console.log("[v0] No organization found for user:", user.id)
     redirect("/auth/login")
   }
-
-  console.log("[v0] Organization loaded:", organization.name)
 
   const { count: totalMembers } = await supabase
     .from("members")
