@@ -32,14 +32,14 @@ Members were unable to see the newly implemented "Join Savings" features in the 
 - Returns active programs with enrollment status ✅
 
 ### 4. **Data Flow** ✅ VERIFIED
-```
+\`\`\`
 Member Page → Dashboard Component → Available Programs Component → API → Database
-```
+\`\`\`
 
 ## Fixes Applied
 
 ### 1. Field Name Correction
-```typescript
+\`\`\`typescript
 // Before
 interface SavingsProgram {
   name: string  // ❌ Wrong field name
@@ -51,16 +51,16 @@ interface SavingsProgram {
   program_name: string  // ✅ Matches database
   ...
 }
-```
+\`\`\`
 
 ### 2. Display Update
-```typescript
+\`\`\`typescript
 // Before
 <CardTitle>{program.name}</CardTitle>  // ❌
 
 // After
 <CardTitle>{program.program_name}</CardTitle>  // ✅
-```
+\`\`\`
 
 ### 3. Debug Logging Added
 Added comprehensive logging to trace:
@@ -88,30 +88,30 @@ Added comprehensive logging to trace:
 ## Verification Steps
 
 ### 1. Check if Programs Exist
-```sql
+\`\`\`sql
 SELECT id, program_name, status, current_participants, max_participants
 FROM savings_programs
 WHERE organization_id = 'YOUR_ORG_ID'
 AND status = 'active';
-```
+\`\`\`
 
 ### 2. Check Member Session
 Open browser console and look for:
-```
+\`\`\`
 [v0] Available programs API called
 [v0] Member ID: xxx-xxx-xxx
 [v0] Organization ID: xxx-xxx-xxx
 [v0] Found X programs
-```
+\`\`\`
 
 ### 3. Check Component Rendering
 Look for:
-```
+\`\`\`
 [v0] Fetching available savings programs...
 [v0] API response status: 200
 [v0] Received programs: X programs
 [v0] Program data sample: {...}
-```
+\`\`\`
 
 ## Common Issues and Solutions
 
@@ -162,18 +162,18 @@ Look for:
 Open browser console (F12) and filter by `[v0]`
 
 ### Test API Directly
-```javascript
+\`\`\`javascript
 fetch('/api/member/savings-programs/available', { 
   credentials: 'include' 
 }).then(r => r.json()).then(console.log)
-```
+\`\`\`
 
 ### Check Session
-```javascript
+\`\`\`javascript
 fetch('/api/member/dashboard', { 
   credentials: 'include' 
 }).then(r => r.json()).then(console.log)
-```
+\`\`\`
 
 ## Success Indicators
 

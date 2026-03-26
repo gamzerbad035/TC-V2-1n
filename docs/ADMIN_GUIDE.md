@@ -1,16 +1,16 @@
-# COOPEASY Admin Dashboard Guide
+# TrustCoop Super Admin Dashboard Guide
 
 ## Overview
 
-The COOPEASY Admin Dashboard provides complete control over the platform, including cooperative management, staff administration, and system configuration.
+The TrustCoop Super Admin Dashboard provides complete control over the platform, including cooperative management, staff administration, and system configuration.
 
 ## Accessing the Dashboard
 
-**URL**: `/coopeasy/admin/dashboard`
+**URL**: `/auth/super_admin`
 
 **Requirements**:
-- CoopEasy admin account with `manager` role
-- Active status in `coopeasy_admins` table
+- TrustCoop super admin account with `super_admin` role
+- Active status in `super_admins` table
 
 ## Dashboard Features
 
@@ -64,24 +64,22 @@ The COOPEASY Admin Dashboard provides complete control over the platform, includ
    - Email address
    - Phone number
    - Role selection:
-     - **Registration Handler**: Processes new cooperative registrations
-     - **Approval Handler**: Reviews and approves cooperatives
-     - **Support Handler**: Provides technical support
-     - **Manager**: Full platform access
+     - **Support**: Provides technical support
+     - **Super Admin**: Full platform access
 3. Optionally assign specific cooperatives
 4. Set initial status (active/inactive)
 5. System generates login credentials
 
 **Permissions by Role**:
 
-| Permission | Registration | Approval | Support | Manager |
-|-----------|-------------|----------|---------|---------|
-| View Cooperatives | ✓ | ✓ | ✓ | ✓ |
-| Approve Registrations | ✓ | ✓ | - | ✓ |
-| Manage Staff | - | - | - | ✓ |
-| System Settings | - | - | - | ✓ |
-| View All Reports | - | ✓ | - | ✓ |
-| Broadcast Messages | - | - | - | ✓ |
+| Permission | Support | Super Admin |
+|-----------|---------|-------------|
+| View Cooperatives | ✓ | ✓ |
+| Approve Registrations | - | ✓ |
+| Manage Staff | - | ✓ |
+| System Settings | - | ✓ |
+| View All Reports | ✓ | ✓ |
+| Broadcast Messages | - | ✓ |
 
 #### Manage Existing Staff
 
@@ -327,7 +325,7 @@ The COOPEASY Admin Dashboard provides complete control over the platform, includ
 
 **Check**:
 - Are you logged in?
-- Is your role set to "manager"?
+- Is your role set to "super_admin"?
 - Is your account status "active"?
 - Clear browser cache and cookies
 
@@ -350,9 +348,8 @@ The COOPEASY Admin Dashboard provides complete control over the platform, includ
 ## Support
 
 For administrative support:
-- Email: admin@coopeasy.com
-- Phone: +234-XXX-XXX-XXXX
-- Emergency: admin-emergency@coopeasy.com
+- Email: support@trustcoopapp.com
+- Emergency: admin@trustcoopapp.com
 
 ## Appendix
 

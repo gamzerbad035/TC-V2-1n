@@ -14,7 +14,7 @@
 
 ## Validation Functions Quick Reference
 
-```typescript
+\`\`\`typescript
 // Import
 import {
   validateEmail,
@@ -39,11 +39,11 @@ if (errors.length > 0) {
     console.error(`${err.field}: ${err.message}`)
   })
 }
-```
+\`\`\`
 
 ## FormFieldWrapper Usage
 
-```typescript
+\`\`\`typescript
 <FormFieldWrapper
   label="Field Name"
   required={true}
@@ -60,7 +60,7 @@ if (errors.length > 0) {
     aria-required="true"
   />
 </FormFieldWrapper>
-```
+\`\`\`
 
 ## Component States
 
@@ -84,7 +84,7 @@ if (errors.length > 0) {
 
 ## Error Handling Quick Guide
 
-```typescript
+\`\`\`typescript
 // Field-level error
 error={touched.email ? fieldErrors.email : undefined}
 
@@ -97,7 +97,7 @@ error={touched.email ? fieldErrors.email : undefined}
 
 // Check if form valid
 const isValid = validateCooperativeForm(formData).length === 0
-```
+\`\`\`
 
 ## Accessibility Checklist
 
@@ -148,7 +148,7 @@ Optional: Special characters for extra strength
 
 ## Event Handlers Pattern
 
-```typescript
+\`\`\`typescript
 // On change (update state + validate if touched)
 const handleChange = (e, fieldName) => {
   setFormData(prev => ({ ...prev, [fieldName]: e.target.value }))
@@ -171,7 +171,7 @@ const handleSubmit = async (e) => {
     // Submit to API
   }
 }
-```
+\`\`\`
 
 ## File Locations
 
@@ -227,7 +227,7 @@ All colors use `dark:` prefix variants - already implemented
 
 ## Testing Commands
 
-```bash
+\`\`\`bash
 # Run form submission test
 npm test -- create-cooperative-form.test.tsx
 
@@ -239,18 +239,18 @@ npm run build
 
 # Start dev server
 npm run dev
-```
+\`\`\`
 
 ## Documentation Map
 
-```
+\`\`\`
 /docs/
 ├── FORM_UPDATE_SUMMARY.md        ← START HERE (executive summary)
 ├── COOPERATIVE_FORM_VALIDATION.md ← Field specifications
 ├── FORM_STYLING_GUIDE.md         ← Design system details
 ├── FORM_IMPLEMENTATION_GUIDE.md  ← Developer's guide
 └── FORM_QUICK_REFERENCE.md       ← This file (cheat sheet)
-```
+\`\`\`
 
 ## When to Use Each Doc
 
@@ -313,7 +313,7 @@ npm run dev
 
 ## API Request Example
 
-```typescript
+\`\`\`typescript
 const response = await fetch("/api/admin/create-cooperative", {
   method: "POST",
   headers: { "Content-Type": "application/json" },
@@ -336,7 +336,7 @@ if (response.ok) {
   // Error: { error }
   console.error(data.error)
 }
-```
+\`\`\`
 
 ## Quick Debug Checklist
 

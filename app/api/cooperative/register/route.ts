@@ -47,13 +47,9 @@ export async function POST(request: Request) {
       )
     }
 
-    // Validate the subscription plan specifically to prevent constraint violations
-    console.log("[v0] Validating subscription plan:", subscriptionPlan)
     const planValidation = validateSubscriptionPlan(subscriptionPlan)
-    console.log("[v0] Plan validation result:", planValidation)
     
     if (!planValidation.isValid) {
-      console.log("[v0] Invalid plan detected:", subscriptionPlan)
       return NextResponse.json(
         {
           error: planValidation.error || "Invalid subscription plan selected",
@@ -71,7 +67,6 @@ export async function POST(request: Request) {
 
     // Use validated plan
     const selectedPlan = planValidation.plan as SubscriptionPlan
-    console.log("[v0] Selected plan after validation:", selectedPlan)
     const planDetails = SUBSCRIPTION_PLANS[selectedPlan]
 
     if (!planDetails) {
@@ -86,6 +81,9 @@ export async function POST(request: Request) {
     }
 
     const supabase = createAdminClient()
+
+    // Determine if this is a trial registration — trials are auto-approved
+    const isTrial = selectedPlan === "trial"
 
     // Generate slug from organization name
     const orgSlug =
@@ -130,15 +128,12 @@ export async function POST(request: Request) {
     })
 
     if (authError) {
-      console.error("[v0] Auth error:", authError)
       return NextResponse.json({ error: `Failed to create account: ${authError.message}` }, { status: 400 })
     }
 
     if (!authData.user) {
       return NextResponse.json({ error: "Failed to create user account" }, { status: 400 })
     }
-
-    console.log("[v0] Created auth user:", authData.user.id)
 
     // Generate cooperative ID
     const coopId = `COOP${Date.now().toString().slice(-8)}`
@@ -151,6 +146,8 @@ export async function POST(request: Request) {
     const initialSubscriptionStatus = getInitialSubscriptionStatus(selectedPlan)
 
     // Create organization
+    // Trial plans: set status "active" immediately (no approval needed)
+    // Paid plans: set status "pending" until super_admin approves
     const { data: orgData, error: orgError } = await supabase
       .from("organizations")
       .insert({
@@ -165,7 +162,12 @@ export async function POST(request: Request) {
         subscription_status: initialSubscriptionStatus,
         subscription_start_date: subscriptionStartDate.toISOString(),
         subscription_end_date: subscriptionEndDate.toISOString(),
-        status: "pending",
+        // Trials are auto-approved and immediately active; paid plans require manual approval
+        status: isTrial ? "active" : "pending",
+        ...(isTrial && {
+          approved_at: new Date().toISOString(),
+          approved_by: "system_auto_trial",
+        }),
       })
       .select()
       .single()
@@ -215,7 +217,22 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: `Failed to link administrator: ${adminError.message}` }, { status: 400 })
     }
 
-    console.log("[v0] Registration successful for cooperative:", coopId)
+    // For trial plans: initialize cooperative wallet immediately so the dashboard works on first login
+    if (isTrial) {
+      const { error: walletError } = await supabase
+        .from("cooperative_wallets")
+        .insert({
+          organization_id: orgData.id,
+          balance: 0,
+          total_loans_disbursed: 0,
+          total_repayments_received: 0,
+          total_deposits: 0,
+          total_withdrawals: 0,
+        })
+      if (walletError && !walletError.message?.includes("duplicate")) {
+        console.error("[v0] Trial wallet init error (non-critical):", walletError)
+      }
+    }
 
     try {
       const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://trustcoopapp.com"
@@ -229,7 +246,7 @@ export async function POST(request: Request) {
         loginUrl: `${siteUrl}/auth/login`,
       })
 
-      const emailResult = await sendEmail({
+      await sendEmail({
         to: adminEmail,
         subject: emailContent.subject,
         html: emailContent.html,
@@ -238,21 +255,6 @@ export async function POST(request: Request) {
           { name: "cooperative", value: coopId },
         ],
       })
-
-      if (emailResult.success) {
-        console.log("[v0] Registration confirmation email sent to:", adminEmail)
-      } else {
-        console.log("[v0] Email service unavailable, credentials logged:")
-        console.log("=".repeat(60))
-        console.log("COOPERATIVE REGISTRATION CREDENTIALS")
-        console.log("=".repeat(60))
-        console.log("Cooperative Name:", orgName)
-        console.log("Cooperative ID:", coopId)
-        console.log("Admin Email:", adminEmail)
-        console.log("Password:", password)
-        console.log("Login URL:", `${siteUrl}/auth/login`)
-        console.log("=".repeat(60))
-      }
     } catch (emailError) {
       console.error("[v0] Failed to send registration email:", emailError)
     }
@@ -264,6 +266,9 @@ export async function POST(request: Request) {
       plan: selectedPlan,
       planName: planDetails.name,
       priceNaira: planDetails.priceNaira,
+      isTrial,
+      status: isTrial ? "active" : "pending",
+      trialEndDate: isTrial ? subscriptionEndDate.toISOString() : undefined,
     })
   } catch (error) {
     console.error("[v0] Registration error:", error)

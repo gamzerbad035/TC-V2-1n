@@ -243,7 +243,7 @@ When user clicks "Create Cooperative":
 **POST** `/api/admin/create-cooperative`
 
 ### Request Payload
-```json
+\`\`\`json
 {
   "name": "Staff Marketplace Cooperative Society",
   "adminName": "John Okoro",
@@ -253,25 +253,25 @@ When user clicks "Create Cooperative":
   "password": "SecurePassword123",
   "subscriptionPlan": "standard_annual"
 }
-```
+\`\`\`
 
 ### Response
 **Success (200)**:
-```json
+\`\`\`json
 {
   "success": true,
   "cooperativeId": "COOP_12345",
   "email": "admin@cooperative.com",
   "message": "Cooperative created successfully"
 }
-```
+\`\`\`
 
 **Error (400/500)**:
-```json
+\`\`\`json
 {
   "error": "Error message describing the issue"
 }
-```
+\`\`\`
 
 ## Implementation Files
 

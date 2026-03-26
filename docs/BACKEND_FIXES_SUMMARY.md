@@ -105,10 +105,10 @@
 
 All fixes include comprehensive logging with `[v0]` prefix:
 
-```javascript
+\`\`\`javascript
 console.log("[v0] Action description", data)
 console.error("[v0] Error description:", error)
-```
+\`\`\`
 
 This enables:
 - Real-time debugging in browser console

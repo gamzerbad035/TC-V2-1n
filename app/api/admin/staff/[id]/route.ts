@@ -24,7 +24,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     const { status } = await request.json()
 
     const { data: staff, error } = await adminClient
-      .from("coopeasy_admins")
+      .from("super_admins")
       .update({ status, updated_at: new Date().toISOString() })
       .eq("id", id)
       .select()

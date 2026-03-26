@@ -3,12 +3,12 @@
 ## When Adding New Database Fields
 
 ### Step 1: Create Migration Script
-```bash
+\`\`\`bash
 # File: scripts/add_{column}_to_{table}.sql
-```
+\`\`\`
 
 ### Step 2: Use Conditional Creation
-```sql
+\`\`\`sql
 DO $$ 
 BEGIN
     IF NOT EXISTS (
@@ -20,27 +20,27 @@ BEGIN
         COMMENT ON COLUMN your_table.your_column IS 'Description';
     END IF;
 END $$;
-```
+\`\`\`
 
 ### Step 3: Execute Migration
-```bash
+\`\`\`bash
 # Via SystemAction tool or directly in Supabase SQL Editor
-```
+\`\`\`
 
 ### Step 4: Update Application Code
-```typescript
+\`\`\`typescript
 // Now safe to use the new column
 const data = { your_column: "value" }
-```
+\`\`\`
 
 ---
 
 ## Common Schema Errors
 
 ### Error Pattern
-```
+\`\`\`
 Could not find the '{column}' column of '{table}' in the schema cache
-```
+\`\`\`
 
 ### Solution
 1. Check if column exists in database

@@ -52,7 +52,7 @@ The dashboard now checks if the following fields are complete:
 If any field is missing, the user is automatically redirected to `/member/complete-profile`.
 
 **Implementation:**
-```typescript
+\`\`\`typescript
 const isProfileComplete = !!(
   member.date_of_birth &&
   member.address &&
@@ -67,7 +67,7 @@ if (!isProfileComplete) {
     message: "Please complete your profile to access your dashboard"
   })
 }
-```
+\`\`\`
 
 ### 3. **Profile Update API Enhancement** (`/app/api/member/profile/route.ts`)
 
@@ -94,13 +94,13 @@ if (!isProfileComplete) {
 ### 4. **Login Flow Update** (`/app/api/member/auth/login/route.ts`)
 
 The login API already had profile completion checking:
-```typescript
+\`\`\`typescript
 const requireProfileCompletion = !member.address || !member.date_of_birth
 
 if (requireProfileCompletion) {
   redirectUrl = "/member/complete-profile"
 }
-```
+\`\`\`
 
 Now enhanced to also check for bank details completion.
 
@@ -135,7 +135,7 @@ The following fields must be completed for profile to be considered complete:
 
 ### New Member First Login:
 
-```
+\`\`\`
 1. Member enters credentials
    ↓
 2. Login API validates credentials
@@ -154,11 +154,11 @@ The following fields must be completed for profile to be considered complete:
 6. Submit profile (all required fields validated)
    ↓
 7. Redirect to /member/dashboard
-```
+\`\`\`
 
 ### Existing Member with Incomplete Profile:
 
-```
+\`\`\`
 1. Member logs in
    ↓
 2. Dashboard checks profile completion
@@ -168,17 +168,17 @@ The following fields must be completed for profile to be considered complete:
 4. Complete missing information
    ↓
 5. Access granted to dashboard
-```
+\`\`\`
 
 ### Profile Already Complete:
 
-```
+\`\`\`
 1. Member logs in
    ↓
 2. Dashboard verifies profile is complete
    ↓
 3. Dashboard loads normally
-```
+\`\`\`
 
 ---
 

@@ -40,7 +40,7 @@ export async function POST(request: NextRequest) {
       body: JSON.stringify({
         to: formattedPhone,
         from: termiiSenderId,
-        sms: message || "Test message from CoopEasy",
+        sms: message || "Test message from TrustCoop",
         type: "plain",
         channel: "generic",
         api_key: termiiApiKey,

@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr"
 import { NextResponse, type NextRequest } from "next/server"
 import { jwtVerify } from "jose"
+import { createAdminClient } from "./server"
 
 const JWT_SECRET = new TextEncoder().encode(process.env.SUPABASE_JWT_SECRET || "your-secret-key-min-32-chars-long!")
 
@@ -42,6 +43,9 @@ export async function updateSession(request: NextRequest) {
     },
   )
 
+  // Refresh the session to ensure it's current
+  await supabase.auth.refreshSession()
+
   const {
     data: { user },
   } = await supabase.auth.getUser()
@@ -81,32 +85,11 @@ export async function updateSession(request: NextRequest) {
     return supabaseResponse
   }
 
+  // Legacy /coopeasy routes redirect to /auth/super_admin
   if (pathname.startsWith("/coopeasy")) {
-    if (!user) {
-      const url = request.nextUrl.clone()
-      url.pathname = "/auth/login"
-      return NextResponse.redirect(url)
-    }
-
-    const { data: coopEasyAdmin } = await supabase
-      .from("coopeasy_admins")
-      .select("role, status")
-      .eq("user_id", user.id)
-      .single()
-
-    if (!coopEasyAdmin || coopEasyAdmin.status !== "active") {
-      const url = request.nextUrl.clone()
-      url.pathname = "/auth/login"
-      return NextResponse.redirect(url)
-    }
-
-    if (pathname.startsWith("/coopeasy/admin") && coopEasyAdmin.role !== "manager") {
-      const url = request.nextUrl.clone()
-      url.pathname = "/coopeasy/staff/dashboard"
-      return NextResponse.redirect(url)
-    }
-
-    return supabaseResponse
+    const url = request.nextUrl.clone()
+    url.pathname = "/auth/super_admin"
+    return NextResponse.redirect(url)
   }
 
   const cooperativeRouteMatch = pathname.match(/^\/([^/]+)\/(admin|staff|loan|audit|account|member)/)
@@ -154,7 +137,9 @@ export async function updateSession(request: NextRequest) {
       return NextResponse.redirect(url)
     }
 
-    const { data: org } = await supabase
+    // Use admin client to bypass RLS for middleware auth checks
+    const admin = createAdminClient()
+    const { data: org } = await admin
       .from("organizations")
       .select("id, status, subscription_status")
       .eq("slug", slug)
@@ -174,14 +159,14 @@ export async function updateSession(request: NextRequest) {
     }
 
     if (rolePrefix === "admin") {
-      const { data: coopUser } = await supabase
+      const { data: coopUser } = await admin
         .from("cooperative_users")
         .select("role, status")
         .eq("user_id", user!.id)
         .eq("organization_id", org.id)
         .maybeSingle()
 
-      const { data: orgAdmin } = await supabase
+      const { data: orgAdmin } = await admin
         .from("organization_admins")
         .select("*")
         .eq("user_id", user!.id)
@@ -207,14 +192,16 @@ export async function updateSession(request: NextRequest) {
     }
 
     if (pathname.startsWith("/auth/cooperative")) {
-      const { data: orgAdmin } = await supabase
+      // Use admin client to bypass RLS for middleware auth checks
+      const admin = createAdminClient()
+      const { data: orgAdmin } = await admin
         .from("organization_admins")
         .select("organization_id")
         .eq("user_id", user.id)
-        .single()
+        .maybeSingle()
 
       if (orgAdmin) {
-        const { data: org } = await supabase
+        const { data: org } = await admin
           .from("organizations")
           .select("subscription_status")
           .eq("id", orgAdmin.organization_id)

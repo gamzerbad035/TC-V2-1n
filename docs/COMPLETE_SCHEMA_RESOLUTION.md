@@ -71,7 +71,7 @@ Successfully resolved all schema cache errors encountered during member profile 
 ## Updated Database Schema
 
 ### Members Table
-```sql
+\`\`\`sql
 -- Original columns (preserved)
 id, email, full_name, phone, date_of_birth, address, 
 organization_id, status, created_at, updated_at
@@ -89,10 +89,10 @@ monthly_income DECIMAL(15, 2)     -- Monthly income amount
 next_of_kin_name TEXT             -- Emergency contact name
 next_of_kin_phone TEXT            -- Emergency contact phone
 next_of_kin_relationship TEXT     -- Relationship to member
-```
+\`\`\`
 
 ### Savings Plans Table
-```sql
+\`\`\`sql
 -- Original columns (preserved)
 id, member_id, organization_id, plan_name, target_amount,
 current_amount, start_date, target_date, status
@@ -103,7 +103,7 @@ auto_debit_enabled BOOLEAN        -- Auto-debit feature toggle
 auto_debit_amount DECIMAL(15, 2)  -- Auto-debit amount
 auto_debit_frequency TEXT         -- daily/weekly/monthly/quarterly
 lock_until_target BOOLEAN         -- Lock withdrawals until target
-```
+\`\`\`
 
 ---
 
@@ -119,9 +119,9 @@ lock_until_target BOOLEAN         -- Lock withdrawals until target
 ### Pattern Identified
 
 All errors followed the same pattern:
-```
+\`\`\`
 Could not find the '{column_name}' column of '{table_name}' in the schema cache
-```
+\`\`\`
 
 This indicates:
 - Supabase/Postgres maintains a schema cache
@@ -135,27 +135,27 @@ This indicates:
 ### 1. Schema-First Development
 
 **Before:**
-```typescript
+\`\`\`typescript
 // Write code first
 const data = { employer: "ABC Corp" }  // ❌ Column doesn't exist yet
-```
+\`\`\`
 
 **After:**
-```sql
+\`\`\`sql
 -- Create migration first
 ALTER TABLE members ADD COLUMN employer TEXT;
-```
-```typescript
+\`\`\`
+\`\`\`typescript
 // Then use in code
 const data = { employer: "ABC Corp" }  // ✅ Column exists
-```
+\`\`\`
 
 ### 2. Migration Naming Convention
 
 All migrations follow consistent naming:
-```
+\`\`\`
 add_{column_name}_to_{table_name}.sql
-```
+\`\`\`
 
 Examples:
 - `add_bank_name_to_members.sql`
@@ -164,7 +164,7 @@ Examples:
 ### 3. Conditional Column Creation
 
 All migrations use `IF NOT EXISTS` checks:
-```sql
+\`\`\`sql
 DO $$ 
 BEGIN
     IF NOT EXISTS (
@@ -175,7 +175,7 @@ BEGIN
         ALTER TABLE members ADD COLUMN bank_name TEXT;
     END IF;
 END $$;
-```
+\`\`\`
 
 This ensures:
 - Migrations are idempotent
@@ -185,10 +185,10 @@ This ensures:
 ### 4. Performance Optimization
 
 Added indexes for frequently queried columns:
-```sql
+\`\`\`sql
 CREATE INDEX IF NOT EXISTS idx_savings_plans_member_status 
 ON savings_plans(member_id, status);
-```
+\`\`\`
 
 ### 5. Documentation
 
@@ -213,7 +213,7 @@ Each migration includes:
 
 ### Database Verification
 
-```sql
+\`\`\`sql
 -- Verify members table columns
 SELECT column_name, data_type 
 FROM information_schema.columns 
@@ -223,7 +223,7 @@ WHERE table_name = 'members';
 SELECT column_name, data_type 
 FROM information_schema.columns 
 WHERE table_name = 'savings_plans';
-```
+\`\`\`
 
 ---
 
@@ -240,7 +240,7 @@ Before deploying new features:
 
 ### 2. Schema Change Workflow
 
-```
+\`\`\`
 1. Design Feature
    ↓
 2. Identify Data Requirements
@@ -254,12 +254,12 @@ Before deploying new features:
 6. Test Integration
    ↓
 7. Deploy Migration + Code Together
-```
+\`\`\`
 
 ### 3. Automated Schema Validation
 
 Consider implementing:
-```typescript
+\`\`\`typescript
 // Schema validation middleware
 async function validateSchema() {
   const requiredColumns = {
@@ -270,19 +270,19 @@ async function validateSchema() {
   // Check if all required columns exist
   // Throw error if missing
 }
-```
+\`\`\`
 
 ### 4. Migration Tracking
 
 Maintain a migration log:
-```markdown
+\`\`\`markdown
 | Date       | Migration File                          | Status   |
 |------------|-----------------------------------------|----------|
 | 2025-01-15 | add_bank_name_to_members.sql           | ✅ Done  |
 | 2025-01-15 | add_employment_fields_to_members.sql   | ✅ Done  |
 | 2025-01-15 | add_next_of_kin_fields_to_members.sql  | ✅ Done  |
 | 2025-01-15 | add_description_to_savings_plans.sql   | ✅ Done  |
-```
+\`\`\`
 
 ### 5. Code Review Requirements
 
@@ -361,16 +361,16 @@ All PRs that add new database fields must include:
 ### If Schema Errors Persist
 
 1. **Check Migration Status:**
-   ```sql
+   \`\`\`sql
    SELECT * FROM information_schema.columns 
    WHERE table_name IN ('members', 'savings_plans');
-   ```
+   \`\`\`
 
 2. **Verify Column Existence:**
-   ```sql
+   \`\`\`sql
    SELECT column_name FROM information_schema.columns 
    WHERE table_name = 'members' AND column_name = 'bank_name';
-   ```
+   \`\`\`
 
 3. **Clear Application Cache:**
    - Restart application server

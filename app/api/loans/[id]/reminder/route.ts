@@ -21,7 +21,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
     // Send SMS via Termii
     const termiiApiKey = process.env.TERMII_API_KEY
-    const termiiSenderId = process.env.TERMII_SENDER_ID || "CoopEasy"
+    const termiiSenderId = process.env.TERMII_SENDER_ID || "TrustCoop"
 
     if (termiiApiKey) {
       try {

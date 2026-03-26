@@ -110,12 +110,12 @@ The member profile completion form now has a clear, logical 5-step flow with no 
 4. **No Section Duplication** - Each piece of information is captured exactly once
 
 ### Flow Logic:
-```
+\`\`\`
 Step 1 (Personal) → Step 2 (Address) → Step 3 (Employment) → Step 4 (Bank) → Step 5 (Next of Kin) → Submit
-```
+\`\`\`
 
 ### Data Structure:
-```typescript
+\`\`\`typescript
 {
   // Step 1
   first_name: string
@@ -142,7 +142,7 @@ Step 1 (Personal) → Step 2 (Address) → Step 3 (Employment) → Step 4 (Bank)
   nextOfKinPhone: string
   nextOfKinRelationship: string
 }
-```
+\`\`\`
 
 ---
 

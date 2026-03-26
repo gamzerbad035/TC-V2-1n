@@ -66,8 +66,6 @@ export async function POST(request: NextRequest) {
       lock_until_target: false,
     }
 
-    console.log("[v0] Creating savings plan with data:", insertData)
-
     const { data: plan, error } = await supabase
       .from("savings_plans")
       .insert(insertData)
@@ -77,12 +75,10 @@ export async function POST(request: NextRequest) {
     if (error) {
       console.error("[v0] Create savings plan database error:", error)
       return NextResponse.json({ 
-        error: error.message || "Failed to create savings plan",
-        details: process.env.NODE_ENV === "development" ? error : undefined
+        error: `Failed to create savings plan: ${error.message}`,
       }, { status: 500 })
     }
 
-    console.log("[v0] Savings plan created successfully:", plan.id)
     return NextResponse.json({ success: true, plan })
   } catch (error) {
     console.error("[v0] Create savings plan error:", error)

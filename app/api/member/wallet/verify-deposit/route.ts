@@ -18,26 +18,29 @@ export async function POST(request: NextRequest) {
 
     const supabase = createAdminClient()
 
-    // Get Paystack settings
+    // Get Paystack settings — support both is_active and is_enabled column names
     let paystackSettings = null
 
     const { data: coopSettings } = await supabase
       .from("paystack_settings")
       .select("*")
       .eq("organization_id", session.organizationId)
-      .eq("is_enabled", true)
       .maybeSingle()
 
-    if (coopSettings?.secret_key) {
+    if (coopSettings?.secret_key && (coopSettings?.is_active || coopSettings?.is_enabled)) {
       paystackSettings = coopSettings
     } else {
       const { data: globalSettings } = await supabase
         .from("paystack_settings")
         .select("*")
         .is("organization_id", null)
-        .eq("is_enabled", true)
         .maybeSingle()
-      paystackSettings = globalSettings
+      if (globalSettings?.secret_key && (globalSettings?.is_active || globalSettings?.is_enabled)) {
+        paystackSettings = globalSettings
+      } else {
+        // Fallback: use any global settings with a key even if flag is off
+        paystackSettings = globalSettings
+      }
     }
 
     if (!paystackSettings?.secret_key) {
@@ -59,11 +62,12 @@ export async function POST(request: NextRequest) {
 
     const amount = verifyData.data.amount / 100 // Convert from kobo
 
-    // Check if already processed
+    // Check if already processed using reference_number (correct column name)
     const { data: existing } = await supabase
       .from("transactions")
       .select("id")
-      .eq("paystack_reference", reference)
+      .or(`reference_number.eq.${reference},paystack_reference.eq.${reference}`)
+      .eq("status", "completed")
       .maybeSingle()
 
     if (existing) {
@@ -96,15 +100,18 @@ export async function POST(request: NextRequest) {
     const newBalance = (wallet?.balance || 0) + amount
     const newTotalDeposits = (wallet?.total_deposits || 0) + amount
 
+    // Update wallet balance with last_deposit_date for immediate sync
     await supabase
       .from("member_wallets")
       .update({
         balance: newBalance,
         total_deposits: newTotalDeposits,
+        last_deposit_date: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
       })
       .eq("id", wallet?.id)
 
-    // Create transaction record
+    // Create transaction record using reference_number (correct column)
     await supabase.from("transactions").insert({
       member_id: session.memberId,
       organization_id: session.organizationId,
@@ -115,7 +122,7 @@ export async function POST(request: NextRequest) {
       balance_after: newBalance,
       status: "completed",
       payment_method: "paystack",
-      paystack_reference: reference,
+      reference_number: reference,
       description: "Wallet deposit via Paystack",
     })
 

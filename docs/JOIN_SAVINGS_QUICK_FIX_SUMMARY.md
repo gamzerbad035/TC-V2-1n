@@ -30,11 +30,11 @@ Schema field name mismatch: Component expected `name` but database returns `prog
 
 ### Check Console Logs:
 Open browser console (F12) and look for:
-```
+\`\`\`
 [v0] Fetching available savings programs...
 [v0] API response status: 200
 [v0] Received programs: X programs
-```
+\`\`\`
 
 ## Feature Location
 **URL:** `/member/savings`

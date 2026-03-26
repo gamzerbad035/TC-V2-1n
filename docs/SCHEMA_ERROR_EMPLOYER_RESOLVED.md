@@ -31,12 +31,12 @@ The application code was attempting to save employment-related fields (`occupati
 Created and executed migration script: `/scripts/add_employment_fields_to_members.sql`
 
 **Columns Added:**
-```sql
+\`\`\`sql
 ALTER TABLE members
 ADD COLUMN IF NOT EXISTS occupation TEXT,
 ADD COLUMN IF NOT EXISTS employer TEXT,
 ADD COLUMN IF NOT EXISTS monthly_income DECIMAL(15, 2);
-```
+\`\`\`
 
 **Field Specifications:**
 - `occupation` (TEXT) - Job title or profession (e.g., "Software Engineer", "Teacher")
@@ -52,7 +52,7 @@ ADD COLUMN IF NOT EXISTS monthly_income DECIMAL(15, 2);
 Verified that all application code correctly references these fields:
 
 **Form Data Structure** (complete-profile/page.tsx):
-```typescript
+\`\`\`typescript
 const [formData, setFormData] = useState({
   // Employment
   occupation: "",
@@ -60,27 +60,27 @@ const [formData, setFormData] = useState({
   monthlyIncome: "",
   // ... other fields
 })
-```
+\`\`\`
 
 **API Payload Mapping** (complete-profile API):
-```typescript
+\`\`\`typescript
 const updateData: any = {
   occupation: data.occupation || null,
   employer: data.employer || null,
   monthly_income: data.monthly_income ? Number.parseFloat(data.monthly_income) : null,
   // ... other fields
 }
-```
+\`\`\`
 
 ### 3. Migration Execution
 Migration executed successfully with confirmation:
-```
+\`\`\`
 ✅ Employment fields migration completed successfully!
 - Added occupation column (TEXT)
 - Added employer column (TEXT)
 - Added monthly_income column (DECIMAL)
 - Created index on occupation field
-```
+\`\`\`
 
 ---
 
@@ -146,14 +146,14 @@ All fields required by the profile completion form now exist in the database:
 4. Then write application code
 
 **Example Workflow:**
-```
+\`\`\`
 1. Identify required fields for a feature
 2. Create migration script (scripts/add_*.sql)
 3. Execute migration via SystemAction
 4. Verify columns exist in database
 5. Write application code referencing those fields
 6. Test thoroughly
-```
+\`\`\`
 
 ### 2. Migration Management
 **Best Practices:**
@@ -166,7 +166,7 @@ All fields required by the profile completion form now exist in the database:
 - ✅ Test migrations on development before production
 
 **Migration Template:**
-```sql
+\`\`\`sql
 -- Migration: [Descriptive Name]
 -- Purpose: [Why this change is needed]
 -- Date: [YYYY-MM-DD]
@@ -186,7 +186,7 @@ DO $$
 BEGIN
   RAISE NOTICE 'Migration completed successfully!';
 END $$;
-```
+\`\`\`
 
 ### 3. Code-Database Synchronization
 **Ensure alignment between:**
@@ -196,7 +196,7 @@ END $$;
 4. **TypeScript Types** - Type definitions matching schema
 
 **Example:**
-```typescript
+\`\`\`typescript
 // Form State (camelCase)
 occupation: ""
 employer: ""
@@ -211,7 +211,7 @@ monthly_income: parseFloat(data.monthlyIncome)
 occupation TEXT
 employer TEXT
 monthly_income DECIMAL
-```
+\`\`\`
 
 ### 4. Validation Strategy
 **Multi-Layer Validation:**
@@ -263,7 +263,7 @@ monthly_income DECIMAL
 ### 6. Development Workflow
 **Standard Process:**
 
-```
+\`\`\`
 Planning Phase:
 ├── Define feature requirements
 ├── Design database schema
@@ -286,7 +286,7 @@ Documentation Phase:
 ├── Update API docs
 ├── Add inline code comments
 └── Update user guides
-```
+\`\`\`
 
 ### 7. Schema Documentation
 **Maintain up-to-date documentation:**

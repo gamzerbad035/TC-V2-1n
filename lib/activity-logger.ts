@@ -40,6 +40,9 @@ export async function logAuthActivity(
   action: "login" | "logout" | "unauthorized_access" | "impersonation",
   details?: Record<string, any>,
 ) {
+  // Platform-level admins have roles like "super_admin" or "support"
+  const isPlatformLevel = role === "super_admin" || role === "support" || role.startsWith("platform_")
+  
   await logActivity({
     user_id: userId,
     staff_name: userName,
@@ -48,6 +51,6 @@ export async function logAuthActivity(
     action,
     action_category: "authentication",
     details,
-    is_platform_level: role.startsWith("coopeasy"),
+    is_platform_level: isPlatformLevel,
   })
 }

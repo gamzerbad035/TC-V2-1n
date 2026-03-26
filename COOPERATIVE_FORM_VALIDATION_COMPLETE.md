@@ -55,14 +55,14 @@ A reusable, accessible component that provides:
 Complete rewrite with sophisticated state management and validation flow:
 
 #### **State Management**
-```typescript
+\`\`\`typescript
 - formData: Object with 7 required fields
 - fieldErrors: Tracks validation errors for each field
 - touched: Tracks which fields user has interacted with
 - showPassword: Toggle password visibility
 - isLoading: Submission state
 - error/success: Form-level feedback
-```
+\`\`\`
 
 #### **Real-Time Validation**
 - **Blur Event Validation**: Fields validate when user leaves them (marks as touched)
@@ -126,7 +126,7 @@ Complete rewrite with sophisticated state management and validation flow:
 ## Field Validation Details
 
 ### Cooperative Name
-```
+\`\`\`
 Rules:
   ✓ Required
   ✓ Minimum 3 characters
@@ -135,10 +135,10 @@ Rules:
   ✓ Cannot start/end with special characters
   
 Example: "Staff Marketplace Cooperative Society Ltd."
-```
+\`\`\`
 
 ### Administrator Name
-```
+\`\`\`
 Rules:
   ✓ Required
   ✓ Minimum 2 characters
@@ -147,10 +147,10 @@ Rules:
   ✓ No leading/trailing spaces
   
 Example: "John Doe"
-```
+\`\`\`
 
 ### Email Address
-```
+\`\`\`
 Rules:
   ✓ Required
   ✓ Valid RFC 5322 format
@@ -159,10 +159,10 @@ Rules:
   ✓ No spaces allowed
   
 Example: "admin@cooperative.com"
-```
+\`\`\`
 
 ### Phone Number
-```
+\`\`\`
 Rules:
   ✓ Required
   ✓ International format with country code
@@ -174,10 +174,10 @@ Examples:
   "+234 8012 345 678"
   "+1-202-555-0173"
   "+44(0)20 7946 0958"
-```
+\`\`\`
 
 ### Physical Address
-```
+\`\`\`
 Rules:
   ✓ Required (CHANGED from optional)
   ✓ Minimum 10 characters
@@ -187,19 +187,19 @@ Rules:
   
 Format: Street, City, State, Postal Code, Country
 Example: "123 Market St, Lagos, Lagos State, 100001, Nigeria"
-```
+\`\`\`
 
 ### Subscription Plan
-```
+\`\`\`
 Rules:
   ✓ Required
   ✓ Must select from available plans
   ✓ Cannot be empty
   ✓ Valid options: 'standard_annual', 'premium_annual', etc.
-```
+\`\`\`
 
 ### Default Password
-```
+\`\`\`
 Rules:
   ✓ Required
   ✓ Minimum 8 characters
@@ -209,13 +209,13 @@ Rules:
   ✓ Must contain special character (!@#$%^&*)
   
 Example: "Secure@2024Pass"
-```
+\`\`\`
 
 ---
 
 ## Component Architecture
 
-```
+\`\`\`
 CreateCooperativeForm
 ├── State Management (7 state hooks)
 ├── Validation Functions
@@ -237,13 +237,13 @@ CreateCooperativeForm
     │   ├── Password field (with visibility toggle)
     │   └── Plan Selector
     └── Submit/Cancel buttons
-```
+\`\`\`
 
 ---
 
 ## Validation Flow Diagram
 
-```
+\`\`\`
 User Fills Field
     ↓
 onBlur Event
@@ -272,7 +272,7 @@ Validate Entire Form
     ↓
 If Invalid: Show All Errors
 If Valid: Submit to API
-```
+\`\`\`
 
 ---
 

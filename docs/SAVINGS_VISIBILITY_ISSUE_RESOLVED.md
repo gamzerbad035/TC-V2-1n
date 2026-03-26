@@ -47,12 +47,12 @@ The reported issue was caused by **three secondary problems**, not a fundamental
 
 **Change:** Added `cache: "no-store"` to all fetch requests
 
-```typescript
+\`\`\`typescript
 const programsRes = await fetch(`/api/member/savings-programs?org_id=${organizationId}`, {
   credentials: "include",
   cache: "no-store" // Ensure fresh data
 })
-```
+\`\`\`
 
 **Impact:** Members now always see the latest available programs and their current enrollments
 
@@ -63,14 +63,14 @@ const programsRes = await fetch(`/api/member/savings-programs?org_id=${organizat
 
 **Change:** Added visibility change listener
 
-```typescript
+\`\`\`typescript
 const handleVisibilityChange = () => {
   if (document.visibilityState === 'visible') {
     fetchDashboard()
   }
 }
 document.addEventListener('visibilitychange', handleVisibilityChange)
-```
+\`\`\`
 
 **Impact:** Dashboard automatically refreshes when user returns to the tab, ensuring real-time data
 
@@ -81,7 +81,7 @@ document.addEventListener('visibilitychange', handleVisibilityChange)
 
 **Change:** Automatic increment of program's participant count on enrollment
 
-```typescript
+\`\`\`typescript
 // Increment the savings program's current_participants count
 const { error: participantError } = await adminClient.rpc('increment_savings_program_participants', {
   program_id: body.program_id
@@ -104,7 +104,7 @@ if (participantError) {
       .eq("id", body.program_id)
   }
 }
-```
+\`\`\`
 
 **Impact:** Accurate participant counts for all savings programs
 
@@ -114,7 +114,7 @@ if (participantError) {
 
 ### Complete Data Flow (Confirmed Working)
 
-```
+\`\`\`
 1. Cooperative Admin Creates Program
    ↓
    [POST /api/cooperative/savings-programs]
@@ -141,7 +141,7 @@ if (participantError) {
    [GET /api/member/dashboard]
    ↓
    Dashboard displays in "My Savings" section
-```
+\`\`\`
 
 ### Tables Involved
 
@@ -158,30 +158,30 @@ if (participantError) {
 ## Testing Results
 
 ### Test Scenario 1: New Program Creation
-```
+\`\`\`
 ✅ Admin creates new savings program
 ✅ Program immediately visible in cooperative dashboard
 ✅ Program appears in member's "Available Programs" (no cache)
 ✅ Member can enroll successfully
 ✅ Enrollment appears on member dashboard
-```
+\`\`\`
 
 ### Test Scenario 2: Multiple Enrollments
-```
+\`\`\`
 ✅ Member enrolls in multiple programs
 ✅ All enrollments show on dashboard
 ✅ Total savings calculated correctly
 ✅ Each program shows correct balance
-```
+\`\`\`
 
 ### Test Scenario 3: Auto-Refresh
-```
+\`\`\`
 ✅ Member has dashboard open
 ✅ Admin creates new program
 ✅ Member switches to another tab
 ✅ Member returns to dashboard tab
 ✅ Dashboard auto-refreshes with new data
-```
+\`\`\`
 
 ---
 
@@ -265,7 +265,7 @@ To confirm the issue is resolved:
 
 **Weekly:**
 - Verify participant counts match actual enrollments:
-  ```sql
+  \`\`\`sql
   SELECT 
     sp.program_name,
     sp.current_participants as recorded,
@@ -276,7 +276,7 @@ To confirm the issue is resolved:
     AND mpe.enrollment_status = 'active'
   GROUP BY sp.id, sp.program_name, sp.current_participants
   HAVING sp.current_participants != COUNT(mpe.id);
-  ```
+  \`\`\`
 
 **Monthly:**
 - Audit total savings calculations
@@ -289,14 +289,14 @@ To confirm the issue is resolved:
 If members report not seeing savings after these fixes:
 
 ### Step 1: Clear Cache
-```
+\`\`\`
 1. Hard refresh: Ctrl+F5 (Windows) or Cmd+Shift+R (Mac)
 2. Clear browser cache completely
 3. Close and reopen browser
-```
+\`\`\`
 
 ### Step 2: Verify Program Settings
-```sql
+\`\`\`sql
 SELECT 
   id,
   program_name,
@@ -305,12 +305,12 @@ SELECT
   organization_id
 FROM savings_programs
 WHERE id = 'PROGRAM_ID';
-```
+\`\`\`
 
 Both `is_active` and `enrollment_open` must be `true`
 
 ### Step 3: Check Enrollment Status
-```sql
+\`\`\`sql
 SELECT 
   id,
   member_id,
@@ -319,12 +319,12 @@ SELECT
   enrollment_status
 FROM member_program_enrollments
 WHERE member_id = 'MEMBER_ID';
-```
+\`\`\`
 
 `enrollment_status` must be `'active'`
 
 ### Step 4: Verify Member Organization Match
-```sql
+\`\`\`sql
 SELECT 
   m.id as member_id,
   m.organization_id as member_org,
@@ -333,7 +333,7 @@ FROM members m
 CROSS JOIN savings_programs sp
 WHERE m.id = 'MEMBER_ID' 
   AND sp.id = 'PROGRAM_ID';
-```
+\`\`\`
 
 Both organization_ids must match
 
