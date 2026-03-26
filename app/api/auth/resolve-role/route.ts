@@ -19,6 +19,8 @@ export async function POST(request: NextRequest) {
     const supabase = await createClient()
     const { data: { user }, error: sessionError } = await supabase.auth.getUser()
 
+    console.log("[v0] resolve-role: Session check", { userId: user?.id, error: sessionError?.message })
+
     if (sessionError || !user) {
       return NextResponse.json({ error: "Not authenticated" }, { status: 401 })
     }
@@ -29,19 +31,27 @@ export async function POST(request: NextRequest) {
     const adminClient = createAdminClient()
 
     // ── 1. Check super_admins ──────────────────────────────────────────────
-    const { data: superAdmin } = await adminClient
+    const { data: superAdmin, error: superAdminError } = await adminClient
       .from("super_admins")
       .select("id, role, status, full_name, email")
       .eq("user_id", userId)
       .maybeSingle()
 
+    console.log("[v0] resolve-role: Super admin lookup", {
+      found: !!superAdmin,
+      error: superAdminError?.message,
+      status: superAdmin?.status,
+    })
+
     if (superAdmin) {
       if (superAdmin.status !== "active") {
+        console.log("[v0] resolve-role: Super admin inactive, status:", superAdmin.status)
         return NextResponse.json({
           type: "inactive",
           message: `Your super admin account is ${superAdmin.status}. Contact the system administrator.`,
         }, { status: 403 })
       }
+      console.log("[v0] resolve-role: Redirecting super admin to /auth/super_admin")
       return NextResponse.json({
         type: "super_admin",
         redirectTo: "/auth/super_admin",
