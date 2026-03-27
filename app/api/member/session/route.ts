@@ -1,44 +1,15 @@
-import { cookies } from "next/headers"
 import { NextResponse } from "next/server"
-import { createAdminClient } from "@/lib/supabase/server"
+import { getMemberSession } from "@/lib/member-auth"
 
 export async function GET() {
   try {
-    const cookieStore = await cookies()
-    const sessionCookie = cookieStore.get("member_session")
+    const session = await getMemberSession()
 
-    if (!sessionCookie?.value) {
+    if (!session) {
       return NextResponse.json({ error: "Not authenticated" }, { status: 401 })
     }
 
-    let session
-    try {
-      session = JSON.parse(sessionCookie.value)
-    } catch {
-      return NextResponse.json({ error: "Invalid session" }, { status: 401 })
-    }
-
-    if (!session.memberDbId) {
-      return NextResponse.json({ error: "Invalid session data" }, { status: 401 })
-    }
-
-    const supabase = createAdminClient()
-
-    // Get member with organization using the correct field
-    const { data: member, error } = await supabase
-      .from("members")
-      .select("*, organizations(*)")
-      .eq("id", session.memberDbId)
-      .single()
-
-    if (error || !member) {
-      return NextResponse.json({ error: "Member not found" }, { status: 404 })
-    }
-
-    return NextResponse.json({
-      member,
-      organization: member.organizations,
-    })
+    return NextResponse.json({ session })
   } catch (error) {
     console.error("Session error:", error)
     return NextResponse.json({ error: "Internal server error" }, { status: 500 })

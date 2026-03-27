@@ -5,11 +5,13 @@ import { useRouter } from "next/navigation"
 
 export interface MemberSession {
   memberId: string
-  memberDbId: string
+  memberPublicId: string
   organizationId: string
   organizationName: string
+  cooperativeId: string
   email: string
   fullName: string
+  status: string
   expiresAt: number
 }
 
@@ -19,22 +21,13 @@ export function useMemberSession(redirectOnFail = true) {
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    const checkSession = () => {
-      const sessionStr = localStorage.getItem("member_session")
-
-      if (!sessionStr) {
-        setLoading(false)
-        if (redirectOnFail) {
-          router.push("/member/login")
-        }
-        return
-      }
-
+    const checkSession = async () => {
       try {
-        const parsed: MemberSession = JSON.parse(sessionStr)
+        const res = await fetch("/api/member/session", {
+          credentials: "include",
+        })
 
-        if (parsed.expiresAt < Date.now()) {
-          localStorage.removeItem("member_session")
+        if (!res.ok) {
           setLoading(false)
           if (redirectOnFail) {
             router.push("/member/login")
@@ -42,11 +35,10 @@ export function useMemberSession(redirectOnFail = true) {
           return
         }
 
-        setSession(parsed)
+        const data = await res.json()
+        setSession(data.session)
         setLoading(false)
-      } catch (error) {
-        console.error("Failed to parse session:", error)
-        localStorage.removeItem("member_session")
+      } catch {
         setLoading(false)
         if (redirectOnFail) {
           router.push("/member/login")
@@ -57,8 +49,8 @@ export function useMemberSession(redirectOnFail = true) {
     checkSession()
   }, [router, redirectOnFail])
 
-  const logout = () => {
-    localStorage.removeItem("member_session")
+  const logout = async () => {
+    await fetch("/api/member/logout", { method: "POST", credentials: "include" })
     router.push("/member/login")
   }
 
@@ -66,19 +58,7 @@ export function useMemberSession(redirectOnFail = true) {
 }
 
 export function getMemberSessionSync(): MemberSession | null {
-  if (typeof window === "undefined") return null
-
-  const sessionStr = localStorage.getItem("member_session")
-  if (!sessionStr) return null
-
-  try {
-    const parsed: MemberSession = JSON.parse(sessionStr)
-    if (parsed.expiresAt < Date.now()) {
-      localStorage.removeItem("member_session")
-      return null
-    }
-    return parsed
-  } catch {
-    return null
-  }
+  // Cannot read HttpOnly cookies client-side — always returns null.
+  // Use useMemberSession() hook or the /api/member/session endpoint instead.
+  return null
 }

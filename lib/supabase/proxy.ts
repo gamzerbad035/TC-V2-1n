@@ -43,9 +43,6 @@ export async function updateSession(request: NextRequest) {
     },
   )
 
-  // Refresh the session to ensure it's current
-  await supabase.auth.refreshSession()
-
   const {
     data: { user },
   } = await supabase.auth.getUser()

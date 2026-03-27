@@ -2,7 +2,7 @@ import { SignJWT, jwtVerify } from "jose"
 import { cookies } from "next/headers"
 
 const JWT_SECRET = new TextEncoder().encode(
-  process.env.JWT_SECRET || process.env.SUPABASE_JWT_SECRET || "super-admin-secret-key-min-32-chars-long!",
+  process.env.SUPABASE_JWT_SECRET || process.env.JWT_SECRET || "super-admin-secret-key-min-32-chars-long!",
 )
 
 export interface SuperAdminSession {
