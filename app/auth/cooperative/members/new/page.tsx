@@ -96,7 +96,6 @@ export default function NewMemberPage() {
         setCustomFields(fields)
       }
     } catch (err) {
-      console.error("[v0] Error loading org data:", err)
       setError("Failed to load organization data")
     } finally {
       setIsInitializing(false)
@@ -188,7 +187,6 @@ export default function NewMemberPage() {
 
       router.push("/auth/cooperative/members")
     } catch (error) {
-      console.error("[v0] Error adding member:", error)
       setError(error instanceof Error ? error.message : "Failed to add member")
     } finally {
       setIsLoading(false)

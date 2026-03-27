@@ -113,19 +113,15 @@ export default function MemberFinancePage() {
     additionalNotes: "",
   })
 
-  // Debug function to test API connectivity - defined early so it can be called in useEffect
+  // Debug function to test API connectivity
   const testApiConnection = async () => {
     try {
-      const res = await fetch("/api/member/loans/test", {
+      await fetch("/api/member/loans/test", {
         method: "GET",
         credentials: "include",
       })
-      const data = await res.json()
-      if (!data.success) {
-        console.error("[v0] API test failed:", data.error)
-      }
-    } catch (error) {
-      console.error("[v0] API test exception:", error)
+    } catch {
+      // silent
     }
   }
 
@@ -161,7 +157,6 @@ export default function MemberFinancePage() {
       setLoanTypes(typesData.loanTypes || [])
       setTransactions(transactionsData.transactions || [])
     } catch (error) {
-      console.error("[v0] Error fetching finance data:", error)
       toast.error("Failed to load finance data")
     } finally {
       setLoading(false)

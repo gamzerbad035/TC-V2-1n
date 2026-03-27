@@ -28,7 +28,6 @@ export default async function CooperativeAuditLogsPage() {
       .single()
 
     if (orgError || !org) {
-      console.error("[v0] Error fetching organization:", orgError)
       return (
         <div className="flex min-h-screen items-center justify-center">
           <p className="text-destructive">Organization not found</p>
@@ -107,7 +106,7 @@ export default async function CooperativeAuditLogsPage() {
       .limit(100)
 
     if (auditError) {
-      console.error("[v0] Error fetching audit logs:", auditError)
+      // non-fatal: continue without audit logs
     }
 
     // Fetch staff activity logs
@@ -119,7 +118,7 @@ export default async function CooperativeAuditLogsPage() {
       .limit(100)
 
     if (staffError) {
-      console.error("[v0] Error fetching staff logs:", staffError)
+      // non-fatal: continue without staff logs
     }
 
   // Combine both logs
@@ -303,7 +302,6 @@ export default async function CooperativeAuditLogsPage() {
     </div>
     )
   } catch (error) {
-    console.error("[v0] Error in audit logs page:", error)
     return (
       <div className="flex min-h-screen items-center justify-center">
         <div className="text-center">

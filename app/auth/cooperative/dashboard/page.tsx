@@ -187,25 +187,25 @@ export default async function CooperativeDashboardPage() {
     )
   }
 
-  // Get statistics for active cooperatives
-  const { count: totalMembers } = await supabase
+  // Get statistics for active cooperatives using adminClient
+  const { count: totalMembers } = await adminClient
     .from("members")
     .select("*", { count: "exact", head: true })
     .eq("organization_id", org.id)
 
-  const { count: pendingMembers } = await supabase
+  const { count: pendingMembers } = await adminClient
     .from("members")
     .select("*", { count: "exact", head: true })
     .eq("organization_id", org.id)
     .eq("status", "pending")
 
-  const { count: activeLoans } = await supabase
+  const { count: activeLoans } = await adminClient
     .from("loans")
     .select("*", { count: "exact", head: true })
     .eq("organization_id", org.id)
     .eq("status", "active")
 
-  const { data: wallet } = await supabase.from("cooperative_wallets").select("*").eq("organization_id", org.id).single()
+  const { data: wallet } = await adminClient.from("cooperative_wallets").select("*").eq("organization_id", org.id).single()
 
   // Format currency
   const formatCurrency = (amount: number) => {

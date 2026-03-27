@@ -96,22 +96,20 @@ export default async function CooperativeReportsPage() {
     )
   }
 
-  // Fetch all necessary data
-  const { data: members } = await supabase.from("members").select("*").eq("organization_id", organization.id)
-
-  const { data: loans } = await supabase.from("loans").select("*").eq("organization_id", organization.id)
-
-  const { data: transactions } = await supabase.from("transactions").select("*").eq("organization_id", organization.id)
+  // Fetch all necessary data using adminClient
+  const { data: members } = await adminClient.from("members").select("*").eq("organization_id", organization.id)
+  const { data: loans } = await adminClient.from("loans").select("*").eq("organization_id", organization.id)
+  const { data: transactions } = await adminClient.from("transactions").select("*").eq("organization_id", organization.id)
 
   // Fetch audit logs for activity tracking
-  const { data: systemLogs } = await supabase
+  const { data: systemLogs } = await adminClient
     .from("system_activity_logs")
     .select("*")
     .eq("organization_id", organization.id)
     .order("created_at", { ascending: false })
     .limit(100)
 
-  const { data: staffLogs } = await supabase
+  const { data: staffLogs } = await adminClient
     .from("staff_activity_logs")
     .select("*")
     .eq("organization_id", organization.id)
