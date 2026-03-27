@@ -1,17 +1,18 @@
 import { redirect } from "next/navigation"
-import { createClient } from "@/lib/supabase/server"
+import { createClient, createAdminClient } from "@/lib/supabase/server"
 import { CooperativeNav } from "@/components/cooperative/cooperative-nav"
 import { SavingsRequestsManager } from "@/components/cooperative/savings-requests-manager"
 
 export default async function SavingsRequestsPage() {
   const supabase = await createClient()
+  const adminClient = createAdminClient()
 
   const {
     data: { user },
   } = await supabase.auth.getUser()
   if (!user) redirect("/auth/login")
 
-  const { data: orgAdmin } = await supabase
+  const { data: orgAdmin } = await adminClient
     .from("organization_admins")
     .select("organization_id")
     .eq("user_id", user.id)
@@ -19,7 +20,7 @@ export default async function SavingsRequestsPage() {
 
   if (!orgAdmin) redirect("/auth/login")
 
-  const { data: organization } = await supabase
+  const { data: organization } = await adminClient
     .from("organizations")
     .select("*")
     .eq("id", orgAdmin.organization_id)

@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation"
-import { createClient } from "@/lib/supabase/server"
+import { createClient, createAdminClient } from "@/lib/supabase/server"
 import { CooperativeNav } from "@/components/cooperative/cooperative-nav"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
@@ -8,13 +8,14 @@ import { ArrowDownLeft, ArrowUpRight, Search, Wallet, TrendingUp } from "lucide-
 
 export default async function CooperativeDepositsPage() {
   const supabase = await createClient()
+  const adminClient = createAdminClient()
 
   const {
     data: { user },
   } = await supabase.auth.getUser()
   if (!user) redirect("/auth/login")
 
-  const { data: orgAdmin } = await supabase
+  const { data: orgAdmin } = await adminClient
     .from("organization_admins")
     .select("organization_id")
     .eq("user_id", user.id)
@@ -23,7 +24,7 @@ export default async function CooperativeDepositsPage() {
   let organizationId = orgAdmin?.organization_id
 
   if (!organizationId) {
-    const { data: coopUser } = await supabase
+    const { data: coopUser } = await adminClient
       .from("cooperative_users")
       .select("organization_id")
       .eq("user_id", user.id)
@@ -35,7 +36,7 @@ export default async function CooperativeDepositsPage() {
 
   if (!organizationId) redirect("/auth/login")
 
-  const { data: organization } = await supabase.from("organizations").select("*").eq("id", organizationId).single()
+  const { data: organization } = await adminClient.from("organizations").select("*").eq("id", organizationId).single()
 
   if (!organization) redirect("/auth/login")
 

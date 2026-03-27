@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation"
-import { createClient } from "@/lib/supabase/server"
+import { createClient, createAdminClient } from "@/lib/supabase/server"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import {
@@ -20,14 +20,15 @@ import { getSubscriptionLimits } from "@/lib/utils/subscription-access"
 
 export default async function CooperativeDashboardPage() {
   const supabase = await createClient()
+  const adminClient = createAdminClient()
 
   const {
     data: { user },
   } = await supabase.auth.getUser()
   if (!user) redirect("/auth/login")
 
-  // Get admin info and organization
-  const { data: admin } = await supabase
+  // Use admin client to bypass RLS for role lookup on an authenticated user
+  const { data: admin } = await adminClient
     .from("organization_admins")
     .select("*, organizations(*)")
     .eq("user_id", user.id)

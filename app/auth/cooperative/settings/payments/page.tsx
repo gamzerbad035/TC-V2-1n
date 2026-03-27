@@ -1,20 +1,21 @@
 import { cookies } from "next/headers"
 import { redirect } from "next/navigation"
-import { createClient } from "@/lib/supabase/server"
+import { createClient, createAdminClient } from "@/lib/supabase/server"
 import { CooperativeNav } from "@/components/cooperative/cooperative-nav"
 import { PaystackSettingsForm } from "@/components/cooperative/paystack-settings-form"
 
 export default async function PaymentSettingsPage() {
   const cookieStore = await cookies()
   const supabase = await createClient()
+  const adminClient = createAdminClient()
 
   const {
     data: { user },
   } = await supabase.auth.getUser()
   if (!user) redirect("/auth/login")
 
-  // Get organization for the admin
-  const { data: orgAdmin } = await supabase
+  // Get organization for the admin using admin client to bypass RLS
+  const { data: orgAdmin } = await adminClient
     .from("organization_admins")
     .select("organization_id, organizations(*)")
     .eq("user_id", user.id)
@@ -24,8 +25,8 @@ export default async function PaymentSettingsPage() {
 
   const organization = orgAdmin.organizations as any
 
-  // Get existing Paystack settings
-  const { data: paystackSettings } = await supabase
+  // Get existing Paystack settings (also use adminClient to bypass RLS)
+  const { data: paystackSettings } = await adminClient
     .from("paystack_settings")
     .select("*")
     .eq("organization_id", organization.id)
