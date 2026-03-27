@@ -167,11 +167,7 @@ export default function MemberLoginPage() {
         </p>
       </div>
 
-      <div className="mt-4 text-center">
-        <Link href="/auth/login" className="text-sm text-gray-500 hover:text-gray-400">
-          Looking for cooperative admin login?
-        </Link>
-      </div>
+
     </AuthLayout>
   )
 }
