@@ -12,13 +12,13 @@ export default async function SuperAdminSettingsPage() {
   } = await supabase.auth.getUser()
   if (!user) redirect("/auth/login")
 
-  const { data: superAdmin } = await supabase.from("super_admins").select("*").eq("user_id", user.id).single()
+  const { data: superAdmin } = await adminClient.from("super_admins").select("*").eq("user_id", user.id).single()
 
   if (!superAdmin) redirect("/auth/login")
 
-  const { data: systemSettings } = await supabase.from("system_settings").select("*")
+  const { data: systemSettings } = await adminClient.from("system_settings").select("*")
 
-  const { data: organizations } = await supabase.from("organizations").select("*")
+  const { data: organizations } = await adminClient.from("organizations").select("*")
   const pendingOrgs = organizations?.filter((org) => org.status === "pending").length || 0
 
   const adminClient = createAdminClient()

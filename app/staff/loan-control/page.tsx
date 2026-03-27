@@ -25,28 +25,20 @@ export default async function LoanControlPage() {
   const { data: org } = await adminClient.from("organizations").select("name").eq("id", orgId).single()
 
   // Fetch all loans
-  const { data: loansData, error: loansError } = await adminClient
+  const { data: loansData } = await adminClient
     .from("loans")
     .select("*")
     .eq("organization_id", orgId)
     .order("created_at", { ascending: false })
 
-  if (loansError) {
-    console.error("[v0] Error fetching loans:", loansError)
-  }
-
   const loans = loansData || []
 
   // Fetch all service applications
-  const { data: serviceAppsData, error: serviceAppsError } = await adminClient
+  const { data: serviceAppsData } = await adminClient
     .from("service_applications")
     .select("*")
     .eq("organization_id", orgId)
     .order("created_at", { ascending: false })
-
-  if (serviceAppsError) {
-    console.error("[v0] Error fetching service applications:", serviceAppsError)
-  }
 
   const serviceApps = serviceAppsData || []
 

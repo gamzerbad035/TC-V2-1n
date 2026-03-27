@@ -15,8 +15,8 @@ export default async function CooperativeWalletPage() {
   } = await supabase.auth.getUser()
   if (!user) redirect("/auth/login")
 
-  // Check if user is org admin
-  const { data: orgAdmin } = await supabase
+  // Check if user is org admin — use adminClient to bypass RLS
+  const { data: orgAdmin } = await adminClient
     .from("organization_admins")
     .select("organization_id")
     .eq("user_id", user.id)
@@ -25,7 +25,7 @@ export default async function CooperativeWalletPage() {
   let organizationId = orgAdmin?.organization_id
 
   if (!organizationId) {
-    const { data: coopUser } = await supabase
+    const { data: coopUser } = await adminClient
       .from("cooperative_users")
       .select("organization_id")
       .eq("user_id", user.id)
@@ -38,7 +38,7 @@ export default async function CooperativeWalletPage() {
   if (!organizationId) redirect("/auth/login")
 
   // Get organization
-  const { data: organization } = await supabase.from("organizations").select("*").eq("id", organizationId).single()
+  const { data: organization } = await adminClient.from("organizations").select("*").eq("id", organizationId).single()
 
   if (!organization) redirect("/auth/login")
 

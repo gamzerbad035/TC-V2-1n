@@ -1,11 +1,12 @@
 import { redirect } from "next/navigation"
-import { createClient } from "@/lib/supabase/server"
+import { createClient, createAdminClient } from "@/lib/supabase/server"
 import { CreateCooperativeForm } from "@/components/owner/create-cooperative-form"
 import { OwnerNav } from "@/components/owner/owner-nav"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 
 export default async function CreateCooperativePage() {
   const supabase = await createClient()
+  const adminClient = createAdminClient()
 
   const {
     data: { user },
@@ -13,9 +14,7 @@ export default async function CreateCooperativePage() {
 
   if (!user) redirect("/auth/login")
 
-  // Check if user is super admin
-  const { data: superAdmin } = await supabase.from("super_admins").select("*").eq("user_id", user.id).single()
-
+  const { data: superAdmin } = await adminClient.from("super_admins").select("*").eq("user_id", user.id).single()
   if (!superAdmin) redirect("/auth/login")
 
   return (

@@ -14,32 +14,16 @@ export default async function OwnerDashboardPage() {
     data: { user },
   } = await supabase.auth.getUser()
   
-  console.log("[v0] Super Admin Page: User retrieved", { userId: user?.id, email: user?.email })
-  
   if (!user) redirect("/auth/login")
 
-  // Use admin client to bypass RLS for auth check (user is already authenticated)
   const adminClient = createAdminClient()
-  const { data: superAdmin, error: superAdminError } = await adminClient
+  const { data: superAdmin } = await adminClient
     .from("super_admins")
     .select("*")
     .eq("user_id", user.id)
     .single()
 
-  console.log("[v0] Super Admin lookup result", {
-    found: !!superAdmin,
-    error: superAdminError?.message,
-    superAdminId: superAdmin?.id,
-    role: superAdmin?.role,
-    status: superAdmin?.status,
-  })
-
-  if (!superAdmin) {
-    console.log("[v0] Super admin not found, redirecting to login")
-    redirect("/auth/login")
-  }
-
-  console.log("[v0] Super admin authenticated successfully:", superAdmin.email)
+  if (!superAdmin) redirect("/auth/login")
 
   // Get statistics using admin client to bypass RLS
   const { data: organizations } = await adminClient.from("organizations").select("*")
