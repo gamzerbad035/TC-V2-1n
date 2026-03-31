@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { Loader2, Eye, EyeOff, Building2, Mail, Lock, AlertCircle, CheckCircle2, IdCard } from "lucide-react"
+import { Loader2, Eye, EyeOff, Mail, Lock, AlertCircle, CheckCircle2, IdCard } from "lucide-react"
 import { AuthLayout } from "@/components/auth/auth-layout"
 import { toast } from "sonner"
 
@@ -20,7 +20,6 @@ export default function MemberLoginPage() {
   const [showPassword, setShowPassword] = useState(false)
   const [loginMethod, setLoginMethod] = useState<"email" | "memberId">("email")
   const [formData, setFormData] = useState({
-    cooperativeId: "",
     email: "",
     memberId: "",
     password: "",
@@ -49,7 +48,6 @@ export default function MemberLoginPage() {
         headers: { "Content-Type": "application/json" },
         credentials: "include",
         body: JSON.stringify({
-          cooperativeId: formData.cooperativeId.trim().toUpperCase(),
           email: loginMethod === "email" ? formData.email.trim().toLowerCase() : undefined,
           memberId: loginMethod === "memberId" ? formData.memberId.trim().toUpperCase() : undefined,
           password: formData.password,
@@ -102,34 +100,18 @@ export default function MemberLoginPage() {
           </Alert>
         )}
 
-        <div className="space-y-2">
-          <Label htmlFor="cooperativeId" className="text-gray-300 flex items-center gap-2">
-            <Building2 className="h-4 w-4 text-gray-500" />
-            Cooperative ID
-          </Label>
-          <Input
-            id="cooperativeId"
-            placeholder="e.g., COOP001"
-            value={formData.cooperativeId}
-            onChange={(e) => setFormData({ ...formData, cooperativeId: e.target.value })}
-            required
-            className="bg-white/5 border-white/10 text-white placeholder:text-gray-500 focus:border-[#6366f1] focus:ring-[#6366f1]/20 h-12 uppercase"
-          />
-          <p className="text-xs text-gray-500">Your cooperative&apos;s unique identifier</p>
-        </div>
-
         <Tabs value={loginMethod} onValueChange={handleTabChange} className="w-full">
           <TabsList className="grid w-full grid-cols-2 bg-white/5 border border-white/10">
             <TabsTrigger 
               value="email" 
-              className="data-[state=active]:bg-[#6366f1] data-[state=active]:text-white text-gray-400"
+              className="data-[state=active]:bg-[#000080] data-[state=active]:text-white text-gray-400"
             >
               <Mail className="h-4 w-4 mr-2" />
               Email
             </TabsTrigger>
             <TabsTrigger 
               value="memberId" 
-              className="data-[state=active]:bg-[#6366f1] data-[state=active]:text-white text-gray-400"
+              className="data-[state=active]:bg-[#000080] data-[state=active]:text-white text-gray-400"
             >
               <IdCard className="h-4 w-4 mr-2" />
               Member ID
@@ -147,7 +129,7 @@ export default function MemberLoginPage() {
               placeholder="your@email.com"
               value={formData.email}
               onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-              className="bg-white/5 border-white/10 text-white placeholder:text-gray-500 focus:border-[#6366f1] focus:ring-[#6366f1]/20 h-12"
+              className="bg-white/5 border-white/10 text-white placeholder:text-gray-500 focus:border-[#000080] focus:ring-[#000080]/20 h-12"
             />
             <p className="text-xs text-gray-500">Enter the email address registered with your cooperative</p>
           </TabsContent>
@@ -159,10 +141,10 @@ export default function MemberLoginPage() {
             </Label>
             <Input
               id="memberId"
-              placeholder="e.g., MEM001"
+              placeholder="e.g., MEM123ABC"
               value={formData.memberId}
               onChange={(e) => setFormData({ ...formData, memberId: e.target.value })}
-              className="bg-white/5 border-white/10 text-white placeholder:text-gray-500 focus:border-[#6366f1] focus:ring-[#6366f1]/20 h-12 uppercase"
+              className="bg-white/5 border-white/10 text-white placeholder:text-gray-500 focus:border-[#000080] focus:ring-[#000080]/20 h-12 uppercase"
             />
             <p className="text-xs text-gray-500">Your unique member identification number</p>
           </TabsContent>
@@ -174,7 +156,7 @@ export default function MemberLoginPage() {
               <Lock className="h-4 w-4 text-gray-500" />
               Password
             </Label>
-            <Link href="/member/forgot-password" className="text-sm text-[#6366f1] hover:text-[#818cf8]">
+            <Link href="/member/forgot-password" className="text-sm text-[#4169E1] hover:text-[#6495ED]">
               Forgot password?
             </Link>
           </div>
@@ -186,7 +168,7 @@ export default function MemberLoginPage() {
               value={formData.password}
               onChange={(e) => setFormData({ ...formData, password: e.target.value })}
               required
-              className="bg-white/5 border-white/10 text-white placeholder:text-gray-500 focus:border-[#6366f1] focus:ring-[#6366f1]/20 h-12 pr-12"
+              className="bg-white/5 border-white/10 text-white placeholder:text-gray-500 focus:border-[#000080] focus:ring-[#000080]/20 h-12 pr-12"
             />
             <button
               type="button"
@@ -215,18 +197,9 @@ export default function MemberLoginPage() {
       </form>
 
       <div className="mt-8 text-center">
-        <p className="text-gray-400">
-          Don&apos;t have an account?{" "}
-          <Link href="/member/signup" className="text-[#6366f1] hover:text-[#818cf8] font-medium">
-            Register here
-          </Link>
+        <p className="text-gray-400 text-sm">
+          Contact your cooperative administrator if you need help accessing your account.
         </p>
-      </div>
-
-      <div className="mt-4 text-center">
-        <Link href="/auth/login" className="text-sm text-gray-500 hover:text-gray-400">
-          Looking for cooperative admin login?
-        </Link>
       </div>
     </AuthLayout>
   )

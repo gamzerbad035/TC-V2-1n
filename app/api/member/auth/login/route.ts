@@ -5,12 +5,12 @@ import bcrypt from "bcryptjs"
 
 export async function POST(request: NextRequest) {
   try {
-    const { cooperativeId, email, memberId, password, loginMethod } = await request.json()
+    const { email, memberId, password, loginMethod } = await request.json()
 
     // Validate required fields
-    if (!cooperativeId || !password) {
+    if (!password) {
       return NextResponse.json(
-        { error: "Cooperative ID and password are required" },
+        { error: "Password is required" },
         { status: 400 },
       )
     }
@@ -35,33 +35,15 @@ export async function POST(request: NextRequest) {
 
     const supabase = createAdminClient()
 
-    // Find the cooperative organization
-    const { data: organization, error: orgError } = await supabase
-      .from("organizations")
-      .select("id, name, cooperative_id, slug, status, subscription_status")
-      .eq("cooperative_id", cooperativeId.trim().toUpperCase())
-      .maybeSingle()
-
-    if (orgError || !organization) {
-      return NextResponse.json({ error: "Invalid Cooperative ID. Please verify and try again." }, { status: 401 })
-    }
-
-    if (organization.status !== "active" && organization.status !== "approved") {
-      return NextResponse.json({ 
-        error: "This cooperative account is not active. Please contact your administrator." 
-      }, { status: 401 })
-    }
-
-    // Find member based on login method
+    // Find member based on login method (search across all organizations)
     let member = null
     let memberError = null
 
     if (isEmailLogin) {
       const result = await supabase
         .from("members")
-        .select("*")
+        .select("*, organizations!inner(id, name, cooperative_id, slug, status, subscription_status)")
         .eq("email", email.trim().toLowerCase())
-        .eq("organization_id", organization.id)
         .maybeSingle()
       
       member = result.data
@@ -69,9 +51,8 @@ export async function POST(request: NextRequest) {
     } else if (isMemberIdLogin) {
       const result = await supabase
         .from("members")
-        .select("*")
+        .select("*, organizations!inner(id, name, cooperative_id, slug, status, subscription_status)")
         .eq("member_id", memberId.trim().toUpperCase())
-        .eq("organization_id", organization.id)
         .maybeSingle()
       
       member = result.data
@@ -79,9 +60,24 @@ export async function POST(request: NextRequest) {
     }
 
     if (memberError || !member) {
-      const identifier = isEmailLogin ? "email" : "Member ID"
+      const identifier = isEmailLogin ? "email address" : "Member ID"
       return NextResponse.json({ 
-        error: `No account found with this ${identifier} in ${organization.name}. Please verify your credentials.` 
+        error: `No account found with this ${identifier}. Please verify your credentials or contact your cooperative administrator.` 
+      }, { status: 401 })
+    }
+
+    // Extract organization from joined data
+    const organization = member.organizations
+
+    if (!organization) {
+      return NextResponse.json({ 
+        error: "Your cooperative could not be found. Please contact support." 
+      }, { status: 401 })
+    }
+
+    if (organization.status !== "active" && organization.status !== "approved") {
+      return NextResponse.json({ 
+        error: "Your cooperative account is not active. Please contact your administrator." 
       }, { status: 401 })
     }
 
@@ -139,7 +135,7 @@ export async function POST(request: NextRequest) {
     // Create session
     const session = await createMemberSession({
       memberId: member.id, // Database UUID
-      memberPublicId: member.member_id, // Public member ID (e.g., "MEM001")
+      memberPublicId: member.member_id, // Public member ID (e.g., "MEM123ABC")
       organizationId: organization.id,
       organizationName: organization.name,
       cooperativeId: organization.cooperative_id,
@@ -183,6 +179,10 @@ export async function POST(request: NextRequest) {
         member_id: member.member_id,
         full_name: member.full_name,
         email: member.email,
+      },
+      organization: {
+        id: organization.id,
+        name: organization.name,
       }
     })
   } catch (error) {

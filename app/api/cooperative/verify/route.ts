@@ -16,7 +16,7 @@ export async function GET(request: NextRequest) {
       .from("organizations")
       .select("id, name, slug, cooperative_id, status")
       .eq("cooperative_id", cooperativeId.trim().toUpperCase())
-      .eq("status", "active")
+      .in("status", ["active", "approved"])
       .maybeSingle()
 
     if (error || !organization) {
@@ -28,6 +28,7 @@ export async function GET(request: NextRequest) {
         id: organization.id,
         name: organization.name,
         slug: organization.slug,
+        cooperative_id: organization.cooperative_id,
       },
     })
   } catch (error) {

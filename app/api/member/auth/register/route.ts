@@ -4,18 +4,38 @@ import bcrypt from "bcryptjs"
 import { sendSMS } from "@/lib/sms"
 import { sendEmail, emailTemplates } from "@/lib/email"
 
-function generateMemberId(): string {
-  const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
-  let result = "MEM"
-  for (let i = 0; i < 6; i++) {
-    result += chars.charAt(Math.floor(Math.random() * chars.length))
+// Generate a unique member ID with format: MEM + 6 alphanumeric characters
+async function generateUniqueMemberId(supabase: ReturnType<typeof createAdminClient>): Promise<string> {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789" // Removed confusing chars: I, O, 0, 1
+  let attempts = 0
+  const maxAttempts = 10
+  
+  while (attempts < maxAttempts) {
+    let memberId = "MEM"
+    for (let i = 0; i < 6; i++) {
+      memberId += chars.charAt(Math.floor(Math.random() * chars.length))
+    }
+    
+    // Check if this member ID already exists
+    const { data: existing } = await supabase
+      .from("members")
+      .select("id")
+      .eq("member_id", memberId)
+      .maybeSingle()
+    
+    if (!existing) {
+      return memberId
+    }
+    attempts++
   }
-  return result
+  
+  // Fallback: use timestamp-based ID
+  const timestamp = Date.now().toString(36).toUpperCase()
+  return `MEM${timestamp}`.slice(0, 9)
 }
 
-// Generate a 10-digit numeric account number (no prefix)
+// Generate a 10-digit numeric account number
 function generateAccountNumber(organizationId: string): string {
-  // Use organization ID hash + timestamp for uniqueness
   const orgHash = organizationId
     .replace(/-/g, "")
     .split("")
@@ -30,17 +50,30 @@ export async function POST(request: NextRequest) {
   try {
     const { cooperativeId, organizationId, firstName, lastName, email, phone, password } = await request.json()
 
-    console.log("[v0] Member registration started for:", email)
-
     if (!cooperativeId || !organizationId || !firstName || !lastName || !email || !phone || !password) {
       return NextResponse.json({ error: "All fields are required" }, { status: 400 })
     }
 
-    if (password.length < 6) {
-      return NextResponse.json({ error: "Password must be at least 6 characters" }, { status: 400 })
+    if (password.length < 8) {
+      return NextResponse.json({ error: "Password must be at least 8 characters" }, { status: 400 })
     }
 
     const supabase = createAdminClient()
+
+    // Verify organization exists and is active
+    const { data: org } = await supabase
+      .from("organizations")
+      .select("id, name, cooperative_id, status, phone, email, notification_email, notification_phone, email_alerts_enabled, sms_alerts_enabled")
+      .eq("id", organizationId)
+      .maybeSingle()
+
+    if (!org) {
+      return NextResponse.json({ error: "Invalid cooperative. Please use a valid registration link." }, { status: 400 })
+    }
+
+    if (org.status !== "active" && org.status !== "approved") {
+      return NextResponse.json({ error: "This cooperative is not currently accepting new members." }, { status: 400 })
+    }
 
     // Check if email already exists in this cooperative
     const { data: existingMember } = await supabase
@@ -51,17 +84,15 @@ export async function POST(request: NextRequest) {
       .maybeSingle()
 
     if (existingMember) {
-      return NextResponse.json({ error: "Email already registered in this cooperative" }, { status: 400 })
+      return NextResponse.json({ error: "This email is already registered with this cooperative." }, { status: 400 })
     }
 
     // Hash password
     const passwordHash = await bcrypt.hash(password, 12)
 
-    // Generate member ID
-    const memberId = generateMemberId()
-
+    // Generate unique member ID
+    const memberId = await generateUniqueMemberId(supabase)
     const accountNumber = generateAccountNumber(organizationId)
-    console.log("[v0] Generated account number:", accountNumber)
 
     // Create member with account number already assigned
     const { data: member, error: memberError } = await supabase
@@ -86,11 +117,8 @@ export async function POST(request: NextRequest) {
       .single()
 
     if (memberError) {
-      console.error("[v0] Member creation error:", memberError)
-      return NextResponse.json({ error: "Failed to create account" }, { status: 500 })
+      return NextResponse.json({ error: "Failed to create account. Please try again." }, { status: 500 })
     }
-
-    console.log("[v0] Member created successfully with account number:", member.id, memberId, accountNumber)
 
     // Create wallet for member
     await supabase.from("member_wallets").insert({
@@ -101,6 +129,7 @@ export async function POST(request: NextRequest) {
       total_withdrawals: 0,
     })
 
+    // Create notification for admins
     await supabase.from("notifications").insert({
       organization_id: organizationId,
       notification_type: "new_member_registration",
@@ -111,78 +140,60 @@ export async function POST(request: NextRequest) {
       related_entity_id: member.id,
     })
 
-    console.log("[v0] Dashboard notification created for new member registration")
-
-    // Get organization details for notifications
-    const { data: org } = await supabase
-      .from("organizations")
-      .select("name, phone, email, notification_email, notification_phone, email_alerts_enabled, sms_alerts_enabled")
-      .eq("id", organizationId)
-      .single()
-
-    console.log("[v0] Organization notification settings:", {
-      name: org?.name,
-      smsEnabled: org?.sms_alerts_enabled,
-      emailEnabled: org?.email_alerts_enabled,
-      notifyPhone: org?.notification_phone || org?.phone,
-      notifyEmail: org?.notification_email || org?.email,
-    })
-
     const memberFullName = `${firstName} ${lastName}`
 
     // Send registration confirmation email to the new member
     try {
-      console.log("[v0] Sending registration confirmation email to member:", email)
       const memberConfirmationEmail = emailTemplates.memberRegistrationConfirmation({
         memberName: memberFullName,
-        cooperativeName: org?.name || "Your Cooperative",
+        cooperativeName: org.name,
         memberId: memberId,
         email: email,
       })
-      const memberEmailResult = await sendEmail({
+      await sendEmail({
         to: email,
         subject: memberConfirmationEmail.subject,
         html: memberConfirmationEmail.html,
       })
-      console.log("[v0] Member registration confirmation email result:", memberEmailResult)
-    } catch (emailError) {
-      console.error("[v0] Failed to send member registration confirmation email:", emailError)
+    } catch {
       // Don't fail the registration if email fails
     }
 
-    if (org?.sms_alerts_enabled !== false) {
-      const notifyPhone = org?.notification_phone || org?.phone
+    // Notify cooperative via SMS if enabled
+    if (org.sms_alerts_enabled !== false) {
+      const notifyPhone = org.notification_phone || org.phone
       if (notifyPhone) {
-        console.log("[v0] Sending SMS notification to cooperative at:", notifyPhone)
-        const smsResult = await sendSMS({
-          to: notifyPhone,
-          message: `TrustCoop: New member registration!\n\nName: ${memberFullName}\nEmail: ${email}\nMember ID: ${memberId}\n\nPlease login to review and approve this member.`,
-        })
-        console.log("[v0] SMS notification result:", smsResult)
-      } else {
-        console.log("[v0] No notification phone configured for SMS")
+        try {
+          await sendSMS({
+            to: notifyPhone,
+            message: `TrustCoop: New member registration!\n\nName: ${memberFullName}\nMember ID: ${memberId}\n\nPlease login to review and approve.`,
+          })
+        } catch {
+          // Non-fatal
+        }
       }
     }
 
-    if (org?.email_alerts_enabled !== false) {
-      const notifyEmail = org?.notification_email || org?.email
+    // Notify cooperative via email if enabled
+    if (org.email_alerts_enabled !== false) {
+      const notifyEmail = org.notification_email || org.email
       if (notifyEmail) {
-        console.log("[v0] Sending email notification to cooperative at:", notifyEmail)
-        const emailContent = emailTemplates.newMemberRegistration({
-          cooperativeName: org?.name || "Your Cooperative",
-          memberName: memberFullName,
-          memberEmail: email,
-          memberId: memberId,
-          memberPhone: phone,
-        })
-        const emailResult = await sendEmail({
-          to: notifyEmail,
-          subject: emailContent.subject,
-          html: emailContent.html,
-        })
-        console.log("[v0] Email notification result:", emailResult)
-      } else {
-        console.log("[v0] No notification email configured")
+        try {
+          const emailContent = emailTemplates.newMemberRegistration({
+            cooperativeName: org.name,
+            memberName: memberFullName,
+            memberEmail: email,
+            memberId: memberId,
+            memberPhone: phone,
+          })
+          await sendEmail({
+            to: notifyEmail,
+            subject: emailContent.subject,
+            html: emailContent.html,
+          })
+        } catch {
+          // Non-fatal
+        }
       }
     }
 
@@ -192,35 +203,35 @@ export async function POST(request: NextRequest) {
       .select("phone, email, full_name")
       .eq("organization_id", organizationId)
 
-    console.log("[v0] Found", admins?.length || 0, "organization admins to notify")
-
     if (admins && admins.length > 0) {
       for (const admin of admins) {
-        // Send SMS to admin if they have a phone
-        if (admin.phone && org?.sms_alerts_enabled !== false) {
-          console.log("[v0] Sending SMS to admin:", admin.full_name, "at", admin.phone)
-          const smsResult = await sendSMS({
-            to: admin.phone,
-            message: `TrustCoop: New member registration for ${org?.name || "your cooperative"}!\n\nName: ${memberFullName}\nMember ID: ${memberId}\n\nLogin to approve.`,
-          })
-          console.log("[v0] Admin SMS result:", smsResult)
+        if (admin.phone && org.sms_alerts_enabled !== false) {
+          try {
+            await sendSMS({
+              to: admin.phone,
+              message: `TrustCoop: New member ${memberFullName} (${memberId}) registered for ${org.name}. Login to approve.`,
+            })
+          } catch {
+            // Non-fatal
+          }
         }
-        // Send email to admin if they have an email
-        if (admin.email && org?.email_alerts_enabled !== false) {
-          console.log("[v0] Sending email to admin:", admin.full_name, "at", admin.email)
-          const emailContent = emailTemplates.newMemberRegistration({
-            cooperativeName: org?.name || "Your Cooperative",
-            memberName: memberFullName,
-            memberEmail: email,
-            memberId: memberId,
-            memberPhone: phone,
-          })
-          const emailResult = await sendEmail({
-            to: admin.email,
-            subject: emailContent.subject,
-            html: emailContent.html,
-          })
-          console.log("[v0] Admin email result:", emailResult)
+        if (admin.email && org.email_alerts_enabled !== false) {
+          try {
+            const emailContent = emailTemplates.newMemberRegistration({
+              cooperativeName: org.name,
+              memberName: memberFullName,
+              memberEmail: email,
+              memberId: memberId,
+              memberPhone: phone,
+            })
+            await sendEmail({
+              to: admin.email,
+              subject: emailContent.subject,
+              html: emailContent.html,
+            })
+          } catch {
+            // Non-fatal
+          }
         }
       }
     }
@@ -231,7 +242,7 @@ export async function POST(request: NextRequest) {
       message: "Account created successfully. Please wait for admin approval.",
     })
   } catch (error) {
-    console.error("[v0] Registration error:", error)
+    console.error("Registration error:", error)
     return NextResponse.json({ error: "An error occurred during registration" }, { status: 500 })
   }
 }
