@@ -4,6 +4,8 @@ import { CooperativeNav } from "@/components/cooperative/cooperative-nav"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { PaystackSettingsForm } from "@/components/cooperative/paystack-settings-form"
 
+export const dynamic = "force-dynamic"
+
 export default async function PaystackSettingsPage() {
   const supabase = await createClient()
   const adminClient = createAdminClient()

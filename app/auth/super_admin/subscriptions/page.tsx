@@ -4,6 +4,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { OwnerNav } from "@/components/owner/owner-nav"
 import { SubscriptionManagement } from "@/components/owner/subscription-management"
 
+export const dynamic = "force-dynamic"
+
 export default async function SubscriptionsPage() {
   try {
     const supabase = await createClient()

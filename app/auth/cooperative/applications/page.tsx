@@ -6,6 +6,8 @@ import { CooperativeNav } from "@/components/cooperative/cooperative-nav"
 import { Card } from "@/components/ui/card"
 import { Loader2 } from "lucide-react"
 
+export const dynamic = "force-dynamic"
+
 export default async function ApplicationsPage() {
   const authClient = await createClient()
   const adminClient = createAdminClient()

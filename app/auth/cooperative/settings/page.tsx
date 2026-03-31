@@ -3,6 +3,8 @@ import { createClient, createAdminClient } from "@/lib/supabase/server"
 import { CooperativeSettingsForm } from "@/components/cooperative/cooperative-settings-form"
 import { CooperativeNav } from "@/components/cooperative/cooperative-nav"
 
+export const dynamic = "force-dynamic"
+
 export default async function CooperativeSettingsPage() {
   const supabase = await createClient()
   const adminClient = createAdminClient()

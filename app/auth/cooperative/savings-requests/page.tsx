@@ -3,6 +3,8 @@ import { createClient, createAdminClient } from "@/lib/supabase/server"
 import { CooperativeNav } from "@/components/cooperative/cooperative-nav"
 import { SavingsRequestsManager } from "@/components/cooperative/savings-requests-manager"
 
+export const dynamic = "force-dynamic"
+
 export default async function SavingsRequestsPage() {
   const supabase = await createClient()
   const adminClient = createAdminClient()

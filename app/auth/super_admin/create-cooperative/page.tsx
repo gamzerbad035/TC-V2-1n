@@ -4,6 +4,8 @@ import { CreateCooperativeForm } from "@/components/owner/create-cooperative-for
 import { OwnerNav } from "@/components/owner/owner-nav"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 
+export const dynamic = "force-dynamic"
+
 export default async function CreateCooperativePage() {
   const supabase = await createClient()
   const adminClient = createAdminClient()

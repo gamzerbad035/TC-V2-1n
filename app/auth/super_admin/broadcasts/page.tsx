@@ -3,6 +3,8 @@ import { createClient, createAdminClient } from "@/lib/supabase/server"
 import { OwnerNav } from "@/components/owner/owner-nav"
 import { BroadcastManagement } from "@/components/owner/broadcast-management"
 
+export const dynamic = "force-dynamic"
+
 export default async function BroadcastsPage() {
   const supabase = await createClient()
   const adminClient = createAdminClient()

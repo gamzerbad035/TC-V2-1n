@@ -4,6 +4,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { OwnerNav } from "@/components/owner/owner-nav"
 import { OrganizationsList } from "@/components/owner/organizations-list"
 
+export const dynamic = "force-dynamic"
+
 export default async function OrganizationsPage() {
   const supabase = await createClient()
   const adminClient = createAdminClient()

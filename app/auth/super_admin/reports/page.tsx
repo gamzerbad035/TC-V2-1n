@@ -3,6 +3,8 @@ import { createClient, createAdminClient } from "@/lib/supabase/server"
 import { OwnerNav } from "@/components/owner/owner-nav"
 import { ReportsDashboard } from "@/components/owner/reports-dashboard"
 
+export const dynamic = "force-dynamic"
+
 export default async function ReportsPage() {
   const supabase = await createClient()
   const adminClient = createAdminClient()

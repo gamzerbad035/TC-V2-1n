@@ -4,6 +4,8 @@ import { createAdminClient } from "@/lib/supabase/server"
 import { StaffNav } from "@/components/staff/staff-nav"
 import { StaffMembersList } from "@/components/staff/staff-members-list"
 
+export const dynamic = "force-dynamic"
+
 export default async function StaffMembersPage() {
   const session = await getStaffSession()
 

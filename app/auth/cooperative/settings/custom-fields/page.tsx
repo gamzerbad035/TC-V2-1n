@@ -3,6 +3,8 @@ import { createServerClient, createAdminClient } from "@/lib/supabase/server"
 import { redirect } from "next/navigation"
 import { CustomFieldsManager } from "@/components/cooperative/custom-fields-manager"
 
+export const dynamic = "force-dynamic"
+
 export default async function CustomFieldsPage() {
   const supabase = await createServerClient()
   const adminClient = createAdminClient()

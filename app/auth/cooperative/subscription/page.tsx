@@ -10,6 +10,8 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { SUBSCRIPTION_PLANS } from "@/lib/utils/subscription"
 import { PlanUpgradeManager } from "@/components/subscription/plan-upgrade-manager"
 
+export const dynamic = "force-dynamic"
+
 const PLANS = {
   basic: {
     monthly: SUBSCRIPTION_PLANS.basic_monthly,

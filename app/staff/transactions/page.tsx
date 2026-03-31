@@ -7,6 +7,8 @@ import { Badge } from "@/components/ui/badge"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { ArrowUpRight, ArrowDownLeft, ArrowLeftRight, Wallet } from "lucide-react"
 
+export const dynamic = "force-dynamic"
+
 export default async function StaffTransactionsPage() {
   const session = await getStaffSession()
 

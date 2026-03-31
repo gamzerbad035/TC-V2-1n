@@ -4,6 +4,8 @@ import { CooperativeNav } from "@/components/cooperative/cooperative-nav"
 import { CooperativeDashboardContent } from "@/components/cooperative/dashboard-content"
 import type { Organization } from "@/lib/types"
 
+export const dynamic = "force-dynamic"
+
 export default async function OrgDashboardPage() {
   const supabase = await createClient()
 

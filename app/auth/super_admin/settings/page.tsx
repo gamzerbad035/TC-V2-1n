@@ -4,6 +4,8 @@ import { SuperAdminSettingsForm } from "@/components/owner/super-admin-settings-
 import { SuperAdminManagement } from "@/components/owner/super-admin-management"
 import { OwnerNav } from "@/components/owner/owner-nav"
 
+export const dynamic = "force-dynamic"
+
 export default async function SuperAdminSettingsPage() {
   const supabase = await createClient()
   const adminClient = createAdminClient()

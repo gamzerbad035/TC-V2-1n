@@ -4,6 +4,8 @@ import { createClient, createAdminClient } from "@/lib/supabase/server"
 import { CooperativeNav } from "@/components/cooperative/cooperative-nav"
 import { PaystackSettingsForm } from "@/components/cooperative/paystack-settings-form"
 
+export const dynamic = "force-dynamic"
+
 export default async function PaymentSettingsPage() {
   const cookieStore = await cookies()
   const supabase = await createClient()

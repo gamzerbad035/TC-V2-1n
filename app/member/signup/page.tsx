@@ -1,7 +1,7 @@
 "use client"
 
 import type React from "react"
-import { useState, useEffect } from "react"
+import { useState, useEffect, Suspense } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
@@ -25,7 +25,7 @@ import { AuthLayout } from "@/components/auth/auth-layout"
 import { validatePassword } from "@/lib/utils/validation"
 import { toast } from "sonner"
 
-export default function MemberSignupPage() {
+function MemberSignupContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const [loading, setLoading] = useState(false)
@@ -339,5 +339,21 @@ export default function MemberSignupPage() {
         </p>
       </div>
     </AuthLayout>
+  )
+}
+
+export default function MemberSignupPage() {
+  return (
+    <Suspense
+      fallback={
+        <AuthLayout title="Loading..." subtitle="Please wait">
+          <div className="flex items-center justify-center py-12">
+            <Loader2 className="h-8 w-8 animate-spin text-[#000080]" />
+          </div>
+        </AuthLayout>
+      }
+    >
+      <MemberSignupContent />
+    </Suspense>
   )
 }

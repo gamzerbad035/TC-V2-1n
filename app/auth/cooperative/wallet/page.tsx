@@ -6,6 +6,8 @@ import { Badge } from "@/components/ui/badge"
 import { Wallet, ArrowDownLeft, ArrowUpRight, Building2, History, Send } from "lucide-react"
 import { CooperativeWalletActions } from "@/components/cooperative/wallet-actions"
 
+export const dynamic = "force-dynamic"
+
 export default async function CooperativeWalletPage() {
   const supabase = await createClient()
   const adminClient = createAdminClient()

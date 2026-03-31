@@ -6,6 +6,8 @@ import { EnhancedLoanOfficerDashboard } from "@/components/staff/enhanced-loan-o
 import { EnhancedAuditorDashboard } from "@/components/staff/enhanced-auditor-dashboard"
 import { AdminDashboard } from "@/components/staff/admin-dashboard-view"
 
+export const dynamic = "force-dynamic"
+
 export default async function StaffDashboardPage() {
   const session = await getStaffSession()
 

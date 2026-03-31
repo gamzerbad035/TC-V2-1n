@@ -18,6 +18,8 @@ import Link from "next/link"
 import { SUBSCRIPTION_PLANS } from "@/lib/utils/subscription"
 import { getSubscriptionLimits } from "@/lib/utils/subscription-access"
 
+export const dynamic = "force-dynamic"
+
 export default async function CooperativeDashboardPage() {
   const supabase = await createClient()
   const adminClient = createAdminClient()
