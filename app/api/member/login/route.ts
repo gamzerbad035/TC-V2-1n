@@ -1,59 +1,97 @@
 import { type NextRequest, NextResponse } from "next/server"
-import { createClient } from "@/lib/supabase/server"
+import { createAdminClient } from "@/lib/supabase/server"
 import bcrypt from "bcryptjs"
 
 export async function POST(req: NextRequest) {
   try {
-    const supabase = await createClient()
-    const { cooperativeId, email, password } = await req.json()
+    const supabase = createAdminClient()
+    const { cooperativeId, email, memberId, password, loginMethod } = await req.json()
 
-    if (!cooperativeId || !email || !password) {
-      return NextResponse.json({ error: "Cooperative ID, email, and password are required" }, { status: 400 })
+    // Validate required fields
+    if (!cooperativeId || !password) {
+      return NextResponse.json({ error: "Cooperative ID and password are required" }, { status: 400 })
     }
 
+    // Determine login method
+    const isEmailLogin = loginMethod === "email" || (!loginMethod && email)
+    const isMemberIdLogin = loginMethod === "memberId" || (!loginMethod && memberId && !email)
+
+    if (isEmailLogin && !email) {
+      return NextResponse.json({ error: "Email address is required" }, { status: 400 })
+    }
+
+    if (isMemberIdLogin && !memberId) {
+      return NextResponse.json({ error: "Member ID is required" }, { status: 400 })
+    }
+
+    // Find cooperative
     const { data: org, error: orgError } = await supabase
       .from("organizations")
       .select("id, cooperative_id, name, slug, status")
-      .eq("cooperative_id", cooperativeId.trim())
-      .single()
+      .eq("cooperative_id", cooperativeId.trim().toUpperCase())
+      .maybeSingle()
 
     if (orgError || !org) {
       return NextResponse.json({ error: "Cooperative not found. Please verify your Cooperative ID." }, { status: 404 })
     }
 
-    if (org.status !== "active") {
+    if (org.status !== "active" && org.status !== "approved") {
       return NextResponse.json(
         { error: `This cooperative is currently ${org.status}. Please contact your administrator.` },
         { status: 403 },
       )
     }
 
-    const { data: member, error: memberError } = await supabase
-      .from("members")
-      .select("*")
-      .eq("email", email.trim().toLowerCase())
-      .eq("organization_id", org.id)
-      .single()
+    // Find member based on login method
+    let member = null
+    let memberError = null
+
+    if (isEmailLogin) {
+      const result = await supabase
+        .from("members")
+        .select("*")
+        .eq("email", email.trim().toLowerCase())
+        .eq("organization_id", org.id)
+        .maybeSingle()
+      
+      member = result.data
+      memberError = result.error
+    } else if (isMemberIdLogin) {
+      const result = await supabase
+        .from("members")
+        .select("*")
+        .eq("member_id", memberId.trim().toUpperCase())
+        .eq("organization_id", org.id)
+        .maybeSingle()
+      
+      member = result.data
+      memberError = result.error
+    }
 
     if (memberError || !member) {
-      return NextResponse.json({ error: "Invalid credentials. Please check your email and password." }, { status: 401 })
+      const identifier = isEmailLogin ? "email" : "Member ID"
+      return NextResponse.json({ 
+        error: `Invalid credentials. Please check your ${identifier} and password.` 
+      }, { status: 401 })
     }
 
     if (member.organization_id !== org.id) {
       return NextResponse.json({ error: "You are not authorized to access this cooperative." }, { status: 403 })
     }
 
-    if (member.status !== "active") {
+    if (member.status !== "active" && member.status !== "approved") {
       return NextResponse.json(
         { error: `Your account is ${member.status}. Please contact your administrator.` },
         { status: 403 },
       )
     }
 
+    // Check if account is locked
     if (member.locked_until && new Date(member.locked_until) > new Date()) {
       return NextResponse.json({ error: "Account is temporarily locked. Please try again later." }, { status: 423 })
     }
 
+    // Validate password
     let isValidPassword = false
     if (member.temporary_password && !member.password_changed) {
       isValidPassword = password === member.temporary_password
@@ -63,7 +101,7 @@ export async function POST(req: NextRequest) {
 
     if (!isValidPassword) {
       const newAttempts = (member.login_attempts || 0) + 1
-      const updates: any = { login_attempts: newAttempts }
+      const updates: Record<string, unknown> = { login_attempts: newAttempts }
 
       if (newAttempts >= 5) {
         updates.locked_until = new Date(Date.now() + 30 * 60 * 1000).toISOString()
@@ -74,6 +112,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: `Invalid password. ${5 - newAttempts} attempts remaining.` }, { status: 401 })
     }
 
+    // Reset login attempts and update last login
     await supabase
       .from("members")
       .update({
@@ -95,13 +134,6 @@ export async function POST(req: NextRequest) {
       expiresAt,
     }
 
-    console.log("[v0] Login successful - Session created:", {
-      memberDbId: member.id,
-      memberId: member.member_id,
-      email: member.email,
-      orgId: org.id,
-    })
-
     return NextResponse.json({
       success: true,
       session,
@@ -122,8 +154,8 @@ export async function POST(req: NextRequest) {
         },
       },
     })
-  } catch (error: any) {
-    console.error("[v0] Member login error:", error)
+  } catch (error) {
+    console.error("[Member login] Error:", error)
     return NextResponse.json({ error: "Login failed. Please try again." }, { status: 500 })
   }
 }

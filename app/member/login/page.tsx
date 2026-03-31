@@ -8,7 +8,8 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Alert, AlertDescription } from "@/components/ui/alert"
-import { Loader2, Eye, EyeOff, Building2, Mail, Lock, AlertCircle, CheckCircle2 } from "lucide-react"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Loader2, Eye, EyeOff, Building2, Mail, Lock, AlertCircle, CheckCircle2, IdCard } from "lucide-react"
 import { AuthLayout } from "@/components/auth/auth-layout"
 import { toast } from "sonner"
 
@@ -17,9 +18,11 @@ export default function MemberLoginPage() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState("")
   const [showPassword, setShowPassword] = useState(false)
+  const [loginMethod, setLoginMethod] = useState<"email" | "memberId">("email")
   const [formData, setFormData] = useState({
     cooperativeId: "",
     email: "",
+    memberId: "",
     password: "",
   })
 
@@ -28,6 +31,18 @@ export default function MemberLoginPage() {
     setError("")
     setLoading(true)
 
+    // Validate based on login method
+    if (loginMethod === "email" && !formData.email) {
+      setError("Email address is required")
+      setLoading(false)
+      return
+    }
+    if (loginMethod === "memberId" && !formData.memberId) {
+      setError("Member ID is required")
+      setLoading(false)
+      return
+    }
+
     try {
       const res = await fetch("/api/member/auth/login", {
         method: "POST",
@@ -35,8 +50,10 @@ export default function MemberLoginPage() {
         credentials: "include",
         body: JSON.stringify({
           cooperativeId: formData.cooperativeId.trim().toUpperCase(),
-          email: formData.email.trim().toLowerCase(),
+          email: loginMethod === "email" ? formData.email.trim().toLowerCase() : undefined,
+          memberId: loginMethod === "memberId" ? formData.memberId.trim().toUpperCase() : undefined,
           password: formData.password,
+          loginMethod,
         }),
       })
 
@@ -70,6 +87,11 @@ export default function MemberLoginPage() {
     }
   }
 
+  const handleTabChange = (value: string) => {
+    setLoginMethod(value as "email" | "memberId")
+    setError("")
+  }
+
   return (
     <AuthLayout title="Member Login" subtitle="Access your cooperative membership account">
       <form onSubmit={handleSubmit} className="space-y-5">
@@ -93,24 +115,58 @@ export default function MemberLoginPage() {
             required
             className="bg-white/5 border-white/10 text-white placeholder:text-gray-500 focus:border-[#6366f1] focus:ring-[#6366f1]/20 h-12 uppercase"
           />
-          <p className="text-xs text-gray-500">Your cooperative's unique identifier</p>
+          <p className="text-xs text-gray-500">Your cooperative&apos;s unique identifier</p>
         </div>
 
-        <div className="space-y-2">
-          <Label htmlFor="email" className="text-gray-300 flex items-center gap-2">
-            <Mail className="h-4 w-4 text-gray-500" />
-            Email Address
-          </Label>
-          <Input
-            id="email"
-            type="email"
-            placeholder="your@email.com"
-            value={formData.email}
-            onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-            required
-            className="bg-white/5 border-white/10 text-white placeholder:text-gray-500 focus:border-[#6366f1] focus:ring-[#6366f1]/20 h-12"
-          />
-        </div>
+        <Tabs value={loginMethod} onValueChange={handleTabChange} className="w-full">
+          <TabsList className="grid w-full grid-cols-2 bg-white/5 border border-white/10">
+            <TabsTrigger 
+              value="email" 
+              className="data-[state=active]:bg-[#6366f1] data-[state=active]:text-white text-gray-400"
+            >
+              <Mail className="h-4 w-4 mr-2" />
+              Email
+            </TabsTrigger>
+            <TabsTrigger 
+              value="memberId" 
+              className="data-[state=active]:bg-[#6366f1] data-[state=active]:text-white text-gray-400"
+            >
+              <IdCard className="h-4 w-4 mr-2" />
+              Member ID
+            </TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="email" className="mt-4 space-y-2">
+            <Label htmlFor="email" className="text-gray-300 flex items-center gap-2">
+              <Mail className="h-4 w-4 text-gray-500" />
+              Email Address
+            </Label>
+            <Input
+              id="email"
+              type="email"
+              placeholder="your@email.com"
+              value={formData.email}
+              onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+              className="bg-white/5 border-white/10 text-white placeholder:text-gray-500 focus:border-[#6366f1] focus:ring-[#6366f1]/20 h-12"
+            />
+            <p className="text-xs text-gray-500">Enter the email address registered with your cooperative</p>
+          </TabsContent>
+
+          <TabsContent value="memberId" className="mt-4 space-y-2">
+            <Label htmlFor="memberId" className="text-gray-300 flex items-center gap-2">
+              <IdCard className="h-4 w-4 text-gray-500" />
+              Member ID
+            </Label>
+            <Input
+              id="memberId"
+              placeholder="e.g., MEM001"
+              value={formData.memberId}
+              onChange={(e) => setFormData({ ...formData, memberId: e.target.value })}
+              className="bg-white/5 border-white/10 text-white placeholder:text-gray-500 focus:border-[#6366f1] focus:ring-[#6366f1]/20 h-12 uppercase"
+            />
+            <p className="text-xs text-gray-500">Your unique member identification number</p>
+          </TabsContent>
+        </Tabs>
 
         <div className="space-y-2">
           <div className="flex items-center justify-between">
@@ -160,7 +216,7 @@ export default function MemberLoginPage() {
 
       <div className="mt-8 text-center">
         <p className="text-gray-400">
-          Don't have an account?{" "}
+          Don&apos;t have an account?{" "}
           <Link href="/member/signup" className="text-[#6366f1] hover:text-[#818cf8] font-medium">
             Register here
           </Link>
