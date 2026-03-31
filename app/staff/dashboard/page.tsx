@@ -5,8 +5,6 @@ import { StaffNav } from "@/components/staff/staff-nav"
 import { EnhancedLoanOfficerDashboard } from "@/components/staff/enhanced-loan-officer-dashboard"
 import { EnhancedAuditorDashboard } from "@/components/staff/enhanced-auditor-dashboard"
 import { AdminDashboard } from "@/components/staff/admin-dashboard-view"
-import { LoanOfficerDashboard } from "@/components/staff/loan-officer-dashboard" // Added import for LoanOfficerDashboard
-import { AuditorDashboard } from "@/components/staff/auditor-dashboard" // Added import for AuditorDashboard
 
 export default async function StaffDashboardPage() {
   const session = await getStaffSession()

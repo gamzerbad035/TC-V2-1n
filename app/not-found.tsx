@@ -1,7 +1,7 @@
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { FileQuestion, Home, ArrowLeft } from "lucide-react"
+import { FileQuestion, Home } from "lucide-react"
 
 export default function NotFound() {
   return (
@@ -19,14 +19,8 @@ export default function NotFound() {
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <Button variant="outline" asChild className="flex-1">
-              <Link href="javascript:history.back()">
-                <ArrowLeft className="h-4 w-4 mr-2" />
-                Go Back
-              </Link>
-            </Button>
-            <Button asChild className="flex-1">
+          <div className="flex justify-center">
+            <Button asChild>
               <Link href="/">
                 <Home className="h-4 w-4 mr-2" />
                 Go Home
