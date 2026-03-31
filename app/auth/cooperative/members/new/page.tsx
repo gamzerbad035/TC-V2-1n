@@ -73,7 +73,7 @@ export default function NewMemberPage() {
         .from("organizations")
         .select("cooperative_id")
         .eq("id", organizationId)
-        .single()
+        .maybeSingle()
 
       if (!organization) {
         setError("Organization not found. Please contact your administrator.")

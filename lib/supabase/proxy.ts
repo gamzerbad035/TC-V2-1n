@@ -140,7 +140,7 @@ export async function updateSession(request: NextRequest) {
       .from("organizations")
       .select("id, status, subscription_status")
       .eq("slug", slug)
-      .single()
+      .maybeSingle()
 
     if (!org || (org.status !== "active" && org.status !== "approved" && org.status !== "pending")) {
       const url = request.nextUrl.clone()
@@ -202,7 +202,7 @@ export async function updateSession(request: NextRequest) {
           .from("organizations")
           .select("subscription_status")
           .eq("id", orgAdmin.organization_id)
-          .single()
+          .maybeSingle()
 
         if (org && org.subscription_status !== "active" && org.subscription_status !== "trial") {
           const url = request.nextUrl.clone()

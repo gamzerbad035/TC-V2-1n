@@ -35,7 +35,7 @@ export default function ForgotPasswordPage() {
         .select("id, email, cooperative_id")
         .eq("cooperative_id", cooperativeId.toUpperCase())
         .eq("email", email)
-        .single()
+        .maybeSingle()
 
       if (orgError || !org) {
         throw new Error("Invalid Cooperative ID or email address. Please check your credentials.")

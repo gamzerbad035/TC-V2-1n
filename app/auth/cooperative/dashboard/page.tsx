@@ -32,9 +32,9 @@ export default async function CooperativeDashboardPage() {
     .from("organization_admins")
     .select("*, organizations(*)")
     .eq("user_id", user.id)
-    .single()
+    .maybeSingle()
 
-  if (!admin || !admin.organizations) redirect("/auth/login")
+  if (!admin?.organizations) redirect("/auth/login")
 
   const org = admin.organizations
 
@@ -205,7 +205,7 @@ export default async function CooperativeDashboardPage() {
     .eq("organization_id", org.id)
     .eq("status", "active")
 
-  const { data: wallet } = await adminClient.from("cooperative_wallets").select("*").eq("organization_id", org.id).single()
+  const { data: wallet } = await adminClient.from("cooperative_wallets").select("*").eq("organization_id", org.id).maybeSingle()
 
   // Format currency
   const formatCurrency = (amount: number) => {

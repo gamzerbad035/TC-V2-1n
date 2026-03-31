@@ -47,7 +47,7 @@ export default async function ApplicationsPage() {
     redirect("/auth/login")
   }
 
-  const { data: organization } = await adminClient.from("organizations").select("*").eq("id", organizationId).single()
+  const { data: organization } = await adminClient.from("organizations").select("*").eq("id", organizationId).maybeSingle()
 
   if (!organization) {
     redirect("/auth/login")

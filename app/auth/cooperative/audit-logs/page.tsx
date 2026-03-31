@@ -25,7 +25,7 @@ export default async function CooperativeAuditLogsPage() {
       .from("organizations")
       .select("*")
       .eq("id", session.organizationId)
-      .single()
+      .maybeSingle()
 
     if (orgError || !org) {
       return (

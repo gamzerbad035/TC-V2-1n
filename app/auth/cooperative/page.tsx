@@ -31,7 +31,7 @@ export default async function OrgDashboardPage() {
       .from("organizations")
       .select("*")
       .eq("id", orgAdmin.organization_id)
-      .single()
+      .maybeSingle()
 
     if (org) {
       organization = org as Organization
@@ -51,7 +51,7 @@ export default async function OrgDashboardPage() {
         .from("organizations")
         .select("*")
         .eq("id", coopUser.organization_id)
-        .single()
+        .maybeSingle()
 
       if (org) {
         organization = org as Organization
