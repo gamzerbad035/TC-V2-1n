@@ -36,12 +36,12 @@ export default async function CooperativeDepositsPage() {
 
   if (!organizationId) redirect("/auth/login")
 
-  const { data: organization } = await adminClient.from("organizations").select("*").eq("id", organizationId).single()
+  const { data: organization } = await adminClient.from("organizations").select("*").eq("id", organizationId).maybeSingle()
 
   if (!organization) redirect("/auth/login")
 
   // Get all transactions for this organization
-  const { data: transactions } = await supabase
+  const { data: transactions } = await adminClient
     .from("transactions")
     .select("*, members(full_name, email, member_id)")
     .eq("organization_id", organization.id)
@@ -49,14 +49,14 @@ export default async function CooperativeDepositsPage() {
     .limit(100)
 
   // Get total deposits and withdrawals
-  const { data: depositStats } = await supabase
+  const { data: depositStats } = await adminClient
     .from("transactions")
     .select("amount")
     .eq("organization_id", organization.id)
     .eq("transaction_type", "deposit")
     .eq("status", "completed")
 
-  const { data: withdrawalStats } = await supabase
+  const { data: withdrawalStats } = await adminClient
     .from("transactions")
     .select("amount")
     .eq("organization_id", organization.id)
@@ -67,7 +67,7 @@ export default async function CooperativeDepositsPage() {
   const totalWithdrawals = withdrawalStats?.reduce((sum, tx) => sum + Number(tx.amount), 0) || 0
 
   // Get total wallet balances
-  const { data: walletStats } = await supabase
+  const { data: walletStats } = await adminClient
     .from("member_wallets")
     .select("balance")
     .eq("organization_id", organization.id)

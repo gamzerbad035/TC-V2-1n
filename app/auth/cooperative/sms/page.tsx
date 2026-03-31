@@ -26,13 +26,13 @@ export default async function SMSPage() {
     .eq("user_id", user.id)
     .maybeSingle()
 
-  if (!orgAdmin) redirect("/auth/login")
+  if (!orgAdmin?.organization_id) redirect("/auth/login")
 
   const { data: organization } = await adminClient
     .from("organizations")
     .select("*")
     .eq("id", orgAdmin.organization_id)
-    .single()
+    .maybeSingle()
 
   if (!organization) redirect("/auth/login")
 

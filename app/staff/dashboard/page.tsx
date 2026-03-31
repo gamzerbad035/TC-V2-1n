@@ -22,7 +22,7 @@ export default async function StaffDashboardPage() {
     .from("organizations")
     .select("*")
     .eq("id", session.organizationId)
-    .single()
+    .maybeSingle()
 
   if (!organization) {
     redirect("/staff/login")
@@ -33,7 +33,7 @@ export default async function StaffDashboardPage() {
     .from("cooperative_wallets")
     .select("*")
     .eq("organization_id", session.organizationId)
-    .single()
+    .maybeSingle()
 
   // Get loan applications
   const { data: loanApplications } = await adminClient

@@ -21,7 +21,7 @@ export default async function StaffAuditPage() {
 
   const adminClient = createAdminClient()
 
-  const { data: org } = await adminClient.from("organizations").select("name").eq("id", session.organizationId).single()
+  const { data: org } = await adminClient.from("organizations").select("name").eq("id", session.organizationId).maybeSingle()
 
   const {
     data: auditLogs,

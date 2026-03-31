@@ -22,20 +22,20 @@ export default async function MembersPage() {
     .from("organization_admins")
     .select("organization_id")
     .eq("user_id", user.id)
-    .single()
+    .maybeSingle()
 
-  if (!orgAdmin) redirect("/auth/login")
+  if (!orgAdmin?.organization_id) redirect("/auth/login")
 
   const { data: organization } = await adminClient
     .from("organizations")
     .select("*")
     .eq("id", orgAdmin.organization_id)
-    .single()
+    .maybeSingle()
 
   if (!organization) redirect("/auth/login")
 
   // Get all members
-  const { data: members } = await supabase
+  const { data: members } = await adminClient
     .from("members")
     .select("*")
     .eq("organization_id", organization.id)

@@ -21,7 +21,7 @@ export default async function OwnerDashboardPage() {
     .from("super_admins")
     .select("*")
     .eq("user_id", user.id)
-    .single()
+    .maybeSingle()
 
   if (!superAdmin) redirect("/auth/login")
 

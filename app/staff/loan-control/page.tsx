@@ -22,7 +22,7 @@ export default async function LoanControlPage() {
   const orgId = session.organizationId
 
   // Fetch organization
-  const { data: org } = await adminClient.from("organizations").select("name").eq("id", orgId).single()
+  const { data: org } = await adminClient.from("organizations").select("name").eq("id", orgId).maybeSingle()
 
   // Fetch all loans
   const { data: loansData } = await adminClient
@@ -93,7 +93,7 @@ export default async function LoanControlPage() {
     .from("cooperative_wallets")
     .select("balance, total_loans_disbursed, total_repayments_received")
     .eq("organization_id", orgId)
-    .single()
+    .maybeSingle()
 
   // Create lookup maps
   const membersMap = new Map(members.map((m) => [m.id, m]))

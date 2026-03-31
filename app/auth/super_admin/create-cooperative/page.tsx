@@ -14,7 +14,7 @@ export default async function CreateCooperativePage() {
 
   if (!user) redirect("/auth/login")
 
-  const { data: superAdmin } = await adminClient.from("super_admins").select("*").eq("user_id", user.id).single()
+  const { data: superAdmin } = await adminClient.from("super_admins").select("*").eq("user_id", user.id).maybeSingle()
   if (!superAdmin) redirect("/auth/login")
 
   return (

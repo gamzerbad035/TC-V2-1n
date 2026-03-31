@@ -12,7 +12,7 @@ export default async function BroadcastsPage() {
   } = await supabase.auth.getUser()
   if (!user) redirect("/auth/login")
 
-  const { data: superAdmin } = await adminClient.from("super_admins").select("*").eq("user_id", user.id).single()
+  const { data: superAdmin } = await adminClient.from("super_admins").select("*").eq("user_id", user.id).maybeSingle()
   if (!superAdmin) redirect("/auth/login")
 
   const { data: broadcasts } = await adminClient

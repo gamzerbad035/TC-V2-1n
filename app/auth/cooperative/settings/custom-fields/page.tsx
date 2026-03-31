@@ -20,9 +20,9 @@ export default async function CustomFieldsPage() {
     .from("organization_admins")
     .select("organization_id, organizations(*)")
     .eq("user_id", user.id)
-    .single()
+    .maybeSingle()
 
-  if (!adminData) {
+  if (!adminData?.organizations) {
     redirect("/auth/login")
   }
 

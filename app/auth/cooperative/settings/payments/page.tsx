@@ -19,9 +19,9 @@ export default async function PaymentSettingsPage() {
     .from("organization_admins")
     .select("organization_id, organizations(*)")
     .eq("user_id", user.id)
-    .single()
+    .maybeSingle()
 
-  if (!orgAdmin) redirect("/auth/login")
+  if (!orgAdmin?.organizations) redirect("/auth/login")
 
   const organization = orgAdmin.organizations as any
 
@@ -30,7 +30,7 @@ export default async function PaymentSettingsPage() {
     .from("paystack_settings")
     .select("*")
     .eq("organization_id", organization.id)
-    .single()
+    .maybeSingle()
 
   return (
     <div className="min-h-screen bg-gray-50">

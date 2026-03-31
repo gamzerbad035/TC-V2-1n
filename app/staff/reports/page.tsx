@@ -36,7 +36,7 @@ export default async function StaffReportsPage() {
     .from("organizations")
     .select("name")
     .eq("id", session.organizationId)
-    .single()
+    .maybeSingle()
 
   // Fetch financial data for reports
   const { data: transactions } = await adminClient
