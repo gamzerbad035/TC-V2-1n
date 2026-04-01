@@ -3,7 +3,6 @@
 import type React from "react"
 import { useState, useEffect } from "react"
 import { useRouter } from "next/navigation"
-import { createClient } from "@/lib/supabase/client"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -14,6 +13,7 @@ import Link from "next/link"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
 import { Switch } from "@/components/ui/switch"
+import { getCooperativeSession } from "@/lib/cooperative-auth"
 
 export default function NewMemberPage() {
   const router = useRouter()
@@ -34,68 +34,33 @@ export default function NewMemberPage() {
 
   const loadOrgAndCustomFields = async () => {
     try {
-      const supabase = createClient()
-      const {
-        data: { user },
-      } = await supabase.auth.getUser()
+      const session = await getCooperativeSession()
 
-      if (!user) {
-        router.push("/auth/login")
+      if (!session || !session.organizationId) {
+        router.push("/auth/cooperative/login")
         return
       }
 
-      const { data: orgAdmin, error: orgAdminError } = await supabase
-        .from("organization_admins")
-        .select("organization_id")
-        .eq("user_id", user.id)
-        .maybeSingle()
-
-      let organizationId = orgAdmin?.organization_id
-
-      if (!organizationId) {
-        const { data: coopUser } = await supabase
-          .from("cooperative_users")
-          .select("organization_id")
-          .eq("user_id", user.id)
-          .in("role", ["admin", "cooperative_admin"])
-          .maybeSingle()
-
-        organizationId = coopUser?.organization_id
+      const orgResponse = await fetch(`/api/cooperative/organization?org_id=${session.organizationId}`)
+      if (!orgResponse.ok) {
+        throw new Error("Failed to load organization")
       }
 
-      if (!organizationId) {
-        setError("Not an organization admin. Please contact your administrator.")
-        setIsInitializing(false)
-        return
-      }
-
-      const { data: organization } = await supabase
-        .from("organizations")
-        .select("cooperative_id")
-        .eq("id", organizationId)
-        .maybeSingle()
-
-      if (!organization) {
-        setError("Organization not found. Please contact your administrator.")
-        setIsInitializing(false)
-        return
-      }
-
+      const org = await orgResponse.json()
       setOrgData({
-        orgId: organizationId,
-        cooperativeId: organization.cooperative_id || "COOP",
+        orgId: session.organizationId,
+        cooperativeId: org.cooperative_id || "COOP",
       })
 
-      const { data: fields } = await supabase
-        .from("custom_member_fields")
-        .select("*")
-        .eq("organization_id", organizationId)
-        .order("display_order")
-
-      if (fields) {
-        setCustomFields(fields)
+      const fieldsResponse = await fetch(
+        `/api/cooperative/custom-fields?org_id=${session.organizationId}`,
+      )
+      if (fieldsResponse.ok) {
+        const fields = await fieldsResponse.json()
+        setCustomFields(fields || [])
       }
     } catch (err) {
+      console.error("Error loading org data:", err)
       setError("Failed to load organization data")
     } finally {
       setIsInitializing(false)
@@ -123,66 +88,44 @@ export default function NewMemberPage() {
     setError(null)
 
     const formData = new FormData(e.currentTarget)
-    const supabase = createClient()
 
     try {
       if (!orgData) {
         throw new Error("Organization data not loaded. Please refresh the page.")
       }
 
-      const memberIdPrefix = orgData.cooperativeId.replace("COOP", "M")
-      const randomSuffix = Math.floor(Math.random() * 100000)
-        .toString()
-        .padStart(5, "0")
-      const memberId = `${memberIdPrefix}${randomSuffix}`
+      const firstName = (formData.get("first_name") as string)?.trim() || ""
+      const lastName = (formData.get("last_name") as string)?.trim() || ""
+      const email = (formData.get("email") as string)?.trim().toLowerCase() || ""
+      const phone = (formData.get("phone") as string)?.trim() || ""
 
       const tempPassword = useCustomPassword && customPassword ? customPassword : generatePassword()
 
-      const { data: member, error: insertError } = await supabase
-        .from("members")
-        .insert({
-          organization_id: orgData.orgId,
-          member_id: memberId,
-          full_name: formData.get("full_name") as string,
-          email: formData.get("email") as string,
-          phone: formData.get("phone") as string,
-          address: formData.get("address") as string,
-          temporary_password: tempPassword,
-          password_changed: false,
-          status: "active",
-          join_date: new Date().toISOString(),
-        })
-        .select()
-        .single()
-
-      if (insertError) throw insertError
-
-      await supabase.from("member_wallets").insert({
-        member_id: member.id,
-        organization_id: orgData.orgId,
-        balance: 0,
-        total_deposits: 0,
-        total_withdrawals: 0,
+      // Call API to create member
+      const response = await fetch("/api/cooperative/members/create", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          organizationId: orgData.orgId,
+          firstName,
+          lastName,
+          email,
+          phone,
+          address: (formData.get("address") as string)?.trim() || "",
+          password: tempPassword,
+          customFields: customFieldsData,
+        }),
       })
 
-      if (customFields.length > 0) {
-        const customDataInserts = customFields
-          .filter((field) => customFieldsData[field.id])
-          .map((field) => ({
-            member_id: member.id,
-            field_id: field.id,
-            field_value: customFieldsData[field.id],
-          }))
+      const result = await response.json()
 
-        if (customDataInserts.length > 0) {
-          const { error: customDataError } = await supabase.from("member_custom_data").insert(customDataInserts)
-
-          if (customDataError) throw customDataError
-        }
+      if (!response.ok) {
+        throw new Error(result.error || "Failed to create member")
       }
 
       alert(
-        `Member added successfully!\n\nMember ID: ${memberId}\nEmail: ${formData.get("email")}\nTemporary Password: ${tempPassword}\n\nPlease save these credentials and share them with the member.`,
+        `Member added successfully!\n\nMember ID: ${result.memberId}\nEmail: ${email}\nTemporary Password: ${tempPassword}\n\nPlease save these credentials and share them with the member.`,
       )
 
       router.push("/auth/cooperative/members")
@@ -319,23 +262,23 @@ export default function NewMemberPage() {
             <form onSubmit={handleSubmit} className="space-y-6">
               <div className="grid gap-4 md:grid-cols-2">
                 <div className="space-y-2">
-                  <Label htmlFor="full_name">Full Name *</Label>
-                  <Input id="full_name" name="full_name" required />
+                  <Label htmlFor="first_name">First Name *</Label>
+                  <Input id="first_name" name="first_name" required />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="email">Email *</Label>
-                  <Input id="email" name="email" type="email" required />
+                  <Label htmlFor="last_name">Last Name *</Label>
+                  <Input id="last_name" name="last_name" required />
                 </div>
               </div>
 
               <div className="grid gap-4 md:grid-cols-2">
                 <div className="space-y-2">
-                  <Label htmlFor="phone">Phone Number *</Label>
-                  <Input id="phone" name="phone" type="tel" required />
+                  <Label htmlFor="email">Email *</Label>
+                  <Input id="email" name="email" type="email" required />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="address">Address</Label>
-                  <Input id="address" name="address" />
+                  <Label htmlFor="phone">Phone Number *</Label>
+                  <Input id="phone" name="phone" type="tel" required />
                 </div>
               </div>
 

@@ -40,6 +40,7 @@ import {
 } from "lucide-react"
 import { toast } from "sonner"
 import { MemberSavings } from "@/components/member/member-savings"
+import { MemberSavingsPrograms } from "@/components/member/member-savings-programs"
 
 const NIGERIAN_BANKS = [
   { code: "044", name: "Access Bank" },
@@ -920,12 +921,16 @@ export default function MemberFinancePage() {
           </CardContent>
         </Card>
 
-        {/* Tabs for Savings, Loans, and Transactions */}
+        {/* Tabs for Savings, Savings Programs, Loans, and Transactions */}
         <Tabs defaultValue="savings">
           <TabsList className="mb-4">
             <TabsTrigger value="savings" className="flex items-center gap-1">
               <PiggyBank className="h-4 w-4" />
-              Savings
+              My Savings
+            </TabsTrigger>
+            <TabsTrigger value="programs" className="flex items-center gap-1">
+              <PiggyBank className="h-4 w-4" />
+              Programs
             </TabsTrigger>
             <TabsTrigger value="loans">My Loans</TabsTrigger>
             <TabsTrigger value="transactions">Transactions</TabsTrigger>
@@ -933,6 +938,10 @@ export default function MemberFinancePage() {
 
           <TabsContent value="savings">
             <MemberSavings walletBalance={wallet?.balance || 0} onWalletUpdate={fetchData} />
+          </TabsContent>
+
+          <TabsContent value="programs">
+            <MemberSavingsPrograms />
           </TabsContent>
 
           <TabsContent value="loans">

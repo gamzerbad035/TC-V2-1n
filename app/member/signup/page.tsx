@@ -33,7 +33,7 @@ function MemberSignupContent() {
   const [error, setError] = useState("")
   const [success, setSuccess] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
-  const [cooperative, setCooperative] = useState<{ id: string; name: string; slug: string; cooperative_id: string } | null>(null)
+  const [cooperative, setCooperative] = useState<{ id: string; name: string; slug: string; cooperative_id: string; member_registration_id: string } | null>(null)
   const [formData, setFormData] = useState({
     firstName: "",
     lastName: "",
@@ -43,28 +43,28 @@ function MemberSignupContent() {
     confirmPassword: "",
   })
 
-  // Get cooperative ID from URL params
-  const cooperativeIdParam = searchParams.get("coop") || searchParams.get("cooperativeId")
+  // Get registration ID from URL params
+  const registrationIdParam = searchParams.get("reg_id") || searchParams.get("registration_id") || searchParams.get("coop")
 
   useEffect(() => {
     const verifyCooperative = async () => {
-      if (!cooperativeIdParam) {
+      if (!registrationIdParam) {
         setVerifying(false)
         setError("Invalid signup link. Please contact your cooperative administrator for a valid registration link.")
         return
       }
 
       try {
-        const res = await fetch(`/api/cooperative/verify?cooperativeId=${cooperativeIdParam.trim().toUpperCase()}`)
+        const res = await fetch(`/api/cooperative/verify?registration_id=${encodeURIComponent(registrationIdParam.trim().toUpperCase())}`)
         const data = await res.json()
 
-        if (!res.ok || !data.cooperative) {
+        if (!res.ok || !data.organization) {
           setError("This cooperative could not be found. Please verify your registration link or contact your administrator.")
           setVerifying(false)
           return
         }
 
-        setCooperative(data.cooperative)
+        setCooperative(data.organization)
       } catch (err) {
         setError("Failed to verify cooperative. Please try again.")
       } finally {
@@ -73,7 +73,7 @@ function MemberSignupContent() {
     }
 
     verifyCooperative()
-  }, [cooperativeIdParam])
+  }, [registrationIdParam])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -98,8 +98,8 @@ function MemberSignupContent() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          cooperativeId: cooperative?.cooperative_id || cooperativeIdParam,
           organizationId: cooperative?.id,
+          registrationId: cooperative?.member_registration_id || registrationIdParam,
           firstName: formData.firstName.trim(),
           lastName: formData.lastName.trim(),
           email: formData.email.trim().toLowerCase(),

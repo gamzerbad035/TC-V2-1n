@@ -48,9 +48,9 @@ function generateAccountNumber(organizationId: string): string {
 
 export async function POST(request: NextRequest) {
   try {
-    const { cooperativeId, organizationId, firstName, lastName, email, phone, password } = await request.json()
+    const { organizationId, registrationId, firstName, lastName, email, phone, password } = await request.json()
 
-    if (!cooperativeId || !organizationId || !firstName || !lastName || !email || !phone || !password) {
+    if (!organizationId || !firstName || !lastName || !email || !phone || !password) {
       return NextResponse.json({ error: "All fields are required" }, { status: 400 })
     }
 
