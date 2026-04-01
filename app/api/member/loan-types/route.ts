@@ -12,8 +12,8 @@ export async function GET() {
 
     const supabase = createAdminClient()
 
-    // Use cooperativeId from session (same as organizationId)
-    const orgId = session.cooperativeId || session.organizationId
+    // Use organizationId (UUID) as primary, fallback to cooperativeId if needed
+    const orgId = session.organizationId || session.cooperativeId
     
     const { data: loanTypes, error: loanTypesError } = await supabase
       .from("loan_types")
