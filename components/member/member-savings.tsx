@@ -115,6 +115,7 @@ export function MemberSavings({ walletBalance, onWalletUpdate, memberBankDetails
   const [savingsPlans, setSavingsPlans] = useState<SavingsPlan[]>([])
   const [loading, setLoading] = useState(true)
   const [totalSavings, setTotalSavings] = useState(0)
+  const [withdrawalRequests, setWithdrawalRequests] = useState<any[]>([])
   
   // Dialog states
   const [createDialogOpen, setCreateDialogOpen] = useState(false)
@@ -140,6 +141,7 @@ export function MemberSavings({ walletBalance, onWalletUpdate, memberBankDetails
 
   useEffect(() => {
     fetchSavingsPlans()
+    fetchWithdrawalRequests()
   }, [])
 
   const fetchSavingsPlans = async () => {
@@ -155,6 +157,19 @@ export function MemberSavings({ walletBalance, onWalletUpdate, memberBankDetails
       console.error("Error fetching savings plans:", error)
     } finally {
       setLoading(false)
+    }
+  }
+
+  const fetchWithdrawalRequests = async () => {
+    try {
+      const res = await fetch("/api/member/withdrawal-requests", { credentials: "include" })
+      const data = await res.json()
+      
+      if (res.ok) {
+        setWithdrawalRequests(data.requests || [])
+      }
+    } catch (error) {
+      console.error("Error fetching withdrawal requests:", error)
     }
   }
 
@@ -285,6 +300,7 @@ export function MemberSavings({ walletBalance, onWalletUpdate, memberBankDetails
       setWithdrawDialogOpen(false)
       setWithdrawAmount("")
       fetchSavingsPlans()
+      fetchWithdrawalRequests()
       onWalletUpdate()
     } catch (error) {
       toast.error("An error occurred")
@@ -618,6 +634,66 @@ export function MemberSavings({ walletBalance, onWalletUpdate, memberBankDetails
             </Card>
           ))}
         </div>
+      )}
+
+      {/* Withdrawal Requests History */}
+      {withdrawalRequests.length > 0 && (
+        <Card className="mt-6">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <History className="h-5 w-5" />
+              Withdrawal Requests
+            </CardTitle>
+            <CardDescription>
+              History of your withdrawal requests and their status
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-3">
+              {withdrawalRequests.map((request) => {
+                const statusStyles: Record<string, string> = {
+                  pending: "bg-yellow-100 text-yellow-700",
+                  approved: "bg-blue-100 text-blue-700",
+                  rejected: "bg-red-100 text-red-700",
+                  disbursed: "bg-green-100 text-green-700",
+                }
+                return (
+                  <div
+                    key={request.id}
+                    className="flex items-center justify-between p-3 bg-muted/50 rounded-lg"
+                  >
+                    <div className="flex-1">
+                      <div className="flex items-center gap-2">
+                        <p className="font-medium text-sm">
+                          {request.savings_plans?.plan_name || "Savings Plan"}
+                        </p>
+                        <Badge className={statusStyles[request.status] || "bg-gray-100"}>
+                          {request.status}
+                        </Badge>
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        {new Date(request.created_at).toLocaleDateString("en-NG", {
+                          year: "numeric",
+                          month: "short",
+                          day: "numeric",
+                        })}
+                        {request.reason && ` - ${request.reason}`}
+                      </p>
+                      {request.rejection_reason && (
+                        <p className="text-xs text-red-600 mt-1">
+                          Reason: {request.rejection_reason}
+                        </p>
+                      )}
+                    </div>
+                    <p className="font-semibold text-red-600">
+                      -{formatCurrency(request.amount)}
+                    </p>
+                  </div>
+                )
+              })}
+            </div>
+          </CardContent>
+        </Card>
       )}
 
       {/* Deposit Dialog */}

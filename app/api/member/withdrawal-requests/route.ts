@@ -14,9 +14,31 @@ export async function GET() {
 
     const supabase = createAdminClient()
 
+    // Fetch all withdrawal requests including history (no status filter)
     const { data: requests, error } = await supabase
       .from("withdrawal_requests")
-      .select("*, savings_plans(plan_name)")
+      .select(`
+        id,
+        member_id,
+        savings_plan_id,
+        amount,
+        reason,
+        status,
+        bank_account_number,
+        bank_account_name,
+        bank_code,
+        rejection_reason,
+        processed_by,
+        processed_at,
+        created_at,
+        updated_at,
+        savings_plans (
+          id,
+          plan_name,
+          current_amount,
+          target_amount
+        )
+      `)
       .eq("member_id", session.memberId)
       .order("created_at", { ascending: false })
 
@@ -70,7 +92,7 @@ export async function POST(request: NextRequest) {
       .from("withdrawal_requests")
       .insert({
         member_id: session.memberId,
-        organization_id: session.cooperativeId,
+        organization_id: session.organizationId,
         savings_plan_id,
         amount: Number(amount),
         reason,

@@ -1,29 +1,21 @@
-import { createClient } from "@/lib/supabase/server"
+import { createAdminClient } from "@/lib/supabase/server"
+import { getMemberSession } from "@/lib/member-auth"
 import { NextResponse } from "next/server"
+
+export const dynamic = "force-dynamic"
 
 // POST - Withdraw from savings plan to wallet
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id: savingsPlanId } = await params
-  const supabase = await createClient()
-
-  const {
-    data: { session },
-  } = await supabase.auth.getSession()
-
-  if (!session) {
+  
+  const session = await getMemberSession()
+  if (!session || !session.memberId) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
   }
 
-  // Get member data
-  const { data: member } = await supabase
-    .from("members")
-    .select("id, organization_id, full_name")
-    .eq("user_id", session.user.id)
-    .single()
-
-  if (!member) {
-    return NextResponse.json({ error: "Member not found" }, { status: 404 })
-  }
+  const supabase = createAdminClient()
+  const memberId = session.memberId
+  const organizationId = session.organizationId
 
   const body = await request.json()
   const { amount } = body
@@ -39,7 +31,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     .from("savings_plans")
     .select("*")
     .eq("id", savingsPlanId)
-    .eq("member_id", member.id)
+    .eq("member_id", memberId)
     .single()
 
   if (planError || !savingsPlan) {
@@ -66,7 +58,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const { data: wallet, error: walletError } = await supabase
     .from("member_wallets")
     .select("*")
-    .eq("member_id", member.id)
+    .eq("member_id", memberId)
     .single()
 
   if (walletError || !wallet) {
@@ -114,38 +106,23 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     return NextResponse.json({ error: "Failed to credit wallet" }, { status: 500 })
   }
 
-  // 3. Record savings transaction
-  await supabase.from("savings_transactions").insert({
-    savings_plan_id: savingsPlanId,
-    member_id: member.id,
-    organization_id: member.organization_id,
-    transaction_type: "withdrawal",
-    amount: withdrawAmount,
-    balance_before: currentSavingsBalance,
-    balance_after: newSavingsBalance,
-    description: `Withdrawal from ${savingsPlan.name} to wallet`,
-    source: "wallet",
-    reference: `SAVW-${Date.now()}`,
-    status: "completed",
-  })
-
-  // 4. Record wallet transaction
-  await supabase.from("wallet_transactions").insert({
-    member_id: member.id,
-    organization_id: member.organization_id,
+  // 3. Record transaction
+  await supabase.from("transactions").insert({
+    organization_id: organizationId,
+    member_id: memberId,
     wallet_id: wallet.id,
     transaction_type: "savings_withdrawal",
     amount: withdrawAmount,
     balance_before: currentWalletBalance,
     balance_after: newWalletBalance,
-    description: `Transfer from savings: ${savingsPlan.name}`,
-    reference: `SAVW-${Date.now()}`,
+    description: `Withdrawal from savings: ${savingsPlan.plan_name}`,
     status: "completed",
+    metadata: { savings_plan_id: savingsPlanId },
   })
 
   return NextResponse.json({
     success: true,
-    message: `Successfully withdrew ${withdrawAmount.toLocaleString()} from ${savingsPlan.name}`,
+    message: `Successfully withdrew ${withdrawAmount.toLocaleString()} from ${savingsPlan.plan_name}`,
     newSavingsBalance,
     newWalletBalance,
   })

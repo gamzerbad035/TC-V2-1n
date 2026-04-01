@@ -73,9 +73,9 @@ export async function POST(
       })
       .eq("id", planId)
 
-    // Record transaction
+    // Record transaction - use organizationId (UUID), not cooperativeId (string ID)
     await supabase.from("transactions").insert({
-      organization_id: session.cooperativeId,
+      organization_id: session.organizationId,
       member_id: session.memberId,
       wallet_id: wallet.id,
       transaction_type: "savings_deposit",

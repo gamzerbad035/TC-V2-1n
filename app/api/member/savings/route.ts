@@ -15,7 +15,7 @@ export async function GET() {
 
     const supabase = createAdminClient()
 
-    // Fetch savings plans (no transaction join since table may not exist)
+    // Fetch savings plans
     const { data: savingsPlans, error } = await supabase
       .from("savings_plans")
       .select("*")
@@ -27,11 +27,48 @@ export async function GET() {
       return NextResponse.json({ error: "Failed to fetch savings plans" }, { status: 500 })
     }
 
+    // Fetch transactions for each savings plan from the transactions table
+    const planIds = (savingsPlans || []).map(p => p.id)
+    let planTransactions: Record<string, any[]> = {}
+    
+    if (planIds.length > 0) {
+      const { data: transactions } = await supabase
+        .from("transactions")
+        .select("*")
+        .eq("member_id", session.memberId)
+        .in("transaction_type", ["savings_deposit", "savings_withdrawal"])
+        .order("created_at", { ascending: false })
+        .limit(100)
+      
+      // Group transactions by savings_plan_id from metadata
+      if (transactions) {
+        for (const tx of transactions) {
+          const planId = tx.metadata?.savings_plan_id
+          if (planId) {
+            if (!planTransactions[planId]) {
+              planTransactions[planId] = []
+            }
+            planTransactions[planId].push({
+              id: tx.id,
+              transaction_type: tx.transaction_type === "savings_deposit" ? "deposit" : "withdrawal",
+              amount: tx.amount,
+              balance_before: tx.balance_before,
+              balance_after: tx.balance_after,
+              description: tx.description,
+              status: tx.status,
+              created_at: tx.created_at,
+            })
+          }
+        }
+      }
+    }
+
     // Map plan_name to name for frontend compatibility
     const mappedPlans = (savingsPlans || []).map(plan => ({
       ...plan,
       name: plan.plan_name, // Add name alias for frontend
       target_date: plan.withdrawal_date, // Add target_date alias
+      savings_transactions: planTransactions[plan.id] || [],
     }))
 
     // Calculate totals
@@ -103,7 +140,7 @@ export async function POST(request: Request) {
 
     const insertData = {
       member_id: session.memberId,
-      organization_id: session.cooperativeId,
+      organization_id: session.organizationId,
       plan_name: name.trim(),
       description: description?.trim() || null,
       target_amount: targetAmountNum,

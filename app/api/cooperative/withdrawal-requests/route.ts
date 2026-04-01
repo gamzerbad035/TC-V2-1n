@@ -29,7 +29,7 @@ export async function GET() {
       .from("withdrawal_requests")
       .select(`
         *,
-        members!inner (
+        members (
           id,
           full_name,
           first_name,
