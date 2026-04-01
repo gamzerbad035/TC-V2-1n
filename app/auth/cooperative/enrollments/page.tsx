@@ -1,6 +1,6 @@
 import { Metadata } from "next"
 import { redirect } from "next/navigation"
-import { getCooperativeSession } from "@/lib/cooperative-auth"
+import { getAdminSession } from "@/lib/admin-auth"
 import { EnrollmentsManager } from "@/components/cooperative/enrollments-manager"
 
 export const metadata: Metadata = {
@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 }
 
 export default async function EnrollmentsPage() {
-  const session = await getCooperativeSession()
+  const session = await getAdminSession()
 
   if (!session) {
     redirect("/auth/cooperative/login")

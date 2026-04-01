@@ -1,5 +1,4 @@
-import { createAdminClient } from "@/lib/supabase/server"
-import { getCooperativeSession } from "@/lib/cooperative-auth"
+import { createClient, createAdminClient } from "@/lib/supabase/server"
 import { NextResponse } from "next/server"
 
 export const dynamic = "force-dynamic"
@@ -7,16 +6,27 @@ export const dynamic = "force-dynamic"
 // GET - Fetch cooperative's savings program enrollments
 export async function GET() {
   try {
-    const session = await getCooperativeSession()
+    const supabase = await createClient()
+    const adminClient = createAdminClient()
 
-    if (!session || !session.organizationId) {
+    const { data: { user } } = await supabase.auth.getUser()
+    if (!user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
-    const supabase = createAdminClient()
+    // Get organization admin
+    const { data: orgAdmin } = await adminClient
+      .from("organization_admins")
+      .select("organization_id")
+      .eq("user_id", user.id)
+      .maybeSingle()
+
+    if (!orgAdmin?.organization_id) {
+      return NextResponse.json({ error: "Not authorized" }, { status: 403 })
+    }
 
     // Fetch all enrollments for this cooperative's programs
-    const { data: enrollments, error: enrollmentsError } = await supabase
+    const { data: enrollments, error: enrollmentsError } = await adminClient
       .from("savings_program_enrollments")
       .select(`
         *,
@@ -37,7 +47,7 @@ export async function GET() {
           status
         )
       `)
-      .eq("organization_id", session.organizationId)
+      .eq("organization_id", orgAdmin.organization_id)
       .order("created_at", { ascending: false })
 
     if (enrollmentsError) {
@@ -68,10 +78,23 @@ export async function GET() {
 // POST - Create a new savings program
 export async function POST(request: Request) {
   try {
-    const session = await getCooperativeSession()
+    const supabase = await createClient()
+    const adminClient = createAdminClient()
 
-    if (!session || !session.organizationId) {
+    const { data: { user } } = await supabase.auth.getUser()
+    if (!user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+    }
+
+    // Get organization admin
+    const { data: orgAdmin } = await adminClient
+      .from("organization_admins")
+      .select("organization_id")
+      .eq("user_id", user.id)
+      .maybeSingle()
+
+    if (!orgAdmin?.organization_id) {
+      return NextResponse.json({ error: "Not authorized" }, { status: 403 })
     }
 
     const body = await request.json()
@@ -85,13 +108,11 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Target amount must be greater than 0" }, { status: 400 })
     }
 
-    const supabase = createAdminClient()
-
     // Create savings program
-    const { data: program, error: programError } = await supabase
+    const { data: program, error: programError } = await adminClient
       .from("savings_programs")
       .insert({
-        organization_id: session.organizationId,
+        organization_id: orgAdmin.organization_id,
         name: name.trim(),
         description: description?.trim() || "",
         target_amount: targetAmount,

@@ -106,40 +106,24 @@ export async function POST(request: NextRequest) {
     // Hash password
     const passwordHash = await bcrypt.hash(password, 12)
 
-    // Generate unique member ID
-    const memberId = await generateUniqueMemberId(supabase)
-    const accountNumber = generateAccountNumber(organizationId)
-
-    // Create member
-    const { data: member, error: memberError } = await supabase
-      .from("members")
-      .insert({
-        organization_id: organizationId,
-        member_id: memberId,
-        first_name: firstName.trim(),
-        last_name: lastName.trim(),
-        full_name: `${firstName.trim()} ${lastName.trim()}`,
-        email: email.toLowerCase().trim(),
-        phone: phone.trim(),
-        address: address?.trim() || null,
-        password_hash: passwordHash,
-        password_changed: false,
-        status: "active",
-        join_date: new Date().toISOString(),
-        virtual_account_number: accountNumber,
-        virtual_account_bank: "TrustCoop Bank",
-        virtual_account_name: `${firstName.trim()} ${lastName.trim()}`,
-      })
-      .select()
-      .single()
-
-    if (memberError) {
-      console.error("Member creation error:", memberError)
-      return NextResponse.json({ error: "Failed to create member" }, { status: 500 })
+// Generate unique member ID
+async function generateUniqueMemberId(client: any): Promise<string> {
+  let attempts = 0
+  while (attempts < 10) {
+    const id = "M" + Math.floor(Math.random() * 1000000)
+      .toString()
+      .padStart(7, "0")
+    const { data } = await client.from("members").select("id").eq("member_id", id).maybeSingle()
+    if (!data) {
+      return id
     }
+    attempts++
+  }
+  throw new Error("Failed to generate unique member ID")
+}
 
     // Create wallet for member
-    await supabase.from("member_wallets").insert({
+    await adminClient.from("member_wallets").insert({
       member_id: member.id,
       organization_id: organizationId,
       balance: 0,
