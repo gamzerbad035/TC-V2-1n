@@ -29,6 +29,7 @@ import {
   CreditCard,
   PiggyBank,
   Lock,
+  ArrowUpFromLine,
 } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
 import { useRouter, usePathname } from "next/navigation"
@@ -72,6 +73,7 @@ export function CooperativeNav({ user, organization, pendingCount = 0, organizat
       { href: "/auth/cooperative/wallet", label: "Wallet", icon: Wallet },
       { href: "/auth/cooperative/loan-types", label: "Products", icon: CreditCard },
       { href: "/auth/cooperative/savings-programs", label: "Savings", icon: PiggyBank },
+      { href: "/auth/cooperative/withdrawal-requests", label: "Withdrawals", icon: ArrowUpFromLine },
     ]
 
     // Add Staff menu for Standard and Premium plans

@@ -2,6 +2,8 @@ import { createAdminClient } from "@/lib/supabase/server"
 import { getMemberSession } from "@/lib/member-auth"
 import { NextResponse } from "next/server"
 
+export const dynamic = "force-dynamic"
+
 // GET - Fetch member's savings plans
 export async function GET() {
   try {
@@ -13,35 +15,11 @@ export async function GET() {
 
     const supabase = createAdminClient()
 
-    // Get member data
-    const { data: member } = await supabase
-      .from("members")
-      .select("id, organization_id")
-      .eq("id", session.memberId)
-      .single()
-
-    if (!member) {
-      return NextResponse.json({ error: "Member not found" }, { status: 404 })
-    }
-
-    // Fetch savings plans with transaction history
+    // Fetch savings plans (no transaction join since table may not exist)
     const { data: savingsPlans, error } = await supabase
       .from("savings_plans")
-      .select(`
-        *,
-        savings_transactions (
-          id,
-          transaction_type,
-          amount,
-          balance_before,
-          balance_after,
-          description,
-          source,
-          status,
-          created_at
-        )
-      `)
-      .eq("member_id", member.id)
+      .select("*")
+      .eq("member_id", session.memberId)
       .order("created_at", { ascending: false })
 
     if (error) {
@@ -49,12 +27,19 @@ export async function GET() {
       return NextResponse.json({ error: "Failed to fetch savings plans" }, { status: 500 })
     }
 
+    // Map plan_name to name for frontend compatibility
+    const mappedPlans = (savingsPlans || []).map(plan => ({
+      ...plan,
+      name: plan.plan_name, // Add name alias for frontend
+      target_date: plan.withdrawal_date, // Add target_date alias
+    }))
+
     // Calculate totals
-    const totalSavings = savingsPlans?.reduce((sum, plan) => sum + Number(plan.current_amount || 0), 0) || 0
-    const activePlans = savingsPlans?.filter((p) => p.status === "active").length || 0
+    const totalSavings = mappedPlans.reduce((sum, plan) => sum + Number(plan.current_amount || 0), 0)
+    const activePlans = mappedPlans.filter((p) => p.status === "active").length
 
     return NextResponse.json({
-      savingsPlans: savingsPlans || [],
+      savingsPlans: mappedPlans,
       totalSavings,
       activePlans,
     })
@@ -74,19 +59,6 @@ export async function POST(request: Request) {
     }
 
     const supabase = createAdminClient()
-
-    // Get member data
-    const { data: member, error: memberError } = await supabase
-      .from("members")
-      .select("id, organization_id, full_name")
-      .eq("id", session.memberId)
-      .single()
-
-    if (memberError || !member) {
-      console.error("Member not found:", memberError)
-      return NextResponse.json({ error: "Member not found" }, { status: 404 })
-    }
-
     const body = await request.json()
 
     const {
@@ -130,8 +102,8 @@ export async function POST(request: Request) {
     const resolvedWithdrawalDate = withdrawalDate || targetDate || null
 
     const insertData = {
-      member_id: member.id,
-      organization_id: member.organization_id,
+      member_id: session.memberId,
+      organization_id: session.cooperativeId,
       plan_name: name.trim(),
       description: description?.trim() || null,
       target_amount: targetAmountNum,

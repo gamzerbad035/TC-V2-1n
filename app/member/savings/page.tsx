@@ -64,6 +64,12 @@ export default function MemberSavingsPage() {
           memberId={member.id} 
           organizationId={organization.id} 
           walletBalance={walletBalance}
+          memberBankDetails={{
+            bank_account_number: member.bank_account_number,
+            bank_account_name: member.bank_account_name,
+            bank_code: member.bank_code,
+            bank_name: member.bank_name,
+          }}
         />
       </main>
     </div>
