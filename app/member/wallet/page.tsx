@@ -41,6 +41,7 @@ export default function MemberWalletPage() {
   const [transactions, setTransactions] = useState<any[]>([])
   const [totalSavings, setTotalSavings] = useState(0)
   const [activeSavingsPlans, setActiveSavingsPlans] = useState(0)
+  const [pendingBalance, setPendingBalance] = useState(0)
 
   const [depositAmount, setDepositAmount] = useState("")
   const [depositDialogOpen, setDepositDialogOpen] = useState(false)
@@ -67,6 +68,7 @@ export default function MemberWalletPage() {
       setTransactions(data.transactions || [])
       setTotalSavings(data.totalSavings || 0)
       setActiveSavingsPlans(data.activeSavingsPlans || 0)
+      setPendingBalance(data.pendingBalance || 0)
 
       // Load Paystack key for this organization
       if (data.organization?.id) {
@@ -193,13 +195,18 @@ export default function MemberWalletPage() {
         <div className="grid grid-cols-1 gap-4 mb-6 md:grid-cols-4 md:gap-6 md:mb-8">
           <Card className="bg-gradient-to-br from-[#000080] to-[#1a0c5b] text-white">
             <CardHeader className="pb-2">
-              <CardDescription className="text-blue-200">Available Balance</CardDescription>
-              <CardTitle className="text-3xl flex items-center gap-2">
-                <Wallet className="h-8 w-8" />
-                {formatCurrency(wallet?.balance || 0)}
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
+<CardDescription className="text-blue-200">Available Balance</CardDescription>
+  <CardTitle className="text-3xl flex items-center gap-2">
+  <Wallet className="h-8 w-8" />
+  {formatCurrency(wallet?.balance || 0)}
+  </CardTitle>
+  {pendingBalance > 0 && (
+    <p className="text-sm text-yellow-300 mt-1">
+      + {formatCurrency(pendingBalance)} pending
+    </p>
+  )}
+  </CardHeader>
+  <CardContent>
               <Dialog open={depositDialogOpen} onOpenChange={setDepositDialogOpen}>
                 <DialogTrigger asChild>
                   <Button variant="secondary" size="sm" className="mt-2">

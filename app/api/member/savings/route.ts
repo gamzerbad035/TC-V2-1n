@@ -2,6 +2,8 @@ import { createAdminClient } from "@/lib/supabase/server"
 import { getMemberSession } from "@/lib/member-auth"
 import { NextResponse } from "next/server"
 
+export const dynamic = "force-dynamic"
+
 // GET - Fetch member's savings plans
 export async function GET() {
   try {
@@ -13,35 +15,11 @@ export async function GET() {
 
     const supabase = createAdminClient()
 
-    // Get member data
-    const { data: member } = await supabase
-      .from("members")
-      .select("id, organization_id")
-      .eq("id", session.memberId)
-      .single()
-
-    if (!member) {
-      return NextResponse.json({ error: "Member not found" }, { status: 404 })
-    }
-
-    // Fetch savings plans with transaction history
+    // Fetch savings plans
     const { data: savingsPlans, error } = await supabase
       .from("savings_plans")
-      .select(`
-        *,
-        savings_transactions (
-          id,
-          transaction_type,
-          amount,
-          balance_before,
-          balance_after,
-          description,
-          source,
-          status,
-          created_at
-        )
-      `)
-      .eq("member_id", member.id)
+      .select("*")
+      .eq("member_id", session.memberId)
       .order("created_at", { ascending: false })
 
     if (error) {
@@ -49,12 +27,56 @@ export async function GET() {
       return NextResponse.json({ error: "Failed to fetch savings plans" }, { status: 500 })
     }
 
+    // Fetch transactions for each savings plan from the transactions table
+    const planIds = (savingsPlans || []).map(p => p.id)
+    let planTransactions: Record<string, any[]> = {}
+    
+    if (planIds.length > 0) {
+      const { data: transactions } = await supabase
+        .from("transactions")
+        .select("*")
+        .eq("member_id", session.memberId)
+        .in("transaction_type", ["savings_deposit", "savings_withdrawal"])
+        .order("created_at", { ascending: false })
+        .limit(100)
+      
+      // Group transactions by savings_plan_id from metadata
+      if (transactions) {
+        for (const tx of transactions) {
+          const planId = tx.metadata?.savings_plan_id
+          if (planId) {
+            if (!planTransactions[planId]) {
+              planTransactions[planId] = []
+            }
+            planTransactions[planId].push({
+              id: tx.id,
+              transaction_type: tx.transaction_type === "savings_deposit" ? "deposit" : "withdrawal",
+              amount: tx.amount,
+              balance_before: tx.balance_before,
+              balance_after: tx.balance_after,
+              description: tx.description,
+              status: tx.status,
+              created_at: tx.created_at,
+            })
+          }
+        }
+      }
+    }
+
+    // Map plan_name to name for frontend compatibility
+    const mappedPlans = (savingsPlans || []).map(plan => ({
+      ...plan,
+      name: plan.plan_name, // Add name alias for frontend
+      target_date: plan.withdrawal_date, // Add target_date alias
+      savings_transactions: planTransactions[plan.id] || [],
+    }))
+
     // Calculate totals
-    const totalSavings = savingsPlans?.reduce((sum, plan) => sum + Number(plan.current_amount || 0), 0) || 0
-    const activePlans = savingsPlans?.filter((p) => p.status === "active").length || 0
+    const totalSavings = mappedPlans.reduce((sum, plan) => sum + Number(plan.current_amount || 0), 0)
+    const activePlans = mappedPlans.filter((p) => p.status === "active").length
 
     return NextResponse.json({
-      savingsPlans: savingsPlans || [],
+      savingsPlans: mappedPlans,
       totalSavings,
       activePlans,
     })
@@ -74,19 +96,6 @@ export async function POST(request: Request) {
     }
 
     const supabase = createAdminClient()
-
-    // Get member data
-    const { data: member, error: memberError } = await supabase
-      .from("members")
-      .select("id, organization_id, full_name")
-      .eq("id", session.memberId)
-      .single()
-
-    if (memberError || !member) {
-      console.error("Member not found:", memberError)
-      return NextResponse.json({ error: "Member not found" }, { status: 404 })
-    }
-
     const body = await request.json()
 
     const {
@@ -130,8 +139,8 @@ export async function POST(request: Request) {
     const resolvedWithdrawalDate = withdrawalDate || targetDate || null
 
     const insertData = {
-      member_id: member.id,
-      organization_id: member.organization_id,
+      member_id: session.memberId,
+      organization_id: session.organizationId,
       plan_name: name.trim(),
       description: description?.trim() || null,
       target_amount: targetAmountNum,

@@ -29,7 +29,7 @@ export default function ApprovalsPage() {
       }
 
       // Check if user is super admin
-      const { data: superAdmin } = await supabase.from("super_admins").select("*").eq("user_id", user.id).single()
+      const { data: superAdmin } = await supabase.from("super_admins").select("*").eq("user_id", user.id).maybeSingle()
 
       if (!superAdmin) {
         router.push("/auth/login")

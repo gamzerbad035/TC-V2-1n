@@ -5,109 +5,156 @@ import bcrypt from "bcryptjs"
 
 export async function POST(request: NextRequest) {
   try {
-    const { cooperativeId, email, password } = await request.json()
+    const { email, memberId, password, loginMethod } = await request.json()
 
-    if (!cooperativeId || !email || !password) {
+    // Validate required fields
+    if (!password) {
       return NextResponse.json(
-        { error: "All fields are required: Cooperative ID, Email, and Password" },
+        { error: "Password is required" },
+        { status: 400 },
+      )
+    }
+
+    // Validate login credentials based on method
+    const isEmailLogin = loginMethod === "email" || (!loginMethod && email)
+    const isMemberIdLogin = loginMethod === "memberId" || (!loginMethod && memberId && !email)
+
+    if (isEmailLogin && !email) {
+      return NextResponse.json(
+        { error: "Email address is required" },
+        { status: 400 },
+      )
+    }
+
+    if (isMemberIdLogin && !memberId) {
+      return NextResponse.json(
+        { error: "Member ID is required" },
         { status: 400 },
       )
     }
 
     const supabase = createAdminClient()
 
-    const { data: organization, error: orgError } = await supabase
-      .from("organizations")
-      .select("id, name, cooperative_id, slug, status, subscription_status")
-      .eq("cooperative_id", cooperativeId.trim().toUpperCase())
-      .single()
+    // Find member based on login method (search across all organizations)
+    let member = null
+    let memberError = null
 
-    if (orgError || !organization) {
-      console.error("[Member Login] Invalid Cooperative ID:", { cooperativeId, error: orgError })
-      return NextResponse.json({ error: "Invalid Cooperative ID" }, { status: 401 })
+    if (isEmailLogin) {
+      const result = await supabase
+        .from("members")
+        .select("*, organizations!inner(id, name, cooperative_id, slug, status, subscription_status)")
+        .eq("email", email.trim().toLowerCase())
+        .maybeSingle()
+      
+      member = result.data
+      memberError = result.error
+    } else if (isMemberIdLogin) {
+      const result = await supabase
+        .from("members")
+        .select("*, organizations!inner(id, name, cooperative_id, slug, status, subscription_status)")
+        .eq("member_id", memberId.trim().toUpperCase())
+        .maybeSingle()
+      
+      member = result.data
+      memberError = result.error
+    }
+
+    if (memberError || !member) {
+      const identifier = isEmailLogin ? "email address" : "Member ID"
+      return NextResponse.json({ 
+        error: `No account found with this ${identifier}. Please verify your credentials or contact your cooperative administrator.` 
+      }, { status: 401 })
+    }
+
+    // Extract organization from joined data
+    const organization = member.organizations
+
+    if (!organization) {
+      return NextResponse.json({ 
+        error: "Your cooperative could not be found. Please contact support." 
+      }, { status: 401 })
     }
 
     if (organization.status !== "active" && organization.status !== "approved") {
-      return NextResponse.json({ error: "Cooperative account is not active" }, { status: 401 })
+      return NextResponse.json({ 
+        error: "Your cooperative account is not active. Please contact your administrator." 
+      }, { status: 401 })
     }
 
-    const { data: member, error: memberError } = await supabase
-      .from("members")
-      .select("*")
-      .eq("email", email.trim().toLowerCase())
-      .eq("organization_id", organization.id)
-      .single()
-
-    if (memberError || !member) {
-      console.error("[Member Login] Member not found:", {
-        email,
-        organizationId: organization.id,
-        error: memberError,
-      })
-      return NextResponse.json({ error: "Email not registered in this cooperative" }, { status: 401 })
+    // Check if account is locked
+    if (member.locked_until && new Date(member.locked_until) > new Date()) {
+      const unlockTime = new Date(member.locked_until)
+      const minutesRemaining = Math.ceil((unlockTime.getTime() - Date.now()) / 60000)
+      return NextResponse.json({ 
+        error: `Account is temporarily locked. Please try again in ${minutesRemaining} minute${minutesRemaining > 1 ? 's' : ''}.` 
+      }, { status: 423 })
     }
 
+    // Validate password
     let passwordValid = false
 
     if (member.temporary_password && !member.password_changed) {
+      // Check temporary password for newly added members
       passwordValid = password === member.temporary_password
     } else if (member.password_hash) {
+      // Check hashed password for registered members
       passwordValid = await bcrypt.compare(password, member.password_hash)
     }
 
     if (!passwordValid) {
-      console.error("[Member Login] Invalid password for:", member.email)
-      return NextResponse.json({ error: "Incorrect password" }, { status: 401 })
+      // Increment login attempts
+      const newAttempts = (member.login_attempts || 0) + 1
+      const updates: Record<string, unknown> = { login_attempts: newAttempts }
+      
+      // Lock account after 5 failed attempts
+      if (newAttempts >= 5) {
+        updates.locked_until = new Date(Date.now() + 30 * 60 * 1000).toISOString() // 30 minutes
+      }
+
+      await supabase.from("members").update(updates).eq("id", member.id)
+
+      const remainingAttempts = Math.max(0, 5 - newAttempts)
+      if (remainingAttempts > 0) {
+        return NextResponse.json({ 
+          error: `Incorrect password. ${remainingAttempts} attempt${remainingAttempts > 1 ? 's' : ''} remaining.` 
+        }, { status: 401 })
+      } else {
+        return NextResponse.json({ 
+          error: "Account has been locked due to too many failed attempts. Please try again in 30 minutes." 
+        }, { status: 423 })
+      }
     }
 
+    // Check member status
     if (member.status !== "active" && member.status !== "approved") {
-      return NextResponse.json(
-        { error: "Member account is inactive. Contact your cooperative admin." },
-        { status: 401 },
-      )
+      return NextResponse.json({
+        error: `Your membership is currently ${member.status}. Please contact your cooperative administrator.`
+      }, { status: 401 })
     }
 
-    console.log("[v0] Creating member session with memberId:", member.id)
-
-    console.log("[v0] Member ID being stored in session:", {
-      databaseId: member.id,
-      publicMemberId: member.member_id,
-      email: member.email,
-      organizationId: organization.id,
-    })
-
+    // Create session
     const session = await createMemberSession({
-      memberId: member.id, // This is the database UUID
-      memberPublicId: member.member_id,
+      memberId: member.id, // Database UUID
+      memberPublicId: member.member_id, // Public member ID (e.g., "MEM123ABC")
       organizationId: organization.id,
       organizationName: organization.name,
       cooperativeId: organization.cooperative_id,
       email: member.email,
-      fullName: member.full_name || `${member.first_name} ${member.last_name}`,
+      fullName: member.full_name || `${member.first_name || ''} ${member.last_name || ''}`.trim(),
       status: member.status,
     })
 
-    console.log("[v0] Session created successfully:", {
-      sessionMemberId: session.memberId,
-      sessionEmail: session.email,
-    })
-
-    // Update last login
+    // Reset login attempts and update last login
     await supabase
       .from("members")
       .update({
+        login_attempts: 0,
+        locked_until: null,
         last_login: new Date().toISOString(),
       })
       .eq("id", member.id)
 
-    console.log("[Member Login] Success:", {
-      memberId: member.id,
-      email: member.email,
-      cooperative: organization.name,
-      hasTemporaryPassword: !!member.temporary_password,
-      passwordChanged: member.password_changed,
-    })
-
+    // Determine redirect and required actions
     const isCooperativeAdded = member.temporary_password && !member.password_changed
     const requireProfileCompletion = !member.address || !member.date_of_birth
 
@@ -116,7 +163,7 @@ export async function POST(request: NextRequest) {
 
     if (isCooperativeAdded) {
       requirePasswordChange = true
-      redirectUrl = `/member/change-password`
+      redirectUrl = "/member/change-password"
     } else if (requireProfileCompletion) {
       redirectUrl = "/member/complete-profile"
     }
@@ -127,9 +174,21 @@ export async function POST(request: NextRequest) {
       requireProfileCompletion: !isCooperativeAdded && requireProfileCompletion,
       memberId: member.id,
       redirectUrl,
+      member: {
+        id: member.id,
+        member_id: member.member_id,
+        full_name: member.full_name,
+        email: member.email,
+      },
+      organization: {
+        id: organization.id,
+        name: organization.name,
+      }
     })
   } catch (error) {
     console.error("[Member Login] Unexpected error:", error)
-    return NextResponse.json({ error: "An error occurred during login. Please try again." }, { status: 500 })
+    return NextResponse.json({ 
+      error: "An error occurred during login. Please try again." 
+    }, { status: 500 })
   }
 }

@@ -1,4 +1,4 @@
-import { createClient } from "@/lib/supabase/server"
+import { createClient, createAdminClient } from "@/lib/supabase/server"
 import { redirect } from "next/navigation"
 
 interface AdminSession {
@@ -15,6 +15,8 @@ interface AdminSession {
  */
 export async function getAdminSession(): Promise<AdminSession> {
   const supabase = await createClient()
+  // Use admin client so RLS never blocks the role lookup for an already-authenticated user
+  const adminClient = createAdminClient()
 
   const {
     data: { user },
@@ -24,8 +26,8 @@ export async function getAdminSession(): Promise<AdminSession> {
     redirect("/auth/login")
   }
 
-  // Get admin info and organization
-  const { data: admin } = await supabase
+  // Get admin info and organization using service-role client to bypass RLS
+  const { data: admin } = await adminClient
     .from("organization_admins")
     .select("*, organizations(name)")
     .eq("user_id", user.id)

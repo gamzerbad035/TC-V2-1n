@@ -5,11 +5,8 @@ import { getMemberSession } from "@/lib/member-auth"
 export const dynamic = "force-dynamic"
 
 export async function GET() {
-  console.log("[v0] ========== MEMBER LOANS API START ==========")
-  
   try {
     const session = await getMemberSession()
-    console.log("[v0] Session:", session ? `Found (memberId: ${session.memberId})` : "NOT FOUND")
 
     if (!session) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
@@ -27,20 +24,19 @@ export async function GET() {
     if (memberError) {
       console.error("[v0] Member fetch error:", memberError)
     }
-    console.log("[v0] Member found:", member?.full_name)
 
-    // Get organization
+    // Get organization - use organizationId (UUID), not cooperativeId (string)
     const { data: organization, error: orgError } = await supabase
       .from("organizations")
       .select("*")
-      .eq("id", session.cooperativeId)
+      .eq("id", session.organizationId)
       .single()
     
     if (orgError) {
       console.error("[v0] Organization fetch error:", orgError)
     }
 
-    // Get loans - use created_at as fallback for ordering
+    // Get loans
     const { data: loans, error: loansError } = await supabase
       .from("loans")
       .select("*, loan_types(name, interest_rate, code)")
@@ -50,18 +46,6 @@ export async function GET() {
     if (loansError) {
       console.error("[v0] Loans fetch error:", loansError)
     }
-    
-    console.log("[v0] Loans found:", loans?.length || 0)
-    if (loans && loans.length > 0) {
-      console.log("[v0] First loan:", {
-        id: loans[0].id,
-        status: loans[0].status,
-        amount: loans[0].loan_amount,
-        created: loans[0].created_at
-      })
-    }
-
-    console.log("[v0] ========== MEMBER LOANS API END ==========")
     
     return NextResponse.json({
       member,

@@ -1,28 +1,31 @@
 import { redirect } from "next/navigation"
-import { createClient } from "@/lib/supabase/server"
+import { createClient, createAdminClient } from "@/lib/supabase/server"
 import { OwnerNav } from "@/components/owner/owner-nav"
 import { BroadcastManagement } from "@/components/owner/broadcast-management"
 
+export const dynamic = "force-dynamic"
+
 export default async function BroadcastsPage() {
   const supabase = await createClient()
+  const adminClient = createAdminClient()
 
   const {
     data: { user },
   } = await supabase.auth.getUser()
   if (!user) redirect("/auth/login")
 
-  const { data: superAdmin } = await supabase.from("super_admins").select("*").eq("user_id", user.id).single()
+  const { data: superAdmin } = await adminClient.from("super_admins").select("*").eq("user_id", user.id).maybeSingle()
   if (!superAdmin) redirect("/auth/login")
 
-  const { data: broadcasts } = await supabase
+  const { data: broadcasts } = await adminClient
     .from("broadcast_messages")
     .select("*")
     .eq("is_system_wide", true)
     .order("created_at", { ascending: false })
 
-  const { data: organizations } = await supabase.from("organizations").select("id, name, email")
+  const { data: organizations } = await adminClient.from("organizations").select("id, name, email")
 
-  const { count: pendingCount } = await supabase
+  const { count: pendingCount } = await adminClient
     .from("organizations")
     .select("*", { count: "exact", head: true })
     .eq("status", "pending")

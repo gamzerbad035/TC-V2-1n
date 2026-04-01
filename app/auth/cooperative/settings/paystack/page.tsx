@@ -4,6 +4,8 @@ import { CooperativeNav } from "@/components/cooperative/cooperative-nav"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { PaystackSettingsForm } from "@/components/cooperative/paystack-settings-form"
 
+export const dynamic = "force-dynamic"
+
 export default async function PaystackSettingsPage() {
   const supabase = await createClient()
   const adminClient = createAdminClient()
@@ -13,8 +15,8 @@ export default async function PaystackSettingsPage() {
   } = await supabase.auth.getUser()
   if (!user) redirect("/auth/login")
 
-  // Check if user is org admin
-  const { data: orgAdmin } = await supabase
+  // Check if user is org admin — use adminClient to bypass any future RLS
+  const { data: orgAdmin } = await adminClient
     .from("organization_admins")
     .select("organization_id")
     .eq("user_id", user.id)
@@ -23,7 +25,7 @@ export default async function PaystackSettingsPage() {
   let organizationId = orgAdmin?.organization_id
 
   if (!organizationId) {
-    const { data: coopUser } = await supabase
+    const { data: coopUser } = await adminClient
       .from("cooperative_users")
       .select("organization_id")
       .eq("user_id", user.id)
@@ -36,7 +38,7 @@ export default async function PaystackSettingsPage() {
   if (!organizationId) redirect("/auth/login")
 
   // Get organization
-  const { data: organization } = await supabase.from("organizations").select("*").eq("id", organizationId).single()
+  const { data: organization } = await adminClient.from("organizations").select("*").eq("id", organizationId).maybeSingle()
 
   if (!organization) redirect("/auth/login")
 

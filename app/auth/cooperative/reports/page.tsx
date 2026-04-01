@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation"
-import { createClient } from "@/lib/supabase/server"
+import { createClient, createAdminClient } from "@/lib/supabase/server"
 import { CooperativeNav } from "@/components/cooperative/cooperative-nav"
 import { CooperativeReports } from "@/components/cooperative/cooperative-reports"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -9,27 +9,30 @@ import { getSubscriptionLimits } from "@/lib/utils/subscription-access"
 import { SUBSCRIPTION_PLANS } from "@/lib/utils/subscription"
 import Link from "next/link"
 
+export const dynamic = "force-dynamic"
+
 export default async function CooperativeReportsPage() {
   const supabase = await createClient()
+  const adminClient = createAdminClient()
 
   const {
     data: { user },
   } = await supabase.auth.getUser()
   if (!user) redirect("/auth/login")
 
-  const { data: orgAdmin } = await supabase
+  const { data: orgAdmin } = await adminClient
     .from("organization_admins")
     .select("organization_id")
     .eq("user_id", user.id)
-    .single()
+    .maybeSingle()
 
-  if (!orgAdmin) redirect("/auth/login")
+  if (!orgAdmin?.organization_id) redirect("/auth/login")
 
-  const { data: organization } = await supabase
+  const { data: organization } = await adminClient
     .from("organizations")
     .select("*")
     .eq("id", orgAdmin.organization_id)
-    .single()
+    .maybeSingle()
 
   if (!organization) redirect("/auth/login")
 
@@ -95,22 +98,20 @@ export default async function CooperativeReportsPage() {
     )
   }
 
-  // Fetch all necessary data
-  const { data: members } = await supabase.from("members").select("*").eq("organization_id", organization.id)
-
-  const { data: loans } = await supabase.from("loans").select("*").eq("organization_id", organization.id)
-
-  const { data: transactions } = await supabase.from("transactions").select("*").eq("organization_id", organization.id)
+  // Fetch all necessary data using adminClient
+  const { data: members } = await adminClient.from("members").select("*").eq("organization_id", organization.id)
+  const { data: loans } = await adminClient.from("loans").select("*").eq("organization_id", organization.id)
+  const { data: transactions } = await adminClient.from("transactions").select("*").eq("organization_id", organization.id)
 
   // Fetch audit logs for activity tracking
-  const { data: systemLogs } = await supabase
+  const { data: systemLogs } = await adminClient
     .from("system_activity_logs")
     .select("*")
     .eq("organization_id", organization.id)
     .order("created_at", { ascending: false })
     .limit(100)
 
-  const { data: staffLogs } = await supabase
+  const { data: staffLogs } = await adminClient
     .from("staff_activity_logs")
     .select("*")
     .eq("organization_id", organization.id)

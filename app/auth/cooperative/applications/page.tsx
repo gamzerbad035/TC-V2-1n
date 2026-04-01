@@ -6,6 +6,8 @@ import { CooperativeNav } from "@/components/cooperative/cooperative-nav"
 import { Card } from "@/components/ui/card"
 import { Loader2 } from "lucide-react"
 
+export const dynamic = "force-dynamic"
+
 export default async function ApplicationsPage() {
   const authClient = await createClient()
   const adminClient = createAdminClient()
@@ -40,14 +42,14 @@ export default async function ApplicationsPage() {
       organizationId = coopUser?.organization_id || null
     }
   } catch (error) {
-    console.error("[v0] Error fetching organization:", error)
+    // non-fatal: organizationId stays null, redirect below handles it
   }
 
   if (!organizationId) {
     redirect("/auth/login")
   }
 
-  const { data: organization } = await adminClient.from("organizations").select("*").eq("id", organizationId).single()
+  const { data: organization } = await adminClient.from("organizations").select("*").eq("id", organizationId).maybeSingle()
 
   if (!organization) {
     redirect("/auth/login")
@@ -80,7 +82,7 @@ export default async function ApplicationsPage() {
       .order("created_at", { ascending: false })
 
     if (loansError) {
-      console.error("[v0] Error fetching loans:", loansError)
+      // non-fatal: loans stays empty
     } else if (loansData && loansData.length > 0) {
       // Get unique member IDs and loan type IDs
       const memberIds = [...new Set(loansData.map((l) => l.member_id).filter(Boolean))]
@@ -120,7 +122,7 @@ export default async function ApplicationsPage() {
         .filter((loan) => loan.members !== null) // Filter out loans with missing members
     }
   } catch (error) {
-    console.error("[v0] Exception fetching loans:", error)
+    // non-fatal: loans stays empty
   }
 
   // Fetch service applications with member and service info
@@ -140,7 +142,7 @@ export default async function ApplicationsPage() {
       .order("created_at", { ascending: false })
 
     if (servicesError) {
-      console.error("[v0] Error fetching services:", servicesError)
+      // non-fatal: services stays empty
     } else if (servicesData && servicesData.length > 0) {
       // Get unique member IDs and service IDs
       const memberIds = [...new Set(servicesData.map((s) => s.member_id).filter(Boolean))]
@@ -183,7 +185,7 @@ export default async function ApplicationsPage() {
         .filter((service) => service.members !== null) // Filter out services with missing members
     }
   } catch (error) {
-    console.error("[v0] Exception fetching services:", error)
+    // non-fatal: services stays empty
   }
 
   const { count: pendingMembersCount } = await adminClient

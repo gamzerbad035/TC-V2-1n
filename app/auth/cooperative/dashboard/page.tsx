@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation"
-import { createClient } from "@/lib/supabase/server"
+import { createClient, createAdminClient } from "@/lib/supabase/server"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import {
@@ -12,28 +12,33 @@ import {
   FileText,
   MessageSquare,
   Settings,
+  Share2,
 } from "lucide-react"
 import { CooperativeNav } from "@/components/cooperative/cooperative-nav"
+import { RegistrationLinkDisplay } from "@/components/cooperative/registration-link-display"
 import Link from "next/link"
 import { SUBSCRIPTION_PLANS } from "@/lib/utils/subscription"
 import { getSubscriptionLimits } from "@/lib/utils/subscription-access"
 
+export const dynamic = "force-dynamic"
+
 export default async function CooperativeDashboardPage() {
   const supabase = await createClient()
+  const adminClient = createAdminClient()
 
   const {
     data: { user },
   } = await supabase.auth.getUser()
   if (!user) redirect("/auth/login")
 
-  // Get admin info and organization
-  const { data: admin } = await supabase
+  // Use admin client to bypass RLS for role lookup on an authenticated user
+  const { data: admin } = await adminClient
     .from("organization_admins")
     .select("*, organizations(*)")
     .eq("user_id", user.id)
-    .single()
+    .maybeSingle()
 
-  if (!admin || !admin.organizations) redirect("/auth/login")
+  if (!admin?.organizations) redirect("/auth/login")
 
   const org = admin.organizations
 
@@ -186,25 +191,25 @@ export default async function CooperativeDashboardPage() {
     )
   }
 
-  // Get statistics for active cooperatives
-  const { count: totalMembers } = await supabase
+  // Get statistics for active cooperatives using adminClient
+  const { count: totalMembers } = await adminClient
     .from("members")
     .select("*", { count: "exact", head: true })
     .eq("organization_id", org.id)
 
-  const { count: pendingMembers } = await supabase
+  const { count: pendingMembers } = await adminClient
     .from("members")
     .select("*", { count: "exact", head: true })
     .eq("organization_id", org.id)
     .eq("status", "pending")
 
-  const { count: activeLoans } = await supabase
+  const { count: activeLoans } = await adminClient
     .from("loans")
     .select("*", { count: "exact", head: true })
     .eq("organization_id", org.id)
     .eq("status", "active")
 
-  const { data: wallet } = await supabase.from("cooperative_wallets").select("*").eq("organization_id", org.id).single()
+  const { data: wallet } = await adminClient.from("cooperative_wallets").select("*").eq("organization_id", org.id).maybeSingle()
 
   // Format currency
   const formatCurrency = (amount: number) => {
@@ -270,6 +275,20 @@ export default async function CooperativeDashboardPage() {
               <p className="mt-1 text-xs text-muted-foreground">All time deposits</p>
             </CardContent>
           </Card>
+        </div>
+
+        {/* Registration Link Section */}
+        <div className="mb-8">
+          <h2 className="text-xl font-semibold mb-4 flex items-center gap-2">
+            <Share2 className="h-5 w-5" />
+            Member Registration
+          </h2>
+          <RegistrationLinkDisplay
+            organizationId={org.id}
+            memberRegistrationId={org.member_registration_id}
+            cooperativeName={org.name}
+            cooperativeId={org.cooperative_id}
+          />
         </div>
 
         {/* Quick Actions */}

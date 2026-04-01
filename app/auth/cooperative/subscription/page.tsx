@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation"
-import { createClient } from "@/lib/supabase/server"
+import { createClient, createAdminClient } from "@/lib/supabase/server"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -9,6 +9,8 @@ import { CheckCircle2, Calendar, CreditCard, AlertCircle, X } from "lucide-react
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { SUBSCRIPTION_PLANS } from "@/lib/utils/subscription"
 import { PlanUpgradeManager } from "@/components/subscription/plan-upgrade-manager"
+
+export const dynamic = "force-dynamic"
 
 const PLANS = {
   basic: {
@@ -35,25 +37,26 @@ function formatCurrency(amount: number): string {
 
 export default async function SubscriptionPage() {
   const supabase = await createClient()
+  const adminClient = createAdminClient()
 
   const {
     data: { user },
   } = await supabase.auth.getUser()
   if (!user) redirect("/auth/login")
 
-  const { data: orgAdmin } = await supabase
+  const { data: orgAdmin } = await adminClient
     .from("organization_admins")
     .select("organization_id")
     .eq("user_id", user.id)
-    .single()
+    .maybeSingle()
 
-  if (!orgAdmin) redirect("/auth/login")
+  if (!orgAdmin?.organization_id) redirect("/auth/login")
 
-  const { data: organization } = await supabase
+  const { data: organization } = await adminClient
     .from("organizations")
     .select("*")
     .eq("id", orgAdmin.organization_id)
-    .single()
+    .maybeSingle()
 
   if (!organization) redirect("/auth/login")
 

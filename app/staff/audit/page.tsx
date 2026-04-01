@@ -8,32 +8,21 @@ import { FileCheck, User, Clock, Activity, Download } from "lucide-react"
 import { Button } from "@/components/ui/button"
 
 export default async function StaffAuditPage() {
-  console.log("[v0] === Audit Page Loading ===")
-
   const session = await getStaffSession()
 
   if (!session) {
-    console.log("[v0] No session found, redirecting to /staff/login")
     redirect("/staff/login")
   }
 
-  console.log("[v0] Session found:", { email: session.email, role: session.role, orgId: session.organizationId })
-
   // Only auditors and admins can access this page
   if (session.role !== "auditor" && session.role !== "admin") {
-    console.log("[v0] Unauthorized role, redirecting to dashboard")
     redirect("/staff/dashboard")
   }
 
   const adminClient = createAdminClient()
 
-  // Fetch organization details
-  const { data: org } = await adminClient.from("organizations").select("name").eq("id", session.organizationId).single()
+  const { data: org } = await adminClient.from("organizations").select("name").eq("id", session.organizationId).maybeSingle()
 
-  console.log("[v0] Organization:", org?.name)
-  console.log("[v0] Fetching audit logs for organization:", session.organizationId)
-
-  // Fetch ALL audit logs (no limit initially to see total count)
   const {
     data: auditLogs,
     error: logsError,
@@ -43,12 +32,6 @@ export default async function StaffAuditPage() {
     .select("*", { count: "exact" })
     .eq("organization_id", session.organizationId)
     .order("created_at", { ascending: false })
-
-  console.log("[v0] Audit logs fetched:", auditLogs?.length || 0, "records, Total in DB:", count)
-
-  if (logsError) {
-    console.error("[v0] Error fetching audit logs:", logsError)
-  }
 
   // Calculate stats
   const todayLogs =

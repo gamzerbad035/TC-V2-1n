@@ -3,6 +3,8 @@ import { createClient } from "@/lib/supabase/server"
 import { redirect } from "next/navigation"
 import { MemberEditForm } from "@/components/org/member-edit-form"
 
+export const dynamic = "force-dynamic"
+
 interface PageProps {
   params: Promise<{ id: string }>
 }
@@ -22,19 +24,18 @@ export default async function MemberEditPage({ params }: PageProps) {
     .from("organization_admins")
     .select("organization_id")
     .eq("user_id", user.id)
-    .single()
+    .maybeSingle()
 
-  if (!admin) redirect("/auth/cooperative")
+  if (!admin?.organization_id) redirect("/auth/cooperative")
 
-  const { data: member, error: memberError } = await adminClient
+  const { data: member } = await adminClient
     .from("members")
     .select("*")
     .eq("id", id)
     .eq("organization_id", admin.organization_id)
-    .single()
+    .maybeSingle()
 
-  if (memberError || !member) {
-    console.error("[Member Edit] Member not found:", { id, error: memberError })
+  if (!member) {
     redirect("/auth/cooperative/members")
   }
 

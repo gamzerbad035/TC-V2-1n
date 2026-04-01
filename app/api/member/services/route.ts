@@ -11,7 +11,7 @@ export async function GET() {
     }
 
     const supabase = createAdminClient()
-    const orgId = session.cooperativeId || session.organizationId
+    const orgId = session.organizationId || session.cooperativeId
 
     // Fetch member, organization, services, loan types, and savings programs in parallel
     const [memberRes, organizationRes, servicesRes, loanTypesRes, savingsProgramsRes] = await Promise.all([

@@ -319,11 +319,6 @@ export default function LoginPage() {
         </p>
       </div>
 
-      <div className="mt-4 text-center">
-        <Link href="/member/login" className="text-sm text-gray-500 hover:text-gray-400">
-          Looking for member login?
-        </Link>
-      </div>
     </AuthLayout>
   )
 }

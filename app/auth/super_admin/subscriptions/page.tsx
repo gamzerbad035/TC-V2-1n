@@ -1,60 +1,46 @@
 import { redirect } from "next/navigation"
-import { createClient } from "@/lib/supabase/server"
+import { createClient, createAdminClient } from "@/lib/supabase/server"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { OwnerNav } from "@/components/owner/owner-nav"
 import { SubscriptionManagement } from "@/components/owner/subscription-management"
 
+export const dynamic = "force-dynamic"
+
 export default async function SubscriptionsPage() {
   try {
     const supabase = await createClient()
+    const adminClient = createAdminClient()
 
     const {
       data: { user },
     } = await supabase.auth.getUser()
     if (!user) redirect("/auth/login")
 
-    // Check if user is super admin
-    const { data: superAdmin, error: adminError } = await supabase
+    const { data: superAdmin } = await adminClient
       .from("super_admins")
       .select("*")
       .eq("user_id", user.id)
-      .single()
+      .maybeSingle()
 
-    if (adminError || !superAdmin) {
-      console.error("[v0] Error fetching super admin:", adminError)
-      redirect("/auth/login")
-    }
+    if (!superAdmin) redirect("/auth/login")
 
-    // Get organizations with pending payment or that need subscription management
-    const { data: pendingPaymentOrgs, error: pendingError } = await supabase
+    const { data: pendingPaymentOrgs } = await adminClient
       .from("organizations")
       .select("*")
       .eq("subscription_status", "pending_payment")
       .order("created_at", { ascending: false })
 
-    if (pendingError) {
-      console.error("[v0] Error fetching pending payment orgs:", pendingError)
-    }
-
-    const { data: activeOrgs, error: activeError } = await supabase
+    const { data: activeOrgs } = await adminClient
       .from("organizations")
       .select("*")
       .eq("subscription_status", "active")
       .order("created_at", { ascending: false })
 
-    if (activeError) {
-      console.error("[v0] Error fetching active orgs:", activeError)
-    }
-
-    const { data: expiredOrgs, error: expiredError } = await supabase
+    const { data: expiredOrgs } = await adminClient
       .from("organizations")
       .select("*")
       .in("subscription_status", ["expired", "cancelled", "suspended"])
       .order("created_at", { ascending: false })
-
-    if (expiredError) {
-      console.error("[v0] Error fetching expired orgs:", expiredError)
-    }
 
     const pendingCount = pendingPaymentOrgs?.length || 0
 
@@ -106,7 +92,7 @@ export default async function SubscriptionsPage() {
       </div>
     )
   } catch (error) {
-    console.error("[v0] Error in subscriptions page:", error)
+    console.error("Error in subscriptions page:", error)
     return (
       <div className="flex min-h-screen items-center justify-center p-6">
         <Card className="max-w-md">

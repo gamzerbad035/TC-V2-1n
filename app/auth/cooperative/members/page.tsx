@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation"
-import { createClient } from "@/lib/supabase/server"
+import { createClient, createAdminClient } from "@/lib/supabase/server"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { CooperativeNav } from "@/components/cooperative/cooperative-nav"
@@ -9,32 +9,35 @@ import { PlusCircle } from "lucide-react"
 import Link from "next/link"
 import type { SubscriptionPlan } from "@/lib/utils/subscription"
 
+export const dynamic = "force-dynamic"
+
 export default async function MembersPage() {
   const supabase = await createClient()
+  const adminClient = createAdminClient()
 
   const {
     data: { user },
   } = await supabase.auth.getUser()
   if (!user) redirect("/auth/login")
 
-  const { data: orgAdmin } = await supabase
+  const { data: orgAdmin } = await adminClient
     .from("organization_admins")
     .select("organization_id")
     .eq("user_id", user.id)
-    .single()
+    .maybeSingle()
 
-  if (!orgAdmin) redirect("/auth/login")
+  if (!orgAdmin?.organization_id) redirect("/auth/login")
 
-  const { data: organization } = await supabase
+  const { data: organization } = await adminClient
     .from("organizations")
     .select("*")
     .eq("id", orgAdmin.organization_id)
-    .single()
+    .maybeSingle()
 
   if (!organization) redirect("/auth/login")
 
   // Get all members
-  const { data: members } = await supabase
+  const { data: members } = await adminClient
     .from("members")
     .select("*")
     .eq("organization_id", organization.id)

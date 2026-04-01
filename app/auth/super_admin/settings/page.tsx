@@ -4,24 +4,26 @@ import { SuperAdminSettingsForm } from "@/components/owner/super-admin-settings-
 import { SuperAdminManagement } from "@/components/owner/super-admin-management"
 import { OwnerNav } from "@/components/owner/owner-nav"
 
+export const dynamic = "force-dynamic"
+
 export default async function SuperAdminSettingsPage() {
   const supabase = await createClient()
+  const adminClient = createAdminClient()
 
   const {
     data: { user },
   } = await supabase.auth.getUser()
   if (!user) redirect("/auth/login")
 
-  const { data: superAdmin } = await supabase.from("super_admins").select("*").eq("user_id", user.id).single()
+  const { data: superAdmin } = await adminClient.from("super_admins").select("*").eq("user_id", user.id).maybeSingle()
 
   if (!superAdmin) redirect("/auth/login")
 
-  const { data: systemSettings } = await supabase.from("system_settings").select("*")
+  const { data: systemSettings } = await adminClient.from("system_settings").select("*")
 
-  const { data: organizations } = await supabase.from("organizations").select("*")
+  const { data: organizations } = await adminClient.from("organizations").select("*")
   const pendingOrgs = organizations?.filter((org) => org.status === "pending").length || 0
 
-  const adminClient = createAdminClient()
   const { data: paystackSettings } = await adminClient
     .from("paystack_settings")
     .select("*")

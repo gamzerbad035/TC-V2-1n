@@ -2,7 +2,7 @@ import { SignJWT, jwtVerify } from "jose"
 import { cookies } from "next/headers"
 
 const JWT_SECRET = new TextEncoder().encode(
-  process.env.JWT_SECRET || process.env.SUPABASE_JWT_SECRET || "your-secret-key-min-32-chars-long!",
+  process.env.SUPABASE_JWT_SECRET || process.env.JWT_SECRET || "your-secret-key-min-32-chars-long!",
 )
 
 export interface StaffSession {
@@ -43,24 +43,18 @@ export async function getStaffSession(): Promise<StaffSession | null> {
     const cookieStore = await cookies()
     const token = cookieStore.get("staff_session")?.value
 
-    if (!token) {
-      console.log("[v0] No staff_session cookie found")
-      return null
-    }
+    if (!token) return null
 
     const { payload } = await jwtVerify(token, JWT_SECRET)
     const session = payload as unknown as StaffSession
 
     if (session.expiresAt < Date.now()) {
-      console.log("[v0] Staff session expired")
       await clearStaffSession()
       return null
     }
 
-    console.log("[v0] Staff session valid:", session.email, "Role:", session.role)
     return session
-  } catch (error) {
-    console.error("[v0] Error getting staff session:", error)
+  } catch {
     return null
   }
 }

@@ -4,6 +4,8 @@ import { CooperativeNav } from "@/components/cooperative/cooperative-nav"
 import { CooperativeDashboardContent } from "@/components/cooperative/dashboard-content"
 import type { Organization } from "@/lib/types"
 
+export const dynamic = "force-dynamic"
+
 export default async function OrgDashboardPage() {
   const supabase = await createClient()
 
@@ -31,7 +33,7 @@ export default async function OrgDashboardPage() {
       .from("organizations")
       .select("*")
       .eq("id", orgAdmin.organization_id)
-      .single()
+      .maybeSingle()
 
     if (org) {
       organization = org as Organization
@@ -51,7 +53,7 @@ export default async function OrgDashboardPage() {
         .from("organizations")
         .select("*")
         .eq("id", coopUser.organization_id)
-        .single()
+        .maybeSingle()
 
       if (org) {
         organization = org as Organization
@@ -63,31 +65,31 @@ export default async function OrgDashboardPage() {
     redirect("/auth/login")
   }
 
-  const { count: totalMembers } = await supabase
+  const { count: totalMembers } = await adminClient
     .from("members")
     .select("*", { count: "exact", head: true })
     .eq("organization_id", organization.id)
 
-  const { count: activeLoans } = await supabase
+  const { count: activeLoans } = await adminClient
     .from("loans")
     .select("*", { count: "exact", head: true })
     .eq("organization_id", organization.id)
     .in("status", ["approved", "disbursed"])
 
-  const { data: totalContributions } = await supabase
+  const { data: totalContributions } = await adminClient
     .from("contributions")
     .select("amount")
     .eq("organization_id", organization.id)
 
   const totalSavings = totalContributions?.reduce((sum, c) => sum + Number(c.amount), 0) || 0
 
-  const { count: pendingApplications } = await supabase
+  const { count: pendingApplications } = await adminClient
     .from("service_applications")
     .select("*", { count: "exact", head: true })
     .eq("organization_id", organization.id)
     .eq("status", "pending")
 
-  const { count: pendingMembersCount } = await supabase
+  const { count: pendingMembersCount } = await adminClient
     .from("members")
     .select("*", { count: "exact", head: true })
     .eq("organization_id", organization.id)

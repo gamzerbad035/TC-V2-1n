@@ -52,7 +52,7 @@ export async function POST(request: NextRequest) {
     // Prepare insert data with proper type conversions
     const insertData = {
       member_id: session.memberId,
-      organization_id: session.cooperativeId,
+      organization_id: session.organizationId,
       plan_name: String(plan_name).trim(),
       target_amount: Number(target_amount),
       current_amount: 0,

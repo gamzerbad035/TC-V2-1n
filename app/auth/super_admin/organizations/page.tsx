@@ -1,24 +1,24 @@
 import { redirect } from "next/navigation"
-import { createClient } from "@/lib/supabase/server"
+import { createClient, createAdminClient } from "@/lib/supabase/server"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { OwnerNav } from "@/components/owner/owner-nav"
 import { OrganizationsList } from "@/components/owner/organizations-list"
 
+export const dynamic = "force-dynamic"
+
 export default async function OrganizationsPage() {
   const supabase = await createClient()
+  const adminClient = createAdminClient()
 
   const {
     data: { user },
   } = await supabase.auth.getUser()
   if (!user) redirect("/auth/login")
 
-  // Check if user is super admin
-  const { data: superAdmin } = await supabase.from("super_admins").select("*").eq("user_id", user.id).single()
-
+  const { data: superAdmin } = await adminClient.from("super_admins").select("*").eq("user_id", user.id).maybeSingle()
   if (!superAdmin) redirect("/auth/login")
 
-  // Get all organizations
-  const { data: organizations } = await supabase
+  const { data: organizations } = await adminClient
     .from("organizations")
     .select("*")
     .order("created_at", { ascending: false })

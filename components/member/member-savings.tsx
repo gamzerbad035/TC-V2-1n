@@ -34,7 +34,11 @@ import {
   Lock,
   TrendingUp,
   History,
+  Building2,
+  AlertCircle,
 } from "lucide-react"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import Link from "next/link"
 import { toast } from "sonner"
 
 interface SavingsPlan {
@@ -66,15 +70,52 @@ interface SavingsTransaction {
   created_at: string
 }
 
+interface MemberBankDetails {
+  bank_account_number?: string
+  bank_account_name?: string
+  bank_code?: string
+  bank_name?: string
+}
+
 interface MemberSavingsProps {
   walletBalance: number
   onWalletUpdate: () => void
+  memberBankDetails?: MemberBankDetails
 }
 
-export function MemberSavings({ walletBalance, onWalletUpdate }: MemberSavingsProps) {
+const NIGERIAN_BANKS: Record<string, string> = {
+  "044": "Access Bank",
+  "023": "Citibank Nigeria",
+  "063": "Diamond Bank",
+  "050": "Ecobank Nigeria",
+  "084": "Enterprise Bank",
+  "070": "Fidelity Bank",
+  "011": "First Bank of Nigeria",
+  "214": "First City Monument Bank",
+  "058": "Guaranty Trust Bank",
+  "030": "Heritage Bank",
+  "301": "Jaiz Bank",
+  "082": "Keystone Bank",
+  "014": "MainStreet Bank",
+  "076": "Polaris Bank",
+  "039": "Stanbic IBTC Bank",
+  "232": "Sterling Bank",
+  "032": "Union Bank of Nigeria",
+  "033": "United Bank for Africa",
+  "215": "Unity Bank",
+  "035": "Wema Bank",
+  "057": "Zenith Bank",
+  "100": "Opay",
+  "101": "PalmPay",
+  "102": "Kuda Bank",
+  "103": "Moniepoint",
+}
+
+export function MemberSavings({ walletBalance, onWalletUpdate, memberBankDetails }: MemberSavingsProps) {
   const [savingsPlans, setSavingsPlans] = useState<SavingsPlan[]>([])
   const [loading, setLoading] = useState(true)
   const [totalSavings, setTotalSavings] = useState(0)
+  const [withdrawalRequests, setWithdrawalRequests] = useState<any[]>([])
   
   // Dialog states
   const [createDialogOpen, setCreateDialogOpen] = useState(false)
@@ -100,6 +141,7 @@ export function MemberSavings({ walletBalance, onWalletUpdate }: MemberSavingsPr
 
   useEffect(() => {
     fetchSavingsPlans()
+    fetchWithdrawalRequests()
   }, [])
 
   const fetchSavingsPlans = async () => {
@@ -115,6 +157,19 @@ export function MemberSavings({ walletBalance, onWalletUpdate }: MemberSavingsPr
       console.error("Error fetching savings plans:", error)
     } finally {
       setLoading(false)
+    }
+  }
+
+  const fetchWithdrawalRequests = async () => {
+    try {
+      const res = await fetch("/api/member/withdrawal-requests", { credentials: "include" })
+      const data = await res.json()
+      
+      if (res.ok) {
+        setWithdrawalRequests(data.requests || [])
+      }
+    } catch (error) {
+      console.error("Error fetching withdrawal requests:", error)
     }
   }
 
@@ -245,6 +300,7 @@ export function MemberSavings({ walletBalance, onWalletUpdate }: MemberSavingsPr
       setWithdrawDialogOpen(false)
       setWithdrawAmount("")
       fetchSavingsPlans()
+      fetchWithdrawalRequests()
       onWalletUpdate()
     } catch (error) {
       toast.error("An error occurred")
@@ -580,6 +636,66 @@ export function MemberSavings({ walletBalance, onWalletUpdate }: MemberSavingsPr
         </div>
       )}
 
+      {/* Withdrawal Requests History */}
+      {withdrawalRequests.length > 0 && (
+        <Card className="mt-6">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <History className="h-5 w-5" />
+              Withdrawal Requests
+            </CardTitle>
+            <CardDescription>
+              History of your withdrawal requests and their status
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-3">
+              {withdrawalRequests.map((request) => {
+                const statusStyles: Record<string, string> = {
+                  pending: "bg-yellow-100 text-yellow-700",
+                  approved: "bg-blue-100 text-blue-700",
+                  rejected: "bg-red-100 text-red-700",
+                  disbursed: "bg-green-100 text-green-700",
+                }
+                return (
+                  <div
+                    key={request.id}
+                    className="flex items-center justify-between p-3 bg-muted/50 rounded-lg"
+                  >
+                    <div className="flex-1">
+                      <div className="flex items-center gap-2">
+                        <p className="font-medium text-sm">
+                          {request.savings_plans?.plan_name || "Savings Plan"}
+                        </p>
+                        <Badge className={statusStyles[request.status] || "bg-gray-100"}>
+                          {request.status}
+                        </Badge>
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        {new Date(request.created_at).toLocaleDateString("en-NG", {
+                          year: "numeric",
+                          month: "short",
+                          day: "numeric",
+                        })}
+                        {request.reason && ` - ${request.reason}`}
+                      </p>
+                      {request.rejection_reason && (
+                        <p className="text-xs text-red-600 mt-1">
+                          Reason: {request.rejection_reason}
+                        </p>
+                      )}
+                    </div>
+                    <p className="font-semibold text-red-600">
+                      -{formatCurrency(request.amount)}
+                    </p>
+                  </div>
+                )
+              })}
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
       {/* Deposit Dialog */}
       <Dialog open={depositDialogOpen} onOpenChange={setDepositDialogOpen}>
         <DialogContent>
@@ -628,11 +744,11 @@ export function MemberSavings({ walletBalance, onWalletUpdate }: MemberSavingsPr
 
       {/* Withdraw Dialog */}
       <Dialog open={withdrawDialogOpen} onOpenChange={setWithdrawDialogOpen}>
-        <DialogContent>
+        <DialogContent className="max-w-md">
           <DialogHeader>
             <DialogTitle>Withdraw from Savings</DialogTitle>
             <DialogDescription>
-              Transfer from {selectedPlan?.name} to wallet
+              Request withdrawal from {selectedPlan?.name}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-4">
@@ -640,6 +756,36 @@ export function MemberSavings({ walletBalance, onWalletUpdate }: MemberSavingsPr
               <p className="text-sm text-muted-foreground">Savings Balance</p>
               <p className="text-xl font-semibold">{formatCurrency(selectedPlan?.current_amount || 0)}</p>
             </div>
+
+            {/* Bank Details Display */}
+            {memberBankDetails?.bank_account_number ? (
+              <div className="p-4 bg-blue-50 rounded-lg border border-blue-200 space-y-2">
+                <div className="flex items-center gap-2">
+                  <Building2 className="h-4 w-4 text-blue-600" />
+                  <h4 className="font-semibold text-sm text-blue-800">Disbursement Account</h4>
+                </div>
+                <div className="space-y-1 text-sm">
+                  <p className="font-medium text-blue-900">{memberBankDetails.bank_account_name}</p>
+                  <p className="font-mono text-blue-800">{memberBankDetails.bank_account_number}</p>
+                  <p className="text-blue-700">
+                    {memberBankDetails.bank_name || NIGERIAN_BANKS[memberBankDetails.bank_code || ""] || "Bank"}
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <Alert variant="destructive">
+                <AlertCircle className="h-4 w-4" />
+                <AlertTitle>Bank Details Required</AlertTitle>
+                <AlertDescription>
+                  Please add your bank account details in your{" "}
+                  <Link href="/member/profile" className="underline font-medium">
+                    profile settings
+                  </Link>{" "}
+                  before requesting a withdrawal.
+                </AlertDescription>
+              </Alert>
+            )}
+
             <div className="space-y-2">
               <Label>Amount to Withdraw (NGN)</Label>
               <Input
@@ -647,8 +793,12 @@ export function MemberSavings({ walletBalance, onWalletUpdate }: MemberSavingsPr
                 placeholder="Enter amount"
                 value={withdrawAmount}
                 onChange={(e) => setWithdrawAmount(e.target.value)}
+                disabled={!memberBankDetails?.bank_account_number}
               />
             </div>
+            <p className="text-xs text-muted-foreground">
+              Withdrawal requests require cooperative approval. Funds will be transferred to your bank account after approval.
+            </p>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setWithdrawDialogOpen(false)}>
@@ -656,11 +806,16 @@ export function MemberSavings({ walletBalance, onWalletUpdate }: MemberSavingsPr
             </Button>
             <Button
               onClick={handleWithdraw}
-              disabled={processing || !withdrawAmount || Number(withdrawAmount) > (selectedPlan?.current_amount || 0)}
+              disabled={
+                processing || 
+                !withdrawAmount || 
+                Number(withdrawAmount) > (selectedPlan?.current_amount || 0) ||
+                !memberBankDetails?.bank_account_number
+              }
               className="bg-[#000080] hover:bg-[#000060]"
             >
               {processing ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
-              Withdraw to Wallet
+              Request Withdrawal
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -44,7 +44,11 @@ export async function GET() {
       .from("organizations")
       .select("*")
       .eq("id", session.organizationId)
-      .single()
+      .maybeSingle()
+
+    if (!organization) {
+      return NextResponse.json({ error: "Organization not found" }, { status: 404 })
+    }
 
     // Fetch all data in parallel - including savings enrollments and contributions
     const [walletResult, loansResult, applicationsResult, servicesResult, savingsEnrollmentsResult, savingsContributionsResult] = await Promise.all([

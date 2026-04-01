@@ -5,8 +5,8 @@ import { StaffNav } from "@/components/staff/staff-nav"
 import { EnhancedLoanOfficerDashboard } from "@/components/staff/enhanced-loan-officer-dashboard"
 import { EnhancedAuditorDashboard } from "@/components/staff/enhanced-auditor-dashboard"
 import { AdminDashboard } from "@/components/staff/admin-dashboard-view"
-import { LoanOfficerDashboard } from "@/components/staff/loan-officer-dashboard" // Added import for LoanOfficerDashboard
-import { AuditorDashboard } from "@/components/staff/auditor-dashboard" // Added import for AuditorDashboard
+
+export const dynamic = "force-dynamic"
 
 export default async function StaffDashboardPage() {
   const session = await getStaffSession()
@@ -22,7 +22,7 @@ export default async function StaffDashboardPage() {
     .from("organizations")
     .select("*")
     .eq("id", session.organizationId)
-    .single()
+    .maybeSingle()
 
   if (!organization) {
     redirect("/staff/login")
@@ -33,7 +33,7 @@ export default async function StaffDashboardPage() {
     .from("cooperative_wallets")
     .select("*")
     .eq("organization_id", session.organizationId)
-    .single()
+    .maybeSingle()
 
   // Get loan applications
   const { data: loanApplications } = await adminClient

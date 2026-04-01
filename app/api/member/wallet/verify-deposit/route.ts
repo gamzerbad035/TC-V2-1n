@@ -18,13 +18,15 @@ export async function POST(request: NextRequest) {
 
     const supabase = createAdminClient()
 
+    const organizationId = session.organizationId || session.cooperativeId
+    
     // Get Paystack settings — support both is_active and is_enabled column names
     let paystackSettings = null
 
     const { data: coopSettings } = await supabase
       .from("paystack_settings")
       .select("*")
-      .eq("organization_id", session.organizationId)
+      .eq("organization_id", organizationId)
       .maybeSingle()
 
     if (coopSettings?.secret_key && (coopSettings?.is_active || coopSettings?.is_enabled)) {
@@ -86,7 +88,7 @@ export async function POST(request: NextRequest) {
         .from("member_wallets")
         .insert({
           member_id: session.memberId,
-          organization_id: session.organizationId,
+          organization_id: organizationId,
           balance: 0,
           total_deposits: 0,
           total_withdrawals: 0,
@@ -114,7 +116,7 @@ export async function POST(request: NextRequest) {
     // Create transaction record using reference_number (correct column)
     await supabase.from("transactions").insert({
       member_id: session.memberId,
-      organization_id: session.organizationId,
+      organization_id: organizationId,
       wallet_id: wallet?.id,
       transaction_type: "deposit",
       amount,

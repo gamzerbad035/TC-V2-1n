@@ -65,16 +65,25 @@ interface Enrollment {
   savings_programs: SavingsProgram
 }
 
+interface MemberBankDetails {
+  bank_account_number?: string
+  bank_account_name?: string
+  bank_code?: string
+  bank_name?: string
+}
+
 interface MemberSavingsDashboardProps {
   memberId: string
   organizationId: string
   walletBalance: number
+  memberBankDetails?: MemberBankDetails
 }
 
 export function MemberSavingsDashboard({
   memberId,
   organizationId,
   walletBalance,
+  memberBankDetails,
 }: MemberSavingsDashboardProps) {
   const [availablePrograms, setAvailablePrograms] = useState<SavingsProgram[]>([])
   const [myEnrollments, setMyEnrollments] = useState<Enrollment[]>([])
@@ -333,6 +342,7 @@ export function MemberSavingsDashboard({
           <MemberSavings
             walletBalance={walletBalance}
             onWalletUpdate={fetchData}
+            memberBankDetails={memberBankDetails}
           />
         </TabsContent>
 

@@ -2,7 +2,7 @@ import { cookies } from "next/headers"
 import { SignJWT, jwtVerify } from "jose"
 
 const SECRET_KEY = new TextEncoder().encode(
-  process.env.JWT_SECRET || "trustcoop-member-secret-key-change-in-production",
+  process.env.SUPABASE_JWT_SECRET || process.env.JWT_SECRET || "trustcoop-member-secret-key-change-in-production",
 )
 const SESSION_DURATION = 7 * 24 * 60 * 60 * 1000 // 7 days
 

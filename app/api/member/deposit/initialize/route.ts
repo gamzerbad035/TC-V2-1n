@@ -18,6 +18,7 @@ export async function POST(request: NextRequest) {
     }
 
     const adminClient = createAdminClient()
+    const organizationId = session.organizationId || session.cooperativeId
 
     // Get member using session.memberId (the correct JWT field)
     const { data: member, error: memberError } = await adminClient
@@ -36,7 +37,7 @@ export async function POST(request: NextRequest) {
     const { data: orgSettings } = await adminClient
       .from("paystack_settings")
       .select("*")
-      .eq("organization_id", session.organizationId)
+      .eq("organization_id", organizationId)
       .maybeSingle()
 
     if (orgSettings?.secret_key && (orgSettings?.is_active || orgSettings?.is_enabled)) {

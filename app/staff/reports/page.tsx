@@ -19,67 +19,41 @@ import {
 } from "lucide-react"
 
 export default async function StaffReportsPage() {
-  console.log("[v0] === Reports Page Loading ===")
-
   const session = await getStaffSession()
 
   if (!session) {
-    console.log("[v0] No session found, redirecting to /staff/login")
     redirect("/staff/login")
   }
 
-  console.log("[v0] Session found:", { email: session.email, role: session.role, orgId: session.organizationId })
-
   // Only auditors and admins can access this page
   if (session.role !== "auditor" && session.role !== "admin") {
-    console.log("[v0] Unauthorized role, redirecting to dashboard")
     redirect("/staff/dashboard")
   }
 
   const adminClient = createAdminClient()
 
-  const { data: org, error: orgError } = await adminClient
+  const { data: org } = await adminClient
     .from("organizations")
     .select("name")
     .eq("id", session.organizationId)
-    .single()
-
-  if (orgError) {
-    console.error("[v0] Error fetching organization:", orgError)
-  }
-
-  console.log("[v0] Organization:", org?.name || session.organizationName)
-  console.log("[v0] Fetching reports data for organization:", session.organizationId)
+    .maybeSingle()
 
   // Fetch financial data for reports
-  const { data: transactions, error: txError } = await adminClient
+  const { data: transactions } = await adminClient
     .from("transactions")
     .select("*")
     .eq("organization_id", session.organizationId)
     .order("created_at", { ascending: false })
 
-  const { data: loans, error: loansError } = await adminClient
+  const { data: loans } = await adminClient
     .from("loans")
     .select("*")
     .eq("organization_id", session.organizationId)
 
-  const { data: members, error: membersError } = await adminClient
+  const { data: members } = await adminClient
     .from("members")
     .select("id, status")
     .eq("organization_id", session.organizationId)
-
-  if (txError) console.error("[v0] Error fetching transactions:", txError)
-  if (loansError) console.error("[v0] Error fetching loans:", loansError)
-  if (membersError) console.error("[v0] Error fetching members:", membersError)
-
-  console.log(
-    "[v0] Reports data fetched - Transactions:",
-    transactions?.length || 0,
-    "Loans:",
-    loans?.length || 0,
-    "Members:",
-    members?.length || 0,
-  )
 
   // Calculate report data
   const totalCredits =
