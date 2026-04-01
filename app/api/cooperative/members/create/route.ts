@@ -1,6 +1,5 @@
 import { type NextRequest, NextResponse } from "next/server"
-import { createAdminClient } from "@/lib/supabase/server"
-import { getCooperativeSession } from "@/lib/cooperative-auth"
+import { createClient, createAdminClient } from "@/lib/supabase/server"
 import bcrypt from "bcryptjs"
 
 // Generate a unique member ID
@@ -47,10 +46,23 @@ function generateAccountNumber(organizationId: string): string {
 
 export async function POST(request: NextRequest) {
   try {
-    const session = await getCooperativeSession()
+    const supabase = await createClient()
+    const adminClient = createAdminClient()
 
-    if (!session || !session.organizationId) {
+    const { data: { user } } = await supabase.auth.getUser()
+    if (!user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+    }
+
+    // Get organization admin
+    const { data: orgAdmin } = await adminClient
+      .from("organization_admins")
+      .select("organization_id")
+      .eq("user_id", user.id)
+      .maybeSingle()
+
+    if (!orgAdmin?.organization_id) {
+      return NextResponse.json({ error: "Not authorized" }, { status: 403 })
     }
 
     const { organizationId, firstName, lastName, email, phone, address, password, customFields } =
@@ -60,14 +72,12 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Missing required fields" }, { status: 400 })
     }
 
-    if (organizationId !== session.organizationId) {
+    if (organizationId !== orgAdmin.organization_id) {
       return NextResponse.json({ error: "Unauthorized: Organization mismatch" }, { status: 403 })
     }
 
-    const supabase = createAdminClient()
-
     // Verify organization exists and is active
-    const { data: org } = await supabase
+    const { data: org } = await adminClient
       .from("organizations")
       .select("id, name, cooperative_id, status")
       .eq("id", organizationId)
@@ -82,7 +92,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Check if email already exists in this organization
-    const { data: existingMember } = await supabase
+    const { data: existingMember } = await adminClient
       .from("members")
       .select("id")
       .eq("organization_id", organizationId)
