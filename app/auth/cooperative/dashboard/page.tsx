@@ -12,8 +12,10 @@ import {
   FileText,
   MessageSquare,
   Settings,
+  Share2,
 } from "lucide-react"
 import { CooperativeNav } from "@/components/cooperative/cooperative-nav"
+import { RegistrationLinkDisplay } from "@/components/cooperative/registration-link-display"
 import Link from "next/link"
 import { SUBSCRIPTION_PLANS } from "@/lib/utils/subscription"
 import { getSubscriptionLimits } from "@/lib/utils/subscription-access"
@@ -273,6 +275,20 @@ export default async function CooperativeDashboardPage() {
               <p className="mt-1 text-xs text-muted-foreground">All time deposits</p>
             </CardContent>
           </Card>
+        </div>
+
+        {/* Registration Link Section */}
+        <div className="mb-8">
+          <h2 className="text-xl font-semibold mb-4 flex items-center gap-2">
+            <Share2 className="h-5 w-5" />
+            Member Registration
+          </h2>
+          <RegistrationLinkDisplay
+            organizationId={org.id}
+            memberRegistrationId={org.member_registration_id}
+            cooperativeName={org.name}
+            cooperativeId={org.cooperative_id}
+          />
         </div>
 
         {/* Quick Actions */}

@@ -50,23 +50,60 @@ function MemberSignupContent() {
     const verifyCooperative = async () => {
       if (!registrationIdParam) {
         setVerifying(false)
-        setError("Invalid signup link. Please contact your cooperative administrator for a valid registration link.")
+        setError("Invalid signup link. Please contact your cooperative administrator for a valid registration link. (No registration ID in URL)")
+        console.error("[v0] No registration ID in URL", { url: typeof window !== 'undefined' ? window.location.href : 'N/A' })
         return
       }
 
       try {
-        const res = await fetch(`/api/cooperative/verify?registration_id=${encodeURIComponent(registrationIdParam.trim().toUpperCase())}`)
+        console.log("[v0] Starting cooperative verification with registration ID:", registrationIdParam)
+        const normalizedId = registrationIdParam.trim()
+        const apiUrl = `/api/cooperative/verify?registration_id=${encodeURIComponent(normalizedId)}`
+        console.log("[v0] API URL:", apiUrl)
+        
+        const res = await fetch(apiUrl)
         const data = await res.json()
 
-        if (!res.ok || !data.organization) {
-          setError("This cooperative could not be found. Please verify your registration link or contact your administrator.")
+        console.log("[v0] Verification response received", { 
+          status: res.status, 
+          success: data.success, 
+          hasOrg: !!data.organization,
+          error: data.error,
+          debugInfo: data.debugInfo
+        })
+
+        if (!res.ok) {
+          const errorMessage = data.error || "Failed to verify registration"
+          const debugHint = data.debugInfo?.hint ? ` - ${data.debugInfo.hint}` : ""
+          const fullError = `${errorMessage}${debugHint}`
+          setError(fullError)
+          console.error("[v0] Verification failed", { 
+            status: res.status, 
+            error: data.error, 
+            debugInfo: data.debugInfo,
+            fullError
+          })
           setVerifying(false)
           return
         }
 
+        if (!data.organization) {
+          setError("Organization not found. Please verify your registration link.")
+          console.error("[v0] No organization in response", data)
+          setVerifying(false)
+          return
+        }
+
+        console.log("[v0] Organization verified successfully", {
+          orgName: data.organization.name,
+          orgId: data.organization.id,
+          regId: data.organization.member_registration_id
+        })
         setCooperative(data.organization)
       } catch (err) {
-        setError("Failed to verify cooperative. Please try again.")
+        const errorMsg = err instanceof Error ? err.message : "Unknown error"
+        setError(`Failed to verify cooperative: ${errorMsg}`)
+        console.error("[v0] Verification error:", err)
       } finally {
         setVerifying(false)
       }
