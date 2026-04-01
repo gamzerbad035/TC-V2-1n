@@ -242,7 +242,7 @@ function MemberSignupContent() {
               <Building2 className="h-5 w-5 text-[#4169E1]" />
               <div>
                 <p className="font-semibold text-[#4169E1]">{cooperative.name}</p>
-                <p className="text-sm text-[#4169E1]/70">Cooperative ID: {cooperative.cooperative_id}</p>
+                <p className="text-sm text-[#4169E1]/70">Member Registration</p>
               </div>
             </div>
           </div>

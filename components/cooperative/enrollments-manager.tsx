@@ -60,7 +60,12 @@ interface Enrollment {
 
 interface Stats {
   enrollments: Enrollment[]
-  byStatus: Record<string, number>
+  byStatus: {
+    active: Enrollment[]
+    paused: Enrollment[]
+    completed: Enrollment[]
+    cancelled: Enrollment[]
+  }
   totalEnrollments: number
   activeEnrollments: number
 }
@@ -83,12 +88,36 @@ export function EnrollmentsManager() {
       const data = await res.json()
 
       if (res.ok) {
-        setStats(data)
+        // Ensure data has expected structure even if empty
+        setStats({
+          enrollments: data.enrollments || [],
+          byStatus: data.byStatus || { active: [], paused: [], completed: [], cancelled: [] },
+          totalEnrollments: data.totalEnrollments || 0,
+          activeEnrollments: data.activeEnrollments || 0,
+        })
       } else {
-        toast.error(data.error || "Failed to load enrollments")
+        console.error("Enrollments fetch error:", data.error)
+        // Set empty state instead of failing completely
+        setStats({
+          enrollments: [],
+          byStatus: { active: [], paused: [], completed: [], cancelled: [] },
+          totalEnrollments: 0,
+          activeEnrollments: 0,
+        })
+        // Only show toast for actual errors, not empty data
+        if (res.status !== 404) {
+          toast.error(data.error || "Failed to load enrollments")
+        }
       }
     } catch (error) {
       console.error("Error fetching enrollments:", error)
+      // Set empty state to prevent UI crash
+      setStats({
+        enrollments: [],
+        byStatus: { active: [], paused: [], completed: [], cancelled: [] },
+        totalEnrollments: 0,
+        activeEnrollments: 0,
+      })
       toast.error("Failed to load enrollments")
     } finally {
       setLoading(false)
@@ -182,7 +211,7 @@ export function EnrollmentsManager() {
             <CardTitle className="text-sm font-medium text-muted-foreground">Paused</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-yellow-600">{stats?.byStatus?.paused || 0}</div>
+            <div className="text-2xl font-bold text-yellow-600">{stats?.byStatus?.paused?.length || 0}</div>
           </CardContent>
         </Card>
 
@@ -191,7 +220,7 @@ export function EnrollmentsManager() {
             <CardTitle className="text-sm font-medium text-muted-foreground">Cancelled</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-red-600">{stats?.byStatus?.cancelled || 0}</div>
+            <div className="text-2xl font-bold text-red-600">{stats?.byStatus?.cancelled?.length || 0}</div>
           </CardContent>
         </Card>
       </div>
