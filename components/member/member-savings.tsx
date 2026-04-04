@@ -244,7 +244,14 @@ export function MemberSavings({ walletBalance, onWalletUpdate, memberBankDetails
       const data = await res.json()
 
       if (!res.ok) {
-        toast.error(data.error || "Failed to deposit")
+        const errorMessage = data.error || "Failed to deposit"
+        console.error("[v0] Deposit error:", {
+          status: res.status,
+          error: errorMessage,
+          details: data.details,
+          savingsPlanId: selectedPlan?.id,
+        })
+        toast.error(errorMessage)
         return
       }
 

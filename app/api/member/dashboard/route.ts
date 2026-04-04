@@ -50,8 +50,8 @@ export async function GET() {
       return NextResponse.json({ error: "Organization not found" }, { status: 404 })
     }
 
-    // Fetch all data in parallel - including savings enrollments and contributions
-    const [walletResult, loansResult, applicationsResult, servicesResult, savingsEnrollmentsResult, savingsContributionsResult] = await Promise.all([
+    // Fetch all data in parallel
+    const [walletResult, loansResult, applicationsResult, servicesResult] = await Promise.all([
       supabase.from("member_wallets").select("*").eq("member_id", member.id).maybeSingle(),
       supabase
         .from("loans")
@@ -71,35 +71,6 @@ export async function GET() {
         .eq("organization_id", session.organizationId)
         .eq("status", "active")
         .limit(6),
-      // Fetch member's savings program enrollments
-      supabase
-        .from("member_program_enrollments")
-        .select(`
-          *,
-          savings_programs (
-            id,
-            program_name,
-            program_type,
-            interest_rate,
-            interest_period
-          )
-        `)
-        .eq("member_id", member.id)
-        .eq("enrollment_status", "active")
-        .order("created_at", { ascending: false }),
-      // Fetch recent savings contributions
-      supabase
-        .from("savings_contributions")
-        .select(`
-          *,
-          member_program_enrollments (
-            savings_programs (program_name)
-          )
-        `)
-        .eq("member_id", member.id)
-        .eq("status", "completed")
-        .order("created_at", { ascending: false })
-        .limit(10),
     ])
 
     // Create wallet if doesn't exist
@@ -119,16 +90,6 @@ export async function GET() {
       wallet = newWallet
     }
 
-    // Calculate total savings from enrollments
-    const savingsEnrollments = savingsEnrollmentsResult.data || []
-    const totalSavings = savingsEnrollments.reduce(
-      (sum: number, enrollment: any) => sum + (enrollment.enrolled_amount || 0),
-      0
-    )
-
-    // Get savings contributions
-    const savingsContributions = savingsContributionsResult.data || []
-
     return NextResponse.json({
       member,
       organization,
@@ -136,11 +97,8 @@ export async function GET() {
       loans: loansResult.data || [],
       applications: applicationsResult.data || [],
       services: servicesResult.data || [],
-      // Include savings data for display
-      savingsEnrollments,
-      savingsContributions,
-      totalSavings,
-      activeSavingsCount: savingsEnrollments.length,
+      // Savings programs are now only accessible via the Services page
+      // This keeps the main dashboard focused on personal finances
     })
   } catch (error) {
     console.error("Dashboard error:", error)
