@@ -1,5 +1,6 @@
 import { type NextRequest, NextResponse } from "next/server"
 import { createAdminClient } from "@/lib/supabase/server"
+import { sendEmail, emailTemplates } from "@/lib/email"
 
 function generateTempPassword(): string {
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789"
@@ -57,44 +58,38 @@ export async function POST(request: NextRequest) {
       })
       .eq("id", member.id)
 
-    // Send email with temp password using Resend
-    const RESEND_API_KEY = process.env.RESEND_API_KEY
+    // Send email with temp password using Resend via sendEmail utility
+    const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://trustcoopapp.com"
+    
+    console.log("[v0] Preparing password reset email for:", member.email)
+    
+    const emailContent = emailTemplates.passwordReset({
+      memberName: member.full_name || "Member",
+      cooperativeName: organization.name,
+      tempPassword,
+      loginUrl: `${siteUrl}/member/login`,
+    })
 
-    if (RESEND_API_KEY) {
-      try {
-        await fetch("https://api.resend.com/emails", {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${RESEND_API_KEY}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            from: "TrustCoop <noreply@trustcoop.com>",
-            to: member.email,
-            subject: "Password Reset - TrustCoop",
-            html: `
-              <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
-                <h2>Password Reset</h2>
-                <p>Hello ${member.full_name || "Member"},</p>
-                <p>Your temporary password is:</p>
-                <div style="background: #f3f4f6; padding: 16px; border-radius: 8px; text-align: center; margin: 20px 0;">
-                  <code style="font-size: 24px; font-weight: bold;">${tempPassword}</code>
-                </div>
-                <p>Please log in with this password and change it immediately.</p>
-                <p>Cooperative: ${organization.name}</p>
-                <p>If you didn't request this, please contact your cooperative administrator.</p>
-              </div>
-            `,
-          }),
-        })
-      } catch (emailError) {
-        console.error("Email send error:", emailError)
-      }
+    const emailResult = await sendEmail({
+      to: member.email,
+      subject: emailContent.subject,
+      html: emailContent.html,
+      tags: [
+        { name: "type", value: "password-reset" },
+        { name: "cooperative", value: organization.name },
+      ],
+    })
+
+    if (!emailResult.success) {
+      console.error("[v0] Failed to send password reset email to:", member.email)
+      // Still return success to not reveal email status to potential attackers
+    } else {
+      console.log("[v0] Password reset email sent successfully to:", member.email)
     }
 
     return NextResponse.json({ success: true })
   } catch (error) {
-    console.error("Forgot password error:", error)
+    console.error("[v0] Forgot password error:", error)
     return NextResponse.json({ error: "An error occurred" }, { status: 500 })
   }
 }

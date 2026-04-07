@@ -2,17 +2,17 @@
 
 import type React from "react"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { createClient } from "@/lib/supabase/client"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Alert, AlertDescription } from "@/components/ui/alert"
-import { AlertCircle, CheckCircle2 } from "lucide-react"
+import { AlertCircle, CheckCircle2, Loader2 } from "lucide-react"
 import Link from "next/link"
 import Image from "next/image"
-import { useRouter } from "next/navigation"
+import { useRouter, useSearchParams } from "next/navigation"
 
 export default function ResetPasswordPage() {
   const [password, setPassword] = useState("")
@@ -20,7 +20,27 @@ export default function ResetPasswordPage() {
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState(false)
+  const [isTokenFlow, setIsTokenFlow] = useState(false)
+  const [tokenEmail, setTokenEmail] = useState("")
+  const [resetToken, setResetToken] = useState("")
   const router = useRouter()
+  const searchParams = useSearchParams()
+
+  useEffect(() => {
+    // Check if this is a token-based reset (from Resend email)
+    const token = searchParams.get("token")
+    const email = searchParams.get("email")
+    
+    if (token && email) {
+      setIsTokenFlow(true)
+      setResetToken(token)
+      setTokenEmail(decodeURIComponent(email))
+      console.log("[v0] Token-based reset flow detected")
+    } else {
+      // Supabase Auth flow - check for authenticated session
+      console.log("[v0] Supabase Auth reset flow")
+    }
+  }, [searchParams])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -39,14 +59,33 @@ export default function ResetPasswordPage() {
       return
     }
 
-    const supabase = createClient()
-
     try {
-      const { error: updateError } = await supabase.auth.updateUser({
-        password: password,
-      })
+      if (isTokenFlow) {
+        // Token-based flow (Resend email)
+        const response = await fetch("/api/cooperative/reset-password", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            token: resetToken,
+            email: tokenEmail,
+            password: password,
+          }),
+        })
 
-      if (updateError) throw updateError
+        const data = await response.json()
+
+        if (!response.ok) {
+          throw new Error(data.error || "Failed to reset password")
+        }
+      } else {
+        // Supabase Auth flow (legacy/backwards compatibility)
+        const supabase = createClient()
+        const { error: updateError } = await supabase.auth.updateUser({
+          password: password,
+        })
+
+        if (updateError) throw updateError
+      }
 
       setSuccess(true)
       setTimeout(() => {
