@@ -76,8 +76,18 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     .eq("id", wallet.id)
 
   if (walletUpdateError) {
-    console.error("Wallet update error:", walletUpdateError)
-    return NextResponse.json({ error: "Failed to debit wallet" }, { status: 500 })
+    console.error("[v0] Wallet update error:", {
+      error: walletUpdateError.message,
+      code: walletUpdateError.code,
+      walletId: wallet.id,
+      memberId,
+      depositAmount,
+      newWalletBalance,
+    })
+    return NextResponse.json({ 
+      error: "Failed to debit wallet. Transaction aborted.", 
+      details: walletUpdateError.message 
+    }, { status: 500 })
   }
 
   // 2. Update savings plan balance
@@ -93,16 +103,31 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     .eq("id", savingsPlanId)
 
   if (savingsUpdateError) {
-    console.error("Savings update error:", savingsUpdateError)
+    console.error("[v0] Savings update error:", {
+      error: savingsUpdateError.message,
+      code: savingsUpdateError.code,
+      savingsPlanId,
+      memberId,
+      newSavingsBalance,
+    })
+    
     // Rollback wallet update
-    await supabase
+    const { error: rollbackError } = await supabase
       .from("member_wallets")
       .update({
         balance: currentWalletBalance,
         total_withdrawals: Number(wallet.total_withdrawals || 0),
       })
       .eq("id", wallet.id)
-    return NextResponse.json({ error: "Failed to credit savings" }, { status: 500 })
+    
+    if (rollbackError) {
+      console.error("[v0] Rollback error:", rollbackError)
+    }
+    
+    return NextResponse.json({ 
+      error: "Failed to credit savings. Transaction has been rolled back.", 
+      details: savingsUpdateError.message 
+    }, { status: 500 })
   }
 
   // 3. Record transaction in main transactions table

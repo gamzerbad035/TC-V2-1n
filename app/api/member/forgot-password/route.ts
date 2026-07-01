@@ -43,21 +43,35 @@ export async function POST(req: NextRequest) {
       })
       .eq("id", member.id)
 
-    // Send email with temp password
+    // Send email with temp password via Resend
     const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://trustcoopapp.com"
+    const cooperativeName = member.organizations?.name || "Your Cooperative"
+    
+    console.log("[v0] Preparing password reset email for:", member.email)
+    
     const emailContent = emailTemplates.passwordReset({
       memberName: member.full_name || "Member",
-      cooperativeName: member.organizations?.name || "Your Cooperative",
+      cooperativeName,
       tempPassword,
       loginUrl: `${siteUrl}/member/login`,
     })
 
-    await sendEmail({
+    const emailResult = await sendEmail({
       to: member.email,
       subject: emailContent.subject,
       html: emailContent.html,
-      tags: [{ name: "type", value: "password-reset" }],
+      tags: [
+        { name: "type", value: "password-reset" },
+        { name: "cooperative", value: cooperativeName },
+      ],
     })
+
+    if (!emailResult.success) {
+      console.error("[v0] Failed to send password reset email to:", member.email)
+      // Still return success to not reveal email status to potential attackers
+    } else {
+      console.log("[v0] Password reset email sent successfully to:", member.email)
+    }
 
     return NextResponse.json({ success: true })
   } catch (error) {

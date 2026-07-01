@@ -32,7 +32,7 @@ export async function sendEmail({
 }: SendEmailParams): Promise<{ success: boolean; messageId?: string }> {
   try {
     if (!process.env.RESEND_API_KEY) {
-      console.error("[v0] RESEND_API_KEY is not set")
+      console.error("RESEND_API_KEY is not set")
       return { success: false }
     }
 
@@ -47,8 +47,6 @@ export async function sendEmail({
       headers["References"] = threadId
     }
 
-    console.log("[v0] Sending email to:", to, "Subject:", subject)
-
     const { data, error } = await resend.emails.send({
       from: `${BRAND_NAME} <notifications@${BRAND_DOMAIN}>`,
       to: [to],
@@ -60,14 +58,13 @@ export async function sendEmail({
     })
 
     if (error) {
-      console.error("[v0] Email send error:", error)
+      console.error("Email send error:", error)
       return { success: false }
     }
 
-    console.log("[v0] Email sent successfully, ID:", data?.id)
     return { success: true, messageId: data?.id }
   } catch (error) {
-    console.error("[v0] Email error:", error)
+    console.error("Email error:", error)
     return { success: false }
   }
 }

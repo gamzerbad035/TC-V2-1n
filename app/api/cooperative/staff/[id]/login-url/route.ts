@@ -2,8 +2,9 @@ import { NextResponse } from "next/server"
 import { createClient } from "@/lib/supabase/server"
 import { randomBytes } from "crypto"
 
-export async function POST(request: Request, { params }: { params: { id: string } }) {
+export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
+    const { id: staffId } = await params
     const supabase = await createClient()
 
     const {
@@ -28,7 +29,7 @@ export async function POST(request: Request, { params }: { params: { id: string 
     const { data: staff } = await supabase
       .from("cooperative_users")
       .select("*")
-      .eq("id", params.id)
+      .eq("id", staffId)
       .eq("organization_id", orgAdmin.organization_id)
       .single()
 
@@ -58,7 +59,7 @@ export async function POST(request: Request, { params }: { params: { id: string 
     const { error: updateError } = await supabase
       .from("cooperative_users")
       .update({ login_url: loginUrl })
-      .eq("id", params.id)
+      .eq("id", staffId)
 
     if (updateError) {
       console.error("Error updating login URL:", updateError)

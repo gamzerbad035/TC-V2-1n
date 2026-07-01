@@ -263,21 +263,106 @@ export function hasAPIAccess(organization: Organization): FeatureAccess {
 
 /**
  * Check if subscription is active and valid
+ * Returns detailed status information for handling expired trials
  */
+export interface SubscriptionValidationResult {
+  isValid: boolean
+  status: "valid" | "expired" | "cancelled" | "missing_end_date" | "unknown"
+  daysRemaining?: number
+  shouldUpdateStatus?: boolean
+}
+
 export function isSubscriptionValid(organization: Organization): boolean {
-  // Trial status is always valid during trial period
+  const result = validateSubscriptionStatus(organization)
+  return result.isValid
+}
+
+/**
+ * Detailed subscription validation with status information
+ */
+export function validateSubscriptionStatus(organization: Organization): SubscriptionValidationResult {
+  const now = new Date()
+  
+  // Trial status - MUST have a valid end date
   if (organization.subscription_status === "trial") {
-    if (!organization.subscription_end_date) return true
-    return new Date(organization.subscription_end_date) > new Date()
+    // CRITICAL: If no end date is set, trial is INVALID (prevents indefinite access)
+    if (!organization.subscription_end_date) {
+      console.warn("[v0] Trial organization missing subscription_end_date:", organization.id)
+      return {
+        isValid: false,
+        status: "missing_end_date",
+        shouldUpdateStatus: true,
+      }
+    }
+    
+    const endDate = new Date(organization.subscription_end_date)
+    const daysRemaining = Math.ceil((endDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24))
+    
+    if (endDate <= now) {
+      // Trial has expired - mark for status update
+      return {
+        isValid: false,
+        status: "expired",
+        daysRemaining: daysRemaining,
+        shouldUpdateStatus: true,
+      }
+    }
+    
+    return {
+      isValid: true,
+      status: "valid",
+      daysRemaining: daysRemaining,
+    }
   }
 
   // Active subscriptions must have a valid end date
   if (organization.subscription_status === "active") {
-    if (!organization.subscription_end_date) return false
-    return new Date(organization.subscription_end_date) > new Date()
+    if (!organization.subscription_end_date) {
+      return {
+        isValid: false,
+        status: "missing_end_date",
+        shouldUpdateStatus: true,
+      }
+    }
+    
+    const endDate = new Date(organization.subscription_end_date)
+    const daysRemaining = Math.ceil((endDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24))
+    
+    if (endDate <= now) {
+      return {
+        isValid: false,
+        status: "expired",
+        daysRemaining: daysRemaining,
+        shouldUpdateStatus: true,
+      }
+    }
+    
+    return {
+      isValid: true,
+      status: "valid",
+      daysRemaining: daysRemaining,
+    }
   }
 
-  return false
+  // Expired or cancelled status
+  if (organization.subscription_status === "expired") {
+    return {
+      isValid: false,
+      status: "expired",
+    }
+  }
+  
+  if (organization.subscription_status === "cancelled") {
+    return {
+      isValid: false,
+      status: "cancelled",
+    }
+  }
+
+  return {
+    isValid: false,
+    status: "unknown",
+  }
 }
 
 /**

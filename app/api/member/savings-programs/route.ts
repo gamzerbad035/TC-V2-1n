@@ -26,12 +26,12 @@ export async function GET() {
       return NextResponse.json({ error: "Member not found" }, { status: 404 })
     }
 
-    // Fetch all savings programs for the cooperative
+    // Fetch all savings programs for the cooperative — is_active not status column
     const { data: programs, error: programsError } = await supabase
       .from("savings_programs")
       .select("*")
       .eq("organization_id", member.organization_id)
-      .eq("status", "active")
+      .eq("is_active", true)
       .order("created_at", { ascending: false })
 
     if (programsError) {
@@ -175,7 +175,7 @@ export async function POST(request: Request) {
     return NextResponse.json({
       success: true,
       enrollment,
-      message: `Successfully enrolled in ${program.name}. First contribution scheduled for ${nextDate.toLocaleDateString()}`,
+      message: `Successfully enrolled in ${program.program_name}. First contribution scheduled for ${nextDate.toLocaleDateString()}`,
     })
   } catch (error) {
     console.error("Error in savings programs POST:", error)

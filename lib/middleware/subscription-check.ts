@@ -1,6 +1,6 @@
-import { createClient } from "@/lib/supabase/server"
+import { createClient, createAdminClient } from "@/lib/supabase/server"
 import { Organization } from "@/lib/types"
-import { isSubscriptionValid } from "@/lib/utils/subscription-access"
+import { isSubscriptionValid, validateSubscriptionStatus } from "@/lib/utils/subscription-access"
 
 /**
  * Subscription middleware for server-side access control
@@ -12,6 +12,7 @@ export interface SubscriptionCheckResult {
   organization: Organization | null
   reason?: string
   redirectTo?: string
+  daysRemaining?: number
 }
 
 /**
@@ -48,19 +49,64 @@ export async function checkSubscription(
     }
   }
 
-  // Check subscription validity
-  if (!isSubscriptionValid(organization)) {
+  // Check subscription validity with detailed status
+  const subscriptionStatus = validateSubscriptionStatus(organization)
+  
+  if (!subscriptionStatus.isValid) {
+    // Auto-update status to expired if needed
+    if (subscriptionStatus.shouldUpdateStatus) {
+      await updateOrganizationToExpired(organizationId, subscriptionStatus.status)
+    }
+    
     return {
       valid: false,
       organization,
-      reason: "Subscription has expired",
-      redirectTo: "/auth/cooperative/subscription",
+      reason: subscriptionStatus.status === "expired" 
+        ? "Your trial or subscription has expired"
+        : subscriptionStatus.status === "missing_end_date"
+        ? "Subscription configuration error - please contact support"
+        : "Subscription is not valid",
+      redirectTo: "/subscription-expired",
     }
   }
 
   return {
     valid: true,
     organization,
+    daysRemaining: subscriptionStatus.daysRemaining,
+  }
+}
+
+/**
+ * Update organization status to expired
+ */
+async function updateOrganizationToExpired(
+  organizationId: string, 
+  reason: string
+): Promise<void> {
+  try {
+    const adminClient = createAdminClient()
+    
+    const { error } = await adminClient
+      .from("organizations")
+      .update({
+        subscription_status: "expired",
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", organizationId)
+      .in("subscription_status", ["trial", "active"]) // Only update if currently trial/active
+    
+    if (error) {
+      console.error("[v0] Failed to update organization to expired:", error)
+    } else {
+      console.log("[v0] Organization subscription expired:", {
+        organizationId,
+        reason,
+        timestamp: new Date().toISOString(),
+      })
+    }
+  } catch (error) {
+    console.error("[v0] Error updating organization status:", error)
   }
 }
 

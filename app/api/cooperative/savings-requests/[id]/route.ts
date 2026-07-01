@@ -36,7 +36,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       .single()
 
     if (requestError || !savingsRequest) {
-      console.error("[v0] Request not found:", requestError)
+      console.error("Request not found:", requestError)
       return NextResponse.json({ error: "Request not found" }, { status: 404 })
     }
 
@@ -52,10 +52,10 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       .eq("id", savingsRequest.member_id)
       .single()
 
-    // Get enrollment details separately
+    // Get enrollment details separately — column is enrolled_amount not current_balance
     const { data: enrollment } = await adminClient
       .from("member_program_enrollments")
-      .select("id, current_balance, member_id, savings_program_id")
+      .select("id, enrolled_amount, total_contributed, member_id, program_id")
       .eq("id", savingsRequest.enrollment_id)
       .single()
 
@@ -95,11 +95,11 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
         return NextResponse.json({ error: "Failed to update wallet" }, { status: 500 })
       }
 
-      // Update enrollment balance
+      // Update enrollment balance — use total_contributed column
       const { error: enrollmentError } = await adminClient
         .from("member_program_enrollments")
         .update({
-          current_balance: (enrollment.current_balance || 0) + savingsRequest.amount,
+          total_contributed: (enrollment.total_contributed || 0) + savingsRequest.amount,
         })
         .eq("id", savingsRequest.enrollment_id)
 
@@ -136,7 +136,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
 
     // For approved withdrawals, transfer funds from savings to wallet
     if (action === "approve" && savingsRequest.request_type === "withdrawal") {
-      if ((enrollment.current_balance || 0) < savingsRequest.amount) {
+      if ((enrollment.total_contributed || 0) < savingsRequest.amount) {
         return NextResponse.json({ error: "Insufficient savings balance" }, { status: 400 })
       }
 
@@ -151,11 +151,11 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
         return NextResponse.json({ error: "Wallet not found" }, { status: 404 })
       }
 
-      // Deduct from enrollment
+      // Deduct from enrollment total_contributed
       const { error: enrollmentError } = await adminClient
         .from("member_program_enrollments")
         .update({
-          current_balance: (enrollment.current_balance || 0) - savingsRequest.amount,
+          total_contributed: Math.max(0, (enrollment.total_contributed || 0) - savingsRequest.amount),
         })
         .eq("id", savingsRequest.enrollment_id)
 
@@ -175,17 +175,22 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
         // Rollback enrollment update
         await adminClient
           .from("member_program_enrollments")
-          .update({ current_balance: enrollment.current_balance })
+          .update({ total_contributed: enrollment.total_contributed })
           .eq("id", savingsRequest.enrollment_id)
         return NextResponse.json({ error: "Failed to update wallet" }, { status: 500 })
       }
 
-      // Record withdrawal request
+      // Record withdrawal request — include required fields from schema
       await adminClient.from("savings_withdrawal_requests").insert({
         enrollment_id: savingsRequest.enrollment_id,
-        amount: savingsRequest.amount,
+        member_id: savingsRequest.member_id,
+        program_id: enrollment.program_id,
+        organization_id: orgAdmin.organization_id,
+        requested_amount: savingsRequest.amount,
+        available_balance: enrollment.total_contributed || 0,
         status: "approved",
-        processed_by: user.id,
+        reviewed_by: user.id,
+        reviewed_at: new Date().toISOString(),
       })
 
       // Record wallet transaction
@@ -219,7 +224,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
 
     return NextResponse.json({ success: true })
   } catch (error) {
-    console.error("[v0] Error:", error)
+    console.error("Error in savings-requests PATCH:", error)
     return NextResponse.json({ error: "Internal server error" }, { status: 500 })
   }
 }

@@ -39,12 +39,11 @@ export async function GET() {
           email,
           phone
         ),
-        savings_programs (
+        savings_programs:savings_program_id (
           id,
-          name,
+          program_name,
           description,
-          target_amount,
-          status
+          is_active
         )
       `)
       .eq("organization_id", orgAdmin.organization_id)
@@ -108,17 +107,19 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Target amount must be greater than 0" }, { status: 400 })
     }
 
-    // Create savings program
+    // Create savings program — column is program_name not name
     const { data: program, error: programError } = await adminClient
       .from("savings_programs")
       .insert({
         organization_id: orgAdmin.organization_id,
-        name: name.trim(),
+        program_name: name.trim(),
         description: description?.trim() || "",
-        target_amount: targetAmount,
         minimum_contribution: minimumContribution || 0,
-        maximum_members: maximumMembers || null,
-        status: "active",
+        max_participants: maximumMembers || null,
+        is_active: true,
+        enrollment_open: true,
+        created_by: user.id,
+        total_contributions_actual: 0,
       })
       .select()
       .single()

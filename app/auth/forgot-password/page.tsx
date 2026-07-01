@@ -3,7 +3,6 @@
 import type React from "react"
 
 import { useState } from "react"
-import { createClient } from "@/lib/supabase/client"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -26,28 +25,22 @@ export default function ForgotPasswordPage() {
     setError(null)
     setSuccess(false)
 
-    const supabase = createClient()
-
     try {
-      // Verify cooperative ID and email match
-      const { data: org, error: orgError } = await supabase
-        .from("organizations")
-        .select("id, email, cooperative_id")
-        .eq("cooperative_id", cooperativeId.toUpperCase())
-        .eq("email", email)
-        .maybeSingle()
-
-      if (orgError || !org) {
-        throw new Error("Invalid Cooperative ID or email address. Please check your credentials.")
-      }
-
-      // Send password reset email with production redirect URL
-      const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://trustcoopapp.com"
-      const { error: resetError } = await supabase.auth.resetPasswordForEmail(email, {
-        redirectTo: `${siteUrl}/auth/reset-password`,
+      // Send password reset request via API (uses Resend for email)
+      const response = await fetch("/api/cooperative/forgot-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          cooperativeId: cooperativeId.trim().toUpperCase(),
+          email: email.trim().toLowerCase(),
+        }),
       })
 
-      if (resetError) throw resetError
+      const data = await response.json()
+
+      if (!response.ok) {
+        throw new Error(data.error || "Failed to process request")
+      }
 
       setSuccess(true)
     } catch (err) {

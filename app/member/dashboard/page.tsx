@@ -17,10 +17,6 @@ interface DashboardData {
   loans: any[]
   applications: any[]
   services: any[]
-  savingsEnrollments: any[]
-  savingsContributions: any[]
-  totalSavings: number
-  activeSavingsCount: number
 }
 
 export default function MemberDashboardPage() {
@@ -131,7 +127,7 @@ export default function MemberDashboardPage() {
     )
   }
 
-  const { member, organization, wallet, loans, applications, services, savingsEnrollments, savingsContributions, totalSavings, activeSavingsCount } = data
+  const { member, organization, wallet, loans, applications, services } = data
 
   return (
     <div className="min-h-screen bg-background">
@@ -164,16 +160,7 @@ export default function MemberDashboardPage() {
             </CardHeader>
           </Card>
 
-          <Card className="border-l-4 border-l-green-500">
-            <CardHeader className="pb-2 p-4">
-              <CardDescription className="text-xs md:text-sm">Total Savings</CardDescription>
-              <CardTitle className="text-xl md:text-2xl flex items-center gap-2">
-                <PiggyBank className="h-5 w-5 md:h-6 md:w-6 text-green-500" />
-                {formatCurrency(totalSavings || 0)}
-              </CardTitle>
-              <p className="text-[10px] text-muted-foreground">{activeSavingsCount || 0} active program(s)</p>
-            </CardHeader>
-          </Card>
+
 
           <Card>
             <CardHeader className="pb-2 p-4">
@@ -260,48 +247,6 @@ export default function MemberDashboardPage() {
         </div>
 
         <div className="grid gap-6 md:grid-cols-2">
-          {/* My Savings Programs */}
-          <Card>
-            <CardHeader className="pb-3">
-              <div className="flex items-center justify-between">
-                <CardTitle className="text-lg">My Savings</CardTitle>
-                <Button asChild variant="ghost" size="sm">
-                  <Link href="/member/savings">
-                    View All <ArrowRight className="ml-1 h-4 w-4" />
-                  </Link>
-                </Button>
-              </div>
-            </CardHeader>
-            <CardContent>
-              {savingsEnrollments && savingsEnrollments.length > 0 ? (
-                <div className="space-y-3">
-                  {savingsEnrollments.slice(0, 3).map((enrollment: any) => (
-                    <div key={enrollment.id} className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
-                      <div>
-                        <p className="font-medium text-sm">{enrollment.savings_programs?.program_name || "Savings"}</p>
-                        <p className="text-xs text-muted-foreground">
-                          {enrollment.savings_programs?.program_type || "flexible"}
-                        </p>
-                      </div>
-                      <div className="text-right">
-                        <p className="font-semibold text-sm text-green-600">{formatCurrency(enrollment.enrolled_amount || 0)}</p>
-                        <Badge variant="secondary" className="text-xs">Active</Badge>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="text-center py-8">
-                  <PiggyBank className="h-10 w-10 text-muted-foreground mx-auto mb-3" />
-                  <p className="text-sm text-muted-foreground">No savings programs yet</p>
-                  <Button asChild size="sm" className="mt-3">
-                    <Link href="/member/savings">Start Saving</Link>
-                  </Button>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-
           {/* Recent Loans */}
           <Card>
             <CardHeader className="pb-3">
