@@ -2,7 +2,7 @@
 
 import type React from "react"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, Suspense } from "react"
 import { createClient } from "@/lib/supabase/client"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -14,7 +14,8 @@ import Link from "next/link"
 import Image from "next/image"
 import { useRouter, useSearchParams } from "next/navigation"
 
-export default function ResetPasswordPage() {
+// Inner component that uses useSearchParams — must be wrapped in Suspense
+function ResetPasswordForm() {
   const [password, setPassword] = useState("")
   const [confirmPassword, setConfirmPassword] = useState("")
   const [isLoading, setIsLoading] = useState(false)
@@ -30,15 +31,11 @@ export default function ResetPasswordPage() {
     // Check if this is a token-based reset (from Resend email)
     const token = searchParams.get("token")
     const email = searchParams.get("email")
-    
+
     if (token && email) {
       setIsTokenFlow(true)
       setResetToken(token)
       setTokenEmail(decodeURIComponent(email))
-      console.log("[v0] Token-based reset flow detected")
-    } else {
-      // Supabase Auth flow - check for authenticated session
-      console.log("[v0] Supabase Auth reset flow")
     }
   }, [searchParams])
 
@@ -164,7 +161,14 @@ export default function ResetPasswordPage() {
               </div>
 
               <Button type="submit" className="w-full" disabled={isLoading}>
-                {isLoading ? "Updating Password..." : "Update Password"}
+                {isLoading ? (
+                  <span className="flex items-center gap-2">
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Updating Password...
+                  </span>
+                ) : (
+                  "Update Password"
+                )}
               </Button>
 
               <Link href="/auth/login" className="block">
@@ -177,5 +181,25 @@ export default function ResetPasswordPage() {
         </Card>
       </div>
     </div>
+  )
+}
+
+// Fallback shown while the form is loading search params
+function ResetPasswordFallback() {
+  return (
+    <div className="flex min-h-screen w-full items-center justify-center bg-muted/50 p-6">
+      <div className="flex flex-col items-center gap-3">
+        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+        <p className="text-sm text-muted-foreground">Loading...</p>
+      </div>
+    </div>
+  )
+}
+
+export default function ResetPasswordPage() {
+  return (
+    <Suspense fallback={<ResetPasswordFallback />}>
+      <ResetPasswordForm />
+    </Suspense>
   )
 }
