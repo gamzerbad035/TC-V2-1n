@@ -11,7 +11,6 @@ export async function GET() {
     } = await supabase.auth.getUser()
 
     if (authError || !user) {
-      console.error("[v0] Auth error:", authError?.message || "No user")
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
@@ -25,7 +24,7 @@ export async function GET() {
       .maybeSingle()
 
     if (adminError) {
-      console.error("[v0] Admin lookup error:", adminError)
+      console.error("Admin lookup error:", adminError)
       return NextResponse.json({ error: "Failed to verify admin status" }, { status: 500 })
     }
 
@@ -55,7 +54,7 @@ export async function GET() {
       .order("created_at", { ascending: false })
 
     if (error) {
-      console.error("[v0] Error fetching savings requests:", error)
+      console.error("Error fetching savings requests:", error)
       return NextResponse.json({ 
         error: "Failed to fetch requests",
         details: error.message 
@@ -77,13 +76,13 @@ export async function GET() {
       .select("id, full_name, first_name, last_name, email")
       .in("id", memberIds)
 
-    // Get enrollments with program data
+    // Get enrollments with program data — join via program_id FK
     const { data: enrollments } = await adminClient
       .from("member_program_enrollments")
       .select(`
         id,
-        current_balance,
-        savings_program:savings_programs(
+        enrolled_amount,
+        savings_programs:program_id (
           id,
           program_name
         )
@@ -115,8 +114,8 @@ export async function GET() {
           email: "N/A"
         },
         enrollment: enrollment ? {
-          current_balance: enrollment.current_balance || 0,
-          savings_program: enrollment.savings_program || { program_name: "Unknown Program" }
+          current_balance: enrollment.enrolled_amount || 0,
+          savings_program: enrollment.savings_programs || { program_name: "Unknown Program" }
         } : {
           current_balance: 0,
           savings_program: { program_name: "Unknown Program" }
@@ -126,7 +125,7 @@ export async function GET() {
 
     return NextResponse.json({ requests: enrichedRequests })
   } catch (error: any) {
-    console.error("[v0] Unexpected error in savings-requests:", error)
+    console.error("Unexpected error in savings-requests:", error)
     return NextResponse.json({ 
       error: "Internal server error",
       details: error?.message || "Unknown error"

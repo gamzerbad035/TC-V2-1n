@@ -17,8 +17,6 @@ export async function POST(request: NextRequest) {
     const supabase = createAdminClient()
     const normalizedEmail = email.toLowerCase().trim()
 
-    console.log("[v0] Cooperative reset password attempt for:", normalizedEmail)
-
     // Find admin with matching token
     const { data: admin, error: adminError } = await supabase
       .from("organization_admins")
@@ -28,12 +26,11 @@ export async function POST(request: NextRequest) {
       .maybeSingle()
 
     if (adminError) {
-      console.error("[v0] Database error finding admin:", adminError)
+      console.error("Database error finding admin:", adminError)
       return NextResponse.json({ error: "Invalid or expired reset link" }, { status: 400 })
     }
 
     if (!admin) {
-      console.log("[v0] No admin found with token for:", normalizedEmail)
       return NextResponse.json({ error: "Invalid or expired reset link" }, { status: 400 })
     }
 
@@ -41,7 +38,6 @@ export async function POST(request: NextRequest) {
     if (admin.password_reset_expires) {
       const expiryDate = new Date(admin.password_reset_expires)
       if (expiryDate < new Date()) {
-        console.log("[v0] Reset token expired for:", normalizedEmail)
         return NextResponse.json({ error: "Reset link has expired. Please request a new one." }, { status: 400 })
       }
     }
@@ -53,7 +49,7 @@ export async function POST(request: NextRequest) {
       })
 
       if (authUpdateError) {
-        console.error("[v0] Error updating Supabase Auth password:", authUpdateError)
+        console.error("Error updating Supabase Auth password:", authUpdateError)
         return NextResponse.json({ error: "Failed to update password" }, { status: 500 })
       }
     }
@@ -72,15 +68,13 @@ export async function POST(request: NextRequest) {
       .eq("id", admin.id)
 
     if (updateError) {
-      console.error("[v0] Error updating admin record:", updateError)
+      console.error("Error updating admin record:", updateError)
       // Don't fail here since Auth password was updated
     }
 
-    console.log("[v0] Password reset successful for:", normalizedEmail)
-
     return NextResponse.json({ success: true })
   } catch (error) {
-    console.error("[v0] Cooperative reset password error:", error)
+    console.error("Cooperative reset password error:", error)
     return NextResponse.json({ error: "An error occurred" }, { status: 500 })
   }
 }

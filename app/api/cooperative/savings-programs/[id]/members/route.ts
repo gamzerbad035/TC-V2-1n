@@ -4,11 +4,11 @@ import { NextResponse } from "next/server"
 // GET - Fetch all members enrolled in a program
 export async function GET(
   request: Request,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const { id: programId } = await params
     const supabase = await createClient()
-    const programId = params.id
 
     const {
       data: { user },
@@ -41,7 +41,7 @@ export async function GET(
       return NextResponse.json({ error: "Unauthorized" }, { status: 403 })
     }
 
-    // Fetch enrolled members with detailed information
+    // Fetch enrolled members — use member_id column (not member_number)
     const { data: members, error } = await supabase
       .from("member_program_enrollments")
       .select(`
@@ -56,7 +56,7 @@ export async function GET(
         enrollment_notes,
         members:member_id (
           id,
-          member_number,
+          member_id,
           full_name,
           email,
           phone,
@@ -100,11 +100,11 @@ export async function GET(
 // POST - Manually add a member to a program (admin function)
 export async function POST(
   request: Request,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const { id: programId } = await params
     const supabase = await createClient()
-    const programId = params.id
     const body = await request.json()
 
     const {

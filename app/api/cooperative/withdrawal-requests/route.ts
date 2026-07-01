@@ -53,13 +53,13 @@ export async function GET() {
       .order("created_at", { ascending: false })
 
     if (error) {
-      console.error("[v0] Error fetching withdrawal requests:", error)
+      console.error("Error fetching withdrawal requests:", error)
       return NextResponse.json({ error: "Failed to fetch requests" }, { status: 500 })
     }
 
     return NextResponse.json({ requests: requests || [] })
   } catch (error) {
-    console.error("[v0] Withdrawal requests API error:", error)
+    console.error("Withdrawal requests API error:", error)
     return NextResponse.json({ error: "Internal server error" }, { status: 500 })
   }
 }

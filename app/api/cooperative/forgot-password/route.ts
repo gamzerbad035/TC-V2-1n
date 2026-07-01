@@ -1,6 +1,6 @@
 import { type NextRequest, NextResponse } from "next/server"
 import { createAdminClient } from "@/lib/supabase/server"
-import { sendEmail, emailTemplates } from "@/lib/email"
+import { sendEmail } from "@/lib/email"
 import crypto from "crypto"
 
 export async function POST(request: NextRequest) {
@@ -15,8 +15,6 @@ export async function POST(request: NextRequest) {
     const normalizedEmail = email.toLowerCase().trim()
     const normalizedCoopId = cooperativeId.trim().toUpperCase()
 
-    console.log("[v0] Cooperative forgot password request for:", normalizedEmail, "CoopID:", normalizedCoopId)
-
     // Get organization by cooperative_id and email
     const { data: organization, error: orgError } = await supabase
       .from("organizations")
@@ -26,13 +24,12 @@ export async function POST(request: NextRequest) {
       .maybeSingle()
 
     if (orgError) {
-      console.error("[v0] Database error finding organization:", orgError)
+      console.error("Database error finding organization:", orgError)
       // Don't reveal database errors
       return NextResponse.json({ success: true })
     }
 
     if (!organization) {
-      console.log("[v0] Organization not found for cooperative ID:", normalizedCoopId)
       // Don't reveal if organization exists - security best practice
       return NextResponse.json({ success: true })
     }
@@ -46,12 +43,11 @@ export async function POST(request: NextRequest) {
       .maybeSingle()
 
     if (adminError) {
-      console.error("[v0] Database error finding admin:", adminError)
+      console.error("Database error finding admin:", adminError)
       return NextResponse.json({ success: true })
     }
 
     if (!admin) {
-      console.log("[v0] Admin not found for organization:", organization.id)
       return NextResponse.json({ success: true })
     }
 
@@ -76,8 +72,6 @@ export async function POST(request: NextRequest) {
     // Send password reset email via Resend
     const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://trustcoopapp.com"
     const resetLink = `${siteUrl}/auth/reset-password?token=${resetToken}&email=${encodeURIComponent(normalizedEmail)}`
-
-    console.log("[v0] Preparing cooperative password reset email for:", normalizedEmail)
 
     // Use the reset link template
     const emailContent = {
@@ -135,15 +129,13 @@ export async function POST(request: NextRequest) {
     })
 
     if (!emailResult.success) {
-      console.error("[v0] Failed to send cooperative password reset email to:", normalizedEmail)
+      console.error("Failed to send cooperative password reset email")
       // Still return success to not reveal email status
-    } else {
-      console.log("[v0] Cooperative password reset email sent successfully to:", normalizedEmail)
     }
 
     return NextResponse.json({ success: true })
   } catch (error) {
-    console.error("[v0] Cooperative forgot password error:", error)
+    console.error("Cooperative forgot password error:", error)
     return NextResponse.json({ error: "An error occurred" }, { status: 500 })
   }
 }
