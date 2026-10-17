@@ -1,16 +1,14 @@
 "use client"
 
 import type React from "react"
-
 import { useState } from "react"
+import Link from "next/link"
+import { AlertCircle, ArrowLeft, CheckCircle2, KeyRound, Loader2, MailCheck } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Alert, AlertDescription } from "@/components/ui/alert"
-import { AlertCircle, CheckCircle2, ArrowLeft } from "lucide-react"
-import Link from "next/link"
-import Image from "next/image"
+import { AuthShell } from "@/components/auth/auth-shell"
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("")
@@ -26,7 +24,6 @@ export default function ForgotPasswordPage() {
     setSuccess(false)
 
     try {
-      // Send password reset request via API (uses Resend for email)
       const response = await fetch("/api/cooperative/forgot-password", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -52,94 +49,84 @@ export default function ForgotPasswordPage() {
 
   if (success) {
     return (
-      <div className="flex min-h-screen w-full items-center justify-center bg-muted/50 p-6">
-        <Card className="w-full max-w-md">
-          <CardHeader>
-            <div className="flex justify-center mb-4">
-              <CheckCircle2 className="h-16 w-16 text-green-600" />
-            </div>
-            <CardTitle className="text-center text-2xl">Check Your Email</CardTitle>
-            <CardDescription className="text-center">
-              We've sent a password reset link to <strong>{email}</strong>
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <p className="text-sm text-muted-foreground text-center">
-              Click the link in the email to reset your password. The link will expire in 1 hour.
-            </p>
-            <Link href="/auth/login" className="block">
-              <Button variant="outline" className="w-full bg-transparent">
-                <ArrowLeft className="mr-2 h-4 w-4" />
-                Back to Login
-              </Button>
-            </Link>
-          </CardContent>
-        </Card>
-      </div>
+      <AuthShell
+        title="Check your email"
+        icon={<MailCheck className="size-7" aria-hidden="true" />}
+        description={
+          <>
+            We&apos;ve sent a password reset link to <strong className="text-foreground">{email}</strong>. The link
+            expires in 1 hour.
+          </>
+        }
+      >
+        <Button asChild variant="outline" className="w-full">
+          <Link href="/auth/login">
+            <ArrowLeft className="mr-2 size-4" aria-hidden="true" />
+            Back to login
+          </Link>
+        </Button>
+      </AuthShell>
     )
   }
 
   return (
-    <div className="flex min-h-screen w-full items-center justify-center bg-muted/50 p-6">
-      <div className="w-full max-w-md space-y-6">
-        <div className="flex justify-center">
-          <Image src="/trustcoop-logo.png" alt="TrustCoop Logo" width={150} height={40} />
+    <AuthShell
+      title="Reset your password"
+      icon={<KeyRound className="size-7" aria-hidden="true" />}
+      description="Enter your email and Cooperative ID and we will send you a reset link."
+    >
+      <form onSubmit={handleSubmit} className="space-y-5">
+        {error && (
+          <Alert variant="destructive">
+            <AlertCircle className="size-4" />
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        )}
+
+        <div className="space-y-2">
+          <Label htmlFor="email">Email address</Label>
+          <Input
+            id="email"
+            type="email"
+            placeholder="admin@cooperative.com"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+            className="h-11"
+          />
         </div>
 
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-2xl">Reset Password</CardTitle>
-            <CardDescription>Enter your email and Cooperative ID to reset your password</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={handleSubmit} className="space-y-4">
-              {error && (
-                <Alert variant="destructive">
-                  <AlertCircle className="h-4 w-4" />
-                  <AlertDescription>{error}</AlertDescription>
-                </Alert>
-              )}
+        <div className="space-y-2">
+          <Label htmlFor="cooperativeId">Cooperative ID</Label>
+          <Input
+            id="cooperativeId"
+            placeholder="e.g., COOP12345678"
+            value={cooperativeId}
+            onChange={(e) => setCooperativeId(e.target.value.toUpperCase())}
+            required
+            className="h-11 font-mono"
+          />
+          <p className="text-xs text-muted-foreground">Your Cooperative ID was sent to your email during registration.</p>
+        </div>
 
-              <div className="grid gap-2">
-                <Label htmlFor="email">Email Address</Label>
-                <Input
-                  id="email"
-                  type="email"
-                  placeholder="admin@cooperative.com"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  required
-                />
-              </div>
+        <Button type="submit" size="lg" className="w-full" disabled={isLoading}>
+          {isLoading ? (
+            <>
+              <Loader2 className="mr-2 size-4 animate-spin" />
+              Sending reset link...
+            </>
+          ) : (
+            "Send reset link"
+          )}
+        </Button>
 
-              <div className="grid gap-2">
-                <Label htmlFor="cooperativeId">Cooperative ID</Label>
-                <Input
-                  id="cooperativeId"
-                  placeholder="e.g., COOP12345678"
-                  value={cooperativeId}
-                  onChange={(e) => setCooperativeId(e.target.value.toUpperCase())}
-                  required
-                />
-                <p className="text-xs text-muted-foreground">
-                  Your Cooperative ID was sent to your email during registration
-                </p>
-              </div>
-
-              <Button type="submit" className="w-full" disabled={isLoading}>
-                {isLoading ? "Sending Reset Link..." : "Send Reset Link"}
-              </Button>
-
-              <Link href="/auth/login" className="block">
-                <Button variant="ghost" className="w-full">
-                  <ArrowLeft className="mr-2 h-4 w-4" />
-                  Back to Login
-                </Button>
-              </Link>
-            </form>
-          </CardContent>
-        </Card>
-      </div>
-    </div>
+        <Button asChild variant="ghost" className="w-full">
+          <Link href="/auth/login">
+            <ArrowLeft className="mr-2 size-4" aria-hidden="true" />
+            Back to login
+          </Link>
+        </Button>
+      </form>
+    </AuthShell>
   )
 }
