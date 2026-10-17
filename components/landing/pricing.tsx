@@ -1,0 +1,232 @@
+import Link from "next/link"
+import { Check, Minus } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { cn } from "@/lib/utils"
+import { SectionHeading } from "./section-heading"
+
+interface Plan {
+  name: string
+  price: string
+  members: string
+  features: string[]
+  cta: string
+  href: string
+  annual: string
+  featured?: boolean
+}
+
+const plans: Plan[] = [
+  {
+    name: "Basic",
+    price: "₦30,000",
+    members: "Up to 100 members",
+    features: [
+      "Member registration & management",
+      "Basic savings tracking",
+      "Basic loan management",
+      "Monthly financial summary",
+      "1 admin user",
+      "Email support",
+    ],
+    cta: "Get Started",
+    href: "/auth/register-org",
+    annual: "Annual: ₦360,000",
+  },
+  {
+    name: "Standard",
+    price: "₦70,000",
+    members: "Up to 500 members",
+    features: [
+      "Everything in Basic, plus:",
+      "Unlimited savings & loan products",
+      "SMS notifications (500/month)",
+      "Advanced reporting & analytics",
+      "Up to 5 admin users",
+      "Priority email & phone support",
+    ],
+    cta: "Get Started",
+    href: "/auth/register-org",
+    annual: "Annual: ₦840,000 (Save ₦20,000)",
+    featured: true,
+  },
+  {
+    name: "Premium",
+    price: "₦100,000",
+    members: "Unlimited members",
+    features: [
+      "Everything in Standard, plus:",
+      "Unlimited SMS notifications",
+      "Unlimited admin users",
+      "Multi-branch management",
+      "Custom branding & API access",
+      "Dedicated account manager",
+    ],
+    cta: "Contact Sales",
+    href: "/contact",
+    annual: "Annual: ₦1,200,000 (Save ₦50,000)",
+  },
+]
+
+type Cell = boolean | string
+
+const comparison: { feature: string; values: [Cell, Cell, Cell] }[] = [
+  { feature: "Price (monthly)", values: ["₦30,000", "₦70,000", "₦100,000"] },
+  { feature: "Price (annual)", values: ["₦360,000", "₦840,000", "₦1,200,000"] },
+  { feature: "Members", values: ["Up to 100", "Up to 500", "Unlimited"] },
+  { feature: "Admin users", values: ["1", "5", "Unlimited"] },
+  { feature: "Member management", values: [true, true, true] },
+  { feature: "Savings tracking", values: ["Basic", "Full", "Full"] },
+  { feature: "Loan management", values: ["Basic", "Full", "Full"] },
+  { feature: "SMS notifications", values: [false, "500/month", "Unlimited"] },
+  { feature: "Offline mode", values: ["Basic", "Full", "Full"] },
+  { feature: "Reporting", values: ["Basic", "Advanced", "Custom"] },
+  { feature: "Role-based access", values: [false, true, true] },
+  { feature: "Audit trail", values: [false, true, "Advanced"] },
+  { feature: "Support", values: ["Email", "Email + Phone", "Dedicated Manager"] },
+  { feature: "Training", values: [false, false, true] },
+  { feature: "API access", values: [false, false, true] },
+  { feature: "Custom branding", values: [false, false, true] },
+]
+
+function ComparisonCell({ value }: { value: Cell }) {
+  if (value === true) {
+    return (
+      <>
+        <Check className="mx-auto size-5 text-primary" aria-hidden="true" />
+        <span className="sr-only">Included</span>
+      </>
+    )
+  }
+  if (value === false) {
+    return (
+      <>
+        <Minus className="mx-auto size-5 text-muted-foreground/50" aria-hidden="true" />
+        <span className="sr-only">Not included</span>
+      </>
+    )
+  }
+  return <>{value}</>
+}
+
+export function Pricing() {
+  return (
+    <section id="pricing" className="scroll-mt-24 py-20 lg:py-24">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <SectionHeading
+          eyebrow="Pricing"
+          title="Flexible pricing for every cooperative"
+          description="No hidden fees. No surprises. Just powerful tools at prices that make sense for your members."
+        />
+
+        <div className="mt-14 grid items-stretch gap-6 lg:grid-cols-3">
+          {plans.map((plan) => (
+            <div
+              key={plan.name}
+              className={cn(
+                "relative flex flex-col rounded-2xl border p-8",
+                plan.featured
+                  ? "border-primary bg-primary text-primary-foreground shadow-2xl lg:-my-4 lg:py-12"
+                  : "border-border bg-background shadow-sm",
+              )}
+            >
+              {plan.featured ? (
+                <span className="absolute -top-3.5 left-1/2 -translate-x-1/2 rounded-full bg-brand-gold px-4 py-1 text-xs font-semibold text-brand-gold-foreground">
+                  Most popular
+                </span>
+              ) : null}
+
+              <h3 className="text-xl font-semibold">{plan.name}</h3>
+              <p className="mt-4 flex items-baseline gap-1">
+                <span className="text-4xl font-semibold tracking-tight">{plan.price}</span>
+                <span className={cn("text-base", plan.featured ? "text-primary-foreground/70" : "text-muted-foreground")}>
+                  /month
+                </span>
+              </p>
+              <p className={cn("mt-1 text-sm", plan.featured ? "text-primary-foreground/70" : "text-muted-foreground")}>
+                {plan.members}
+              </p>
+
+              <ul className="mt-8 flex flex-1 flex-col gap-3 text-sm">
+                {plan.features.map((feature) => (
+                  <li key={feature} className="flex items-start gap-3">
+                    <Check
+                      className={cn("mt-0.5 size-4 shrink-0", plan.featured ? "text-brand-gold" : "text-primary")}
+                      aria-hidden="true"
+                    />
+                    <span>{feature}</span>
+                  </li>
+                ))}
+              </ul>
+
+              <Button
+                asChild
+                size="lg"
+                variant={plan.featured ? "default" : "outline"}
+                className={cn(
+                  "mt-8 h-12 w-full text-base",
+                  plan.featured && "bg-brand-gold text-brand-gold-foreground hover:bg-brand-gold/90",
+                )}
+              >
+                <Link href={plan.href}>{plan.cta}</Link>
+              </Button>
+              <p
+                className={cn(
+                  "mt-4 text-center text-xs",
+                  plan.featured ? "text-primary-foreground/70" : "text-muted-foreground",
+                )}
+              >
+                {plan.annual}
+              </p>
+            </div>
+          ))}
+        </div>
+
+        <div className="mt-20">
+          <h3 className="text-center text-2xl font-semibold tracking-tight text-foreground">Detailed plan comparison</h3>
+          <div className="mt-8 overflow-x-auto rounded-2xl border border-border">
+            <table className="w-full min-w-[640px] border-collapse text-sm">
+              <caption className="sr-only">Comparison of Basic, Standard and Premium plans</caption>
+              <thead>
+                <tr className="border-b border-border bg-muted/50">
+                  <th scope="col" className="p-4 text-left font-semibold text-foreground">
+                    Feature
+                  </th>
+                  <th scope="col" className="p-4 text-center font-semibold text-foreground">
+                    Basic
+                  </th>
+                  <th scope="col" className="bg-primary/5 p-4 text-center font-semibold text-foreground">
+                    Standard
+                    <span className="ml-2 inline-block rounded-full bg-primary px-2 py-0.5 text-xs font-medium text-primary-foreground">
+                      Popular
+                    </span>
+                  </th>
+                  <th scope="col" className="p-4 text-center font-semibold text-foreground">
+                    Premium
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {comparison.map((row) => (
+                  <tr key={row.feature} className="transition-colors hover:bg-muted/30">
+                    <th scope="row" className="p-4 text-left font-medium text-foreground">
+                      {row.feature}
+                    </th>
+                    <td className="p-4 text-center text-muted-foreground">
+                      <ComparisonCell value={row.values[0]} />
+                    </td>
+                    <td className="bg-primary/5 p-4 text-center font-medium text-foreground">
+                      <ComparisonCell value={row.values[1]} />
+                    </td>
+                    <td className="p-4 text-center text-muted-foreground">
+                      <ComparisonCell value={row.values[2]} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+  )
+}
