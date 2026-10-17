@@ -1,5 +1,5 @@
 import type React from "react"
-import type { Metadata } from "next"
+import type { Metadata, Viewport } from "next"
 import { Geist, Geist_Mono } from "next/font/google"
 import { Analytics } from "@vercel/analytics/next"
 import "./globals.css"
@@ -14,7 +14,6 @@ export const metadata: Metadata = {
   description: "Digital cooperative management for Nigerian staff multipurpose cooperative societies",
   generator: "v0.app",
   manifest: "/manifest.json",
-  themeColor: "#1a0c5b",
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
@@ -30,6 +29,12 @@ export const metadata: Metadata = {
     shortcut: "/icon.png",
     apple: "/apple-icon.png",
   },
+}
+
+export const viewport: Viewport = {
+  themeColor: "#1a0c5b",
+  width: "device-width",
+  initialScale: 1,
 }
 
 export default function RootLayout({

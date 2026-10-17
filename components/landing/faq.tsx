@@ -1,0 +1,87 @@
+import Link from "next/link"
+import { Button } from "@/components/ui/button"
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion"
+import { SectionHeading } from "./section-heading"
+
+const faqs = [
+  {
+    question: "Can I start for free?",
+    answer:
+      "Yes! There is a free trial. Reach out to us for a demo, start today and upgrade when you're ready.",
+  },
+  {
+    question: "What payment methods do you accept?",
+    answer:
+      "We accept bank transfer, debit cards and USSD payments. All prices are in Nigerian Naira, so no dollar conversion is needed.",
+  },
+  {
+    question: "Can I cancel anytime?",
+    answer: "Absolutely. There are no long-term contracts. Cancel anytime and your data remains accessible for 30 days.",
+  },
+  {
+    question: "Is my cooperative's data safe?",
+    answer:
+      "Yes. We use bank-grade encryption, secure cloud hosting and automatic backups. Your data is protected and never shared with third parties.",
+  },
+  {
+    question: "What if we have more than 500 members?",
+    answer: "Our Premium plan supports unlimited members. Contact our team for a custom quote.",
+  },
+  {
+    question: "Do I need internet to use TrustCoop?",
+    answer:
+      "No! TrustCoop works offline. Record transactions without internet, and data syncs automatically when you reconnect. (First download the patch.)",
+  },
+  {
+    question: "Can multiple people access the system?",
+    answer:
+      "Yes. The Standard plan allows 5 admin users with role-based access. The Premium plan offers unlimited users.",
+  },
+  {
+    question: "Do you offer training?",
+    answer:
+      "The Premium plan includes free training sessions. For other plans, we offer affordable training packages.",
+  },
+  {
+    question: "What if I need help?",
+    answer:
+      "Basic: Email support. Standard: Email and phone support. Premium: Dedicated account manager and WhatsApp priority support.",
+  },
+  {
+    question: "Is there a discount for annual payment?",
+    answer: "Yes! Pay annually and get free cash back on any plan.",
+  },
+]
+
+export function Faq() {
+  return (
+    <section id="faq" className="scroll-mt-24 border-y border-border bg-muted/40 py-20 lg:py-24">
+      <div className="mx-auto grid max-w-7xl gap-12 px-4 sm:px-6 lg:grid-cols-[0.8fr_1.2fr] lg:gap-16 lg:px-8">
+        <div className="lg:sticky lg:top-28 lg:self-start">
+          <SectionHeading
+            align="left"
+            eyebrow="FAQ"
+            title="Frequently asked questions"
+            description="Can't find what you're looking for? Our team is happy to walk you through TrustCoop."
+          />
+          <Button asChild variant="outline" size="lg" className="mt-8">
+            <Link href="/contact">Talk to our team</Link>
+          </Button>
+        </div>
+
+        <Accordion type="single" collapsible className="rounded-2xl border border-border bg-background px-6">
+          {faqs.map((faq, index) => (
+            <AccordionItem key={faq.question} value={`item-${index}`}>
+              <AccordionTrigger className="py-5 text-left text-base font-medium text-foreground hover:no-underline">
+                {faq.question}
+              </AccordionTrigger>
+              <AccordionContent className="pb-5 text-base leading-relaxed text-muted-foreground">
+                {faq.answer}
+              </AccordionContent>
+            </AccordionItem>
+          ))}
+        </Accordion>
+      </div>
+    </section>
+  )
+}
