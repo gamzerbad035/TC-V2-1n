@@ -8,8 +8,9 @@ import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import Link from "next/link"
-import Image from "next/image"
 import { useState } from "react"
+import { SiteHeader } from "@/components/landing/site-header"
+import { SiteFooter } from "@/components/landing/site-footer"
 import { AlertCircle, CheckCircle2, ChevronLeft, ChevronRight, Loader2 } from "lucide-react"
 
 import { SUBSCRIPTION_PLANS, type SubscriptionPlan } from "@/lib/utils/subscription"
@@ -356,13 +357,17 @@ export default function RegisterOrgPage() {
   }
 
   return (
-    <div className="flex min-h-screen w-full items-center justify-center bg-muted/50 p-6 md:p-10">
-      <div className="w-full max-w-3xl">
-        <div className="mb-8 flex justify-center">
-          <Image src="/trustcoop-logo.png" alt="TrustCoop Logo" width={150} height={40} />
+    <div className="min-h-screen w-full bg-muted/40">
+      <SiteHeader />
+      <div className="mx-auto w-full max-w-3xl px-4 py-12 sm:px-6 md:py-16">
+        <div className="mb-8 text-center">
+          <p className="text-sm font-medium uppercase tracking-wider text-primary">Get started</p>
+          <h1 className="mt-2 text-balance text-3xl font-semibold tracking-tight text-foreground">
+            Set up your cooperative on TrustCoop
+          </h1>
         </div>
 
-        <Card>
+        <Card className="shadow-sm">
           <CardHeader>
             <CardTitle className="text-2xl">Register Your Cooperative</CardTitle>
             <CardDescription>Complete the 4-step process to get started with TrustCoop</CardDescription>
@@ -769,6 +774,7 @@ export default function RegisterOrgPage() {
           </CardContent>
         </Card>
       </div>
+      <SiteFooter />
     </div>
   )
 }

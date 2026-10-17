@@ -1,55 +1,41 @@
 import Link from "next/link"
-import Image from "next/image"
-import { Button } from "@/components/ui/button"
+import { SiteHeader } from "@/components/landing/site-header"
+import { SiteFooter } from "@/components/landing/site-footer"
 import { Card, CardContent } from "@/components/ui/card"
 import { Shield, ArrowLeft } from "lucide-react"
 
 export default function PrivacyPage() {
   return (
     <div className="min-h-screen bg-background">
-      {/* Header */}
-      <header className="border-b border-border bg-card">
-        <div className="container mx-auto flex items-center justify-between px-4 py-4">
-          <Link href="/" className="flex items-center gap-3">
-            <Image src="/trustcoop-logo.png" alt="TrustCoop Logo" width={150} height={40} />
-          </Link>
-          <nav className="flex items-center gap-4">
-            <Link href="/auth/login">
-              <Button variant="ghost">Login</Button>
-            </Link>
-            <Link href="/auth/register-org">
-              <Button className="bg-[#000080] hover:bg-[#000066]">Get Started</Button>
-            </Link>
-          </nav>
-        </div>
-      </header>
+      <SiteHeader />
 
-      {/* Hero Section */}
-      <section className="bg-muted/50 py-12">
-        <div className="container mx-auto px-4">
+      <section className="border-b border-border bg-accent/40">
+        <div className="mx-auto max-w-4xl px-4 py-14 sm:px-6 lg:px-8">
           <Link
             href="/"
-            className="mb-4 inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-[#000080]"
+            className="mb-6 inline-flex items-center gap-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
           >
-            <ArrowLeft className="h-4 w-4" />
-            Back to Home
+            <ArrowLeft className="size-4" aria-hidden="true" />
+            Back to home
           </Link>
-          <div className="flex items-center gap-4">
-            <div className="rounded-lg bg-[#000080]/10 p-3">
-              <Shield className="h-8 w-8 text-[#000080]" />
-            </div>
+          <div className="flex items-start gap-5">
+            <span className="flex size-14 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground">
+              <Shield className="size-7" aria-hidden="true" />
+            </span>
             <div>
-              <h1 className="text-3xl font-bold tracking-tight text-foreground lg:text-4xl">Privacy Policy</h1>
-              <p className="mt-1 text-muted-foreground">Last Updated: 05 January 2025</p>
+              <p className="text-sm font-medium uppercase tracking-wider text-primary">Legal</p>
+              <h1 className="mt-1 text-balance text-3xl font-semibold tracking-tight text-foreground lg:text-4xl">Privacy Policy</h1>
+              <p className="mt-3 max-w-xl text-pretty leading-relaxed text-muted-foreground">How TrustCoop collects, uses and protects your cooperative's data.</p>
+              <p className="mt-3 text-sm text-muted-foreground">Last updated: 05 January 2025</p>
             </div>
           </div>
         </div>
       </section>
 
       {/* Content - Updated all Coopeasy references to TrustCoop */}
-      <section className="container mx-auto px-4 py-12">
-        <Card className="mx-auto max-w-4xl">
-          <CardContent className="prose prose-neutral dark:prose-invert max-w-none p-8">
+      <section className="mx-auto max-w-4xl px-4 py-12 sm:px-6 lg:px-8">
+        <Card className="shadow-sm">
+          <CardContent className="prose prose-neutral dark:prose-invert max-w-none p-6 sm:p-10">
             <h2 className="text-xl font-semibold text-foreground">1. Introduction</h2>
             <p className="text-muted-foreground">
               TrustCoop respects your privacy and is committed to protecting your personal data. This Privacy Policy
@@ -212,76 +198,7 @@ export default function PrivacyPage() {
         </Card>
       </section>
 
-      {/* Footer */}
-      <footer className="border-t border-border bg-card py-12">
-        <div className="container mx-auto px-4">
-          <div className="grid gap-8 md:grid-cols-4">
-            <div>
-              <Image src="/trustcoop-logo.png" alt="TrustCoop Logo" width={120} height={32} />
-              <p className="mt-4 text-sm text-muted-foreground">
-                Digital cooperative management for Nigerian staff multipurpose cooperative societies.
-              </p>
-            </div>
-            <div>
-              <h3 className="font-semibold text-foreground">Quick Links</h3>
-              <ul className="mt-4 space-y-2 text-sm">
-                <li>
-                  <Link href="/" className="text-muted-foreground hover:text-[#000080]">
-                    Home
-                  </Link>
-                </li>
-                <li>
-                  <Link href="/auth/register-org" className="text-muted-foreground hover:text-[#000080]">
-                    Get Started
-                  </Link>
-                </li>
-                <li>
-                  <Link href="/auth/login" className="text-muted-foreground hover:text-[#000080]">
-                    Login
-                  </Link>
-                </li>
-                <li>
-                  <Link href="/member" className="text-muted-foreground hover:text-[#000080]">
-                    Member Portal
-                  </Link>
-                </li>
-              </ul>
-            </div>
-            <div>
-              <h3 className="font-semibold text-foreground">Legal</h3>
-              <ul className="mt-4 space-y-2 text-sm">
-                <li>
-                  <Link href="/terms" className="text-muted-foreground hover:text-[#000080]">
-                    Terms of Service
-                  </Link>
-                </li>
-                <li>
-                  <Link href="/privacy" className="text-muted-foreground hover:text-[#000080]">
-                    Privacy Policy
-                  </Link>
-                </li>
-                <li>
-                  <Link href="/contact" className="text-muted-foreground hover:text-[#000080]">
-                    Contact Us
-                  </Link>
-                </li>
-              </ul>
-            </div>
-            <div>
-              <h3 className="font-semibold text-foreground">Contact</h3>
-              <ul className="mt-4 space-y-2 text-sm text-muted-foreground">
-                <li>support@trustcoopapp.com</li>
-                <li>+234 706 059 6914</li>
-                <li>No 1 Ogunsiji Close</li>
-                <li>S & P Estate, Ikeja, Lagos</li>
-              </ul>
-            </div>
-          </div>
-          <div className="mt-8 border-t border-border pt-8 text-center text-sm text-muted-foreground">
-            <p>© 2025 TrustCoop. All rights reserved.</p>
-          </div>
-        </div>
-      </footer>
+      <SiteFooter />
     </div>
   )
 }

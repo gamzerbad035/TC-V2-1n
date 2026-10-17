@@ -1,20 +1,18 @@
 "use client"
 
 import type React from "react"
-
 import { useState, useEffect, Suspense } from "react"
 import { createClient } from "@/lib/supabase/client"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Alert, AlertDescription } from "@/components/ui/alert"
-import { AlertCircle, CheckCircle2, Loader2 } from "lucide-react"
+import { AlertCircle, CheckCircle2, Loader2, LockKeyhole } from "lucide-react"
 import Link from "next/link"
-import Image from "next/image"
 import { useRouter, useSearchParams } from "next/navigation"
+import { AuthShell } from "@/components/auth/auth-shell"
 
-// Inner component that uses useSearchParams — must be wrapped in Suspense
+// Inner component that uses useSearchParams, so it must be wrapped in Suspense
 function ResetPasswordForm() {
   const [password, setPassword] = useState("")
   const [confirmPassword, setConfirmPassword] = useState("")
@@ -28,7 +26,6 @@ function ResetPasswordForm() {
   const searchParams = useSearchParams()
 
   useEffect(() => {
-    // Check if this is a token-based reset (from Resend email)
     const token = searchParams.get("token")
     const email = searchParams.get("email")
 
@@ -58,7 +55,6 @@ function ResetPasswordForm() {
 
     try {
       if (isTokenFlow) {
-        // Token-based flow (Resend email)
         const response = await fetch("/api/cooperative/reset-password", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -75,7 +71,6 @@ function ResetPasswordForm() {
           throw new Error(data.error || "Failed to reset password")
         }
       } else {
-        // Supabase Auth flow (legacy/backwards compatibility)
         const supabase = createClient()
         const { error: updateError } = await supabase.auth.updateUser({
           password: password,
@@ -97,99 +92,85 @@ function ResetPasswordForm() {
 
   if (success) {
     return (
-      <div className="flex min-h-screen w-full items-center justify-center bg-muted/50 p-6">
-        <Card className="w-full max-w-md">
-          <CardHeader>
-            <div className="flex justify-center mb-4">
-              <CheckCircle2 className="h-16 w-16 text-green-600" />
-            </div>
-            <CardTitle className="text-center text-2xl">Password Reset Successful</CardTitle>
-            <CardDescription className="text-center">
-              Your password has been updated successfully. Redirecting to login...
-            </CardDescription>
-          </CardHeader>
-        </Card>
-      </div>
+      <AuthShell
+        title="Password updated"
+        icon={<CheckCircle2 className="size-7" aria-hidden="true" />}
+        description="Your password has been changed. Redirecting you to login..."
+      >
+        <Button asChild className="w-full">
+          <Link href="/auth/login">Continue to login</Link>
+        </Button>
+      </AuthShell>
     )
   }
 
   return (
-    <div className="flex min-h-screen w-full items-center justify-center bg-muted/50 p-6">
-      <div className="w-full max-w-md space-y-6">
-        <div className="flex justify-center">
-          <Image src="/trustcoop-logo.png" alt="TrustCoop Logo" width={150} height={40} />
+    <AuthShell
+      title="Create a new password"
+      icon={<LockKeyhole className="size-7" aria-hidden="true" />}
+      description="Choose a strong password you have not used before."
+    >
+      <form onSubmit={handleSubmit} className="space-y-5">
+        {error && (
+          <Alert variant="destructive">
+            <AlertCircle className="size-4" />
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        )}
+
+        <div className="space-y-2">
+          <Label htmlFor="password">New password</Label>
+          <Input
+            id="password"
+            type="password"
+            placeholder="Enter new password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            required
+            minLength={6}
+            className="h-11"
+          />
         </div>
 
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-2xl">Create New Password</CardTitle>
-            <CardDescription>Enter your new password below</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={handleSubmit} className="space-y-4">
-              {error && (
-                <Alert variant="destructive">
-                  <AlertCircle className="h-4 w-4" />
-                  <AlertDescription>{error}</AlertDescription>
-                </Alert>
-              )}
+        <div className="space-y-2">
+          <Label htmlFor="confirmPassword">Confirm password</Label>
+          <Input
+            id="confirmPassword"
+            type="password"
+            placeholder="Confirm new password"
+            value={confirmPassword}
+            onChange={(e) => setConfirmPassword(e.target.value)}
+            required
+            minLength={6}
+            className="h-11"
+          />
+          <p className="text-xs text-muted-foreground">Use at least 6 characters.</p>
+        </div>
 
-              <div className="grid gap-2">
-                <Label htmlFor="password">New Password</Label>
-                <Input
-                  id="password"
-                  type="password"
-                  placeholder="Enter new password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  required
-                  minLength={6}
-                />
-              </div>
+        <Button type="submit" size="lg" className="w-full" disabled={isLoading}>
+          {isLoading ? (
+            <>
+              <Loader2 className="mr-2 size-4 animate-spin" />
+              Updating password...
+            </>
+          ) : (
+            "Update password"
+          )}
+        </Button>
 
-              <div className="grid gap-2">
-                <Label htmlFor="confirmPassword">Confirm Password</Label>
-                <Input
-                  id="confirmPassword"
-                  type="password"
-                  placeholder="Confirm new password"
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  required
-                  minLength={6}
-                />
-              </div>
-
-              <Button type="submit" className="w-full" disabled={isLoading}>
-                {isLoading ? (
-                  <span className="flex items-center gap-2">
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    Updating Password...
-                  </span>
-                ) : (
-                  "Update Password"
-                )}
-              </Button>
-
-              <Link href="/auth/login" className="block">
-                <Button variant="ghost" className="w-full">
-                  Cancel
-                </Button>
-              </Link>
-            </form>
-          </CardContent>
-        </Card>
-      </div>
-    </div>
+        <Button asChild variant="ghost" className="w-full">
+          <Link href="/auth/login">Cancel</Link>
+        </Button>
+      </form>
+    </AuthShell>
   )
 }
 
-// Fallback shown while the form is loading search params
 function ResetPasswordFallback() {
   return (
-    <div className="flex min-h-screen w-full items-center justify-center bg-muted/50 p-6">
+    <div className="flex min-h-screen w-full items-center justify-center bg-muted/40 p-6">
       <div className="flex flex-col items-center gap-3">
-        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+        <Loader2 className="size-8 animate-spin text-muted-foreground" />
         <p className="text-sm text-muted-foreground">Loading...</p>
       </div>
     </div>

@@ -1,52 +1,51 @@
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Button } from "@/components/ui/button"
-import { CheckCircle2, Clock } from "lucide-react"
 import Link from "next/link"
+import { CheckCircle2, Clock } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { AuthShell } from "@/components/auth/auth-shell"
+
+const steps = [
+  "TrustCoop admin reviews your registration",
+  "You receive an email notification upon approval",
+  "Log in to access your dashboard",
+  "Complete your organization profile and start adding members",
+]
 
 export default function RegistrationSuccessPage() {
   return (
-    <div className="flex min-h-screen w-full items-center justify-center bg-muted/50 p-6">
-      <Card className="w-full max-w-md">
-        <CardHeader>
-          <div className="flex justify-center">
-            <CheckCircle2 className="h-16 w-16 text-primary" />
+    <AuthShell
+      title="Registration submitted"
+      icon={<CheckCircle2 className="size-7" aria-hidden="true" />}
+      description="Your cooperative registration has been received."
+    >
+      <div className="space-y-6">
+        <div className="flex items-start gap-3 rounded-lg border border-border bg-accent/50 p-4">
+          <Clock className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden="true" />
+          <div className="space-y-1">
+            <p className="text-sm font-medium text-foreground">Pending approval</p>
+            <p className="text-sm leading-relaxed text-muted-foreground">
+              Our team is reviewing your registration. You will be notified as soon as your account is approved.
+            </p>
           </div>
-          <CardTitle className="text-center text-2xl">Registration Submitted!</CardTitle>
-          <CardDescription className="text-center">Your cooperative registration has been received</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-6">
-          <div className="rounded-lg border border-border bg-muted/50 p-4">
-            <div className="flex items-start gap-3">
-              <Clock className="h-5 w-5 text-primary" />
-              <div className="flex-1 space-y-1">
-                <p className="text-sm font-medium text-foreground">Pending Approval</p>
-                <p className="text-sm text-muted-foreground">
-                  Your cooperative registration is currently under review by our TrustCoop admin team. You will receive
-                  a notification once your account is approved.
-                </p>
-              </div>
-            </div>
-          </div>
+        </div>
 
-          <div className="space-y-2 text-sm">
-            <h4 className="font-medium text-foreground">What Happens Next:</h4>
-            <ol className="ml-4 list-decimal space-y-1 text-muted-foreground">
-              <li>TrustCoop admin reviews your registration</li>
-              <li>You'll receive an email notification upon approval</li>
-              <li>Once approved, login to access your dashboard</li>
-              <li>Complete your organization profile and start adding members</li>
-            </ol>
-          </div>
+        <div>
+          <h2 className="text-sm font-semibold text-foreground">What happens next</h2>
+          <ol className="mt-3 flex flex-col gap-3">
+            {steps.map((step, index) => (
+              <li key={step} className="flex items-start gap-3 text-sm text-muted-foreground">
+                <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">
+                  {index + 1}
+                </span>
+                <span className="pt-0.5">{step}</span>
+              </li>
+            ))}
+          </ol>
+        </div>
 
-          <Link href="/auth/login" className="block">
-            <Button className="w-full">Go to Login</Button>
-          </Link>
-
-          <p className="text-center text-xs text-muted-foreground">
-            Questions? Contact our support team for assistance
-          </p>
-        </CardContent>
-      </Card>
-    </div>
+        <Button asChild size="lg" className="w-full">
+          <Link href="/auth/login">Go to login</Link>
+        </Button>
+      </div>
+    </AuthShell>
   )
 }
