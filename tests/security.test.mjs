@@ -92,3 +92,14 @@ test('missing app secret never falls back to the Supabase signing key',async()=>
  await assert.rejects(auth.createMemberSession(signedData),/JWT_SECRET/)
  process.env.JWT_SECRET=saved
 })
+
+test('expired and malformed cooperative subscriptions cannot bypass renewal, while logout remains available',async()=>{
+ reset();state.user={id:'admin-user',email_confirmed_at:'2026-01-01'}
+ state.tables.organization_admins=[{user_id:'admin-user',status:'active',organization_id:'org-a'}]
+ for(const end of [null,'invalid-date','2000-01-01T00:00:00Z']){
+  state.tables.organizations=[{id:'org-a',status:'active',subscription_status:'active',subscription_end_date:end}]
+  assert.equal((await proxy(request('/api/cooperative/announcements'))).status,403)
+  assert.equal((await proxy(request('/api/cooperative/logout','POST'))).status,200)
+  assert.equal((await proxy(request('/auth/cooperative/subscription'))).status,200)
+ }
+})

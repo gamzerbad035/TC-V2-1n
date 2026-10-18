@@ -6,6 +6,7 @@ import { getStaffSession } from "@/lib/staff-auth"
 
 const publicCooperativeApis = new Set([
   "/api/cooperative/register",
+  "/api/cooperative/logout",
   "/api/cooperative/verify",
   "/api/cooperative/forgot-password",
   "/api/cooperative/reset-password",
@@ -190,7 +191,7 @@ export async function updateSession(request: NextRequest) {
     if (
       !billing &&
       (!["active", "trial"].includes(org.subscription_status) ||
-        (org.subscription_end_date && new Date(org.subscription_end_date) <= new Date()))
+        (!org.subscription_end_date || !Number.isFinite(Date.parse(org.subscription_end_date)) || Date.parse(org.subscription_end_date) <= Date.now()))
     )
       return deny("Subscription requires renewal", 403, "/auth/cooperative/subscription")
   }

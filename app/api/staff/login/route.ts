@@ -34,8 +34,7 @@ export async function POST(request: Request) {
       !org ||
       !["active", "approved"].includes(org.status) ||
       !["active", "trial"].includes(org.subscription_status) ||
-      (org.subscription_end_date &&
-        new Date(org.subscription_end_date) <= new Date())
+      (!org.subscription_end_date || !Number.isFinite(Date.parse(org.subscription_end_date)) || Date.parse(org.subscription_end_date) <= Date.now())
     )
       return NextResponse.json(
         { error: "Invalid credentials or inactive cooperative" },
