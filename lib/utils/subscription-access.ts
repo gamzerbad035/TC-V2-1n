@@ -298,7 +298,7 @@ export function validateSubscriptionStatus(organization: Organization): Subscrip
     const endDate = new Date(organization.subscription_end_date)
     const daysRemaining = Math.ceil((endDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24))
     
-    if (endDate <= now) {
+    if (!Number.isFinite(endDate.getTime()) || endDate <= now) {
       // Trial has expired - mark for status update
       return {
         isValid: false,
@@ -328,7 +328,7 @@ export function validateSubscriptionStatus(organization: Organization): Subscrip
     const endDate = new Date(organization.subscription_end_date)
     const daysRemaining = Math.ceil((endDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24))
     
-    if (endDate <= now) {
+    if (!Number.isFinite(endDate.getTime()) || endDate <= now) {
       return {
         isValid: false,
         status: "expired",
@@ -426,3 +426,4 @@ export function getFeatureRestrictionMessage(access: FeatureAccess): string {
   
   return message
 }
+

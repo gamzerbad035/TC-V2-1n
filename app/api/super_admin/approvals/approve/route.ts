@@ -1,7 +1,8 @@
-import { createAdminClient } from "@/lib/supabase/admin"
-import { type NextRequest, NextResponse } from "next/server"
-import { sendEmail, emailTemplates } from "@/lib/email"
-import { calculateSubscriptionEndDate } from "@/lib/utils/subscription"
+import { platformActor, recordAdminEvent } from "@/lib/console/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { type NextRequest, NextResponse } from "next/server";
+import { sendEmail, emailTemplates } from "@/lib/email";
+import { calculateSubscriptionEndDate } from "@/lib/utils/subscription";
 
 /**
  * Approve Cooperative Application
@@ -18,24 +19,37 @@ import { calculateSubscriptionEndDate } from "@/lib/utils/subscription"
  */
 export async function POST(request: NextRequest) {
   try {
-    const body = await request.json()
-    const { orgId, approvedBy } = body
+    const consoleActor = await platformActor();
+    if (!consoleActor)
+      return NextResponse.json(
+        { error: "Active platform administrator with MFA required" },
+        { status: 403 },
+      );
+    const body = await request.json();
+    const { orgId } = body;
+    const approvedBy = consoleActor.userId;
 
     if (!orgId) {
-      return NextResponse.json({ error: "Organization ID required" }, { status: 400 })
+      return NextResponse.json(
+        { error: "Organization ID required" },
+        { status: 400 },
+      );
     }
 
-    const supabase = createAdminClient()
+    const supabase = createAdminClient();
 
     // Step 1: Fetch organization
     const { data: org, error: fetchError } = await supabase
       .from("organizations")
       .select("*")
       .eq("id", orgId)
-      .single()
+      .single();
 
     if (fetchError || !org) {
-      return NextResponse.json({ error: "Organization not found" }, { status: 404 })
+      return NextResponse.json(
+        { error: "Organization not found" },
+        { status: 404 },
+      );
     }
 
     // Guard: already approved/active — idempotent response
@@ -44,14 +58,17 @@ export async function POST(request: NextRequest) {
         success: true,
         message: "Organization is already active",
         data: org,
-      })
+      });
     }
 
     // Step 2: Calculate subscription dates (extend from now)
-    const subscriptionStartDate = new Date()
+    const subscriptionStartDate = new Date();
     const subscriptionEndDate = org.subscription_plan
-      ? calculateSubscriptionEndDate(subscriptionStartDate, org.subscription_plan as any)
-      : new Date(subscriptionStartDate.getTime() + 30 * 24 * 60 * 60 * 1000)
+      ? calculateSubscriptionEndDate(
+          subscriptionStartDate,
+          org.subscription_plan as any,
+        )
+      : new Date(subscriptionStartDate.getTime() + 30 * 24 * 60 * 60 * 1000);
 
     // Step 3: Update organization to active
     const { data: updatedOrg, error: updateError } = await supabase
@@ -68,13 +85,13 @@ export async function POST(request: NextRequest) {
       })
       .eq("id", orgId)
       .select()
-      .single()
+      .single();
 
     if (updateError) {
       return NextResponse.json(
         { error: `Failed to update organization: ${updateError.message}` },
-        { status: 500 }
-      )
+        { status: 500 },
+      );
     }
 
     // Step 4: Ensure cooperative wallet exists (non-critical — skip if duplicate)
@@ -87,15 +104,20 @@ export async function POST(request: NextRequest) {
         total_repayments_received: 0,
         total_deposits: 0,
         total_withdrawals: 0,
-      })
+      });
     if (walletError && !walletError.message?.includes("duplicate")) {
-      console.error("[v0] Wallet init error (non-critical):", walletError.message)
+      console.error(
+        "[v0] Wallet init error (non-critical):",
+        walletError.message,
+      );
     }
 
+    let approvalEmailSent = false;
     // Step 5: Send approval email — no new password needed since admin self-registered
     try {
-      const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://trustcoopapp.com"
-      await sendEmail({
+      const siteUrl =
+        process.env.NEXT_PUBLIC_SITE_URL || "https://trustcoopapp.com";
+      const delivery = await sendEmail({
         to: org.email,
         subject: `Your TrustCoop cooperative account has been approved — ${org.name}`,
         html: `
@@ -120,47 +142,38 @@ export async function POST(request: NextRequest) {
             </p>
           </div>
         `,
-      })
+      });
+      approvalEmailSent = delivery.success;
     } catch (emailError) {
       // Non-critical — approval still succeeds even if email fails
-      console.error("[v0] Approval email failed (non-critical):", emailError)
+      console.error("[v0] Approval email failed (non-critical):", emailError);
     }
 
-    // Step 6: Log approval activity
-    try {
-      await supabase.from("staff_activity_logs").insert({
-        organization_id: orgId,
-        staff_name: "Super Admin",
-        staff_email: "system@trustcoop.local",
-        staff_role: "super_admin",
-        action: "cooperative_approved",
-        action_category: "approval",
-        target_type: "organization",
-        target_id: orgId,
-        target_name: org.name,
-        details: {
-          message: `Cooperative "${org.name}" approved and activated`,
-          approved_by: approvedBy || "super_admin",
-          subscription_plan: org.subscription_plan,
-          subscription_end_date: subscriptionEndDate.toISOString(),
-        },
-        is_platform_level: true,
-      })
-    } catch (logError) {
-      // Non-critical
-      console.error("[v0] Activity log failed (non-critical):", logError)
-    }
-
+    await recordAdminEvent(
+      request,
+      consoleActor,
+      "cooperative.approved",
+      "success",
+      { organizationId: orgId },
+    );
     return NextResponse.json({
       success: true,
       data: updatedOrg,
-      message: "Cooperative approved successfully. Notification sent to admin email.",
-    })
+      emailSent: approvalEmailSent,
+      message: approvalEmailSent
+        ? "Cooperative approved successfully. Notification accepted by email provider."
+        : "Cooperative approved, but its notification email could not be sent.",
+    });
   } catch (error) {
-    console.error("[v0] Approve route error:", error)
+    console.error("[v0] Approve route error:", error);
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Failed to approve cooperative" },
-      { status: 500 }
-    )
+      {
+        error:
+          error instanceof Error
+            ? error.message
+            : "Failed to approve cooperative",
+      },
+      { status: 500 },
+    );
   }
 }

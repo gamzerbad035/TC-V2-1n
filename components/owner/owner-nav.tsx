@@ -1,152 +1,207 @@
-"use client"
-
-import type { User } from "@supabase/supabase-js"
-import Link from "next/link"
-import Image from "next/image"
-import { useState } from "react"
-import { Button } from "@/components/ui/button"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
-import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet"
+"use client";
+import type { User } from "@supabase/supabase-js";
+import Link from "next/link";
+import { useState } from "react";
+import { usePathname } from "next/navigation";
 import {
   Building2,
   LayoutDashboard,
   LogOut,
-  UserIcon,
   CheckSquare,
   PlusCircle,
   Settings,
-  Users,
   BarChart3,
   MessageSquare,
   Menu,
-  Shield,
+  ShieldCheck,
   CreditCard,
-} from "lucide-react"
-import { createClient } from "@/lib/supabase/client"
-import { useRouter, usePathname } from "next/navigation"
-import { Badge } from "@/components/ui/badge"
-
-interface OwnerNavProps {
-  user: User
-  pendingCount?: number
-}
-
-export function OwnerNav({ user, pendingCount = 0 }: OwnerNavProps) {
-  const router = useRouter()
-  const pathname = usePathname()
-  const [mobileOpen, setMobileOpen] = useState(false)
-
-  const handleSignOut = async () => {
-    const supabase = createClient()
-    await supabase.auth.signOut()
-    router.push("/auth/login")
+  Activity,
+  X,
+  ChevronRight,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { toast } from "sonner";
+const items = [
+  {
+    href: "/auth/super_admin",
+    label: "Overview",
+    icon: LayoutDashboard,
+    group: "Workspace",
+  },
+  {
+    href: "/auth/super_admin/organizations",
+    label: "Cooperatives",
+    icon: Building2,
+    group: "Workspace",
+  },
+  {
+    href: "/auth/super_admin/approvals",
+    label: "Approval queue",
+    icon: CheckSquare,
+    group: "Workspace",
+  },
+  {
+    href: "/auth/super_admin/create-cooperative",
+    label: "Add cooperative",
+    icon: PlusCircle,
+    group: "Workspace",
+  },
+  {
+    href: "/auth/super_admin/subscriptions",
+    label: "Subscriptions",
+    icon: CreditCard,
+    group: "Operations",
+  },
+  {
+    href: "/auth/super_admin/reports",
+    label: "Reports & insights",
+    icon: BarChart3,
+    group: "Operations",
+  },
+  {
+    href: "/auth/super_admin/broadcasts",
+    label: "Communications",
+    icon: MessageSquare,
+    group: "Operations",
+  },
+  {
+    href: "/auth/super_admin/activity",
+    label: "Access & activity",
+    icon: Activity,
+    group: "Administration",
+  },
+  {
+    href: "/auth/super_admin/settings",
+    label: "Platform settings",
+    icon: Settings,
+    group: "Administration",
+  },
+];
+export function OwnerNav({
+  user,
+  pendingCount = 0,
+}: {
+  user: User;
+  pendingCount?: number;
+}) {
+  const pathname = usePathname();
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const active = items.find((i) => i.href === pathname);
+  async function logout() {
+    setBusy(true);
+    try {
+      const r = await fetch("/api/super_admin/logout", { method: "POST" });
+      if (!r.ok) throw Error();
+      window.location.href = "/auth/super_admin/login";
+    } catch {
+      toast.error("Unable to sign out. Try again.");
+      setBusy(false);
+    }
   }
-
-  const navItems = [
-    { href: "/auth/super_admin", label: "Overview", icon: LayoutDashboard },
-    { href: "/auth/super_admin/subscriptions", label: "Subscriptions", icon: CreditCard },
-    { href: "/auth/super_admin/approvals", label: "Approvals", icon: CheckSquare, badge: pendingCount },
-    { href: "/auth/super_admin/organizations", label: "Organizations", icon: Building2 },
-    { href: "/auth/super_admin/create-cooperative", label: "Create Coop", icon: PlusCircle },
-    { href: "/auth/super_admin/reports", label: "Reports", icon: BarChart3 },
-    { href: "/auth/super_admin/broadcasts", label: "Broadcasts", icon: MessageSquare },
-  ]
-
-  const NavLinks = ({ mobile = false }: { mobile?: boolean }) => (
-    <>
-      {navItems.map((item) => {
-        const Icon = item.icon
-        const isActive = pathname === item.href
-        return (
-          <Link
-            key={item.href}
-            href={item.href}
-            onClick={() => mobile && setMobileOpen(false)}
-            className={`flex items-center gap-2 text-sm font-medium transition-colors ${mobile ? "py-2" : ""} ${
-              isActive ? "text-[#000080]" : "text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            <Icon className="h-4 w-4" />
-            {item.label}
-            {item.badge && item.badge > 0 && (
-              <Badge variant="destructive" className="ml-1 h-5 min-w-[20px] px-1">
-                {item.badge}
-              </Badge>
-            )}
-          </Link>
-        )
-      })}
-    </>
-  )
-
   return (
-    <header className="border-b border-border bg-card">
-      <div className="container mx-auto flex items-center justify-between px-4 py-4">
-        <div className="flex items-center gap-8">
-          {/* Mobile menu */}
-          <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
-            <SheetTrigger asChild className="lg:hidden">
-              <Button variant="ghost" size="icon">
-                <Menu className="h-5 w-5" />
-              </Button>
-            </SheetTrigger>
-            <SheetContent side="left" className="w-64">
-              <div className="mb-6">
-                <Image src="/trustcoop-logo.png" alt="TrustCoop" width={120} height={32} />
-              </div>
-              <nav className="flex flex-col gap-2">
-                <NavLinks mobile />
-              </nav>
-            </SheetContent>
-          </Sheet>
-
-          <Link href="/auth/super_admin" className="hidden lg:block">
-            <Image src="/trustcoop-logo.png" alt="TrustCoop" width={120} height={32} />
+    <>
+      {open && (
+        <button
+          aria-label="Close navigation"
+          onClick={() => setOpen(false)}
+          className="fixed inset-0 z-40 bg-slate-950/50 lg:hidden"
+        />
+      )}
+      <aside
+        className={`console-sidebar fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r border-slate-800 bg-[#101c32] text-slate-200 transition-transform lg:translate-x-0 ${open ? "translate-x-0" : "-translate-x-full"}`}
+      >
+        <div className="flex h-24 items-center gap-3 border-b border-white/10 px-6">
+          <span className="rounded-xl bg-indigo-500 p-2.5 text-white">
+            <ShieldCheck className="h-6 w-6" />
+          </span>
+          <Link
+            href="/auth/super_admin"
+            className="text-xl font-semibold tracking-tight text-white"
+          >
+            TrustCoop
+            <span className="mt-1 block text-[10px] uppercase tracking-[.22em] text-slate-400">
+              Platform console
+            </span>
           </Link>
-          <nav className="hidden items-center gap-6 lg:flex">
-            <NavLinks />
-          </nav>
+          <button
+            aria-label="Close navigation"
+            className="ml-auto lg:hidden"
+            onClick={() => setOpen(false)}
+          >
+            <X className="h-5 w-5" />
+          </button>
         </div>
-
-        <div className="flex items-center gap-4">
-          <div className="hidden text-right md:block">
-            <p className="flex items-center gap-1 text-sm font-medium text-foreground">
-              <Shield className="h-3 w-3 text-[#000080]" />
-              Super Admin
-            </p>
-            <p className="text-xs text-muted-foreground">{user.email}</p>
-          </div>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" className="rounded-full">
-                <UserIcon className="h-5 w-5" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuLabel>Super Admin</DropdownMenuLabel>
-              <DropdownMenuLabel className="font-normal text-muted-foreground">{user.email}</DropdownMenuLabel>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem asChild>
-                <Link href="/auth/super_admin/settings">
-                  <Settings className="mr-2 h-4 w-4" />
-                  Settings
+        <nav
+          aria-label="Platform navigation"
+          className="flex-1 overflow-y-auto px-4 py-5"
+        >
+          {items.map((item, index) => {
+            const Icon = item.icon;
+            return (
+              <div key={item.href}>
+                {(index === 0 || items[index - 1].group !== item.group) && (
+                  <p className="mb-2 mt-5 px-3 text-[10px] font-semibold uppercase tracking-[.18em] text-slate-500">
+                    {item.group}
+                  </p>
+                )}
+                <Link
+                  href={item.href}
+                  onClick={() => setOpen(false)}
+                  aria-current={pathname === item.href ? "page" : undefined}
+                  className={`mb-1 flex min-h-11 items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors ${pathname === item.href ? "bg-indigo-500/20 text-indigo-200 ring-1 ring-inset ring-indigo-400/25" : "text-slate-400 hover:bg-white/5 hover:text-white"}`}
+                >
+                  <Icon className="h-4 w-4" />
+                  {item.label}
+                  {item.label === "Approval queue" && pendingCount > 0 ? (
+                    <span className="ml-auto rounded-md bg-amber-400/15 px-2 py-0.5 text-xs text-amber-300">
+                      {pendingCount}
+                    </span>
+                  ) : null}
                 </Link>
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={handleSignOut}>
-                <LogOut className="mr-2 h-4 w-4" />
-                Sign Out
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+              </div>
+            );
+          })}
+        </nav>
+        <div className="border-t border-white/10 p-5">
+          <p className="truncate text-sm text-white">{user.email}</p>
+          <p className="mt-1 text-xs text-slate-500">
+            Platform administrator · MFA
+          </p>
+          <button
+            onClick={logout}
+            disabled={busy}
+            className="mt-4 flex items-center gap-2 text-xs text-slate-400 hover:text-white"
+          >
+            <LogOut className="h-3.5 w-3.5" />
+            {busy ? "Signing out…" : "Sign out securely"}
+          </button>
         </div>
-      </div>
-    </header>
-  )
+      </aside>
+      <header className="console-topbar sticky top-0 z-30 flex h-[76px] items-center justify-between gap-3 border-b bg-white/95 px-4 backdrop-blur sm:px-8">
+        <div className="flex min-w-0 items-center gap-3">
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="Open navigation"
+            onClick={() => setOpen(true)}
+            className="lg:hidden"
+          >
+            <Menu className="h-5 w-5" />
+          </Button>
+          <span className="hidden text-sm text-slate-400 sm:inline">
+            Platform
+          </span>
+          <ChevronRight className="hidden h-3.5 w-3.5 text-slate-300 sm:block" />
+          <span className="truncate text-sm font-medium text-slate-700">
+            {active?.label || "Administration"}
+          </span>
+        </div>
+        <div className="flex shrink-0 items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-700">
+          <ShieldCheck className="h-3.5 w-3.5" />
+          MFA protected
+        </div>
+      </header>
+    </>
+  );
 }

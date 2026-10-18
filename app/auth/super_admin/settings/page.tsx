@@ -1,51 +1,33 @@
-import { redirect } from "next/navigation"
-import { createClient, createAdminClient } from "@/lib/supabase/server"
-import { SuperAdminSettingsForm } from "@/components/owner/super-admin-settings-form"
-import { SuperAdminManagement } from "@/components/owner/super-admin-management"
-import { OwnerNav } from "@/components/owner/owner-nav"
-
-export const dynamic = "force-dynamic"
-
-export default async function SuperAdminSettingsPage() {
-  const supabase = await createClient()
-  const adminClient = createAdminClient()
-
+import { redirect } from "next/navigation";
+import { platformActor } from "@/lib/console/server";
+import { createClient } from "@/lib/supabase/server";
+import { OwnerNav } from "@/components/owner/owner-nav";
+import { PageHeading } from "@/components/console/page-heading";
+import { PlatformSettings } from "@/components/console/platform-settings";
+import { SuperAdminManagement } from "@/components/owner/super-admin-management";
+export const dynamic = "force-dynamic";
+export default async function Page() {
+  const actor = await platformActor();
+  if (!actor) redirect("/auth/super_admin/login");
   const {
     data: { user },
-  } = await supabase.auth.getUser()
-  if (!user) redirect("/auth/login")
-
-  const { data: superAdmin } = await adminClient.from("super_admins").select("*").eq("user_id", user.id).maybeSingle()
-
-  if (!superAdmin) redirect("/auth/login")
-
-  const { data: systemSettings } = await adminClient.from("system_settings").select("*")
-
-  const { data: organizations } = await adminClient.from("organizations").select("*")
-  const pendingOrgs = organizations?.filter((org) => org.status === "pending").length || 0
-
-  const { data: paystackSettings } = await adminClient
-    .from("paystack_settings")
-    .select("*")
-    .is("organization_id", null)
-    .maybeSingle()
-
+  } = await (await createClient()).auth.getUser();
+  if (!user) redirect("/auth/super_admin/login");
   return (
-    <div className="min-h-screen bg-background">
-      <OwnerNav user={user} pendingCount={pendingOrgs} />
-      <main className="container mx-auto p-6">
-        <div className="mb-8">
-          <h1 className="text-3xl font-bold text-foreground">Super Admin Settings</h1>
-          <p className="text-muted-foreground">Manage system-wide configurations and advanced features</p>
-        </div>
-        
-        {/* Super Admin Management Section */}
-        <div className="mb-8">
-          <SuperAdminManagement currentUserId={user.id} />
-        </div>
-        
-        <SuperAdminSettingsForm systemSettings={systemSettings || []} paystackSettings={paystackSettings} />
+    <div className="min-h-screen">
+      <OwnerNav user={user} />
+      <main className="mx-auto">
+        <PageHeading
+          eyebrow="Platform administration"
+          title="Platform settings"
+          description="Manage communication availability, service notices and your platform’s support identity."
+        />
+        <PlatformSettings />
+        <section className="mt-10">
+          <h2 className="mb-4 text-xl font-semibold">Administrator access</h2>
+          <SuperAdminManagement currentUserId={actor.userId} />
+        </section>
       </main>
     </div>
-  )
+  );
 }

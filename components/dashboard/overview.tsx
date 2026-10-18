@@ -1,4 +1,4 @@
-import Link from "next/link"
+import Link from "next/link";
 import {
   ArrowUpRight,
   Building2,
@@ -11,13 +11,15 @@ import {
   FileText,
   Settings2,
   ShieldCheck,
-} from "lucide-react"
-import type { ReactNode } from "react"
+} from "lucide-react";
+import type { ReactNode } from "react";
 const money = (value: number) =>
-  new Intl.NumberFormat("en-NG", { style: "currency", currency: "NGN", maximumFractionDigits: 0 }).format(
-    value,
-  )
-const number = (value: number) => new Intl.NumberFormat("en-NG").format(value)
+  new Intl.NumberFormat("en-NG", {
+    style: "currency",
+    currency: "NGN",
+    maximumFractionDigits: 0,
+  }).format(value);
+const number = (value: number) => new Intl.NumberFormat("en-NG").format(value);
 const date = (value?: string | null) =>
   value
     ? new Date(value).toLocaleDateString("en-NG", {
@@ -26,7 +28,7 @@ const date = (value?: string | null) =>
         year: "numeric",
         timeZone: "Africa/Lagos",
       })
-    : "Not set"
+    : "Not set";
 export function Metric({
   label,
   value,
@@ -34,11 +36,11 @@ export function Metric({
   icon,
   accent = false,
 }: {
-  label: string
-  value: string
-  detail: string
-  icon: ReactNode
-  accent?: boolean
+  label: string;
+  value: string;
+  detail: string;
+  icon: ReactNode;
+  accent?: boolean;
 }) {
   return (
     <div
@@ -48,12 +50,24 @@ export function Metric({
         className={`flex items-center justify-between text-sm ${accent ? "text-indigo-200" : "text-muted-foreground"}`}
       >
         <span>{label}</span>
-        <span className={`rounded-xl p-2 ${accent ? "bg-white/10" : "bg-muted"}`}>{icon}</span>
+        <span
+          className={`rounded-xl p-2 ${accent ? "bg-white/10" : "bg-muted"}`}
+        >
+          {icon}
+        </span>
       </div>
-      <div className="mt-5 break-words text-3xl font-semibold tracking-tight sm:text-4xl">{value}</div>
-      <p className={`mt-2 text-xs ${accent ? "text-indigo-200" : "text-muted-foreground"}`}>{detail}</p>
+      <div
+        className={`mt-5 whitespace-nowrap font-semibold tracking-tight tabular-nums ${value.length > 12 ? "text-xl sm:text-2xl" : value.length > 8 ? "text-2xl" : "text-3xl sm:text-4xl"}`}
+      >
+        {value}
+      </div>
+      <p
+        className={`mt-2 text-xs ${accent ? "text-indigo-200" : "text-muted-foreground"}`}
+      >
+        {detail}
+      </p>
     </div>
-  )
+  );
 }
 function Action({
   href,
@@ -61,43 +75,47 @@ function Action({
   description,
   icon,
 }: {
-  href: string
-  title: string
-  description: string
-  icon: ReactNode
+  href: string;
+  title: string;
+  description: string;
+  icon: ReactNode;
 }) {
   return (
     <Link
       href={href}
       className="group flex min-w-0 items-center gap-4 rounded-xl border border-border bg-card p-4 transition hover:border-indigo-400 hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500"
     >
-      <span className="rounded-xl bg-indigo-500/10 p-3 text-indigo-500">{icon}</span>
+      <span className="rounded-xl bg-indigo-500/10 p-3 text-indigo-500">
+        {icon}
+      </span>
       <span className="min-w-0 flex-1">
         <span className="block text-sm font-semibold">{title}</span>
-        <span className="mt-1 block text-xs text-muted-foreground">{description}</span>
+        <span className="mt-1 block text-xs text-muted-foreground">
+          {description}
+        </span>
       </span>
       <ArrowUpRight className="size-4 shrink-0 text-muted-foreground transition group-hover:text-indigo-500" />
     </Link>
-  )
+  );
 }
 function Status({ value }: { value: string }) {
-  const positive = ["active", "approved", "completed", "trial"].includes(value)
+  const positive = ["active", "approved", "completed", "trial"].includes(value);
   return (
     <span
       className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium capitalize ${positive ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400" : "bg-amber-500/10 text-amber-800 dark:text-amber-300"}`}
     >
       {value.replaceAll("_", " ")}
     </span>
-  )
+  );
 }
 export interface OverviewOrganization {
-  id: string
-  name: string
-  cooperative_id: string
-  status: string
-  subscription_status: string
-  created_at?: string
-  subscription_end_date?: string | null
+  id: string;
+  name: string;
+  cooperative_id: string;
+  status: string;
+  subscription_status: string;
+  created_at?: string;
+  subscription_end_date?: string | null;
 }
 export function PlatformOverview({
   organizations,
@@ -105,37 +123,46 @@ export function PlatformOverview({
   loans,
   error,
 }: {
-  organizations: OverviewOrganization[]
-  members: number
-  loans: number
-  error?: boolean
+  organizations: OverviewOrganization[];
+  members: number;
+  loans: number;
+  error?: boolean;
 }) {
-  const pending = organizations.filter((o) => o.status === "pending").length
-  const active = organizations.filter((o) => ["active", "approved"].includes(o.status)).length
+  const pending = organizations.filter((o) => o.status === "pending").length;
+  const active = organizations.filter((o) =>
+    ["active", "approved"].includes(o.status),
+  ).length;
   const subscriptions = [
     {
       label: "Active",
-      count: organizations.filter((o) => o.subscription_status === "active").length,
+      count: organizations.filter((o) => o.subscription_status === "active")
+        .length,
       color: "bg-indigo-500",
     },
     {
       label: "Trial",
-      count: organizations.filter((o) => o.subscription_status === "trial").length,
+      count: organizations.filter((o) => o.subscription_status === "trial")
+        .length,
       color: "bg-cyan-500",
     },
     {
       label: "Awaiting payment",
-      count: organizations.filter((o) => o.subscription_status === "pending_payment").length,
+      count: organizations.filter(
+        (o) => o.subscription_status === "pending_payment",
+      ).length,
       color: "bg-amber-400",
     },
     {
       label: "Other / expired",
       count: organizations.filter(
-        (o) => !["active", "trial", "pending_payment"].includes(o.subscription_status),
+        (o) =>
+          !["active", "trial", "pending_payment"].includes(
+            o.subscription_status,
+          ),
       ).length,
       color: "bg-slate-400",
     },
-  ]
+  ];
   return (
     <main className="mx-auto max-w-7xl space-y-7 px-4 py-7 sm:px-6 lg:py-10">
       <header className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
@@ -159,11 +186,18 @@ export function PlatformOverview({
         </Link>
       </header>
       {error && (
-        <p role="alert" className="rounded-xl border border-amber-400/40 bg-amber-500/10 p-4 text-sm">
-          Some dashboard data could not be loaded. Refresh or check your connection; totals may be incomplete.
+        <p
+          role="alert"
+          className="rounded-xl border border-amber-400/40 bg-amber-500/10 p-4 text-sm"
+        >
+          Some dashboard data could not be loaded. Refresh or check your
+          connection; totals may be incomplete.
         </p>
       )}
-      <section aria-label="Platform totals" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <section
+        aria-label="Platform totals"
+        className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
+      >
         <Metric
           accent
           label="Cooperatives"
@@ -186,7 +220,11 @@ export function PlatformOverview({
         <Metric
           label="Awaiting approval"
           value={number(pending)}
-          detail={pending ? "Registrations ready for review" : "Your approval queue is clear"}
+          detail={
+            pending
+              ? "Registrations ready for review"
+              : "Your approval queue is clear"
+          }
           icon={<Clock3 className="size-5" />}
         />
       </section>
@@ -195,7 +233,9 @@ export function PlatformOverview({
           <div className="flex items-center justify-between gap-4 border-b p-5 sm:p-6">
             <div>
               <h2 className="text-lg font-semibold">Latest cooperatives</h2>
-              <p className="mt-1 text-xs text-muted-foreground">Most recently registered first</p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Most recently registered first
+              </p>
             </div>
             <Link
               href="/auth/super_admin/organizations"
@@ -241,8 +281,13 @@ export function PlatformOverview({
               <ShieldCheck className="size-5 text-indigo-500" />
               <h2 className="font-semibold">Subscriptions</h2>
             </div>
-            <p className="mt-1 text-xs text-muted-foreground">Current status across all cooperatives</p>
-            <div className="mt-6 flex h-3 overflow-hidden rounded-full bg-muted" aria-hidden="true">
+            <p className="mt-1 text-xs text-muted-foreground">
+              Current status across all cooperatives
+            </p>
+            <div
+              className="mt-6 flex h-3 overflow-hidden rounded-full bg-muted"
+              aria-hidden="true"
+            >
               {subscriptions.map((item) => (
                 <span
                   key={item.label}
@@ -255,9 +300,14 @@ export function PlatformOverview({
             </div>
             <ul className="mt-5 space-y-3">
               {subscriptions.map((item) => (
-                <li className="flex items-center gap-2 text-sm" key={item.label}>
+                <li
+                  className="flex items-center gap-2 text-sm"
+                  key={item.label}
+                >
                   <span className={`size-2 rounded-full ${item.color}`} />
-                  <span className="flex-1 text-muted-foreground">{item.label}</span>
+                  <span className="flex-1 text-muted-foreground">
+                    {item.label}
+                  </span>
                   <strong>{number(item.count)}</strong>
                 </li>
               ))}
@@ -271,11 +321,23 @@ export function PlatformOverview({
           </section>
           <Action
             href="/auth/super_admin/approvals"
-            title={pending ? `${pending} registration${pending === 1 ? "" : "s"} to review` : "All caught up"}
-            description={
-              pending ? "Approve or respond to applications" : "Review your processed applications"
+            title={
+              pending
+                ? `${pending} registration${pending === 1 ? "" : "s"} to review`
+                : "All caught up"
             }
-            icon={pending ? <Clock3 className="size-5" /> : <CheckCircle2 className="size-5" />}
+            description={
+              pending
+                ? "Approve or respond to applications"
+                : "Review your processed applications"
+            }
+            icon={
+              pending ? (
+                <Clock3 className="size-5" />
+              ) : (
+                <CheckCircle2 className="size-5" />
+              )
+            }
           />
           <Action
             href="/auth/super_admin/reports"
@@ -286,25 +348,30 @@ export function PlatformOverview({
         </aside>
       </div>
     </main>
-  )
+  );
 }
 export interface CooperativeOverviewProps {
   organization: {
-    name: string
-    cooperative_id: string
-    subscription_status: string
-    subscription_end_date?: string | null
-  }
+    name: string;
+    cooperative_id: string;
+    subscription_status: string;
+    subscription_end_date?: string | null;
+  };
   stats: {
-    totalMembers: number
-    activeLoans: number
-    totalSavings: number
-    pendingApplications: number
-    pendingMembers: number
-    walletBalance: number
-  }
-  recentMembers: { id: string; full_name: string; member_id: string; status: string }[]
-  error?: boolean
+    totalMembers: number;
+    activeLoans: number;
+    totalSavings: number;
+    pendingApplications: number;
+    pendingMembers: number;
+    walletBalance: number;
+  };
+  recentMembers: {
+    id: string;
+    full_name: string;
+    member_id: string;
+    status: string;
+  }[];
+  error?: boolean;
 }
 export function CooperativeOverview({
   organization: org,
@@ -319,7 +386,9 @@ export function CooperativeOverview({
           <p className="mb-2 text-xs font-semibold uppercase tracking-[0.2em] text-indigo-500">
             Cooperative overview · {org.cooperative_id}
           </p>
-          <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">{org.name}</h1>
+          <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
+            {org.name}
+          </h1>
           <p className="mt-3 text-sm text-muted-foreground">
             Your members, money, and next steps. All in one place.
           </p>
@@ -333,11 +402,18 @@ export function CooperativeOverview({
         </Link>
       </header>
       {error && (
-        <p role="alert" className="rounded-xl border border-amber-400/40 bg-amber-500/10 p-4 text-sm">
-          Some data could not be loaded. Totals may be incomplete. Please refresh.
+        <p
+          role="alert"
+          className="rounded-xl border border-amber-400/40 bg-amber-500/10 p-4 text-sm"
+        >
+          Some data could not be loaded. Totals may be incomplete. Please
+          refresh.
         </p>
       )}
-      <section aria-label="Cooperative totals" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <section
+        aria-label="Cooperative totals"
+        className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
+      >
         <Metric
           accent
           label="Wallet balance"
@@ -368,7 +444,9 @@ export function CooperativeOverview({
         <div className="space-y-6">
           <section className="rounded-2xl border bg-card p-5 sm:p-6">
             <h2 className="text-lg font-semibold">Your next steps</h2>
-            <p className="mt-1 text-sm text-muted-foreground">Keep membership and applications moving.</p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Keep membership and applications moving.
+            </p>
             <div className="mt-5 grid gap-3 sm:grid-cols-2">
               <Action
                 href="/auth/cooperative/members"
@@ -388,7 +466,9 @@ export function CooperativeOverview({
             <div className="flex items-center justify-between border-b p-5 sm:p-6">
               <div>
                 <h2 className="text-lg font-semibold">New members</h2>
-                <p className="mt-1 text-xs text-muted-foreground">Latest registrations in your cooperative</p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Latest registrations in your cooperative
+                </p>
               </div>
               <Link
                 href="/auth/cooperative/members"
@@ -409,8 +489,12 @@ export function CooperativeOverview({
                       {(member.full_name || "M").slice(0, 2).toUpperCase()}
                     </span>
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-semibold">{member.full_name || "New member"}</p>
-                      <p className="mt-1 font-mono text-xs text-muted-foreground">{member.member_id}</p>
+                      <p className="truncate text-sm font-semibold">
+                        {member.full_name || "New member"}
+                      </p>
+                      <p className="mt-1 font-mono text-xs text-muted-foreground">
+                        {member.member_id}
+                      </p>
                     </div>
                     <Status value={member.status} />
                   </Link>
@@ -418,7 +502,8 @@ export function CooperativeOverview({
               </div>
             ) : (
               <div className="p-10 text-center text-sm text-muted-foreground">
-                Your newest members will appear here. Add your first member to get started.
+                Your newest members will appear here. Add your first member to
+                get started.
               </div>
             )}
           </section>
@@ -429,8 +514,12 @@ export function CooperativeOverview({
               <h2 className="font-semibold">Your subscription</h2>
               <Status value={org.subscription_status} />
             </div>
-            <p className="mt-5 text-xs text-muted-foreground">Subscription end date</p>
-            <p className="mt-1 text-xl font-semibold">{date(org.subscription_end_date)}</p>
+            <p className="mt-5 text-xs text-muted-foreground">
+              Subscription end date
+            </p>
+            <p className="mt-1 text-xl font-semibold">
+              {date(org.subscription_end_date)}
+            </p>
             <Link
               href="/auth/cooperative/subscription"
               className="mt-5 block rounded-lg border py-2.5 text-center text-sm font-medium hover:bg-muted"
@@ -464,5 +553,5 @@ export function CooperativeOverview({
         </aside>
       </div>
     </main>
-  )
+  );
 }

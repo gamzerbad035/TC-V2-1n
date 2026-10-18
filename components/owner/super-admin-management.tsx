@@ -1,13 +1,19 @@
-"use client"
+"use client";
 
-import { useState } from "react"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Label } from "@/components/ui/label"
-import { Input } from "@/components/ui/input"
-import { Button } from "@/components/ui/button"
-import { Switch } from "@/components/ui/switch"
-import { Badge } from "@/components/ui/badge"
-import { Alert, AlertDescription } from "@/components/ui/alert"
+import { useState } from "react";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Label } from "@/components/ui/label";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
+import { Badge } from "@/components/ui/badge";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
   Dialog,
   DialogContent,
@@ -16,7 +22,7 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
-} from "@/components/ui/dialog"
+} from "@/components/ui/dialog";
 import {
   Table,
   TableBody,
@@ -24,13 +30,13 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/ui/table"
+} from "@/components/ui/table";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
+} from "@/components/ui/dropdown-menu";
 import {
   Shield,
   UserPlus,
@@ -42,40 +48,47 @@ import {
   AlertCircle,
   Mail,
   Phone,
-} from "lucide-react"
-import useSWR, { mutate } from "swr"
+} from "lucide-react";
+import useSWR, { mutate } from "swr";
 
 interface SuperAdmin {
-  id: string
-  user_id: string
-  full_name: string
-  email: string
-  phone?: string
-  status: string
+  id: string;
+  user_id: string;
+  full_name: string;
+  email: string;
+  phone?: string;
+  status: string;
   permissions?: {
-    manage_cooperatives?: boolean
-    manage_subscriptions?: boolean
-    view_reports?: boolean
-    manage_settings?: boolean
-    create_super_admins?: boolean
-  }
-  created_at: string
-  created_by?: string
+    manage_cooperatives?: boolean;
+    manage_subscriptions?: boolean;
+    view_reports?: boolean;
+    manage_settings?: boolean;
+    create_super_admins?: boolean;
+  };
+  created_at: string;
+  created_by?: string;
 }
 
 interface SuperAdminManagementProps {
-  currentUserId: string
+  currentUserId: string;
 }
 
-const fetcher = (url: string) => fetch(url).then((res) => res.json())
+const fetcher = async (url: string) => {
+  const res = await fetch(url);
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || "Unable to load administrators");
+  return data;
+};
 
-export function SuperAdminManagement({ currentUserId }: SuperAdminManagementProps) {
-  const [isCreating, setIsCreating] = useState(false)
-  const [showDialog, setShowDialog] = useState(false)
-  const [showPassword, setShowPassword] = useState(false)
-  const [success, setSuccess] = useState<string | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null)
+export function SuperAdminManagement({
+  currentUserId,
+}: SuperAdminManagementProps) {
+  const [isCreating, setIsCreating] = useState(false);
+  const [showDialog, setShowDialog] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [success, setSuccess] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
 
   const [formData, setFormData] = useState({
     full_name: "",
@@ -89,44 +102,49 @@ export function SuperAdminManagement({ currentUserId }: SuperAdminManagementProp
       manage_settings: true,
       create_super_admins: false,
     },
-  })
+  });
 
-  const { data, isLoading } = useSWR<{ superAdmins: SuperAdmin[] }>(
-    "/api/admin/super-admins",
-    fetcher
-  )
+  const {
+    data,
+    isLoading,
+    error: loadError,
+  } = useSWR<{ superAdmins: SuperAdmin[] }>("/api/admin/super-admins", fetcher);
 
-  const superAdmins = data?.superAdmins || []
+  const superAdmins = data?.superAdmins || [];
 
   const handleCreate = async (e: React.FormEvent) => {
-    e.preventDefault()
-    setIsCreating(true)
-    setError(null)
-    setSuccess(null)
+    e.preventDefault();
+    setIsCreating(true);
+    setError(null);
+    setSuccess(null);
 
     try {
       if (!formData.full_name || !formData.email || !formData.password) {
-        throw new Error("Please fill in all required fields")
+        throw new Error("Please fill in all required fields");
       }
 
       if (formData.password.length < 8) {
-        throw new Error("Password must be at least 8 characters long")
+        throw new Error("Password must be at least 8 characters long");
       }
 
       const response = await fetch("/api/admin/super-admins", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(formData),
-      })
+      });
 
-      const result = await response.json()
+      const result = await response.json();
 
       if (!response.ok) {
-        throw new Error(result.error || "Failed to create super admin")
+        throw new Error(result.error || "Failed to create super admin");
       }
 
-      setSuccess("Super admin account created successfully! A welcome email has been sent.")
-      setShowDialog(false)
+      setSuccess(
+        result.invitationEmailSent
+          ? "Administrator created. A password setup invitation was sent."
+          : "Administrator created, but the invitation email failed. Contact support to resend the setup link.",
+      );
+      setShowDialog(false);
       setFormData({
         full_name: "",
         email: "",
@@ -139,43 +157,49 @@ export function SuperAdminManagement({ currentUserId }: SuperAdminManagementProp
           manage_settings: true,
           create_super_admins: false,
         },
-      })
-      mutate("/api/admin/super-admins")
+      });
+      mutate("/api/admin/super-admins");
     } catch (err: any) {
-      setError(err.message)
+      setError(err.message);
     } finally {
-      setIsCreating(false)
+      setIsCreating(false);
     }
-  }
+  };
 
   const handleDelete = async (adminId: string) => {
     try {
       const response = await fetch(`/api/admin/super-admins?id=${adminId}`, {
         method: "DELETE",
-      })
+      });
 
-      const result = await response.json()
+      const result = await response.json();
 
       if (!response.ok) {
-        throw new Error(result.error || "Failed to delete super admin")
+        throw new Error(result.error || "Failed to delete super admin");
       }
 
-      setSuccess("Super admin deleted successfully")
-      setDeleteConfirmId(null)
-      mutate("/api/admin/super-admins")
+      setSuccess("Super admin deleted successfully");
+      setDeleteConfirmId(null);
+      mutate("/api/admin/super-admins");
     } catch (err: any) {
-      setError(err.message)
+      setError(err.message);
     }
-  }
+  };
 
   const generatePassword = () => {
-    const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789!@#$%"
-    let password = ""
-    for (let i = 0; i < 12; i++) {
-      password += chars.charAt(Math.floor(Math.random() * chars.length))
-    }
-    setFormData({ ...formData, password })
-  }
+    const groups = [
+      "ABCDEFGHJKLMNPQRSTUVWXYZ",
+      "abcdefghjkmnpqrstuvwxyz",
+      "23456789",
+      "!@#$%",
+    ];
+    const bytes = crypto.getRandomValues(new Uint32Array(16));
+    const chars = groups.join("");
+    let password = groups.map((g, i) => g[bytes[i] % g.length]).join("");
+    for (let i = 4; i < bytes.length; i++)
+      password += chars[bytes[i] % chars.length];
+    setFormData({ ...formData, password });
+  };
 
   return (
     <Card>
@@ -286,86 +310,11 @@ export function SuperAdminManagement({ currentUserId }: SuperAdminManagementProp
                     </div>
                   </div>
 
-                  <div className="space-y-4 rounded-lg border p-4">
-                    <Label className="text-sm font-medium">Permissions</Label>
-                    <div className="space-y-3">
-                      <div className="flex items-center justify-between">
-                        <span className="text-sm">Manage Cooperatives</span>
-                        <Switch
-                          checked={formData.permissions.manage_cooperatives}
-                          onCheckedChange={(checked) =>
-                            setFormData({
-                              ...formData,
-                              permissions: {
-                                ...formData.permissions,
-                                manage_cooperatives: checked,
-                              },
-                            })
-                          }
-                        />
-                      </div>
-                      <div className="flex items-center justify-between">
-                        <span className="text-sm">Manage Subscriptions</span>
-                        <Switch
-                          checked={formData.permissions.manage_subscriptions}
-                          onCheckedChange={(checked) =>
-                            setFormData({
-                              ...formData,
-                              permissions: {
-                                ...formData.permissions,
-                                manage_subscriptions: checked,
-                              },
-                            })
-                          }
-                        />
-                      </div>
-                      <div className="flex items-center justify-between">
-                        <span className="text-sm">View Reports</span>
-                        <Switch
-                          checked={formData.permissions.view_reports}
-                          onCheckedChange={(checked) =>
-                            setFormData({
-                              ...formData,
-                              permissions: {
-                                ...formData.permissions,
-                                view_reports: checked,
-                              },
-                            })
-                          }
-                        />
-                      </div>
-                      <div className="flex items-center justify-between">
-                        <span className="text-sm">Manage Settings</span>
-                        <Switch
-                          checked={formData.permissions.manage_settings}
-                          onCheckedChange={(checked) =>
-                            setFormData({
-                              ...formData,
-                              permissions: {
-                                ...formData.permissions,
-                                manage_settings: checked,
-                              },
-                            })
-                          }
-                        />
-                      </div>
-                      <div className="flex items-center justify-between">
-                        <span className="text-sm">Create Super Admins</span>
-                        <Switch
-                          checked={formData.permissions.create_super_admins}
-                          onCheckedChange={(checked) =>
-                            setFormData({
-                              ...formData,
-                              permissions: {
-                                ...formData.permissions,
-                                create_super_admins: checked,
-                              },
-                            })
-                          }
-                        />
-                      </div>
-                    </div>
-                  </div>
+                  <p className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-xs leading-6 text-amber-900">
+                    Platform administrators have full platform access and must
+                    use authenticator MFA. Only invite people who should have
+                    this level of control.
+                  </p>
                 </div>
 
                 <DialogFooter>
@@ -389,14 +338,18 @@ export function SuperAdminManagement({ currentUserId }: SuperAdminManagementProp
         {success && (
           <Alert className="border-green-200 bg-green-50">
             <CheckCircle className="h-4 w-4 text-green-600" />
-            <AlertDescription className="text-green-800">{success}</AlertDescription>
+            <AlertDescription className="text-green-800">
+              {success}
+            </AlertDescription>
           </Alert>
         )}
 
-        {error && (
+        {(error || loadError) && (
           <Alert variant="destructive">
             <AlertCircle className="h-4 w-4" />
-            <AlertDescription>{error}</AlertDescription>
+            <AlertDescription>
+              {error || "Unable to load administrators. Refresh to retry."}
+            </AlertDescription>
           </Alert>
         )}
 
@@ -415,13 +368,19 @@ export function SuperAdminManagement({ currentUserId }: SuperAdminManagementProp
             <TableBody>
               {isLoading ? (
                 <TableRow>
-                  <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
+                  <TableCell
+                    colSpan={6}
+                    className="text-center py-8 text-muted-foreground"
+                  >
                     Loading super admins...
                   </TableCell>
                 </TableRow>
               ) : superAdmins.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
+                  <TableCell
+                    colSpan={6}
+                    className="text-center py-8 text-muted-foreground"
+                  >
                     No super admins found
                   </TableCell>
                 </TableRow>
@@ -433,7 +392,9 @@ export function SuperAdminManagement({ currentUserId }: SuperAdminManagementProp
                         <Shield className="h-4 w-4 text-primary" />
                         <span className="font-medium">{admin.full_name}</span>
                         {admin.user_id === currentUserId && (
-                          <Badge variant="secondary" className="text-xs">You</Badge>
+                          <Badge variant="secondary" className="text-xs">
+                            You
+                          </Badge>
                         )}
                       </div>
                     </TableCell>
@@ -455,7 +416,9 @@ export function SuperAdminManagement({ currentUserId }: SuperAdminManagementProp
                     </TableCell>
                     <TableCell>
                       <Badge
-                        variant={admin.status === "active" ? "default" : "secondary"}
+                        variant={
+                          admin.status === "active" ? "default" : "secondary"
+                        }
                       >
                         {admin.status}
                       </Badge>
@@ -491,16 +454,23 @@ export function SuperAdminManagement({ currentUserId }: SuperAdminManagementProp
         </div>
 
         {/* Delete Confirmation Dialog */}
-        <Dialog open={!!deleteConfirmId} onOpenChange={() => setDeleteConfirmId(null)}>
+        <Dialog
+          open={!!deleteConfirmId}
+          onOpenChange={() => setDeleteConfirmId(null)}
+        >
           <DialogContent>
             <DialogHeader>
               <DialogTitle>Confirm Deletion</DialogTitle>
               <DialogDescription>
-                Are you sure you want to delete this super admin? This action cannot be undone.
+                Are you sure you want to delete this super admin? This action
+                cannot be undone.
               </DialogDescription>
             </DialogHeader>
             <DialogFooter>
-              <Button variant="outline" onClick={() => setDeleteConfirmId(null)}>
+              <Button
+                variant="outline"
+                onClick={() => setDeleteConfirmId(null)}
+              >
                 Cancel
               </Button>
               <Button
@@ -514,5 +484,5 @@ export function SuperAdminManagement({ currentUserId }: SuperAdminManagementProp
         </Dialog>
       </CardContent>
     </Card>
-  )
+  );
 }

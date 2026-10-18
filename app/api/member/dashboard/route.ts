@@ -1,3 +1,4 @@
+import {visibleAnnouncements} from "@/lib/console/server"
 import { publicMember } from "@/lib/public-member"
 import { NextResponse } from "next/server"
 import { createAdminClient } from "@/lib/supabase/server"
@@ -52,7 +53,7 @@ export async function GET() {
     }
 
     // Fetch all data in parallel
-    const [walletResult, loansResult, applicationsResult, servicesResult] = await Promise.all([
+    const [walletResult, loansResult, applicationsResult, servicesResult, announcements] = await Promise.all([
       supabase.from("member_wallets").select("*").eq("member_id", member.id).maybeSingle(),
       supabase
         .from("loans")
@@ -72,6 +73,7 @@ export async function GET() {
         .eq("organization_id", session.organizationId)
         .eq("status", "active")
         .limit(6),
+      visibleAnnouncements("members",session.organizationId),
     ])
 
     // Create wallet if doesn't exist
@@ -92,6 +94,7 @@ export async function GET() {
     }
 
     return NextResponse.json({
+      announcements,
       member: publicMember(member),
       organization,
       wallet,

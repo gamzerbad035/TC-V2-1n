@@ -1,51 +1,84 @@
-import { NextResponse } from "next/server"
-import { createAdminClient } from "@/lib/supabase/server"
-import { getAdminSession } from "@/lib/admin-auth"
+import { NextResponse } from "next/server";
+import { createAdminClient } from "@/lib/supabase/server";
+import { getAdminSession } from "@/lib/admin-auth";
 export async function GET() {
-  const session = await getAdminSession()
+  const session = await getAdminSession();
   const { data, error } = await createAdminClient()
     .from("paystack_settings")
     .select("public_key, secret_key, is_enabled")
     .eq("organization_id", session.organizationId)
-    .maybeSingle()
-  if (error) return NextResponse.json({ error: "Unable to load payment settings" }, { status: 503 })
+    .maybeSingle();
+  if (error)
+    return NextResponse.json(
+      { error: "Unable to load payment settings" },
+      { status: 503 },
+    );
   return NextResponse.json({
     settings: data
-      ? { public_key: data.public_key, is_enabled: data.is_enabled, has_secret_key: !!data.secret_key }
+      ? {
+          public_key: data.public_key,
+          is_enabled: data.is_enabled,
+          has_secret_key: !!data.secret_key,
+        }
       : null,
-  })
+  });
 }
 export async function POST(request: Request) {
-  const session = await getAdminSession()
-  const { public_key, secret_key, is_enabled } = await request.json()
+  const session = await getAdminSession();
+  const { public_key, secret_key, is_enabled } = await request.json();
   if (
     typeof public_key !== "string" ||
     !/^pk_(test|live)_[a-zA-Z0-9]+$/.test(public_key) ||
     typeof is_enabled !== "boolean" ||
     (secret_key !== undefined &&
-      (typeof secret_key !== "string" || !/^sk_(test|live)_[a-zA-Z0-9]+$/.test(secret_key)))
+      (typeof secret_key !== "string" ||
+        !/^sk_(test|live)_[a-zA-Z0-9]+$/.test(secret_key)))
   )
-    return NextResponse.json({ error: "Invalid payment settings" }, { status: 400 })
+    return NextResponse.json(
+      { error: "Invalid payment settings" },
+      { status: 400 },
+    );
   if (secret_key && public_key.split("_")[1] !== secret_key.split("_")[1])
-    return NextResponse.json({ error: "Public and secret keys must use the same mode" }, { status: 400 })
-  const admin = createAdminClient()
+    return NextResponse.json(
+      { error: "Public and secret keys must use the same mode" },
+      { status: 400 },
+    );
+  const admin = createAdminClient();
   const { data: existing } = await admin
     .from("paystack_settings")
     .select("id, secret_key")
     .eq("organization_id", session.organizationId)
-    .maybeSingle()
+    .maybeSingle();
   if (is_enabled && !secret_key && !existing?.secret_key)
-    return NextResponse.json({ error: "Add a secret key before enabling payments" }, { status: 400 })
+    return NextResponse.json(
+      { error: "Add a secret key before enabling payments" },
+      { status: 400 },
+    );
+  const effectiveSecret = secret_key || existing?.secret_key;
+  if (
+    effectiveSecret &&
+    public_key.split("_")[1] !== effectiveSecret.split("_")[1]
+  )
+    return NextResponse.json(
+      { error: "Provide a matching secret key when changing test/live mode" },
+      { status: 400 },
+    );
   const values = {
     public_key,
     ...(secret_key ? { secret_key } : {}),
     is_enabled,
     is_active: is_enabled,
     updated_at: new Date().toISOString(),
-  }
+  };
   const result = existing
     ? await admin.from("paystack_settings").update(values).eq("id", existing.id)
-    : await admin.from("paystack_settings").insert({ ...values, organization_id: session.organizationId })
-  if (result.error) return NextResponse.json({ error: "Unable to save payment settings" }, { status: 503 })
-  return NextResponse.json({ success: true })
+    : await admin
+        .from("paystack_settings")
+        .insert({ ...values, organization_id: session.organizationId });
+  if (result.error)
+    return NextResponse.json(
+      { error: "Unable to save payment settings" },
+      { status: 503 },
+    );
+  return NextResponse.json({ success: true });
 }

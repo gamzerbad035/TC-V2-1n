@@ -20,7 +20,7 @@ export async function GET(request: Request) {
   // Verify authorization
   const authHeader = request.headers.get("authorization")
   
-  if (CRON_SECRET && authHeader !== `Bearer ${CRON_SECRET}`) {
+  if (!CRON_SECRET || authHeader !== `Bearer ${CRON_SECRET}`) {
     console.error("[v0] Unauthorized cron attempt")
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
   }
@@ -246,3 +246,4 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   return GET(request)
 }
+

@@ -8,7 +8,7 @@
     "lint": "eslint .",
     "start": "next start",
     "typecheck": "tsc --noEmit",
-    "test:security": "node --test tests/security.test.mjs"
+    "test:security": "node --test tests/*.test.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.10.0",

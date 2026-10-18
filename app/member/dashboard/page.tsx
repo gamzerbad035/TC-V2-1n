@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
+import {AnnouncementsFeed, type AnnouncementNotice} from "@/components/console/announcements-feed"
 import { MemberNav } from "@/components/member/member-nav"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -11,6 +12,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { Wallet, TrendingUp, FileText, Package, ArrowRight, CreditCard, Clock, XCircle, Building2, PiggyBank } from "lucide-react"
 
 interface DashboardData {
+  announcements: AnnouncementNotice[]
   member: any
   organization: any
   wallet: any
@@ -148,6 +150,7 @@ export default function MemberDashboardPage() {
           </div>
         </div>
 
+        <AnnouncementsFeed announcements={data.announcements || []}/>
         {/* Quick Stats */}
         <div className="grid grid-cols-2 gap-3 mb-6 md:grid-cols-4 md:gap-6 md:mb-8">
           <Card className="bg-gradient-to-br from-[#000080] to-[#000060] text-white">
@@ -329,3 +332,4 @@ export default function MemberDashboardPage() {
     </div>
   )
 }
+

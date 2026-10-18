@@ -1,48 +1,95 @@
-import { NextResponse } from "next/server"
-import { createClient, createAdminClient } from "@/lib/supabase/server"
-import { createSuperAdminSession } from "@/lib/super-admin-auth"
-import { allowAuthRequest } from "@/lib/auth-actions"
+import { recordAdminEvent } from "@/lib/console/server";
+import { NextResponse } from "next/server";
+import { createClient, createAdminClient } from "@/lib/supabase/server";
+import { createSuperAdminSession } from "@/lib/super-admin-auth";
+import { allowAuthRequest } from "@/lib/auth-actions";
 export async function POST(request: Request) {
   try {
-    const { factorId, code } = await request.json()
-    if (typeof factorId !== "string" || !factorId || typeof code !== "string" || !/^\d{6}$/.test(code))
-      return NextResponse.json({ error: "Enter a six-digit authenticator code" }, { status: 400 })
-    const supabase = await createClient()
+    const { factorId, code } = await request.json();
+    if (
+      typeof factorId !== "string" ||
+      !factorId ||
+      typeof code !== "string" ||
+      !/^\d{6}$/.test(code)
+    )
+      return NextResponse.json(
+        { error: "Enter a six-digit authenticator code" },
+        { status: 400 },
+      );
+    const supabase = await createClient();
     const {
       data: { user },
-    } = await supabase.auth.getUser()
-    if (!user) return NextResponse.json({ error: "Sign in again" }, { status: 401 })
+    } = await supabase.auth.getUser();
+    if (!user)
+      return NextResponse.json({ error: "Sign in again" }, { status: 401 });
     if (!(await allowAuthRequest(`mfa:${user.id}`, 10)))
-      return NextResponse.json({ error: "Too many attempts. Sign in again later." }, { status: 429 })
+      return NextResponse.json(
+        { error: "Too many attempts. Sign in again later." },
+        { status: 429 },
+      );
     const { data: owner } = await createAdminClient()
       .from("super_admins")
       .select("id, email, full_name, role")
       .eq("user_id", user.id)
       .eq("status", "active")
-      .maybeSingle()
-    if (!owner) return NextResponse.json({ error: "Unauthorized" }, { status: 403 })
+      .maybeSingle();
+    if (!owner)
+      return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
     // Setup can take longer than a challenge's lifetime. Create a new challenge
     // at submission time, including on retries, rather than trusting a stale ID.
-    const { error } = await supabase.auth.mfa.challengeAndVerify({ factorId, code })
-    if (error)
+    const { error } = await supabase.auth.mfa.challengeAndVerify({
+      factorId,
+      code,
+    });
+    if (error) {
+      await recordAdminEvent(
+        request,
+        {
+          userId: user.id,
+          email: user.email || "",
+          kind: "platform",
+          organizationId: null,
+        },
+        "login.mfa_failed",
+        "failure",
+      );
       return NextResponse.json(
-        { error: error.code === "mfa_factor_not_found"
-          ? "This authenticator setup is no longer available. Sign in again and scan the new QR code."
-          : "Code could not be verified. Use the latest code from your authenticator and check that your phone's time is set automatically." },
+        {
+          error:
+            error.code === "mfa_factor_not_found"
+              ? "This authenticator setup is no longer available. Sign in again and scan the new QR code."
+              : "Code could not be verified. Use the latest code from your authenticator and check that your phone's time is set automatically.",
+        },
         { status: 401 },
-      )
-    const { data: assurance } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel()
+      );
+    }
+    const { data: assurance } =
+      await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
     if (assurance?.currentLevel !== "aal2")
-      return NextResponse.json({ error: "Verification incomplete" }, { status: 403 })
+      return NextResponse.json(
+        { error: "Verification incomplete" },
+        { status: 403 },
+      );
     await createSuperAdminSession({
       superAdminId: owner.id,
       userId: user.id,
       email: owner.email,
       fullName: owner.full_name,
       role: owner.role,
-    })
-    return NextResponse.json({ success: true })
+    });
+    await recordAdminEvent(
+      request,
+      {
+        userId: user.id,
+        email: user.email || "",
+        kind: "platform",
+        organizationId: null,
+      },
+      "login.success",
+      "success",
+    );
+    return NextResponse.json({ success: true });
   } catch {
-    return NextResponse.json({ error: "Verification failed" }, { status: 503 })
+    return NextResponse.json({ error: "Verification failed" }, { status: 503 });
   }
 }

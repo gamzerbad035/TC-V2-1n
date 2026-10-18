@@ -1,3 +1,5 @@
+import {visibleAnnouncements,consoleSettings} from "@/lib/console/server"
+import {AnnouncementsFeed} from "@/components/console/announcements-feed"
 import { RegistrationLinkDisplay } from "@/components/cooperative/registration-link-display"
 import { redirect } from "next/navigation"
 import { createClient, createAdminClient } from "@/lib/supabase/server"
@@ -45,9 +47,11 @@ export default async function CooperativeDashboardPage() {
       .order("created_at", { ascending: false })
       .limit(5),
   ])
+  const [notices,settings]=await Promise.all([visibleAnnouncements('platform'),consoleSettings()])
   return (
     <div className="min-h-screen bg-muted/30">
       <CooperativeNav user={user} organization={org} pendingCount={pending.count || 0} />
+      <section className="mx-auto max-w-7xl px-4 pt-6 sm:px-6"><AnnouncementsFeed announcements={notices} maintenanceNotice={settings.maintenance_notice}/></section>
       <CooperativeOverview
         organization={org}
         stats={{
