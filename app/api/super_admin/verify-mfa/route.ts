@@ -4,8 +4,8 @@ import { createSuperAdminSession } from "@/lib/super-admin-auth"
 import { allowAuthRequest } from "@/lib/auth-actions"
 export async function POST(request: Request) {
   try {
-    const { factorId, challengeId, code } = await request.json()
-    if (typeof code !== "string" || !/^\d{6}$/.test(code))
+    const { factorId, code } = await request.json()
+    if (typeof factorId !== "string" || !factorId || typeof code !== "string" || !/^\d{6}$/.test(code))
       return NextResponse.json({ error: "Enter a six-digit authenticator code" }, { status: 400 })
     const supabase = await createClient()
     const {
@@ -21,10 +21,14 @@ export async function POST(request: Request) {
       .eq("status", "active")
       .maybeSingle()
     if (!owner) return NextResponse.json({ error: "Unauthorized" }, { status: 403 })
-    const { error } = await supabase.auth.mfa.verify({ factorId, challengeId, code })
+    // Setup can take longer than a challenge's lifetime. Create a new challenge
+    // at submission time, including on retries, rather than trusting a stale ID.
+    const { error } = await supabase.auth.mfa.challengeAndVerify({ factorId, code })
     if (error)
       return NextResponse.json(
-        { error: "Invalid or expired code. Sign in again if the challenge expired." },
+        { error: error.code === "mfa_factor_not_found"
+          ? "This authenticator setup is no longer available. Sign in again and scan the new QR code."
+          : "Code could not be verified. Use the latest code from your authenticator and check that your phone's time is set automatically." },
         { status: 401 },
       )
     const { data: assurance } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel()
