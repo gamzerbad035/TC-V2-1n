@@ -1,3 +1,4 @@
+import { recordAdminEvent } from "@/lib/console/server";
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/server";
 import { getAdminSession } from "@/lib/admin-auth";
@@ -63,6 +64,13 @@ export async function POST(request: Request) {
       { error: "Provide a matching secret key when changing test/live mode" },
       { status: 400 },
     );
+  if (!existing && !secret_key)
+    return NextResponse.json(
+      {
+        error: "Add a secret key when configuring Paystack for the first time",
+      },
+      { status: 400 },
+    );
   const values = {
     public_key,
     ...(secret_key ? { secret_key } : {}),
@@ -80,5 +88,17 @@ export async function POST(request: Request) {
       { error: "Unable to save payment settings" },
       { status: 503 },
     );
+  await recordAdminEvent(
+    request,
+    {
+      userId: session.userId,
+      email: session.email,
+      kind: "cooperative",
+      organizationId: session.organizationId,
+    },
+    "payment.settings_updated",
+    "success",
+    { enabled: is_enabled, mode: public_key.split("_")[1] },
+  );
   return NextResponse.json({ success: true });
 }

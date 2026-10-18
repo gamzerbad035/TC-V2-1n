@@ -1,335 +1,381 @@
-"use client"
-
-import { useEffect, useState } from "react"
-import { useRouter } from "next/navigation"
-import Link from "next/link"
-import {AnnouncementsFeed, type AnnouncementNotice} from "@/components/console/announcements-feed"
-import { MemberNav } from "@/components/member/member-nav"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
-import { Skeleton } from "@/components/ui/skeleton"
-import { Wallet, TrendingUp, FileText, Package, ArrowRight, CreditCard, Clock, XCircle, Building2, PiggyBank } from "lucide-react"
-
-interface DashboardData {
-  announcements: AnnouncementNotice[]
-  member: any
-  organization: any
-  wallet: any
-  loans: any[]
-  applications: any[]
-  services: any[]
+"use client";
+import { useEffect } from "react";
+import useSWR from "swr";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import {
+  Wallet,
+  PiggyBank,
+  ArrowUpRight,
+  ArrowDownLeft,
+  RefreshCw,
+  Landmark,
+  ArrowRight,
+  ClipboardList,
+  ShieldCheck,
+} from "lucide-react";
+import { MemberNav } from "@/components/member/member-nav";
+import {
+  AnnouncementsFeed,
+  type AnnouncementNotice,
+} from "@/components/console/announcements-feed";
+import { Button } from "@/components/ui/button";
+interface Dashboard {
+  member: { full_name: string; member_id: string; status: string };
+  organization: { name: string };
+  wallet: { balance: number } | null;
+  totals: {
+    personal_savings: number;
+    programme_savings: number;
+    outstanding_loans: number;
+    active_loans: number;
+    pending_applications: number;
+  } | null;
+  profileComplete: boolean;
+  partialError: boolean;
+  announcements: AnnouncementNotice[];
+  loans: {
+    id: string;
+    loan_amount: number;
+    balance: number;
+    status: string;
+    monthly_payment: number;
+    next_payment_due_date: string | null;
+    loan_types: { name: string } | null;
+  }[];
+  transactions: {
+    id: string;
+    amount: number;
+    transaction_type: string;
+    status: string;
+    description: string;
+    created_at: string;
+    metadata: { direction?: string };
+  }[];
 }
-
+const money = (n: number) =>
+  new Intl.NumberFormat("en-NG", {
+    style: "currency",
+    currency: "NGN",
+    maximumFractionDigits: 2,
+  }).format(Number(n) || 0);
+async function fetcher(url: string) {
+  const r = await fetch(url, { cache: "no-store" });
+  const d = await r.json();
+  if (!r.ok)
+    throw Object.assign(Error(d.error || "Dashboard unavailable"), {
+      status: r.status,
+    });
+  return d as Dashboard;
+}
 export default function MemberDashboardPage() {
-  const router = useRouter()
-  const [loading, setLoading] = useState(true)
-  const [data, setData] = useState<DashboardData | null>(null)
-  const [error, setError] = useState("")
-
+  const router = useRouter();
+  const { data, error, isLoading, mutate, isValidating } = useSWR<Dashboard>(
+    "/api/member/dashboard",
+    fetcher,
+    {
+      refreshInterval: 60000,
+      revalidateOnFocus: true,
+      shouldRetryOnError: false,
+    },
+  );
   useEffect(() => {
-    fetchDashboard()
-    
-    // Add listener for page visibility to refresh when tab becomes active
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === 'visible') {
-        fetchDashboard()
-      }
-    }
-    
-    document.addEventListener('visibilitychange', handleVisibilityChange)
-    
-    return () => {
-      document.removeEventListener('visibilitychange', handleVisibilityChange)
-    }
-  }, [])
-
-  const fetchDashboard = async () => {
-    try {
-      const res = await fetch("/api/member/dashboard", {
-        credentials: "include",
-      })
-
-      if (res.status === 401) {
-        router.push("/member/login")
-        return
-      }
-
-      const result = await res.json()
-
-      if (!res.ok) {
-        setError(result.error || "Failed to load dashboard")
-        setLoading(false)
-        return
-      }
-
-      // Check if profile completion is required
-      if (result.requireProfileCompletion) {
-        router.push("/member/complete-profile")
-        return
-      }
-
-      setData(result)
-    } catch (err) {
-      setError("Failed to load dashboard")
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  const formatCurrency = (amount: number) => {
-    return new Intl.NumberFormat("en-NG", {
-      style: "currency",
-      currency: "NGN",
-    }).format(amount || 0)
-  }
-
-  const getStatusBadge = (status: string) => {
-    switch (status) {
-      case "approved":
-      case "completed":
-      case "disbursed":
-        return <Badge className="bg-green-100 text-green-700">{status}</Badge>
-      case "pending":
-        return <Badge className="bg-yellow-100 text-yellow-700">{status}</Badge>
-      case "rejected":
-        return <Badge className="bg-red-100 text-red-700">{status}</Badge>
-      default:
-        return <Badge variant="secondary">{status}</Badge>
-    }
-  }
-
-  if (loading) {
+    if (error?.status === 401) router.replace("/member/login");
+  }, [error, router]);
+  if (!data)
     return (
-      <div className="min-h-screen bg-background">
-        <div className="container mx-auto px-4 py-8">
-          <Skeleton className="h-16 w-full mb-8" />
-          <div className="grid gap-6 md:grid-cols-4 mb-8">
-            {[1, 2, 3, 4].map((i) => (
-              <Skeleton key={i} className="h-32" />
-            ))}
-          </div>
-        </div>
-      </div>
-    )
-  }
-
-  if (error || !data) {
-    return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
-        <Card className="max-w-md">
-          <CardContent className="pt-6 text-center">
-            <XCircle className="h-12 w-12 text-red-500 mx-auto mb-4" />
-            <h2 className="text-xl font-bold mb-2">Error Loading Dashboard</h2>
-            <p className="text-muted-foreground mb-4">{error}</p>
-            <Button onClick={() => router.push("/member/login")}>Go to Login</Button>
-          </CardContent>
-        </Card>
-      </div>
-    )
-  }
-
-  const { member, organization, wallet, loans, applications, services } = data
-
-  return (
-    <div className="min-h-screen bg-background">
-      <MemberNav member={member} organization={organization} />
-
-      <main className="container mx-auto px-4 py-6 md:py-8">
-        {/* Welcome Section */}
-        <div className="mb-6 md:mb-8">
-          <h1 className="text-2xl font-bold text-foreground md:text-3xl">
-            Welcome back, {member.first_name || member.full_name?.split(" ")[0]}!
+      <main className="flex min-h-screen items-center justify-center bg-slate-50 p-6">
+        <div className="max-w-sm rounded-2xl border bg-white p-8 text-center">
+          <Wallet className="mx-auto mb-4 h-8 w-8 text-teal-600" />
+          <h1 className="font-semibold">
+            {isLoading
+              ? "Loading your membership…"
+              : "Your dashboard could not be loaded"}
           </h1>
-          <div className="flex items-center gap-2 mt-1">
-            <Building2 className="h-4 w-4 text-muted-foreground" />
-            <p className="text-sm text-muted-foreground">{organization?.name}</p>
-            <Badge variant="outline" className="text-xs">
-              {member.member_id}
-            </Badge>
+          <p className="mt-2 text-sm leading-6 text-slate-500">
+            {error
+              ? "Please retry. Your session will redirect to sign in if it has expired."
+              : "Getting your balances and cooperative updates."}
+          </p>
+          {error && (
+            <Button onClick={() => mutate()} className="mt-5">
+              Try again
+            </Button>
+          )}
+        </div>
+      </main>
+    );
+  const stats = [
+    {
+      title: "Available wallet",
+      value: data.wallet ? money(data.wallet.balance) : "Unavailable",
+      detail: "Ready for eligible wallet transactions",
+      icon: Wallet,
+      link: "/member/wallet",
+      accent: true,
+    },
+    {
+      title: "Personal savings",
+      value: data.totals ? money(data.totals.personal_savings) : "Unavailable",
+      detail: "Your individual savings plans",
+      icon: PiggyBank,
+      link: "/member/savings",
+    },
+    {
+      title: "Programme savings",
+      value: data.totals ? money(data.totals.programme_savings) : "Unavailable",
+      detail: "Held in cooperative programmes",
+      icon: Landmark,
+      link: "/member/savings",
+    },
+    {
+      title: "Loan balance",
+      value: data.totals ? money(data.totals.outstanding_loans) : "Unavailable",
+      detail: `${data.totals?.active_loans ?? "–"} active loan${data.totals?.active_loans===1?"":"s"}`,
+      icon: ClipboardList,
+      link: "/member/loans",
+    },
+  ];
+  return (
+    <div className="min-h-screen bg-[#f4f7f8]">
+      <MemberNav member={data.member} organization={data.organization} />
+      <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
+        <header className="mb-8 flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-[.18em] text-teal-700">
+              {data.organization.name} · Member workspace
+            </p>
+            <h1 className="mt-2 text-3xl font-semibold tracking-tight text-slate-900">
+              Hello, {data.member.full_name.split(" ")[0]}
+            </h1>
+            <p className="mt-2 text-sm text-slate-500">
+              Your money, membership and cooperative updates in one place.
+            </p>
           </div>
+          <Button
+            variant="outline"
+            onClick={() => mutate()}
+            disabled={isValidating}
+          >
+            <RefreshCw
+              className={`mr-2 h-4 w-4 ${isValidating ? "animate-spin" : ""}`}
+            />
+            Refresh
+          </Button>
+        </header>
+        {(error || data.partialError) && (
+          <div
+            role="alert"
+            className="mb-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900"
+          >
+            Some information could not be refreshed. Available balances are
+            shown; retry before making a financial decision.
+          </div>
+        )}
+        {!data.profileComplete && (
+          <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-teal-200 bg-teal-50 p-5">
+            <div>
+              <h2 className="text-sm font-semibold text-teal-900">
+                Complete your membership profile
+              </h2>
+              <p className="mt-1 text-xs text-teal-800">
+                Add your personal and bank details before using services that
+                require them.
+              </p>
+            </div>
+            <Button asChild size="sm">
+              <Link href="/member/complete-profile">
+                Complete profile
+                <ArrowRight className="ml-2 h-4 w-4" />
+              </Link>
+            </Button>
+          </div>
+        )}
+        <AnnouncementsFeed announcements={data.announcements || []} />
+        <section
+          aria-label="Your balances"
+          className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
+        >
+          {stats.map((s) => (
+            <Link
+              key={s.title}
+              href={s.link}
+              className={`rounded-2xl border p-5 transition hover:shadow-md ${s.accent ? "border-teal-900 bg-[#123a3c] text-white" : "border-slate-200 bg-white text-slate-900"}`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <p
+                  className={`text-xs ${s.accent ? "text-teal-100" : "text-slate-500"}`}
+                >
+                  {s.title}
+                </p>
+                <s.icon
+                  className={`h-5 w-5 ${s.accent ? "text-teal-200" : "text-teal-600"}`}
+                />
+              </div>
+              <p className="mt-5 break-words text-2xl font-semibold tracking-tight tabular-nums">
+                {s.value}
+              </p>
+              <p
+                className={`mt-2 text-xs leading-5 ${s.accent ? "text-teal-100/70" : "text-slate-400"}`}
+              >
+                {s.detail}
+              </p>
+            </Link>
+          ))}
+        </section>
+        <div className="my-6 grid gap-3 sm:grid-cols-3">
+          {[
+            {
+              label: "Add to wallet",
+              hint: "Fund your available balance",
+              href: "/member/wallet",
+              icon: ArrowDownLeft,
+            },
+            {
+              label: "Explore services",
+              hint: "Savings, loans and cooperative offers",
+              href: "/member/services",
+              icon: Landmark,
+            },
+            {
+              label: "Track applications",
+              hint: `${data.totals?.pending_applications ?? "–"} awaiting a decision`,
+              href: "/member/applications",
+              icon: ClipboardList,
+            },
+          ].map((a) => (
+            <Link
+              key={a.href}
+              href={a.href}
+              className="flex items-center gap-3 rounded-xl border bg-white p-4"
+            >
+              <a.icon className="h-5 w-5 text-teal-600" />
+              <span className="flex-1">
+                <span className="block text-sm font-medium">{a.label}</span>
+                <span className="mt-1 block text-xs text-slate-500">
+                  {a.hint}
+                </span>
+              </span>
+              <ArrowUpRight className="h-4 w-4 text-slate-400" />
+            </Link>
+          ))}
         </div>
-
-        <AnnouncementsFeed announcements={data.announcements || []}/>
-        {/* Quick Stats */}
-        <div className="grid grid-cols-2 gap-3 mb-6 md:grid-cols-4 md:gap-6 md:mb-8">
-          <Card className="bg-gradient-to-br from-[#000080] to-[#000060] text-white">
-            <CardHeader className="pb-2 p-4">
-              <CardDescription className="text-blue-100 text-xs md:text-sm">Wallet Balance</CardDescription>
-              <CardTitle className="text-xl md:text-2xl flex items-center gap-2">
-                <Wallet className="h-5 w-5 md:h-6 md:w-6" />
-                {formatCurrency(wallet?.balance || 0)}
-              </CardTitle>
-            </CardHeader>
-          </Card>
-
-
-
-          <Card>
-            <CardHeader className="pb-2 p-4">
-              <CardDescription className="text-xs md:text-sm">Active Loans</CardDescription>
-              <CardTitle className="text-xl md:text-2xl flex items-center gap-2">
-                <TrendingUp className="h-5 w-5 md:h-6 md:w-6 text-blue-500" />
-                {loans?.filter((l) => l.status === "disbursed").length || 0}
-              </CardTitle>
-            </CardHeader>
-          </Card>
-
-          <Card>
-            <CardHeader className="pb-2 p-4">
-              <CardDescription className="text-xs md:text-sm">Pending Apps</CardDescription>
-              <CardTitle className="text-xl md:text-2xl flex items-center gap-2">
-                <Clock className="h-5 w-5 md:h-6 md:w-6 text-yellow-500" />
-                {applications?.filter((a) => a.status === "pending").length || 0}
-              </CardTitle>
-            </CardHeader>
-          </Card>
-        </div>
-
-        {/* Quick Actions */}
-        <div className="grid grid-cols-2 gap-3 mb-6 md:grid-cols-5 md:gap-4 md:mb-8">
-          <Card
-            className="hover:shadow-md transition-shadow cursor-pointer"
-            onClick={() => router.push("/member/wallet")}
-          >
-            <CardContent className="flex flex-col items-center p-4 text-center">
-              <div className="p-3 bg-emerald-100 rounded-full mb-2">
-                <Wallet className="h-5 w-5 text-emerald-600" />
+        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+          <section className="rounded-2xl border bg-white">
+            <div className="flex items-center justify-between border-b p-5">
+              <div>
+                <h2 className="font-semibold">Recent wallet activity</h2>
+                <p className="mt-1 text-xs text-slate-500">
+                  Latest eight entries from your wallet
+                </p>
               </div>
-              <span className="text-sm font-medium">My Wallet</span>
-            </CardContent>
-          </Card>
-
-          <Card
-            className="hover:shadow-md transition-shadow cursor-pointer"
-            onClick={() => router.push("/member/savings")}
-          >
-            <CardContent className="flex flex-col items-center p-4 text-center">
-              <div className="p-3 bg-green-100 rounded-full mb-2">
-                <PiggyBank className="h-5 w-5 text-green-600" />
-              </div>
-              <span className="text-sm font-medium">My Savings</span>
-            </CardContent>
-          </Card>
-
-          <Card
-            className="hover:shadow-md transition-shadow cursor-pointer"
-            onClick={() => router.push("/member/loans")}
-          >
-            <CardContent className="flex flex-col items-center p-4 text-center">
-              <div className="p-3 bg-blue-100 rounded-full mb-2">
-                <TrendingUp className="h-5 w-5 text-blue-600" />
-              </div>
-              <span className="text-sm font-medium">Apply for Loan</span>
-            </CardContent>
-          </Card>
-
-          <Card
-            className="hover:shadow-md transition-shadow cursor-pointer"
-            onClick={() => router.push("/member/services")}
-          >
-            <CardContent className="flex flex-col items-center p-4 text-center">
-              <div className="p-3 bg-purple-100 rounded-full mb-2">
-                <Package className="h-5 w-5 text-purple-600" />
-              </div>
-              <span className="text-sm font-medium">Services</span>
-            </CardContent>
-          </Card>
-
-          <Card
-            className="hover:shadow-md transition-shadow cursor-pointer"
-            onClick={() => router.push("/member/applications")}
-          >
-            <CardContent className="flex flex-col items-center p-4 text-center">
-              <div className="p-3 bg-orange-100 rounded-full mb-2">
-                <FileText className="h-5 w-5 text-orange-600" />
-              </div>
-              <span className="text-sm font-medium">Applications</span>
-            </CardContent>
-          </Card>
-        </div>
-
-        <div className="grid gap-6 md:grid-cols-2">
-          {/* Recent Loans */}
-          <Card>
-            <CardHeader className="pb-3">
-              <div className="flex items-center justify-between">
-                <CardTitle className="text-lg">Recent Loans</CardTitle>
-                <Button asChild variant="ghost" size="sm">
-                  <Link href="/member/loans">
-                    View All <ArrowRight className="ml-1 h-4 w-4" />
-                  </Link>
-                </Button>
-              </div>
-            </CardHeader>
-            <CardContent>
-              {loans && loans.length > 0 ? (
-                <div className="space-y-3">
-                  {loans.slice(0, 3).map((loan) => (
-                    <div key={loan.id} className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
-                      <div>
-                        <p className="font-medium text-sm">{loan.loan_types?.name || "Loan"}</p>
-                        <p className="text-xs text-muted-foreground">
-                          {new Date(loan.application_date).toLocaleDateString()}
-                        </p>
-                      </div>
-                      <div className="text-right">
-                        <p className="font-semibold text-sm">{formatCurrency(loan.loan_amount)}</p>
-                        {getStatusBadge(loan.status)}
-                      </div>
+              <Link
+                href="/member/wallet"
+                className="text-xs font-medium text-teal-700"
+              >
+                View all
+              </Link>
+            </div>
+            <div className="divide-y">
+              {data.transactions?.length ? (
+                data.transactions.map((t) => (
+                  <div key={t.id} className="flex items-center gap-3 p-5">
+                    <span className="rounded-lg bg-slate-50 p-2">
+                      <Wallet className="h-4 w-4 text-slate-500" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-medium">
+                        {t.description ||
+                          t.transaction_type.replaceAll("_", " ")}
+                      </p>
+                      <p className="mt-1 text-xs text-slate-400">
+                        {new Date(t.created_at).toLocaleDateString()} ·{" "}
+                        {t.status}
+                      </p>
                     </div>
-                  ))}
-                </div>
+                    <p className="shrink-0 text-sm font-semibold tabular-nums">
+                      {t.metadata?.direction === "credit"
+                        ? "+"
+                        : t.metadata?.direction === "debit"
+                          ? "−"
+                          : ""}
+                      {money(t.amount)}
+                    </p>
+                  </div>
+                ))
               ) : (
-                <div className="text-center py-8">
-                  <TrendingUp className="h-10 w-10 text-muted-foreground mx-auto mb-3" />
-                  <p className="text-sm text-muted-foreground">No loans yet</p>
-                  <Button asChild size="sm" className="mt-3">
-                    <Link href="/member/loans">Apply for Loan</Link>
-                  </Button>
+                <div className="p-10 text-center">
+                  <Wallet className="mx-auto mb-3 h-7 w-7 text-slate-300" />
+                  <p className="text-sm text-slate-500">
+                    Your wallet activity will appear here.
+                  </p>
                 </div>
               )}
-            </CardContent>
-          </Card>
-        </div>
-
-        {/* Available Services */}
-        <Card className="mt-6">
-          <CardHeader className="pb-3">
-            <div className="flex items-center justify-between">
-              <CardTitle className="text-lg">Available Services</CardTitle>
-              <Button asChild variant="ghost" size="sm">
-                <Link href="/member/services">
-                  View All <ArrowRight className="ml-1 h-4 w-4" />
-                </Link>
-              </Button>
             </div>
-          </CardHeader>
-          <CardContent>
-            {services && services.length > 0 ? (
-              <div className="grid gap-3 md:grid-cols-3">
-                {services.slice(0, 3).map((service) => (
-                  <div key={service.id} className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
-                    <div>
-                      <p className="font-medium text-sm">{service.service_name || service.name}</p>
-                      <p className="text-xs text-muted-foreground">{service.category}</p>
+          </section>
+          <aside className="space-y-5">
+            <section className="rounded-2xl border bg-white p-5">
+              <h2 className="font-semibold">Your loan overview</h2>
+              {data.loans?.length ? (
+                data.loans.map((loan) => (
+                  <div
+                    key={loan.id}
+                    className="mt-4 rounded-xl border bg-slate-50 p-4"
+                  >
+                    <div className="flex justify-between gap-2 text-sm">
+                      <p className="font-medium">
+                        {loan.loan_types?.name || "Cooperative loan"}
+                      </p>
+                      <span className="text-xs capitalize text-slate-500">
+                        {loan.status}
+                      </span>
                     </div>
-                    <Button asChild size="sm" variant="outline">
-                      <Link href={`/member/services/${service.id}/apply`}>Apply</Link>
-                    </Button>
+                    <p className="mt-3 text-xl font-semibold">
+                      {money(loan.balance)}
+                      <span className="ml-1 text-xs font-normal text-slate-400">
+                        remaining
+                      </span>
+                    </p>
+                    {loan.next_payment_due_date && (
+                      <p className="mt-1 text-xs text-slate-500">
+                        Next scheduled payment:{" "}
+                        {new Date(
+                          loan.next_payment_due_date,
+                        ).toLocaleDateString()}
+                      </p>
+                    )}
                   </div>
-                ))}
+                ))
+              ) : (
+                <p className="mt-4 text-sm leading-6 text-slate-500">
+                  No loan applications yet. Explore available cooperative
+                  products to get started.
+                </p>
+              )}
+              <Button variant="outline" className="mt-5 w-full" asChild>
+                <Link href="/member/loans">View loans</Link>
+              </Button>
+            </section>
+            <section className="rounded-2xl border bg-teal-50/50 p-5">
+              <div className="flex items-center gap-2 text-sm font-semibold text-teal-900">
+                <ShieldCheck className="h-4 w-4" />
+                Membership details
               </div>
-            ) : (
-              <div className="text-center py-8">
-                <Package className="h-10 w-10 text-muted-foreground mx-auto mb-3" />
-                <p className="text-sm text-muted-foreground">No services available</p>
-              </div>
-            )}
-          </CardContent>
-        </Card>
+              <p className="mt-4 text-xs text-slate-500">Member ID</p>
+              <p className="mt-1 font-mono text-sm">{data.member.member_id}</p>
+              <p className="mt-3 text-xs capitalize text-slate-500">
+                Status: {data.member.status}
+              </p>
+              <Link
+                href="/member/profile"
+                className="mt-4 inline-block text-xs font-medium text-teal-700"
+              >
+                Manage profile →
+              </Link>
+            </section>
+          </aside>
+        </div>
       </main>
     </div>
-  )
+  );
 }
-

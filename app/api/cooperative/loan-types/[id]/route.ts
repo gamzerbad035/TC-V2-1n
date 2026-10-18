@@ -1,57 +1,71 @@
-import { createAdminClient } from "@/lib/supabase/server"
-import { NextResponse } from "next/server"
-
-export async function PUT(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  try {
-    const { id } = await params
-    const adminClient = await createAdminClient()
-
-    const body = await request.json()
-    const { images, organizationId, ...updateData } = body
-
-    console.log("[v0] Updating loan type:", id, updateData)
-
-    const { data, error } = await adminClient
-      .from("loan_types")
-      .update({
-        ...updateData,
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", id)
-      .select()
-      .single()
-
-    if (error) {
-      console.error("[v0] Error updating loan type:", error)
-      return NextResponse.json({ error: error.message }, { status: 400 })
-    }
-
-    console.log("[v0] Loan type updated:", data)
-    return NextResponse.json({ loanType: data })
-  } catch (error: any) {
-    console.error("[v0] PUT loan type error:", error)
-    return NextResponse.json({ error: error.message }, { status: 500 })
-  }
+import { NextResponse } from "next/server";
+import { cooperativeActor, recordAdminEvent } from "@/lib/console/server";
+import { createAdminClient } from "@/lib/supabase/server";
+import { loanProductInput } from "@/lib/cooperative-products";
+export async function PUT(
+  request: Request,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  const actor = await cooperativeActor();
+  if (!actor)
+    return NextResponse.json(
+      { error: "Administrator required" },
+      { status: 403 },
+    );
+  const { id } = await params;
+  const p = loanProductInput.safeParse(await request.json());
+  if (!p.success)
+    return NextResponse.json(
+      { error: p.error.issues[0].message },
+      { status: 400 },
+    );
+  const { data, error } = await createAdminClient()
+    .from("loan_types")
+    .update({ ...p.data, updated_at: new Date().toISOString() })
+    .eq("id", id)
+    .eq("organization_id", actor.organizationId)
+    .select()
+    .maybeSingle();
+  if (error)
+    return NextResponse.json(
+      { error: "Loan product could not be saved" },
+      { status: 503 },
+    );
+  if (!data)
+    return NextResponse.json({ error: "Product not found" }, { status: 404 });
+  await recordAdminEvent(request, actor, "loan.product_updated", "success", {
+    id,
+  });
+  return NextResponse.json({ loanType: data });
 }
-
-export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  try {
-    const { id } = await params
-    const adminClient = await createAdminClient()
-
-    console.log("[v0] Deleting loan type:", id)
-
-    const { error } = await adminClient.from("loan_types").delete().eq("id", id)
-
-    if (error) {
-      console.error("[v0] Error deleting loan type:", error)
-      return NextResponse.json({ error: error.message }, { status: 400 })
-    }
-
-    console.log("[v0] Loan type deleted:", id)
-    return NextResponse.json({ success: true })
-  } catch (error: any) {
-    console.error("[v0] DELETE loan type error:", error)
-    return NextResponse.json({ error: error.message }, { status: 500 })
-  }
+export async function DELETE(
+  request: Request,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  const actor = await cooperativeActor();
+  if (!actor)
+    return NextResponse.json(
+      { error: "Administrator required" },
+      { status: 403 },
+    );
+  const { id } = await params;
+  const { data, error } = await createAdminClient()
+    .from("loan_types")
+    .update({ status: "inactive", updated_at: new Date().toISOString() })
+    .eq("id", id)
+    .eq("organization_id", actor.organizationId)
+    .select("id")
+    .maybeSingle();
+  if (error || !data)
+    return NextResponse.json(
+      { error: "Product could not be archived" },
+      { status: 409 },
+    );
+  await recordAdminEvent(request, actor, "loan.product_archived", "success", {
+    id,
+  });
+  return NextResponse.json({
+    success: true,
+    message: "Product archived; loan history retained",
+  });
 }

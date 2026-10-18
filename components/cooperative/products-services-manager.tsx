@@ -268,6 +268,7 @@ export function ProductsServicesManager({ organizationId }: Props) {
     setServiceDialogOpen(true)
   }
 
+  const [loadError,setLoadError]=useState("")
   // Fetch data
   useEffect(() => {
     const fetchData = async () => {
@@ -277,6 +278,8 @@ export function ProductsServicesManager({ organizationId }: Props) {
           fetch(`/api/cooperative/services?organizationId=${organizationId}`),
         ])
 
+        if(!loansRes.ok||!servicesRes.ok)throw new Error("Some products could not be loaded. Refresh to try again.")
+        setLoadError("")
         if (loansRes.ok) {
           const loansData = await loansRes.json()
           setLoans(loansData.loanTypes || [])
@@ -287,7 +290,7 @@ export function ProductsServicesManager({ organizationId }: Props) {
           setServices(servicesData.services || [])
         }
       } catch (error) {
-        toast.error("Failed to fetch products and services")
+        setLoadError(error instanceof Error?error.message:"Products could not be loaded")
       } finally {
         setLoading(false)
       }
@@ -542,6 +545,7 @@ export function ProductsServicesManager({ organizationId }: Props) {
 
   return (
     <div className="space-y-6">
+      {loadError&&<p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">{loadError}</p>}
       <Tabs defaultValue="loans" className="w-full">
         <TabsList className="grid w-full grid-cols-2">
           <TabsTrigger value="loans" className="flex items-center gap-2">
@@ -1127,3 +1131,4 @@ export function ProductsServicesManager({ organizationId }: Props) {
     </div>
   )
 }
+

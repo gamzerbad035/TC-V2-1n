@@ -1,29 +1,29 @@
-import { createAdminClient } from "@/lib/supabase/server"
-import { getMemberSession } from "@/lib/member-auth"
-import { NextResponse } from "next/server"
+import { createAdminClient } from "@/lib/supabase/server";
+import { getMemberSession } from "@/lib/member-auth";
+import { NextResponse } from "next/server";
 
-export const dynamic = "force-dynamic"
+export const dynamic = "force-dynamic";
 
 // GET - Fetch member's cooperative savings programs and their enrollments
 export async function GET() {
   try {
-    const session = await getMemberSession()
+    const session = await getMemberSession();
 
     if (!session || !session.memberId) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const supabase = createAdminClient()
+    const supabase = createAdminClient();
 
     // Get member's organization
     const { data: member } = await supabase
       .from("members")
       .select("organization_id")
       .eq("id", session.memberId)
-      .single()
+      .single();
 
     if (!member) {
-      return NextResponse.json({ error: "Member not found" }, { status: 404 })
+      return NextResponse.json({ error: "Member not found" }, { status: 404 });
     }
 
     // Fetch all savings programs for the cooperative — is_active not status column
@@ -32,153 +32,124 @@ export async function GET() {
       .select("*")
       .eq("organization_id", member.organization_id)
       .eq("is_active", true)
-      .order("created_at", { ascending: false })
+      .order("created_at", { ascending: false });
 
     if (programsError) {
-      console.error("Error fetching programs:", programsError)
-      return NextResponse.json({ error: "Failed to fetch programs" }, { status: 500 })
+      console.error("Error fetching programs:", programsError);
+      return NextResponse.json(
+        { error: "Failed to fetch programs" },
+        { status: 500 },
+      );
     }
 
     // Fetch member's enrollments
     const { data: enrollments } = await supabase
+      .from("member_program_enrollments")
+      .select("*")
+      .eq("member_id", session.memberId)
+      .eq("organization_id", member.organization_id);
+
+    const { data: legacyEnrollments, error: legacyError } = await supabase
       .from("savings_program_enrollments")
       .select("*")
       .eq("member_id", session.memberId)
-      .eq("organization_id", member.organization_id)
-
+      .eq("organization_id", session.organizationId);
+    if (legacyError)
+      return NextResponse.json(
+        { error: "Enrolment history unavailable" },
+        { status: 503 },
+      );
     // Map enrollments by program ID for easy lookup
-    const enrollmentMap: Record<string, any> = {}
+    const enrollmentMap: Record<string, any> = {};
+    legacyEnrollments?.forEach((e) => {
+      enrollmentMap[e.savings_program_id] = e;
+    });
     enrollments?.forEach((e) => {
-      enrollmentMap[e.savings_program_id] = e
-    })
+      enrollmentMap[e.program_id] = {
+        ...e,
+        status: e.enrollment_status,
+        savings_program_id: e.program_id,
+        contribution_amount: e.auto_deduct_amount || 0,
+        contribution_frequency: e.auto_deduct_frequency || "flexible",
+      };
+    });
 
     // Enrich programs with enrollment data
     const enrichedPrograms = (programs || []).map((program) => ({
       ...program,
       enrollment: enrollmentMap[program.id] || null,
       isEnrolled: !!enrollmentMap[program.id],
-    }))
+    }));
 
     return NextResponse.json({
       programs: enrichedPrograms,
       enrollmentCount: enrollments?.length || 0,
-    })
+    });
   } catch (error) {
-    console.error("Error in savings programs GET:", error)
-    return NextResponse.json({ error: "Failed to fetch programs" }, { status: 500 })
+    console.error("Error in savings programs GET:", error);
+    return NextResponse.json(
+      { error: "Failed to fetch programs" },
+      { status: 500 },
+    );
   }
 }
 
 // POST - Enroll member in a savings program
+
 export async function POST(request: Request) {
+  const session = await getMemberSession();
+  if (!session)
+    return NextResponse.json(
+      { error: "Member login required" },
+      { status: 401 },
+    );
   try {
-    const session = await getMemberSession()
-
-    if (!session || !session.memberId) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-    }
-
-    const body = await request.json()
-    const { programId, contributionAmount, contributionFrequency, customDates } = body
-
-    if (!programId || !contributionAmount || !contributionFrequency) {
-      return NextResponse.json({ error: "Missing required fields" }, { status: 400 })
-    }
-
-    if (contributionAmount <= 0) {
-      return NextResponse.json({ error: "Contribution amount must be greater than 0" }, { status: 400 })
-    }
-
-    const supabase = createAdminClient()
-
-    // Get member
-    const { data: member } = await supabase
-      .from("members")
-      .select("id, organization_id")
-      .eq("id", session.memberId)
-      .single()
-
-    if (!member) {
-      return NextResponse.json({ error: "Member not found" }, { status: 404 })
-    }
-
-    // Verify program exists and belongs to the member's cooperative
-    const { data: program } = await supabase
+    const body = await request.json();
+    const amount = Number(body.contributionAmount);
+    const org = session.organizationId;
+    const db = createAdminClient();
+    const { data: program } = await db
       .from("savings_programs")
-      .select("*")
-      .eq("id", programId)
-      .eq("organization_id", member.organization_id)
-      .single()
-
-    if (!program) {
-      return NextResponse.json({ error: "Savings program not found" }, { status: 404 })
-    }
-
-    // Check if already enrolled
-    const { data: existingEnrollment } = await supabase
-      .from("savings_program_enrollments")
-      .select("id")
-      .eq("member_id", member.id)
-      .eq("savings_program_id", programId)
-      .maybeSingle()
-
-    if (existingEnrollment) {
-      return NextResponse.json({ error: "Already enrolled in this program" }, { status: 400 })
-    }
-
-    // Calculate next contribution date based on frequency
-    let nextDate = new Date()
-    if (contributionFrequency === "weekly") {
-      nextDate.setDate(nextDate.getDate() + 7)
-    } else if (contributionFrequency === "biweekly") {
-      nextDate.setDate(nextDate.getDate() + 14)
-    } else if (contributionFrequency === "monthly") {
-      nextDate.setMonth(nextDate.getMonth() + 1)
-    } else if (contributionFrequency === "quarterly") {
-      nextDate.setMonth(nextDate.getMonth() + 3)
-    } else if (contributionFrequency === "annually") {
-      nextDate.setFullYear(nextDate.getFullYear() + 1)
-    } else if (contributionFrequency === "custom" && customDates) {
-      // For custom, use the first custom date in the current/next month
-      const dates = JSON.parse(customDates)
-      const currentDay = new Date().getDate()
-      const firstFutureDate = dates.find((d: number) => d > currentDay)
-      if (firstFutureDate) {
-        nextDate.setDate(firstFutureDate)
-      } else {
-        nextDate.setMonth(nextDate.getMonth() + 1)
-        nextDate.setDate(dates[0] || 1)
-      }
-    }
-
-    // Create enrollment
-    const { data: enrollment, error: enrollmentError } = await supabase
-      .from("savings_program_enrollments")
-      .insert({
-        organization_id: member.organization_id,
-        savings_program_id: programId,
-        member_id: member.id,
-        contribution_amount: contributionAmount,
-        contribution_frequency: contributionFrequency,
-        custom_dates: contributionFrequency === "custom" ? customDates : null,
-        next_contribution_date: nextDate.toISOString().split("T")[0],
-        status: "active",
-      })
-      .select()
-      .single()
-
-    if (enrollmentError) {
-      console.error("Enrollment creation error:", enrollmentError)
-      return NextResponse.json({ error: "Failed to create enrollment" }, { status: 500 })
-    }
-
+      .select("id,minimum_contribution,maximum_contribution")
+      .eq("id", body.programId)
+      .eq("organization_id", org)
+      .maybeSingle();
+    if (
+      !program ||
+      !Number.isFinite(amount) ||
+      amount <= 0 ||
+      amount < Number(program.minimum_contribution) ||
+      (program.maximum_contribution &&
+        amount > Number(program.maximum_contribution))
+    )
+      return NextResponse.json(
+        {
+          error:
+            "Choose a valid programme and contribution amount within its limits",
+        },
+        { status: 400 },
+      );
+    const { data, error } = await db.rpc("enroll_cooperative_program", {
+      p_member: session.memberId,
+      p_org: org,
+      p_program: program.id,
+      p_amount: 0,
+      p_target: null,
+    });
+    if (error)
+      return NextResponse.json(
+        { error: error.code === "P0001" ? error.message : "Unable to enrol" },
+        { status: 409 },
+      );
     return NextResponse.json({
-      success: true,
-      enrollment,
-      message: `Successfully enrolled in ${program.program_name}. First contribution scheduled for ${nextDate.toLocaleDateString()}`,
-    })
-  } catch (error) {
-    console.error("Error in savings programs POST:", error)
-    return NextResponse.json({ error: "Failed to enroll in program" }, { status: 500 })
+      ...data,
+      message:
+        "Enrolled. Fund your programme through a contribution request; scheduled deductions are not automatically enabled.",
+    });
+  } catch {
+    return NextResponse.json(
+      { error: "Enrolment unavailable" },
+      { status: 503 },
+    );
   }
 }

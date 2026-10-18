@@ -1,5 +1,16 @@
-import { POST as save } from "../../paystack-settings/route"
+export { GET } from "../../paystack-settings/route";
+import { POST as save } from "../../paystack-settings/route";
 export async function POST(request: Request) {
-  const body = await request.json()
-  return save(new Request(request.url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ public_key: body.publicKey, secret_key: body.secretKey || undefined, is_enabled: !!body.isEnabled }) }))
+  const b = await request.json();
+  return save(
+    new Request(request.url, {
+      method: "POST",
+      headers: request.headers,
+      body: JSON.stringify({
+        public_key: b.publicKey ?? b.public_key,
+        secret_key: (b.secretKey ?? b.secret_key) || undefined,
+        is_enabled: b.isEnabled ?? b.is_enabled,
+      }),
+    }),
+  );
 }

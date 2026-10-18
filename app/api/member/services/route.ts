@@ -1,3 +1,4 @@
+import {publicMember} from "@/lib/public-member"
 import { NextResponse } from "next/server"
 import { createAdminClient } from "@/lib/supabase/server"
 import { getMemberSession } from "@/lib/member-auth"
@@ -38,7 +39,7 @@ export async function GET() {
     ])
 
     return NextResponse.json({
-      member: memberRes.data,
+      member: memberRes.data?publicMember(memberRes.data):null,
       organization: organizationRes.data,
       services: servicesRes.data || [],
       loanTypes: loanTypesRes.data || [],
@@ -49,3 +50,4 @@ export async function GET() {
     return NextResponse.json({ error: "Internal server error" }, { status: 500 })
   }
 }
+

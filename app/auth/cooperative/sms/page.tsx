@@ -1,3 +1,6 @@
+import {cooperativeActor} from '@/lib/console/server'
+import {UpgradeRequired} from '@/components/cooperative/upgrade-required'
+import {SUBSCRIPTION_PLANS as FeaturePlans} from '@/lib/utils/subscription'
 import { redirect } from "next/navigation"
 import { createClient, createAdminClient } from "@/lib/supabase/server"
 import { CooperativeNav } from "@/components/cooperative/cooperative-nav"
@@ -12,7 +15,7 @@ import Link from "next/link"
 
 export const dynamic = "force-dynamic"
 
-export default async function SMSPage() {
+async function SMSPage() {
   const supabase = await createClient()
   const adminClient = createAdminClient()
 
@@ -170,3 +173,6 @@ export default async function SMSPage() {
     </div>
   )
 }
+
+
+export default async function FeaturePage(){const actor=await cooperativeActor();if(!actor)redirect('/auth/login');const tier=FeaturePlans[actor.organization.subscription_plan as keyof typeof FeaturePlans]?.tier;if(tier==='standard'||tier==='premium')return SMSPage();const {data:org}=await createAdminClient().from('organizations').select('*').eq('id',actor.organizationId).single();return <div className="min-h-screen"><CooperativeNav organization={org}/><main className="mx-auto p-6"><UpgradeRequired feature="SMS messaging"/></main></div>}

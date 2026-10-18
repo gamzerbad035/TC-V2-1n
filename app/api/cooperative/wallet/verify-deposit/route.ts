@@ -1,108 +1,91 @@
-import { NextResponse } from "next/server"
-import { createAdminClient } from "@/lib/supabase/server"
-
+import { NextResponse } from "next/server";
+import { cooperativeActor, recordAdminEvent } from "@/lib/console/server";
+import { createAdminClient } from "@/lib/supabase/server";
+import { paymentSettings, provider } from "@/lib/cooperative-wallet";
 export async function POST(request: Request) {
+  const actor = await cooperativeActor();
+  if (!actor)
+    return NextResponse.json(
+      { error: "Administrator required" },
+      { status: 403 },
+    );
   try {
-    const { reference, organizationId, amount, adminId, adminName } = await request.json()
-
-    if (!reference || !organizationId || !amount) {
-      return NextResponse.json({ error: "Invalid request" }, { status: 400 })
-    }
-
-    const adminClient = createAdminClient()
-
-    // Get Paystack settings
-    const { data: settings } = await adminClient
-      .from("paystack_settings")
-      .select("secret_key")
-      .eq("organization_id", organizationId)
-      .single()
-
-    if (!settings?.secret_key) {
-      return NextResponse.json({ error: "Paystack not configured" }, { status: 400 })
-    }
-
-    // Verify payment with Paystack API
-    const verifyResponse = await fetch(`https://api.paystack.co/transaction/verify/${reference}`, {
-      headers: {
-        Authorization: `Bearer ${settings.secret_key}`,
-      },
-    })
-
-    const verifyData = await verifyResponse.json()
-
-    if (!verifyData.status || verifyData.data.status !== "success") {
-      return NextResponse.json({ error: "Payment verification failed" }, { status: 400 })
-    }
-
-    // Verify amount matches (Paystack returns in kobo)
-    const paidAmountNaira = verifyData.data.amount / 100
-    if (Math.abs(paidAmountNaira - amount) > 1) {
-      return NextResponse.json({ error: "Amount mismatch" }, { status: 400 })
-    }
-
-    // Check if this reference has already been processed
-    const { data: existingTx } = await adminClient
-      .from("transactions")
-      .select("id")
-      .eq("paystack_reference", reference)
-      .maybeSingle()
-
-    if (existingTx) {
-      return NextResponse.json({ error: "Transaction already processed" }, { status: 400 })
-    }
-
-    // Get current wallet
-    const { data: wallet } = await adminClient
-      .from("cooperative_wallets")
+    const { reference } = await request.json();
+    if (
+      typeof reference !== "string" ||
+      !/^TCDEP-[a-f0-9-]{36}$/i.test(reference)
+    )
+      return NextResponse.json(
+        { error: "Unknown payment reference" },
+        { status: 400 },
+      );
+    const db = createAdminClient();
+    const { data: intent, error } = await db
+      .from("cooperative_payment_intents")
       .select("*")
-      .eq("organization_id", organizationId)
-      .single()
-
-    if (!wallet) {
-      return NextResponse.json({ error: "Wallet not found" }, { status: 404 })
-    }
-
-    const newBalance = Number(wallet.balance) + paidAmountNaira
-    const newTotalDeposits = Number(wallet.total_deposits) + paidAmountNaira
-
-    // Update wallet
-    await adminClient
-      .from("cooperative_wallets")
-      .update({
-        balance: newBalance,
-        total_deposits: newTotalDeposits,
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", wallet.id)
-
-    // Record transaction
-    await adminClient.from("transactions").insert({
-      organization_id: organizationId,
-      wallet_id: wallet.id,
-      transaction_type: "cooperative_deposit",
-      amount: paidAmountNaira,
-      balance_before: wallet.balance,
-      balance_after: newBalance,
-      description: `Paystack deposit - ${reference}`,
-      payment_method: "paystack",
-      paystack_reference: reference,
-      status: "completed",
-      metadata: {
-        deposit_type: "cooperative_funding",
-        admin_id: adminId,
-        admin_name: adminName,
-        paystack_data: {
-          reference: verifyData.data.reference,
-          channel: verifyData.data.channel,
-          paid_at: verifyData.data.paid_at,
+      .eq("reference", reference)
+      .eq("organization_id", actor.organizationId)
+      .eq("created_by", actor.userId)
+      .maybeSingle();
+    if (error || !intent)
+      return NextResponse.json(
+        { error: "Payment request not found for this administrator" },
+        { status: 404 },
+      );
+    const settings = await paymentSettings(actor.organizationId),
+      paid = await provider(
+        "transaction/verify/" + encodeURIComponent(reference),
+        settings.secret_key,
+      );
+    if (
+      paid.status !== "success" ||
+      paid.reference !== reference ||
+      paid.currency !== "NGN" ||
+      paid.amount !== Math.round(Number(intent.amount) * 100) ||
+      paid.metadata?.intent_id !== intent.id ||
+      paid.metadata?.organization_id !== actor.organizationId ||
+      paid.metadata?.payment_type !== "cooperative_wallet"
+    )
+      return NextResponse.json(
+        {
+          error:
+            "Payment is not confirmed or its details do not match the saved request",
         },
+        { status: 409 },
+      );
+    const { data, error: writeError } = await db.rpc(
+      "cooperative_wallet_operation",
+      {
+        p_id: intent.id,
+        p_org: actor.organizationId,
+        p_actor: actor.userId,
+        p_kind: "deposit",
+        p_amount: Number(intent.amount),
+        p_member: null,
+        p_reference: reference,
+        p_note: "Verified Paystack deposit",
       },
-    })
-
-    return NextResponse.json({ success: true, newBalance })
-  } catch (error) {
-    console.error("Verify deposit error:", error)
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
+    );
+    if (writeError)
+      throw Error(
+        "Payment verified but credit could not be saved. Retry verification with the same reference.",
+      );
+    if (!data.replayed)
+      await recordAdminEvent(
+        request,
+        actor,
+        "wallet.deposit_verified",
+        "success",
+        { reference, amount: intent.amount },
+      );
+    return NextResponse.json(data);
+  } catch (e) {
+    return NextResponse.json(
+      {
+        error:
+          e instanceof Error ? e.message : "Payment verification unavailable",
+      },
+      { status: 503 },
+    );
   }
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { PaystackSettingsForm } from "@/components/cooperative/paystack-settings-form";
 import type React from "react";
 
 import { useState, useEffect } from "react";
@@ -45,19 +46,6 @@ export function CooperativeSettingsForm({
 }: CooperativeSettingsFormProps) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
-  const [paystackLoading, setPaystackLoading] = useState(false);
-  const [paystackSuccess, setPaystackSuccess] = useState(false);
-  const [paystackError, setPaystackError] = useState<string | null>(null);
-  const [showSecretKey, setShowSecretKey] = useState(false);
-
-  const [hasSecretKey, setHasSecretKey] = useState(false);
-  const [paystackData, setPaystackData] = useState({
-    publicKey: "",
-    secretKey: "",
-    webhookSecret: "",
-    isEnabled: false,
-  });
-
   const [manualAccountData, setManualAccountData] = useState({
     accountName: organization.manual_account_name || "",
     accountNumber: organization.manual_account_number || "",
@@ -108,30 +96,6 @@ export function CooperativeSettingsForm({
     allowed_loan_types: organization.allowed_loan_types?.join(", ") || "",
   });
 
-  useEffect(() => {
-    loadPaystackSettings();
-  }, [organization.id]);
-
-  const loadPaystackSettings = async () => {
-    try {
-      const res = await fetch(
-        `/api/cooperative/settings/paystack/full?organizationId=${organization.id}`,
-      );
-      const data = await res.json();
-      if (data.settings) {
-        setHasSecretKey(!!data.settings.has_secret_key);
-        setPaystackData({
-          publicKey: data.settings.public_key || "",
-          secretKey: data.settings.secret_key || "",
-          webhookSecret: data.settings.webhook_secret || "",
-          isEnabled: data.settings.is_enabled || false,
-        });
-      }
-    } catch (error) {
-      console.error("Failed to load paystack settings:", error);
-    }
-  };
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
@@ -168,48 +132,6 @@ export function CooperativeSettingsForm({
       alert("An error occurred while updating settings");
     } finally {
       setLoading(false);
-    }
-  };
-
-  const handlePaystackSave = async () => {
-    setPaystackLoading(true);
-    setPaystackError(null);
-    setPaystackSuccess(false);
-
-    try {
-      if (
-        !paystackData.publicKey ||
-        (!paystackData.secretKey && !hasSecretKey)
-      ) {
-        throw new Error("Please enter both Public Key and Secret Key");
-      }
-
-      const response = await fetch("/api/cooperative/settings/paystack", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          organizationId: organization.id,
-          publicKey: paystackData.publicKey,
-          secretKey: paystackData.secretKey,
-          isEnabled: paystackData.isEnabled,
-        }),
-      });
-
-      if (!response.ok) {
-        const data = await response.json();
-        throw new Error(data.error || "Failed to save Paystack settings");
-      }
-
-      setHasSecretKey(hasSecretKey || !!paystackData.secretKey);
-      setPaystackData((current) => ({ ...current, secretKey: "" }));
-      setPaystackSuccess(true);
-      setTimeout(() => setPaystackSuccess(false), 3000);
-    } catch (error) {
-      setPaystackError(
-        error instanceof Error ? error.message : "Failed to save",
-      );
-    } finally {
-      setPaystackLoading(false);
     }
   };
 
@@ -863,149 +785,13 @@ export function CooperativeSettingsForm({
             </CardContent>
           </Card>
 
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <CreditCard className="h-5 w-5" />
-                Paystack Payment Settings
-              </CardTitle>
-              <CardDescription>
-                Configure your Paystack API keys to enable wallet deposits and
-                automated payments
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-6">
-              {paystackSuccess && (
-                <Alert className="border-green-200 bg-green-50">
-                  <CheckCircle className="h-4 w-4 text-green-600" />
-                  <AlertDescription className="text-green-800">
-                    Paystack settings saved successfully!
-                  </AlertDescription>
-                </Alert>
-              )}
-
-              {paystackError && (
-                <Alert variant="destructive">
-                  <AlertCircle className="h-4 w-4" />
-                  <AlertDescription>{paystackError}</AlertDescription>
-                </Alert>
-              )}
-
-              <div className="rounded-lg border border-blue-200 bg-blue-50 p-4">
-                <p className="text-sm text-blue-800">
-                  <strong>How to get your API keys:</strong>
-                  <br />
-                  1. Log in to your{" "}
-                  <a
-                    href="https://dashboard.paystack.com"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="underline"
-                  >
-                    Paystack Dashboard
-                  </a>
-                  <br />
-                  2. Go to Settings → API Keys & Webhooks
-                  <br />
-                  3. Copy your Public Key and Secret Key
-                </p>
-              </div>
-
-              <div className="space-y-4">
-                <div className="space-y-2">
-                  <Label htmlFor="paystack_public_key">Public Key</Label>
-                  <Input
-                    id="paystack_public_key"
-                    value={paystackData.publicKey}
-                    onChange={(e) =>
-                      setPaystackData({
-                        ...paystackData,
-                        publicKey: e.target.value,
-                      })
-                    }
-                    placeholder="pk_live_xxxxxxxxxxxxxxxxxxxxxxxx"
-                  />
-                  <p className="text-xs text-muted-foreground">
-                    Starts with pk_live_ for live mode or pk_test_ for test mode
-                  </p>
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="paystack_secret_key">Secret Key</Label>
-                  <div className="relative">
-                    <Input
-                      id="paystack_secret_key"
-                      type={showSecretKey ? "text" : "password"}
-                      value={paystackData.secretKey}
-                      onChange={(e) =>
-                        setPaystackData({
-                          ...paystackData,
-                          secretKey: e.target.value,
-                        })
-                      }
-                      placeholder={
-                        hasSecretKey
-                          ? "Leave blank to keep the stored key"
-                          : "sk_live_xxxxxxxxxxxxxxxxxxxxxxxx"
-                      }
-                      className="pr-10"
-                    />
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      className="absolute right-0 top-0 h-full px-3 hover:bg-transparent"
-                      onClick={() => setShowSecretKey(!showSecretKey)}
-                    >
-                      {showSecretKey ? (
-                        <EyeOff className="h-4 w-4" />
-                      ) : (
-                        <Eye className="h-4 w-4" />
-                      )}
-                    </Button>
-                  </div>
-                  <p className="text-xs text-muted-foreground">
-                    Starts with sk_live_ for live mode or sk_test_ for test mode
-                  </p>
-                </div>
-
-                <p className="text-xs leading-6 text-muted-foreground">
-                  Paystack webhook signatures use the server-side secret key.
-                  Stored keys are never returned to this form.
-                </p>
-
-                <div className="flex items-center justify-between rounded-lg border p-4">
-                  <div className="space-y-0.5">
-                    <Label>Enable Paystack Payments</Label>
-                    <p className="text-sm text-muted-foreground">
-                      Allow members and cooperative to make payments
-                    </p>
-                  </div>
-                  <Switch
-                    checked={paystackData.isEnabled}
-                    onCheckedChange={(checked) =>
-                      setPaystackData({ ...paystackData, isEnabled: checked })
-                    }
-                  />
-                </div>
-              </div>
-
-              <Button
-                type="button"
-                onClick={handlePaystackSave}
-                disabled={paystackLoading}
-                className="w-full"
-              >
-                {paystackLoading ? "Saving..." : "Save Paystack Settings"}
-              </Button>
-            </CardContent>
-          </Card>
+          <PaystackSettingsForm organizationId={organization.id} />
         </TabsContent>
 
         <div className="flex justify-end">
           <Button type="submit" disabled={loading} size="lg">
             <Save className="mr-2 h-4 w-4" />
-            {loading ? "Saving..." : "Save All Changes"}
+            {loading ? "Saving..." : "Save profile & policy changes"}
           </Button>
         </div>
       </Tabs>

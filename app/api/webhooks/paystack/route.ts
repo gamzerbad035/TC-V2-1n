@@ -33,6 +33,9 @@ export async function POST(req: NextRequest) {
     // Handle charge.success event (for DVA deposits and card payments)
     if (event.event === "charge.success") {
       const data = event.data
+      // New cooperative checkout intents are credited only through their scoped,
+      // idempotent verification endpoint; never infer a member from the admin email.
+      if(data.metadata?.payment_type==='cooperative_wallet')return NextResponse.json({received:true,type:'cooperative_wallet_checkout'})
       const amount = data.amount / 100 // Convert from kobo to naira
 
       console.log("[v0] Charge success - channel:", data.channel, "amount:", amount)
@@ -252,3 +255,4 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Webhook processing failed" }, { status: 500 })
   }
 }
+

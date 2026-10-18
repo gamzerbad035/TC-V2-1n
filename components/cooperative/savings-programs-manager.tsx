@@ -102,15 +102,18 @@ export function SavingsProgramsManager({ organizationId }: SavingsProgramsManage
     fetchPrograms()
   }, [organizationId])
 
+  const [loadError,setLoadError]=useState("")
   const fetchPrograms = async () => {
+    setLoadError("");setLoading(true)
     try {
       const response = await fetch(`/api/cooperative/savings-programs?org_id=${organizationId}`)
+      if (!response.ok) {const body=await response.json();throw new Error(body.error||"Programmes could not be loaded")}
       if (response.ok) {
         const data = await response.json()
         setPrograms(data)
       }
     } catch (error) {
-      console.error("Error fetching programs:", error)
+      setLoadError(error instanceof Error?error.message:"Programmes could not be loaded")
     } finally {
       setLoading(false)
     }
@@ -304,6 +307,7 @@ export function SavingsProgramsManager({ organizationId }: SavingsProgramsManage
 
   return (
     <div className="space-y-6">
+      {loadError&&<div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">{loadError}<Button variant="ghost" onClick={fetchPrograms}>Retry</Button></div>}
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
@@ -789,3 +793,4 @@ export function SavingsProgramsManager({ organizationId }: SavingsProgramsManage
     </div>
   )
 }
+

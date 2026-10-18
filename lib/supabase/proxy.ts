@@ -141,7 +141,7 @@ export async function updateSession(request: NextRequest) {
     if (!organizationId) return deny("Cooperative administrator required", 403)
     // A submitted tenant can narrow a request, never expand the authenticated scope.
     if (api) {
-      const tenantInQuery = request.nextUrl.searchParams.get("organizationId")
+      const tenantInQuery = (request.nextUrl.searchParams.get("organizationId") || request.nextUrl.searchParams.get("org_id"))
       if (tenantInQuery && tenantInQuery !== organizationId) return deny("Organization mismatch", 403)
       if (
         !["GET", "HEAD"].includes(request.method) &&

@@ -307,7 +307,7 @@ export function EnrollmentsManager() {
                         ₦{enrollment.total_contributed.toLocaleString()}
                       </TableCell>
                       <TableCell>
-                        {new Date(enrollment.next_contribution_date).toLocaleDateString()}
+                        {enrollment.next_contribution_date?new Date(enrollment.next_contribution_date).toLocaleDateString():"Not scheduled"}
                       </TableCell>
                       <TableCell>
                         <Badge
@@ -333,3 +333,4 @@ export function EnrollmentsManager() {
     </div>
   )
 }
+

@@ -44,7 +44,7 @@ export function getSubscriptionLimits(plan: SubscriptionPlan): SubscriptionLimit
     hasSMSNotifications: tier === "standard" || tier === "premium",
     smsLimit: tier === "standard" ? 500 : tier === "premium" ? null : 0,
     hasRoleBasedAccess: tier === "standard" || tier === "premium",
-    hasAuditTrail: tier === "standard" || tier === "premium",
+    hasAuditTrail: true,
     hasDataExport: tier === "standard" || tier === "premium",
     hasMultiBranch: tier === "premium",
     hasCustomReports: tier === "premium",

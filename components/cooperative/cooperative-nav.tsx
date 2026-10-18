@@ -118,10 +118,9 @@ const links = [
   },
   {
     path: "/audit-logs",
-    label: "Audit trail",
+    label: "Activity history",
     icon: Activity,
     group: "Management",
-    paid: true,
   },
   {
     path: "/subscription",
@@ -243,7 +242,7 @@ export function CooperativeNav({
                   </p>
                 )}
                 <Link
-                  href={locked ? "/auth/cooperative/subscription" : href}
+                  href={href}
                   onClick={() => setOpen(false)}
                   aria-current={active ? "page" : undefined}
                   className={`mb-1 flex min-h-10 items-center gap-3 rounded-lg px-3 py-2 text-[13px] transition-colors ${active ? "bg-teal-400/15 text-teal-200 ring-1 ring-inset ring-teal-300/20" : "text-slate-400 hover:bg-white/5 hover:text-white"}`}

@@ -116,7 +116,7 @@ export function MemberSavingsDashboard({
       })
       if (programsRes.ok) {
         const programs = await programsRes.json()
-        setAvailablePrograms(programs)
+        setAvailablePrograms(Array.isArray(programs)?programs:programs.programs||[])
       }
 
       // Fetch my enrollments
@@ -730,3 +730,4 @@ export function MemberSavingsDashboard({
     </div>
   )
 }
+
