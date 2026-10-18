@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
 import { CreditCard, Eye, EyeOff, Loader2, CheckCircle, AlertCircle, ExternalLink } from "lucide-react"
-import { createClient } from "@/lib/supabase/client"
+
 
 interface PaystackSettingsFormProps {
   organizationId: string
@@ -22,7 +22,7 @@ export function PaystackSettingsForm({ organizationId, existingSettings }: Payst
 
   const [settings, setSettings] = useState({
     publicKey: existingSettings?.public_key || "",
-    secretKey: existingSettings?.secret_key || "",
+    secretKey: "",
     isEnabled: existingSettings?.is_enabled || false,
   })
 
@@ -32,33 +32,10 @@ export function PaystackSettingsForm({ organizationId, existingSettings }: Payst
     setSuccess(false)
 
     try {
-      const supabase = createClient()
-
-      if (existingSettings) {
-        // Update existing settings
-        const { error: updateError } = await supabase
-          .from("paystack_settings")
-          .update({
-            public_key: settings.publicKey,
-            secret_key: settings.secretKey,
-            is_enabled: settings.isEnabled,
-            updated_at: new Date().toISOString(),
-          })
-          .eq("organization_id", organizationId)
-
-        if (updateError) throw updateError
-      } else {
-        // Insert new settings
-        const { error: insertError } = await supabase.from("paystack_settings").insert({
-          organization_id: organizationId,
-          public_key: settings.publicKey,
-          secret_key: settings.secretKey,
-          is_enabled: settings.isEnabled,
-        })
-
-        if (insertError) throw insertError
-      }
-
+      const response = await fetch("/api/cooperative/paystack-settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ organizationId, public_key: settings.publicKey, ...(settings.secretKey ? { secret_key: settings.secretKey } : {}), is_enabled: settings.isEnabled }) })
+      const result = await response.json()
+      if (!response.ok) throw new Error(result.error || "Failed to save settings")
+      setSettings(current => ({ ...current, secretKey: "" }))
       setSuccess(true)
       setTimeout(() => setSuccess(false), 3000)
     } catch (err: any) {
@@ -187,3 +164,4 @@ export function PaystackSettingsForm({ organizationId, existingSettings }: Payst
     </div>
   )
 }
+

@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import {
@@ -30,6 +30,7 @@ interface LoanRepaymentDialogProps {
 
 export function LoanRepaymentDialog({ loan, walletBalance, remainingBalance }: LoanRepaymentDialogProps) {
   const router = useRouter()
+  const repaymentRequest = useRef<string | null>(null)
   const [open, setOpen] = useState(false)
   const [amount, setAmount] = useState("")
   const [isLoading, setIsLoading] = useState(false)
@@ -62,6 +63,7 @@ export function LoanRepaymentDialog({ loan, walletBalance, remainingBalance }: L
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          requestId: repaymentRequest.current ||= crypto.randomUUID(),
           loanId: loan.id,
           amount: repayAmount,
         }),
@@ -185,3 +187,4 @@ export function LoanRepaymentDialog({ loan, walletBalance, remainingBalance }: L
     </Dialog>
   )
 }
+

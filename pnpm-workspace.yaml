@@ -1,0 +1,6 @@
+onlyBuiltDependencies:
+  - sharp
+  - esbuild
+allowBuilds:
+  sharp: true
+  esbuild: true

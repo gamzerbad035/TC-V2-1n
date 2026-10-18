@@ -1,22 +1,28 @@
+import { getStaffSession, hasPermission } from "@/lib/staff-auth"
 import { NextResponse } from "next/server"
-import { createClient } from "@/lib/supabase/server"
+import { createAdminClient } from "@/lib/supabase/server"
 
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const { id: loanId } = await params
-    const { action, remarks, staffId, staffName } = await request.json()
+    const { action, remarks } = await request.json()
+    const session = await getStaffSession()
+    if (!session || !hasPermission(session.role, ["loan_officer"])) return NextResponse.json({ error: "Unauthorized" }, { status: 403 })
+    const staffId = session.staffDbId
+    const staffName = session.fullName
+    if (!["approve", "reject"].includes(action)) return NextResponse.json({ error: "Invalid action" }, { status: 400 })
 
     if (!action || !staffId) {
       return NextResponse.json({ error: "Missing required fields" }, { status: 400 })
     }
 
-    const supabase = await createClient()
+    const supabase = createAdminClient()
 
     // Get loan details
     const { data: loan } = await supabase
       .from("loans")
       .select("*, members(full_name, member_id, member_wallets(id, balance)), loan_types(code)")
-      .eq("id", loanId)
+      .eq("id", loanId).eq("organization_id", session.organizationId)
       .single()
 
     if (!loan) {
@@ -84,7 +90,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
         .eq("id", memberWallet.id)
 
       // Record transactions
-      await supabase.from("transactions").insertMany([
+      await supabase.from("transactions").insert([
         {
           organization_id: loan.organization_id,
           wallet_id: coopWallet.id,
@@ -179,3 +185,4 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     return NextResponse.json({ error: "Internal server error" }, { status: 500 })
   }
 }
+

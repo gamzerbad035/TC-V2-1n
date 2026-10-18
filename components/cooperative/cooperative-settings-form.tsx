@@ -119,7 +119,7 @@ export function CooperativeSettingsForm({ organization }: CooperativeSettingsFor
           ...formData,
           allowed_loan_types: formData.allowed_loan_types
             .split(",")
-            .map((t) => t.trim())
+            .map((t: string) => t.trim())
             .filter(Boolean),
         }),
       })
@@ -783,3 +783,4 @@ export function CooperativeSettingsForm({ organization }: CooperativeSettingsFor
     </form>
   )
 }
+

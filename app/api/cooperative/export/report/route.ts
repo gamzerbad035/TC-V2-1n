@@ -238,17 +238,17 @@ Total Transactions: ${transactionsList.length}
     // Generate individual sections
     const memberHeaders_str = memberHeaders.map((h) => `"${h}"`).join(",")
     const membersData = membersExport
-      .map((row) => memberHeaders.map((h) => `"${row[h.toLowerCase().replace(/\s+/g, "_")] || ""}"`).join(","))
+      .map((row) => memberHeaders.map((h) => `"${row[h.toLowerCase().replace(/\s+/g, "_") as keyof typeof row] || ""}"`).join(","))
       .join("\n")
 
     const loanHeaders_str = loanHeaders.map((h) => `"${h}"`).join(",")
     const loansData = loansExport
-      .map((row) => loanHeaders.map((h) => `"${row[h.toLowerCase().replace(/\s+/g, "_")] || ""}"`).join(","))
+      .map((row) => loanHeaders.map((h) => `"${row[h.toLowerCase().replace(/\s+/g, "_") as keyof typeof row] || ""}"`).join(","))
       .join("\n")
 
     const transactionHeaders_str = transactionHeaders.map((h) => `"${h}"`).join(",")
     const transactionsData = transactionsExport
-      .map((row) => transactionHeaders.map((h) => `"${row[h.toLowerCase().replace(/\s+/g, "_")] || ""}"`).join(","))
+      .map((row) => transactionHeaders.map((h) => `"${row[h.toLowerCase().replace(/\s+/g, "_") as keyof typeof row] || ""}"`).join(","))
       .join("\n")
 
     // Combine all sections
@@ -263,7 +263,6 @@ Total Transactions: ${transactionsList.length}
 
     // 10. LOG EXPORT ACTIVITY
     try {
-      const { data: adminClient } = await supabase.auth.admin?.getUser(user.id)
       await supabase.from("system_activity_logs").insert({
         organization_id: organizationId,
         user_id: user.id,
@@ -301,3 +300,4 @@ Total Transactions: ${transactionsList.length}
     )
   }
 }
+

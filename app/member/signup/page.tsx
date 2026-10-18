@@ -32,6 +32,8 @@ function MemberSignupContent() {
   const [verifying, setVerifying] = useState(true)
   const [error, setError] = useState("")
   const [success, setSuccess] = useState(false)
+  const [createdMemberId, setCreatedMemberId] = useState("")
+  const [verificationSent, setVerificationSent] = useState(true)
   const [showPassword, setShowPassword] = useState(false)
   const [cooperative, setCooperative] = useState<{ id: string; name: string; slug: string; cooperative_id: string; member_registration_id: string } | null>(null)
   const [formData, setFormData] = useState({
@@ -154,11 +156,13 @@ function MemberSignupContent() {
       }
 
       toast.success("Registration successful!", {
-        description: "Your account has been created. Please check your email for next steps.",
+        description: "Your account has been created. Verify your email, then wait for cooperative approval.",
         icon: <CheckCircle2 className="h-4 w-4 text-green-500" />,
       })
       
       setSuccess(true)
+      setCreatedMemberId(data.memberId)
+      setVerificationSent(data.verificationEmailSent !== false)
     } catch (err) {
       setError("An error occurred. Please try again.")
       setLoading(false)
@@ -197,32 +201,11 @@ function MemberSignupContent() {
     )
   }
 
-  if (success) {
-    return (
-      <AuthLayout
-        title="Registration Complete"
-        subtitle="Your account has been created successfully"
-        showFeatures={false}
-      >
-        <div className="text-center py-8">
-          <div className="mx-auto w-20 h-20 bg-[#000080]/20 rounded-full flex items-center justify-center mb-6">
-            <CheckCircle2 className="h-10 w-10 text-[#4169E1]" />
-          </div>
-          <h3 className="text-xl font-semibold text-white mb-3">Welcome to {cooperative?.name}!</h3>
-          <p className="text-gray-400 mb-8">
-            Your membership account has been created and is pending approval. You will receive a notification once your account is approved.
-          </p>
-          <Button asChild className="w-full h-12 bg-[#000080] hover:bg-[#000060] text-white font-semibold">
-            <Link href="/member/login">
-              Continue to Login
-              <ArrowRight className="ml-2 h-5 w-5" />
-            </Link>
-          </Button>
-        </div>
-      </AuthLayout>
-    )
-  }
-
+  if (success) return <AuthLayout title="Registration received" subtitle="Verify your email and wait for approval">
+    <p className="text-gray-300">Your Member ID: <strong className="font-mono text-white">{createdMemberId}</strong></p>
+    <p className="mt-4 text-gray-300">{verificationSent ? "Open the verification link in your email. Your cooperative must also approve your membership before you can sign in." : "Your account was created but the verification email could not be sent. Use your Member ID and email on the login page to request a new verification link."}</p>
+    <Button asChild className="mt-6 w-full"><Link href="/member/login">Continue to login</Link></Button>
+  </AuthLayout>
   return (
     <AuthLayout
       title="Create Your Account"
@@ -394,3 +377,4 @@ export default function MemberSignupPage() {
     </Suspense>
   )
 }
+

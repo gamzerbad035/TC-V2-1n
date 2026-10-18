@@ -1,25 +1,20 @@
+import { getMemberSession } from "@/lib/member-auth"
 import { createClient } from "@/lib/supabase/server"
 import { createAdminClient } from "@/lib/supabase/server"
 import { NextResponse } from "next/server"
 
 // POST - Generate a REAL Paystack Dedicated Virtual Account (DVA)
 export async function POST() {
-  const supabase = await createClient()
+  const session = await getMemberSession()
+  if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
   const adminClient = createAdminClient()
-
-  const {
-    data: { session },
-  } = await supabase.auth.getSession()
-
-  if (!session) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-  }
+  const supabase = adminClient
 
   // Get member data
   const { data: member, error: memberError } = await supabase
     .from("members")
     .select("id, organization_id, full_name, email, phone, virtual_account_number, paystack_account_number, paystack_customer_code")
-    .eq("user_id", session.user.id)
+    .eq("id", session.memberId).eq("organization_id", session.organizationId)
     .single()
 
   if (memberError || !member) {
@@ -229,3 +224,4 @@ export async function POST() {
     }, { status: 500 })
   }
 }
+

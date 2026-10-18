@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useState, useRef } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -74,6 +74,7 @@ type WalletData = {
 }
 
 export function EnhancedLoanOfficerDashboard() {
+  const repaymentRequests = useRef<Record<string, string>>({})
   const [loans, setLoans] = useState<Loan[]>([])
   const [members, setMembers] = useState<Member[]>([])
   const [coopWallet, setCoopWallet] = useState<WalletData | null>(null)
@@ -176,6 +177,8 @@ export function EnhancedLoanOfficerDashboard() {
     try {
       const response = await fetch(`/api/staff/process-repayment/${loanId}`, {
         method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ requestId: repaymentRequests.current[loanId] ||= crypto.randomUUID() }),
         credentials: "include",
       })
 
@@ -185,6 +188,7 @@ export function EnhancedLoanOfficerDashboard() {
         throw new Error(data.error || "Failed to process repayment")
       }
 
+      delete repaymentRequests.current[loanId]
       toast({
         title: "Success",
         description: data.message || "Repayment processed successfully",
@@ -648,3 +652,4 @@ export function EnhancedLoanOfficerDashboard() {
     </div>
   )
 }
+

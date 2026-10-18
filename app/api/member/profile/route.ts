@@ -1,3 +1,4 @@
+import { publicMember } from "@/lib/public-member"
 import { type NextRequest, NextResponse } from "next/server"
 import { createAdminClient } from "@/lib/supabase/server"
 import { getMemberSession } from "@/lib/member-auth"
@@ -24,7 +25,7 @@ export async function GET() {
       .eq("id", session.organizationId)
       .single()
 
-    return NextResponse.json({ member, organization })
+    return NextResponse.json({ member: member ? publicMember(member) : null, organization })
   } catch (error) {
     console.error("Profile GET error:", error)
     return NextResponse.json({ error: "Internal server error" }, { status: 500 })
@@ -45,15 +46,15 @@ export async function PUT(request: NextRequest) {
     // Get current member data first
     const { data: currentMember, error: fetchError } = await supabase
       .from("members")
-      .select("first_name, last_name, full_name")
+      .select("first_name, last_name, full_name, phone")
       .eq("id", session.memberId)
       .single()
 
     if (fetchError || !currentMember) {
       console.error("Failed to fetch current member:", fetchError)
-      return NextResponse.json({ 
+      return NextResponse.json({
         error: "Member not found",
-        details: fetchError?.message 
+        details: fetchError?.message
       }, { status: 404 })
     }
 
@@ -73,7 +74,7 @@ export async function PUT(request: NextRequest) {
       const dob = new Date(data.date_of_birth)
       const today = new Date()
       const age = today.getFullYear() - dob.getFullYear()
-      
+
       if (isNaN(dob.getTime())) {
         validationErrors.push("Invalid date of birth")
       } else if (age < 18) {
@@ -110,10 +111,10 @@ export async function PUT(request: NextRequest) {
 
     // Return validation errors if any
     if (validationErrors.length > 0) {
-      return NextResponse.json({ 
+      return NextResponse.json({
         error: "Validation failed",
         details: validationErrors.join(", "),
-        validationErrors 
+        validationErrors
       }, { status: 400 })
     }
 
@@ -151,24 +152,26 @@ export async function PUT(request: NextRequest) {
       }
     }
 
+    if (updateData.phone !== undefined && updateData.phone !== currentMember.phone) { updateData.phone_verified = false; updateData.phone_verified_at = null }
+
     // CRITICAL: Always ensure full_name is set (NOT NULL constraint)
     if (data.first_name !== undefined || data.last_name !== undefined) {
       const firstName = (data.first_name?.trim() || currentMember.first_name || "").trim()
       const lastName = (data.last_name?.trim() || currentMember.last_name || "").trim()
-      
+
       if (!firstName && !lastName) {
-        return NextResponse.json({ 
+        return NextResponse.json({
           error: "At least first name or last name is required",
           details: "Name cannot be empty"
         }, { status: 400 })
       }
-      
+
       updateData.full_name = `${firstName} ${lastName}`.trim()
     }
 
     // Verify we have at least one field to update
     if (Object.keys(updateData).length === 0) {
-      return NextResponse.json({ 
+      return NextResponse.json({
         error: "No fields to update",
         details: "Please provide at least one field to update"
       }, { status: 400 })
@@ -183,7 +186,7 @@ export async function PUT(request: NextRequest) {
 
     if (error) {
       console.error("Database update error:", error)
-      
+
       // Provide specific error messages
       let errorMessage = "Failed to update profile"
       let details = error.message
@@ -199,22 +202,23 @@ export async function PUT(request: NextRequest) {
         details = "Please provide your full name"
       }
 
-      return NextResponse.json({ 
+      return NextResponse.json({
         error: errorMessage,
         details,
-        code: error.code 
+        code: error.code
       }, { status: 500 })
     }
 
-    return NextResponse.json({ 
+    return NextResponse.json({
       success: true,
-      member: updatedMember 
+      member: publicMember(updatedMember)
     })
   } catch (error: any) {
     console.error("Profile PUT error:", error)
-    return NextResponse.json({ 
+    return NextResponse.json({
       error: "Internal server error",
       details: error?.message || "An unexpected error occurred"
     }, { status: 500 })
   }
 }
+

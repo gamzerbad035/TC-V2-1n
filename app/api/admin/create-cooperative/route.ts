@@ -1,3 +1,4 @@
+import { sendAdminInvitation } from "@/lib/admin-invitation"
 import { type NextRequest, NextResponse } from "next/server"
 import { createClient } from "@/lib/supabase/server"
 import { createAdminClient } from "@/lib/supabase/admin"
@@ -155,51 +156,13 @@ export async function POST(request: NextRequest) {
       console.log("[v0] Admin added to cooperative_users successfully")
     }
 
-    // Send email with credentials
-    try {
-      const sendCredentialsUrl = `${process.env.NEXT_PUBLIC_SITE_URL || "https://trustcoopapp.com"}/api/send-credentials`
-      console.log("[v0] Sending credentials to:", email)
-      
-      const emailRes = await fetch(sendCredentialsUrl, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          to: email,
-          cooperativeName: name,
-          adminName,
-          cooperativeId,
-          temporaryPassword: cooperativePassword,
-        }),
-      })
-
-      if (!emailRes.ok) {
-        console.error("[v0] Email endpoint returned status:", emailRes.status)
-      } else {
-        const emailData = await emailRes.json()
-        console.log("[v0] Email result:", emailData)
-      }
-
-      // Also send a registration confirmation email
-      console.log("[v0] Sending registration confirmation email to:", email)
-      const confirmationEmail = emailTemplates.cooperativeRegistrationConfirmation({
-        cooperativeName: name,
-        adminName,
-        cooperativeId,
-        email,
-        planName: planDetails.name,
-      })
-      await sendEmail({
-        to: email,
-        subject: confirmationEmail.subject,
-        html: confirmationEmail.html,
-      })
-      console.log("[v0] Registration confirmation email sent successfully")
-    } catch (emailError) {
-      console.error("[v0] Failed to send credentials email:", emailError)
-    }
+    let invitationEmailSent = false
+    try { await sendAdminInvitation(email); invitationEmailSent = true }
+    catch { console.error("Administrator invitation could not be delivered") }
 
     return NextResponse.json({
       success: true,
+      invitationEmailSent,
       cooperativeId,
       email,
       message: "Cooperative created successfully",
@@ -212,3 +175,4 @@ export async function POST(request: NextRequest) {
     )
   }
 }
+

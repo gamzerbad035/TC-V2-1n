@@ -75,10 +75,11 @@ export default async function PaystackSettingsPage() {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <PaystackSettingsForm organizationId={organization.id} existingSettings={paystackSettings} />
+            <PaystackSettingsForm organizationId={organization.id} existingSettings={paystackSettings ? { public_key: paystackSettings.public_key, is_enabled: paystackSettings.is_enabled, has_secret_key: !!paystackSettings.secret_key } : null} />
           </CardContent>
         </Card>
       </main>
     </div>
   )
 }
+

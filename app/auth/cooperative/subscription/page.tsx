@@ -109,10 +109,10 @@ export default async function SubscriptionPage() {
                   Plan
                 </div>
                 <p className="text-2xl font-bold text-foreground">
-                  {SUBSCRIPTION_PLANS[organization.subscription_plan]?.name || "Unknown Plan"}
+                  {SUBSCRIPTION_PLANS[organization.subscription_plan as keyof typeof SUBSCRIPTION_PLANS]?.name || "Unknown Plan"}
                 </p>
                 <p className="text-sm text-muted-foreground">
-                  ₦{SUBSCRIPTION_PLANS[organization.subscription_plan]?.priceNaira.toLocaleString() || 0}
+                  ₦{SUBSCRIPTION_PLANS[organization.subscription_plan as keyof typeof SUBSCRIPTION_PLANS]?.priceNaira.toLocaleString() || 0}
                   {organization.subscription_plan?.includes("monthly") ? " / month" : " / year"}
                 </p>
               </div>
@@ -198,3 +198,4 @@ export default async function SubscriptionPage() {
     </div>
   )
 }
+

@@ -132,7 +132,7 @@ async function exportMembers(supabase: any, organizationId: string, organization
     }
 
     // Format with explicit field mapping
-    const membersExport = membersList.map((member) => ({
+    const membersExport = membersList.map((member: Record<string, any>) => ({
       member_id: member.member_id || "",
       full_name: member.full_name || "",
       email: member.email || "",
@@ -222,7 +222,7 @@ async function exportLoans(supabase: any, organizationId: string, organization: 
     }
 
     // Format with explicit field mapping
-    const loansExport = loansList.map((loan) => ({
+    const loansExport = loansList.map((loan: Record<string, any>) => ({
       loan_id: loan.id || "",
       member_id: loan.member_id || "",
       amount: formatCurrencyForExport(loan.amount),
@@ -325,7 +325,7 @@ async function exportTransactions(supabase: any, organizationId: string, organiz
     }
 
     // Format with explicit field mapping
-    const transactionsExport = transactionsList.map((txn) => ({
+    const transactionsExport = transactionsList.map((txn: Record<string, any>) => ({
       transaction_id: txn.id || "",
       member_id: txn.member_id || "",
       type: txn.transaction_type || "",
@@ -414,16 +414,16 @@ async function exportSummary(
 
   // Calculate metrics
   const totalMembers = membersList.length
-  const activeMembers = membersList.filter((m) => m.status === "active").length
+  const activeMembers = membersList.filter((m: Record<string, any>) => m.status === "active").length
   const totalLoans = loansList.length
-  const activeLoans = loansList.filter((l) => l.status === "active").length
-  const totalSavings = membersList.reduce((sum, m) => sum + (Number.parseFloat(m.account_balance) || 0), 0)
+  const activeLoans = loansList.filter((l: Record<string, any>) => l.status === "active").length
+  const totalSavings = membersList.reduce((sum: number, m: Record<string, any>) => sum + (Number.parseFloat(m.account_balance) || 0), 0)
   const totalDeposits = transactionsList
-    .filter((t) => t.transaction_type === "deposit" && t.status === "completed")
-    .reduce((sum, t) => sum + (Number.parseFloat(t.amount) || 0), 0)
+    .filter((t: Record<string, any>) => t.transaction_type === "deposit" && t.status === "completed")
+    .reduce((sum: number, t: Record<string, any>) => sum + (Number.parseFloat(t.amount) || 0), 0)
   const totalRepayments = transactionsList
-    .filter((t) => t.transaction_type === "loan_repayment" && t.status === "completed")
-    .reduce((sum, t) => sum + (Number.parseFloat(t.amount) || 0), 0)
+    .filter((t: Record<string, any>) => t.transaction_type === "loan_repayment" && t.status === "completed")
+    .reduce((sum: number, t: Record<string, any>) => sum + (Number.parseFloat(t.amount) || 0), 0)
 
   const summary = [
     {
@@ -481,7 +481,7 @@ async function exportSummary(
     {
       metric: "Total Disbursed",
       value: formatCurrencyForExport(
-        loansList.reduce((sum, l) => sum + (Number.parseFloat(l.amount) || 0), 0)
+        loansList.reduce((sum: number, l: Record<string, any>) => sum + (Number.parseFloat(l.amount) || 0), 0)
       ),
     },
     {
@@ -538,3 +538,4 @@ async function exportSummary(
     )
   }
 }
+

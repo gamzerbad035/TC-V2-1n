@@ -1,3 +1,5 @@
+import { allowAuthRequest } from "@/lib/auth-actions"
+import { normalizeEmail, validPassword, siteUrl } from "@/lib/auth-input"
 import { NextResponse } from "next/server"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { sendEmail, emailTemplates } from "@/lib/email"
@@ -15,16 +17,20 @@ export async function POST(request: Request) {
     const body = await request.json()
     const {
       orgName,
-      officialEmail,
+      officialEmail: rawOfficialEmail,
       officialPhone,
       registrationNumber,
       adminName,
-      adminEmail,
+      adminEmail: rawAdminEmail,
       password,
       address,
       subscriptionPlan = "standard_annual",
     } = body
 
+    const officialEmail = normalizeEmail(rawOfficialEmail)
+    const adminEmail = normalizeEmail(rawAdminEmail)
+    if (!adminEmail || !officialEmail || !validPassword(password)) return NextResponse.json({ error: "Enter valid emails and a password of 8–72 characters with uppercase, lowercase, a number and a symbol" }, { status: 400 })
+    if (!await allowAuthRequest(`cooperative-register:${adminEmail}`, 3)) return NextResponse.json({ error: "Too many attempts. Try again later." }, { status: 429 })
     // Comprehensive server-side validation
     const validationResult = validateOrganizationCreation({
       orgName,
@@ -120,7 +126,7 @@ export async function POST(request: Request) {
     const { data: authData, error: authError } = await supabase.auth.admin.createUser({
       email: adminEmail,
       password: password,
-      email_confirm: true,
+      email_confirm: false,
       user_metadata: {
         full_name: adminName,
         role: "cooperative_admin",
@@ -234,33 +240,18 @@ export async function POST(request: Request) {
       }
     }
 
+    let verificationEmailSent = false
     try {
-      const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://trustcoopapp.com"
-
-      const emailContent = emailTemplates.cooperativeCredentials({
-        adminName,
-        cooperativeName: orgName,
-        cooperativeId: coopId,
-        email: adminEmail,
-        temporaryPassword: password,
-        loginUrl: `${siteUrl}/auth/login`,
-      })
-
-      await sendEmail({
-        to: adminEmail,
-        subject: emailContent.subject,
-        html: emailContent.html,
-        tags: [
-          { name: "type", value: "registration" },
-          { name: "cooperative", value: coopId },
-        ],
-      })
-    } catch (emailError) {
-      console.error("[v0] Failed to send registration email:", emailError)
-    }
+      const { data: link, error: linkError } = await supabase.auth.admin.generateLink({ type: "magiclink", email: adminEmail })
+      if (linkError || !link.properties.hashed_token) throw new Error("Could not generate verification link")
+      const url = `${siteUrl()}/auth/confirm?token_hash=${encodeURIComponent(link.properties.hashed_token)}`
+      const result = await sendEmail({ to: adminEmail, subject: "Verify your TrustCoop administrator email", html: `<p>Confirm your email to finish creating your TrustCoop administrator account.</p><p><a href="${url}">Verify email address</a></p><p>After verification, sign in with the password you chose. Your Cooperative ID is ${coopId}.</p>` })
+      verificationEmailSent = result.success
+    } catch { console.error("Administrator verification email could not be delivered") }
 
     return NextResponse.json({
       success: true,
+      verificationEmailSent,
       cooperativeId: coopId,
       email: adminEmail,
       plan: selectedPlan,
@@ -278,3 +269,4 @@ export async function POST(request: Request) {
     )
   }
 }
+

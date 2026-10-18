@@ -1,3 +1,4 @@
+import { sendAdminInvitation } from "@/lib/admin-invitation"
 import { type NextRequest, NextResponse } from "next/server"
 import { createClient } from "@/lib/supabase/server"
 import { createAdminClient } from "@/lib/supabase/admin"
@@ -125,34 +126,15 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: superAdminError.message }, { status: 400 })
     }
 
-    // Send welcome email to the new super admin
-    try {
-      const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://trustcoopapp.com"
-      const emailContent = emailTemplates.cooperativeCredentials({
-        adminName: full_name,
-        cooperativeName: "TrustCoop Platform",
-        cooperativeId: "SUPER_ADMIN",
-        email: email,
-        temporaryPassword: password,
-        loginUrl: `${siteUrl}/auth/super_admin/login`,
-      })
+    let invitationEmailSent = false
+    try { await sendAdminInvitation(email); invitationEmailSent = true }
+    catch { console.error("Administrator invitation could not be delivered") }
 
-      await sendEmail({
-        to: email,
-        subject: `[TrustCoop] Super Admin Account Created`,
-        html: emailContent.html,
-        tags: [
-          { name: "type", value: "super_admin_creation" },
-        ],
-      })
-    } catch (emailError) {
-      console.error("[v0] Failed to send super admin welcome email:", emailError)
-    }
-
-    return NextResponse.json({ 
-      success: true, 
+    return NextResponse.json({
+      success: true,
+      invitationEmailSent,
       superAdmin: newSuperAdmin,
-      message: "Super admin account created successfully" 
+      message: "Super admin account created successfully"
     })
   } catch (error: any) {
     console.error("[v0] Error creating super admin:", error)
@@ -227,3 +209,4 @@ export async function DELETE(request: NextRequest) {
     return NextResponse.json({ error: error.message }, { status: 500 })
   }
 }
+

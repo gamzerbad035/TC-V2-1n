@@ -1,3 +1,4 @@
+import { validPassword } from "@/lib/auth-input"
 import { type NextRequest, NextResponse } from "next/server"
 import { createAdminClient } from "@/lib/supabase/server"
 import { createMemberSession, getMemberSession } from "@/lib/member-auth"
@@ -11,8 +12,8 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "All fields are required" }, { status: 400 })
     }
 
-    if (newPassword.length < 6) {
-      return NextResponse.json({ error: "New password must be at least 6 characters" }, { status: 400 })
+    if (!validPassword(newPassword)) {
+      return NextResponse.json({ error: "Use 8–72 characters with uppercase, lowercase, a number and a symbol" }, { status: 400 })
     }
 
     const session = await getMemberSession()
@@ -35,20 +36,10 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Member not found. Please login again." }, { status: 404 })
     }
 
-    if (!member.temporary_password || member.password_changed) {
-      return NextResponse.json(
-        {
-          error: "Password change not required. You can update your password in profile settings.",
-        },
-        { status: 400 },
-      )
-    }
-
-    // Verify current password (temporary password)
-    if (currentPassword !== member.temporary_password) {
-      return NextResponse.json({ error: "Current password is incorrect" }, { status: 401 })
-    }
-
+    const validCurrent = member.temporary_password && !member.password_changed
+      ? currentPassword === member.temporary_password
+      : typeof currentPassword === "string" && await bcrypt.compare(currentPassword, member.password_hash || "")
+    if (!validCurrent) return NextResponse.json({ error: "Current password is incorrect" }, { status: 401 })
     // Hash new password
     const newPasswordHash = await bcrypt.hash(newPassword, 12)
 
@@ -59,6 +50,7 @@ export async function POST(request: NextRequest) {
         password_hash: newPasswordHash,
         temporary_password: null,
         password_changed: true,
+        auth_version: (member.auth_version || 0) + 1,
       })
       .eq("id", member.id)
 
@@ -78,6 +70,7 @@ export async function POST(request: NextRequest) {
       email: member.email,
       fullName: member.full_name || `${member.first_name} ${member.last_name}`,
       status: member.status,
+      authVersion: (member.auth_version || 0) + 1,
     })
 
     // Check if profile needs completion
@@ -95,3 +88,4 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "An error occurred" }, { status: 500 })
   }
 }
+

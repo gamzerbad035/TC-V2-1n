@@ -1,15 +1,15 @@
 import { type NextRequest, NextResponse } from "next/server"
-import { createClient } from "@/lib/supabase/server"
+import { createAdminClient } from "@/lib/supabase/server"
 
-export async function GET(request: NextRequest, { params }: { params: { slug: string } }) {
+export async function GET(request: NextRequest, { params }: { params: Promise<{ slug: string }> }) {
   try {
-    const supabase = await createClient()
+    const supabase = createAdminClient()
     const resolvedParams = await params
 
     const { data: cooperative, error } = await supabase
       .from("organizations")
-      .select("id, name, slug, cooperative_id, logo_url, status")
-      .eq("slug", resolvedParams.slug)
+      .select("id, name, slug, cooperative_id, status")
+      .eq("slug", resolvedParams.slug).in("status", ["active", "approved"])
       .single()
 
     if (error || !cooperative) {
@@ -21,3 +21,4 @@ export async function GET(request: NextRequest, { params }: { params: { slug: st
     return NextResponse.json({ error: error.message }, { status: 500 })
   }
 }
+

@@ -21,11 +21,13 @@ export default function SuperAdminLoginPage() {
   const [showPassword, setShowPassword] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
   const [errorMessage, setErrorMessage] = useState("")
-  
+
   // MFA state
   const [requiresMFA, setRequiresMFA] = useState(false)
   const [mfaCode, setMfaCode] = useState("")
-  const [sessionToken, setSessionToken] = useState("")
+  const [factorId, setFactorId] = useState("")
+  const [challengeId, setChallengeId] = useState("")
+  const [qrCode, setQrCode] = useState("")
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -57,9 +59,11 @@ export default function SuperAdminLoginPage() {
       // Check if MFA is required
       if (data.requiresMFA) {
         setRequiresMFA(true)
-        setSessionToken(data.sessionToken)
+        setFactorId(data.factorId)
+        setChallengeId(data.challengeId)
+        setQrCode(data.qrCode || "")
         toast.info("Enter the verification code", {
-          description: "Please enter the 6-digit code sent to your authentication app or email",
+          description: "Please enter the 6-digit code from your authenticator app",
         })
         setIsLoading(false)
         return
@@ -95,9 +99,9 @@ export default function SuperAdminLoginPage() {
       const response = await fetch("/api/super_admin/verify-mfa", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ 
-          sessionToken, 
-          code: mfaCode 
+        body: JSON.stringify({
+          factorId, challengeId,
+          code: mfaCode
         }),
       })
 
@@ -124,6 +128,18 @@ export default function SuperAdminLoginPage() {
     }
   }
 
+  if (requiresMFA) return (
+    <main className="min-h-screen bg-slate-950 p-6 flex items-center justify-center">
+      <Card className="w-full max-w-md"><CardHeader><CardTitle>Verify your identity</CardTitle><CardDescription>{qrCode ? "Scan this QR code with your authenticator app, then enter its code." : "Enter the six-digit code from your authenticator app."}</CardDescription></CardHeader>
+      <CardContent><form onSubmit={handleMFAVerification} className="space-y-5">
+        {qrCode && <img src={qrCode} alt="Scan with your authenticator app" className="mx-auto h-52 w-52" />}
+        {errorMessage && <Alert variant="destructive"><AlertDescription>{errorMessage}</AlertDescription></Alert>}
+        <Label htmlFor="mfa-code">Authenticator code</Label><Input id="mfa-code" value={mfaCode} onChange={e => setMfaCode(e.target.value.replace(/\D/g, "").slice(0, 6))} inputMode="numeric" autoComplete="one-time-code" required minLength={6} maxLength={6} />
+        <Button disabled={isLoading} className="w-full">{isLoading ? "Verifying…" : "Verify and continue"}</Button>
+        <Button type="button" variant="ghost" onClick={() => { setRequiresMFA(false); setMfaCode("") }}>Back to sign in</Button>
+      </form></CardContent></Card>
+    </main>
+  )
   return (
     <div className="min-h-screen bg-[#0a0f1c] flex">
       {/* Left Panel - Branding */}
@@ -409,7 +425,7 @@ export default function SuperAdminLoginPage() {
                         onClick={() => {
                           setRequiresMFA(false)
                           setMfaCode("")
-                          setSessionToken("")
+                          setChallengeId("")
                         }}
                       >
                         ← Back to login
@@ -462,3 +478,4 @@ export default function SuperAdminLoginPage() {
     </div>
   )
 }
+

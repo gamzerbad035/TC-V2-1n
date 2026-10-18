@@ -2,6 +2,8 @@
 
 Multi-tenant cooperative management platform. Each cooperative (organization) manages its members, savings programs, loans, wallets and staff. A platform owner (super admin) approves cooperatives and manages subscriptions.
 
+Release changes and local setup for the authentication/dashboard branch are documented in [docs/SECURITY-ROLLOUT.md](docs/SECURITY-ROLLOUT.md). Environment variable names are provided in [.env.example](.env.example).
+
 Known problems are tracked separately in [ISSUES.md](./ISSUES.md). This file describes the system as it exists in the code today.
 
 ---
@@ -160,4 +162,5 @@ pnpm dev      # next dev
 pnpm build    # next build
 ```
 
-`next.config.mjs` sets `typescript.ignoreBuildErrors: true`, so builds pass even with type errors. Run `npx tsc --noEmit` to see them (see ISSUES.md).
+`next.config.mjs` enforces TypeScript checks. Run `pnpm run typecheck`, `pnpm run test:security`, and `pnpm run build` before merging. The architecture sections above describe the original snapshot; the release guide documents the current authentication and migration changes.
+

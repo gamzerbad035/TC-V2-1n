@@ -1,4 +1,5 @@
 "use client"
+import { validPassword } from "@/lib/auth-input"
 
 import type React from "react"
 import { useState, useEffect, Suspense } from "react"
@@ -47,8 +48,8 @@ function ResetPasswordForm() {
       return
     }
 
-    if (password.length < 6) {
-      setError("Password must be at least 6 characters")
+    if (!validPassword(password)) {
+      setError("Use 8–72 characters with uppercase, lowercase, a number and a symbol")
       setIsLoading(false)
       return
     }
@@ -184,3 +185,4 @@ export default function ResetPasswordPage() {
     </Suspense>
   )
 }
+

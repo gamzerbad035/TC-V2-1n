@@ -1,4 +1,5 @@
 "use client"
+import { ResendMemberVerification } from "@/components/auth/resend-member-verification"
 
 import type React from "react"
 import { useState } from "react"
@@ -21,6 +22,7 @@ export default function MemberLoginPage() {
   const [loginMethod, setLoginMethod] = useState<"email" | "memberId">("email")
   const [formData, setFormData] = useState({
     email: "",
+    cooperativeId: "",
     memberId: "",
     password: "",
   })
@@ -51,6 +53,7 @@ export default function MemberLoginPage() {
           email: loginMethod === "email" ? formData.email.trim().toLowerCase() : undefined,
           memberId: loginMethod === "memberId" ? formData.memberId.trim().toUpperCase() : undefined,
           password: formData.password,
+          cooperativeId: formData.cooperativeId,
           loginMethod,
         }),
       })
@@ -131,6 +134,8 @@ export default function MemberLoginPage() {
               onChange={(e) => setFormData({ ...formData, email: e.target.value })}
               className="bg-white/5 border-white/10 text-white placeholder:text-gray-500 focus:border-[#000080] focus:ring-[#000080]/20 h-12"
             />
+            <Label htmlFor="login-cooperative">Cooperative ID (optional)</Label>
+            <Input id="login-cooperative" value={formData.cooperativeId} onChange={e => setFormData({ ...formData, cooperativeId: e.target.value })} placeholder="Use if you belong to multiple cooperatives" className="bg-white/5 text-white border-white/10" />
             <p className="text-xs text-gray-500">Enter the email address registered with your cooperative</p>
           </TabsContent>
 
@@ -201,6 +206,8 @@ export default function MemberLoginPage() {
           Contact your cooperative administrator if you need help accessing your account.
         </p>
       </div>
+      <ResendMemberVerification />
     </AuthLayout>
   )
 }
+

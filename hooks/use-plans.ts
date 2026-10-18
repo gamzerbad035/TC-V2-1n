@@ -65,7 +65,7 @@ export function usePlans() {
           durationMonths: plan.durationMonths,
           maxMembers: plan.maxMembers,
           maxAdmins: plan.maxAdmins,
-          features: plan.features,
+          features: [...plan.features],
           savings: "savings" in plan ? plan.savings : null,
           isPopular: key === "standard_annual",
           billingCycle: key.includes("monthly") ? "monthly" as const : key === "trial" ? "trial" as const : "annual" as const,
@@ -107,7 +107,7 @@ export function getPlanByCode(code: SubscriptionPlan): PlanData | undefined {
     durationMonths: plan.durationMonths,
     maxMembers: plan.maxMembers,
     maxAdmins: plan.maxAdmins,
-    features: plan.features,
+    features: [...plan.features],
     savings: "savings" in plan ? plan.savings : null,
     isPopular: code === "standard_annual",
     billingCycle: code.includes("monthly") ? "monthly" : code === "trial" ? "trial" : "annual",
@@ -126,3 +126,4 @@ export function getBillingPeriodLabel(code: SubscriptionPlan): string {
   if (code.includes("monthly")) return "per month"
   return "per year"
 }
+

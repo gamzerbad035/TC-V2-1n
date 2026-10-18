@@ -1,3 +1,5 @@
+> **2026-10-18 remediation branch:** `fix/auth-security-dashboards` implements the authentication/security fixes, RLS and atomic-repayment migrations, type-check repairs, and dashboard redesign. The original report below is retained as a historical snapshot. Production migrations have **not** been applied. See [the rollout guide](docs/SECURITY-ROLLOUT.md) for verification evidence, compatibility changes, and remaining work.
+
 # Known Issues (listed only, nothing fixed)
 
 Snapshot date: 2026-10-17. Nothing below has been fixed.
@@ -133,3 +135,4 @@ It is unclear which is the source of truth for each:
 ## 8. Dev Server Log Status
 
 The preview log shows a clean start (Next.js 16.0.10, `Ready`) and `GET / 200` only. No runtime errors were logged, but only the home page was loaded, so none of the issues above would have been triggered.
+

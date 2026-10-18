@@ -121,7 +121,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Create application with all fields
-    const applicationData = {
+    const applicationData: { approved_at?: string; reviewed_at?: string; admin_notes?: string | null; member_id: string; organization_id: string; service_id: string; requested_amount: number | null; purpose: string | null; additional_notes: string | null; status: string; application_date: string; documents: string[] } = {
       member_id: session.memberId,
       organization_id: session.organizationId,
       service_id: serviceId,
@@ -185,3 +185,4 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: `Internal server error: ${error.message}` }, { status: 500 })
   }
 }
+

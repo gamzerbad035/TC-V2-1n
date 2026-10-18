@@ -16,7 +16,7 @@ export async function GET(request: NextRequest) {
     const { searchParams } = new URL(request.url)
     const coopId = searchParams.get("id")?.trim().toUpperCase()
 
-    if (!coopId) {
+    if (!coopId || !/^[A-Z0-9-]{3,100}$/.test(coopId)) {
       return NextResponse.json({ error: "Cooperative ID is required" }, { status: 400 })
     }
 
@@ -74,3 +74,4 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Internal server error" }, { status: 500 })
   }
 }
+

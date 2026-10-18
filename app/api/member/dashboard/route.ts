@@ -1,3 +1,4 @@
+import { publicMember } from "@/lib/public-member"
 import { NextResponse } from "next/server"
 import { createAdminClient } from "@/lib/supabase/server"
 import { getMemberSession } from "@/lib/member-auth"
@@ -91,7 +92,7 @@ export async function GET() {
     }
 
     return NextResponse.json({
-      member,
+      member: publicMember(member),
       organization,
       wallet,
       loans: loansResult.data || [],
@@ -105,3 +106,4 @@ export async function GET() {
     return NextResponse.json({ error: "Failed to load dashboard" }, { status: 500 })
   }
 }
+

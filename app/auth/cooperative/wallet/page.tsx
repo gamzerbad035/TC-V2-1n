@@ -134,8 +134,6 @@ export default async function CooperativeWalletPage() {
           <CooperativeWalletActions
             organizationId={organization.id}
             walletBalance={wallet?.balance || 0}
-            organizationEmail={organization.email || user.email || ""}
-            organizationName={organization.name}
           />
         </div>
 
@@ -229,3 +227,4 @@ export default async function CooperativeWalletPage() {
     </div>
   )
 }
+

@@ -3,18 +3,7 @@
 import { useState, useEffect } from "react"
 import type { SubscriptionPlan } from "@/lib/types"
 import { SUBSCRIPTION_PLANS } from "@/lib/utils/subscription"
-import {
-  hasFeatureAccess,
-  canAddMember,
-  canAddAdmin,
-  canSendSMS,
-  canAccessAdvancedReporting,
-  canAccessRoleBasedAccess,
-  canAccessAuditTrail,
-  canAccessMultiBranch,
-  canAccessAPIIntegration,
-  canAccessCustomBranding,
-} from "@/lib/utils/subscription-access"
+import { getSubscriptionLimits } from "@/lib/utils/subscription-access"
 
 interface SubscriptionData {
   plan: SubscriptionPlan
@@ -56,24 +45,20 @@ export function useSubscription(organizationId?: string) {
 
   const planDetails = subscription ? SUBSCRIPTION_PLANS[subscription.plan] : null
 
+  const limits = getSubscriptionLimits(subscription?.plan || "trial")
+  const active = !!subscription && ["active", "trial"].includes(subscription.status)
+  const check = (allowed: boolean) => ({ allowed: active && allowed, reason: active && allowed ? undefined : "Your subscription does not include this feature" })
   return {
-    subscription,
-    planDetails,
-    isLoading,
-    error,
-    // Feature checks
-    hasFeature: (feature: string) => (subscription ? hasFeatureAccess(subscription.plan, feature) : false),
-    canAddMember: () =>
-      subscription ? canAddMember(subscription.plan, subscription.memberCount) : { allowed: false, reason: "No subscription" },
-    canAddAdmin: () =>
-      subscription ? canAddAdmin(subscription.plan, subscription.adminCount) : { allowed: false, reason: "No subscription" },
-    canSendSMS: () =>
-      subscription ? canSendSMS(subscription.plan, subscription.smsUsed) : { allowed: false, reason: "No subscription" },
-    canAccessAdvancedReporting: () => (subscription ? canAccessAdvancedReporting(subscription.plan) : false),
-    canAccessRoleBasedAccess: () => (subscription ? canAccessRoleBasedAccess(subscription.plan) : false),
-    canAccessAuditTrail: () => (subscription ? canAccessAuditTrail(subscription.plan) : false),
-    canAccessMultiBranch: () => (subscription ? canAccessMultiBranch(subscription.plan) : false),
-    canAccessAPIIntegration: () => (subscription ? canAccessAPIIntegration(subscription.plan) : false),
-    canAccessCustomBranding: () => (subscription ? canAccessCustomBranding(subscription.plan) : false),
+    subscription, planDetails, isLoading, error,
+    hasFeature: (feature: string) => active && feature in limits && limits[feature as keyof typeof limits] === true,
+    canAddMember: () => check(limits.maxMembers === null || (subscription?.memberCount || 0) < limits.maxMembers),
+    canAddAdmin: () => check(limits.maxAdmins === null || (subscription?.adminCount || 0) < limits.maxAdmins),
+    canSendSMS: () => check(limits.hasSMSNotifications && (limits.smsLimit === null || (subscription?.smsUsed || 0) < limits.smsLimit)),
+    canAccessAdvancedReporting: () => active && limits.hasAdvancedReporting,
+    canAccessRoleBasedAccess: () => active && limits.hasRoleBasedAccess,
+    canAccessAuditTrail: () => active && limits.hasAuditTrail,
+    canAccessMultiBranch: () => active && limits.hasMultiBranch,
+    canAccessAPIIntegration: () => active && limits.hasAPIAccess,
+    canAccessCustomBranding: () => active && limits.hasCustomBranding,
   }
 }

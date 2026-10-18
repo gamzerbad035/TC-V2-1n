@@ -1,3 +1,4 @@
+import { publicMember } from "@/lib/public-member"
 import { type NextRequest, NextResponse } from "next/server"
 import { createAdminClient } from "@/lib/supabase/server"
 import { getMemberSession } from "@/lib/member-auth"
@@ -18,6 +19,8 @@ export async function POST(request: NextRequest) {
       first_name: data.first_name || null,
       last_name: data.last_name || null,
       phone: data.phone || null,
+      phone_verified: false,
+      phone_verified_at: null,
       date_of_birth: data.date_of_birth || null,
       address: data.address || null,
       occupation: data.occupation || null,
@@ -54,9 +57,10 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Failed to update profile" }, { status: 500 })
     }
 
-    return NextResponse.json({ success: true, member: updatedMember })
+    return NextResponse.json({ success: true, member: publicMember(updatedMember) })
   } catch (error: any) {
     console.error("Profile completion error:", error)
     return NextResponse.json({ error: error.message || "An error occurred" }, { status: 500 })
   }
 }
+

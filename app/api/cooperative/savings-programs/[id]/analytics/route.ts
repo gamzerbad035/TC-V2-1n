@@ -97,10 +97,7 @@ export async function GET(
         p_program_id: programId,
         p_months: 12,
       }
-    ).catch((err) => {
-      console.error("Contribution trends error:", err)
-      return { data: [] }
-    })
+    )
 
     return NextResponse.json({
       analytics,
@@ -119,3 +116,4 @@ export async function GET(
     )
   }
 }
+

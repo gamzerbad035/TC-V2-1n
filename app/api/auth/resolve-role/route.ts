@@ -1,3 +1,5 @@
+import { createSuperAdminSession } from "@/lib/super-admin-auth"
+import { createStaffSession } from "@/lib/staff-auth"
 import { type NextRequest, NextResponse } from "next/server"
 import { createAdminClient, createClient } from "@/lib/supabase/server"
 
@@ -25,6 +27,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Not authenticated" }, { status: 401 })
     }
 
+    if (!user.email_confirmed_at) { await supabase.auth.signOut(); return NextResponse.json({ error: "Verify your email before signing in" }, { status: 403 }) }
     const userId = user.id
 
     // Use the admin client (service role) to bypass RLS on all role tables
@@ -51,7 +54,11 @@ export async function POST(request: NextRequest) {
           message: `Your super admin account is ${superAdmin.status}. Contact the system administrator.`,
         }, { status: 403 })
       }
-      console.log("[v0] resolve-role: Redirecting super admin to /auth/super_admin")
+      { // Platform administrators must complete native MFA.
+        const { data: assurance } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel()
+        if (assurance?.currentLevel !== "aal2") return NextResponse.json({ redirectTo: "/auth/super_admin/login" })
+      }
+      await createSuperAdminSession({ superAdminId: superAdmin.id, userId: user.id, email: superAdmin.email, fullName: superAdmin.full_name, role: superAdmin.role })
       return NextResponse.json({
         type: "super_admin",
         redirectTo: "/auth/super_admin",
@@ -63,11 +70,11 @@ export async function POST(request: NextRequest) {
     // ── 2. Check organization_admins (cooperative admins) ─────────────────
     const { data: orgAdmin } = await adminClient
       .from("organization_admins")
-      .select("id, organization_id, role, email, full_name")
+      .select("id, organization_id, role, status, email, full_name")
       .eq("user_id", userId)
       .maybeSingle()
 
-    if (orgAdmin) {
+    if (orgAdmin && orgAdmin.status === "active") {
       const { data: org } = await adminClient
         .from("organizations")
         .select("id, name, status, rejection_reason, subscription_plan, subscription_status")
@@ -133,7 +140,7 @@ export async function POST(request: NextRequest) {
 
       const { data: org } = await adminClient
         .from("organizations")
-        .select("id, name, status")
+        .select("id, name, slug, status")
         .eq("id", coopUser.organization_id)
         .maybeSingle()
 
@@ -145,17 +152,10 @@ export async function POST(request: NextRequest) {
         }, { status: 403 })
       }
 
-      const roleRedirects: Record<string, string> = {
-        admin: "/auth/cooperative",
-        loan_officer: "/staff/loan-management",
-        auditor: "/staff/audit",
-        accountant: "/staff/finance",
-        manager: "/auth/cooperative",
-      }
-
+      await createStaffSession({ staffDbId: coopUser.id, staffUserId: user.id, email: coopUser.email, fullName: coopUser.full_name, role: coopUser.role, organizationId: org.id, organizationSlug: org.slug, organizationName: org.name })
       return NextResponse.json({
         type: "coop_user",
-        redirectTo: roleRedirects[coopUser.role] || "/auth/cooperative",
+        redirectTo: coopUser.role === "admin" ? "/auth/cooperative" : "/staff/dashboard",
         name: coopUser.full_name,
         orgName: org.name,
         orgId: coopUser.organization_id,
@@ -175,3 +175,4 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Internal server error" }, { status: 500 })
   }
 }
+

@@ -394,7 +394,7 @@ export function AvailableSavingsPrograms({
         <DialogContent className="max-w-md">
           <DialogHeader>
             <DialogTitle>Join Savings Program</DialogTitle>
-            <DialogDescription>Enter your initial contribution to join {selectedProgram?.name}</DialogDescription>
+            <DialogDescription>Enter your initial contribution to join {selectedProgram?.program_name}</DialogDescription>
           </DialogHeader>
 
           <div className="space-y-4 py-4">
@@ -411,10 +411,10 @@ export function AvailableSavingsPrograms({
                   {formatCurrency(selectedProgram?.maximum_contribution || 0)}
                 </span>
               </div>
-              {selectedProgram?.interest_rate > 0 && (
+              {(selectedProgram?.interest_rate ?? 0) > 0 && (
                 <div className="flex justify-between text-sm">
                   <span className="text-muted-foreground">Interest Rate</span>
-                  <span className="font-medium text-green-600">{selectedProgram.interest_rate}% p.a.</span>
+                  <span className="font-medium text-green-600">{(selectedProgram?.interest_rate ?? 0)}% p.a.</span>
                 </div>
               )}
             </div>
@@ -459,12 +459,12 @@ export function AvailableSavingsPrograms({
             </div>
 
             {/* Lock-in Warning */}
-            {selectedProgram?.lock_in_period_days > 0 && (
+            {(selectedProgram?.lock_in_period_days ?? 0) > 0 && (
               <Alert>
                 <Lock className="h-4 w-4" />
                 <AlertTitle>Lock-in Period</AlertTitle>
                 <AlertDescription className="text-sm">
-                  Your contributions will be locked for {selectedProgram.lock_in_period_days} days from enrollment.
+                  Your contributions will be locked for {(selectedProgram?.lock_in_period_days ?? 0)} days from enrollment.
                   Withdrawals before this period may incur penalties.
                 </AlertDescription>
               </Alert>
@@ -492,7 +492,7 @@ export function AvailableSavingsPrograms({
         <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              {selectedProgram?.name}
+              {selectedProgram?.program_name}
               {selectedProgram?.isEnrolled && (
                 <Badge variant="default" className="bg-green-600">
                   <CheckCircle2 className="h-3 w-3 mr-1" />
@@ -523,7 +523,7 @@ export function AvailableSavingsPrograms({
                   <p className="text-sm text-muted-foreground">Maximum Amount</p>
                   <p className="font-medium">{formatCurrency(selectedProgram?.maximum_contribution || 0)}</p>
                 </div>
-                {selectedProgram?.interest_rate > 0 && (
+                {(selectedProgram?.interest_rate ?? 0) > 0 && (
                   <div className="space-y-1">
                     <p className="text-sm text-muted-foreground">Interest Rate</p>
                     <p className="font-medium text-green-600">{selectedProgram?.interest_rate}% per annum</p>
@@ -541,16 +541,16 @@ export function AvailableSavingsPrograms({
                 Program Terms
               </h3>
               <div className="grid grid-cols-2 gap-4">
-                {selectedProgram?.program_duration_months > 0 && (
+                {(selectedProgram?.program_duration_months ?? 0) > 0 && (
                   <div className="space-y-1">
                     <p className="text-sm text-muted-foreground">Program Duration</p>
-                    <p className="font-medium">{selectedProgram.program_duration_months} months</p>
+                    <p className="font-medium">{(selectedProgram?.program_duration_months ?? 0)} months</p>
                   </div>
                 )}
-                {selectedProgram?.lock_in_period_days > 0 && (
+                {(selectedProgram?.lock_in_period_days ?? 0) > 0 && (
                   <div className="space-y-1">
                     <p className="text-sm text-muted-foreground">Lock-in Period</p>
-                    <p className="font-medium">{selectedProgram.lock_in_period_days} days</p>
+                    <p className="font-medium">{(selectedProgram?.lock_in_period_days ?? 0)} days</p>
                   </div>
                 )}
               </div>
@@ -569,22 +569,22 @@ export function AvailableSavingsPrograms({
                   <p className="text-sm text-muted-foreground">Current Participants</p>
                   <p className="font-medium">{selectedProgram?.current_participants || 0}</p>
                 </div>
-                {selectedProgram?.max_participants > 0 && (
+                {(selectedProgram?.max_participants ?? 0) > 0 && (
                   <div className="space-y-1">
                     <p className="text-sm text-muted-foreground">Maximum Participants</p>
                     <p className="font-medium">{selectedProgram?.max_participants}</p>
                   </div>
                 )}
               </div>
-              {selectedProgram?.max_participants > 0 && (
+              {(selectedProgram?.max_participants ?? 0) > 0 && (
                 <div className="mt-3">
                   <Progress
-                    value={((selectedProgram?.current_participants || 0) / selectedProgram?.max_participants) * 100}
+                    value={((selectedProgram?.current_participants || 0) / (selectedProgram?.max_participants || 1)) * 100}
                     className="h-2"
                   />
                   <p className="text-xs text-muted-foreground mt-1">
-                    {selectedProgram?.spotsRemaining !== null &&
-                      `${selectedProgram.spotsRemaining} spot${selectedProgram.spotsRemaining !== 1 ? "s" : ""} remaining`}
+                    {selectedProgram?.spotsRemaining != null &&
+                      `${selectedProgram?.spotsRemaining} spot${selectedProgram?.spotsRemaining !== 1 ? "s" : ""} remaining`}
                   </p>
                 </div>
               )}
@@ -621,3 +621,4 @@ export function AvailableSavingsPrograms({
     </div>
   )
 }
+

@@ -44,8 +44,9 @@ export default async function PaymentSettingsPage() {
           <p className="text-gray-600">Configure Paystack to receive payments from members</p>
         </div>
 
-        <PaystackSettingsForm organizationId={organization.id} existingSettings={paystackSettings} />
+        <PaystackSettingsForm organizationId={organization.id} existingSettings={paystackSettings ? { public_key: paystackSettings.public_key, is_enabled: paystackSettings.is_enabled, has_secret_key: !!paystackSettings.secret_key } : null} />
       </main>
     </div>
   )
 }
+

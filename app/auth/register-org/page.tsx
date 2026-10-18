@@ -290,8 +290,8 @@ export default function RegisterOrgPage() {
                   <strong>You&apos;re all set!</strong>
                   <ol className="list-decimal list-inside mt-2 space-y-1">
                     <li>Your 7-day free trial is now active — no payment required</li>
-                    <li>Log in immediately using your registered email and password</li>
-                    <li>Your login credentials have been sent to <strong>{registrationData.email}</strong></li>
+                    <li>Verify your email, then log in using your registered email and password</li>
+                    <li>Your email verification link will be sent to <strong>{registrationData.email}</strong></li>
                     <li>Upgrade to a paid plan before the trial ends to keep your account active</li>
                   </ol>
                 </AlertDescription>
@@ -414,7 +414,7 @@ export default function RegisterOrgPage() {
                     <AlertCircle className="h-4 w-4 text-blue-600" />
                     <AlertDescription className="text-sm text-blue-800">
                       {formData.selectedPlan === "trial"
-                        ? "The 7-day free trial is activated immediately after registration — no payment or admin approval required. You can log in right away."
+                        ? "The 7-day free trial is activated immediately after registration — no payment or admin approval required. Verify your email before your first login."
                         : "After completing registration, TrustCoop admin will review and approve your account. Payment instructions will be provided to activate your subscription."}
                     </AlertDescription>
                   </Alert>
@@ -778,3 +778,4 @@ export default function RegisterOrgPage() {
     </div>
   )
 }
+

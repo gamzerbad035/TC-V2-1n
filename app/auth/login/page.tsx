@@ -1,4 +1,5 @@
 "use client"
+import { ResendMemberVerification } from "@/components/auth/resend-member-verification"
 
 import type React from "react"
 import { createClient } from "@/lib/supabase/client"
@@ -39,7 +40,7 @@ export default function LoginPage() {
     try {
       // Step 1: Authenticate with Supabase
       const { error: signInError, data } = await supabase.auth.signInWithPassword({ email, password })
-      if (signInError) throw new Error("Invalid email or password. Please try again.")
+      if (signInError) throw new Error(signInError.code === "email_not_confirmed" ? "Verify your email before signing in. You can request a new link below." : "Invalid email or password. Please try again.")
       if (!data.user) throw new Error("Login failed. Please try again.")
 
       // Step 2: Resolve role server-side (uses admin client, bypasses RLS)
@@ -319,6 +320,8 @@ export default function LoginPage() {
         </p>
       </div>
 
+      <ResendMemberVerification admin />
     </AuthLayout>
   )
 }
+

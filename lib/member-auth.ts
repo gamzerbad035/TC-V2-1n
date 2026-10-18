@@ -1,9 +1,9 @@
+import { createAdminClient } from "@/lib/supabase/server"
+import { sessionSecret, SESSION_ISSUER } from "@/lib/session-secret"
 import { cookies } from "next/headers"
 import { SignJWT, jwtVerify } from "jose"
 
-const SECRET_KEY = new TextEncoder().encode(
-  process.env.SUPABASE_JWT_SECRET || process.env.JWT_SECRET || "trustcoop-member-secret-key-change-in-production",
-)
+
 const SESSION_DURATION = 7 * 24 * 60 * 60 * 1000 // 7 days
 
 export interface MemberSession {
@@ -15,6 +15,8 @@ export interface MemberSession {
   email: string
   fullName: string
   status: string
+  requirePasswordChange?: boolean
+  authVersion?: number
   expiresAt: number
 }
 
@@ -22,7 +24,7 @@ export async function createMemberSession(sessionData: Omit<MemberSession, "expi
   const expiresAt = Date.now() + SESSION_DURATION
   const session: MemberSession = { ...sessionData, expiresAt }
 
-  const token = await new SignJWT(session).setProtectedHeader({ alg: "HS256" }).setExpirationTime("7d").sign(SECRET_KEY)
+  const token = await new SignJWT({ ...session }).setProtectedHeader({ alg: "HS256" }).setIssuedAt().setExpirationTime("7d").setIssuer(SESSION_ISSUER).setAudience("member").sign(sessionSecret("member"))
 
   const cookieStore = await cookies()
   cookieStore.set("member_session", token, {
@@ -45,7 +47,7 @@ export async function getMemberSession(): Promise<MemberSession | null> {
       return null
     }
 
-    const { payload } = await jwtVerify(token, SECRET_KEY)
+    const { payload } = await jwtVerify(token, sessionSecret("member"), { issuer: SESSION_ISSUER, audience: "member", algorithms: ["HS256"] })
     const session = payload as unknown as MemberSession
 
     // Check expiration
@@ -54,9 +56,15 @@ export async function getMemberSession(): Promise<MemberSession | null> {
       return null
     }
 
-    return session
+    const { data: member, error } = await createAdminClient().from("members")
+      .select("status, organization_id, auth_version, email_verified, password_changed, temporary_password, organizations(status)").eq("id", session.memberId).maybeSingle()
+    const org = member?.organizations as unknown as { status: string } | null
+    if (error || !member || member.organization_id !== session.organizationId ||
+      !["active", "approved"].includes(member.status) || !org || !["active", "approved"].includes(org.status) ||
+      (member.auth_version || 0) !== (session.authVersion || 0)) return null
+    if (!member.email_verified) return null
+    return { ...session, requirePasswordChange: !!member.temporary_password && !member.password_changed }
   } catch (error) {
-    console.error("Session validation error:", error)
     return null
   }
 }
@@ -65,3 +73,4 @@ export async function destroyMemberSession() {
   const cookieStore = await cookies()
   cookieStore.delete("member_session")
 }
+

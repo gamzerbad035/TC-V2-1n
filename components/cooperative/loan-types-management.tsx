@@ -54,12 +54,12 @@ const defaultFormData = {
   min_duration_months: 1,
   max_duration_months: 24,
   interest_rate: 5,
-  interest_type: "flat" as const,
+  interest_type: "flat" as LoanType["interest_type"],
   processing_fee_percent: 1,
   late_payment_penalty_percent: 2,
   requires_guarantor: true,
   num_guarantors_required: 2,
-  status: "active" as const,
+  status: "active" as LoanType["status"],
 }
 
 export function LoanTypesManagement({ loanTypes: initialTypes, organizationId }: LoanTypesManagementProps) {
@@ -512,3 +512,4 @@ export function LoanTypesManagement({ loanTypes: initialTypes, organizationId }:
     </div>
   )
 }
+

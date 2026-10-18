@@ -1,9 +1,9 @@
+import { createAdminClient } from "@/lib/supabase/server"
+import { sessionSecret, SESSION_ISSUER } from "@/lib/session-secret"
 import { SignJWT, jwtVerify } from "jose"
 import { cookies } from "next/headers"
 
-const JWT_SECRET = new TextEncoder().encode(
-  process.env.SUPABASE_JWT_SECRET || process.env.JWT_SECRET || "your-secret-key-min-32-chars-long!",
-)
+
 
 export interface StaffSession {
   staffDbId: string
@@ -24,7 +24,7 @@ export async function createStaffSession(data: Omit<StaffSession, "expiresAt">):
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
     .setExpirationTime("7d")
-    .sign(JWT_SECRET)
+    .setIssuer(SESSION_ISSUER).setAudience("staff").sign(sessionSecret("staff"))
 
   const cookieStore = await cookies()
   cookieStore.set("staff_session", token, {
@@ -45,7 +45,7 @@ export async function getStaffSession(): Promise<StaffSession | null> {
 
     if (!token) return null
 
-    const { payload } = await jwtVerify(token, JWT_SECRET)
+    const { payload } = await jwtVerify(token, sessionSecret("staff"), { issuer: SESSION_ISSUER, audience: "staff", algorithms: ["HS256"] })
     const session = payload as unknown as StaffSession
 
     if (session.expiresAt < Date.now()) {
@@ -53,6 +53,10 @@ export async function getStaffSession(): Promise<StaffSession | null> {
       return null
     }
 
+    const { data: staff, error } = await createAdminClient().from("cooperative_users")
+      .select("status, organization_id, role, organizations(status)").eq("id", session.staffDbId).maybeSingle()
+    const org = staff?.organizations as unknown as { status: string } | null
+    if (error || !staff || staff.status !== "active" || staff.role !== session.role || staff.organization_id !== session.organizationId || !org || !["active", "approved"].includes(org.status)) return null
     return session
   } catch {
     return null
@@ -69,3 +73,4 @@ export function hasPermission(role: string, requiredRoles: string[]): boolean {
   if (role === "admin") return true
   return requiredRoles.includes(role)
 }
+

@@ -61,7 +61,7 @@ export async function POST(request: Request) {
       change_type:
         organization.subscription_plan === newPlan
           ? "renewal"
-          : getTierOrder(planDetails.tier) > getTierOrder(SUBSCRIPTION_PLANS[organization.subscription_plan].tier)
+          : getTierOrder(planDetails.tier) > getTierOrder(SUBSCRIPTION_PLANS[organization.subscription_plan as keyof typeof SUBSCRIPTION_PLANS].tier)
             ? "upgrade"
             : "downgrade",
       requested_by: user.id,
@@ -118,3 +118,4 @@ function getTierOrder(tier: string): number {
   }
   return order[tier] || 0
 }
+

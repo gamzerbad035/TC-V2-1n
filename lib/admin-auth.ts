@@ -27,12 +27,16 @@ export async function getAdminSession(): Promise<AdminSession> {
   }
 
   // Get admin info and organization using service-role client to bypass RLS
-  const { data: admin } = await adminClient
+  let { data: admin } = await adminClient
     .from("organization_admins")
     .select("*, organizations(name)")
-    .eq("user_id", user.id)
-    .single()
+    .eq("user_id", user.id).eq("status", "active")
+    .maybeSingle()
 
+  if (!admin) {
+    const { data: staff } = await adminClient.from("cooperative_users").select("*").eq("user_id", user.id).eq("role", "admin").eq("status", "active").maybeSingle()
+    admin = staff
+  }
   if (!admin || !admin.organization_id) {
     redirect("/auth/login")
   }
@@ -45,3 +49,4 @@ export async function getAdminSession(): Promise<AdminSession> {
     role: admin.role || "admin",
   }
 }
+

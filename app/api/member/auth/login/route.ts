@@ -1,3 +1,4 @@
+import { allowAuthRequest } from "@/lib/auth-actions"
 import { type NextRequest, NextResponse } from "next/server"
 import { createAdminClient } from "@/lib/supabase/server"
 import { createMemberSession } from "@/lib/member-auth"
@@ -5,7 +6,7 @@ import bcrypt from "bcryptjs"
 
 export async function POST(request: NextRequest) {
   try {
-    const { email, memberId, password, loginMethod } = await request.json()
+    const { email, memberId, password, loginMethod, cooperativeId } = await request.json()
 
     // Validate required fields
     if (!password) {
@@ -33,6 +34,9 @@ export async function POST(request: NextRequest) {
       )
     }
 
+    if (typeof password !== "string" || password.length > 72) return NextResponse.json({ error: "Invalid credentials" }, { status: 400 })
+    if (!await allowAuthRequest(`member-login:${String(email || memberId).trim().toLowerCase()}`, 10))
+      return NextResponse.json({ error: "Too many attempts. Try again in 15 minutes." }, { status: 429 })
     const supabase = createAdminClient()
 
     // Find member based on login method (search across all organizations)
@@ -40,11 +44,18 @@ export async function POST(request: NextRequest) {
     let memberError = null
 
     if (isEmailLogin) {
-      const result = await supabase
+      let query = supabase
         .from("members")
         .select("*, organizations!inner(id, name, cooperative_id, slug, status, subscription_status)")
         .eq("email", email.trim().toLowerCase())
-        .maybeSingle()
+      if (typeof cooperativeId === "string" && cooperativeId.trim()) {
+        const { data: org } = await supabase.from("organizations").select("id").eq("cooperative_id", cooperativeId.trim().toUpperCase()).maybeSingle()
+        if (!org) return NextResponse.json({ error: "Invalid credentials" }, { status: 401 })
+        query = query.eq("organization_id", org.id)
+      }
+      const matches = await query.limit(2)
+      if ((matches.data?.length || 0) > 1) return NextResponse.json({ error: "This email belongs to multiple cooperatives. Enter your Cooperative ID or sign in with your Member ID." }, { status: 400 })
+      const result = { data: matches.data?.[0], error: matches.error }
       
       member = result.data
       memberError = result.error
@@ -132,6 +143,7 @@ export async function POST(request: NextRequest) {
       }, { status: 401 })
     }
 
+    if (!member.email_verified) return NextResponse.json({ error: "Please verify your email before signing in. Request a new verification link below.", code: "EMAIL_UNVERIFIED" }, { status: 403 })
     // Create session
     const session = await createMemberSession({
       memberId: member.id, // Database UUID
@@ -142,6 +154,7 @@ export async function POST(request: NextRequest) {
       email: member.email,
       fullName: member.full_name || `${member.first_name || ''} ${member.last_name || ''}`.trim(),
       status: member.status,
+      authVersion: member.auth_version || 0,
     })
 
     // Reset login attempts and update last login
@@ -192,3 +205,4 @@ export async function POST(request: NextRequest) {
     }, { status: 500 })
   }
 }
+

@@ -58,7 +58,7 @@ export async function POST(request: Request) {
         organization_id: organizationId,
         type: "application_status",
         title: `Application ${status}`,
-        message: `Your application for ${appData.cooperative_services.service_name} has been ${status}`,
+        message: `Your application for ${(Array.isArray(appData.cooperative_services) ? appData.cooperative_services[0]?.service_name : (appData.cooperative_services as { service_name?: string }).service_name)} has been ${status}`,
         link: `/member/applications`,
         is_read: false,
       })
@@ -70,3 +70,4 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Internal server error" }, { status: 500 })
   }
 }
+

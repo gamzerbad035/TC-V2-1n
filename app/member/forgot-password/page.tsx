@@ -70,7 +70,7 @@ export default function MemberForgotPasswordPage() {
     <AuthShell
       title="Forgot your password?"
       icon={<KeyRound className="size-7" aria-hidden="true" />}
-      description="Enter your details and we'll email you a temporary password."
+      description="Enter your details and we'll email you a secure reset link."
     >
       <form onSubmit={handleSubmit} className="space-y-5">
         {error && (
@@ -131,3 +131,4 @@ export default function MemberForgotPasswordPage() {
     </AuthShell>
   )
 }
+

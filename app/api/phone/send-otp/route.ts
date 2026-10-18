@@ -1,23 +1,42 @@
-import { type NextRequest, NextResponse } from "next/server"
+import { NextResponse } from "next/server"
 import { sendOTP } from "@/lib/sms"
-
-export async function POST(request: NextRequest) {
+import { getMemberSession } from "@/lib/member-auth"
+import { createAdminClient } from "@/lib/supabase/server"
+import { allowAuthRequest } from "@/lib/auth-actions"
+import { cookies } from "next/headers"
+import { SignJWT } from "jose"
+import { sessionSecret, SESSION_ISSUER } from "@/lib/session-secret"
+export async function POST() {
   try {
-    const { phone } = await request.json()
-
-    if (!phone) {
-      return NextResponse.json({ error: "Phone number is required" }, { status: 400 })
-    }
-
-    const result = await sendOTP({ to: phone })
-
-    if (result.success && result.pinId) {
-      return NextResponse.json({ success: true, pinId: result.pinId })
-    } else {
-      return NextResponse.json({ error: result.error || "Failed to send OTP" }, { status: 500 })
-    }
-  } catch (error) {
-    console.error("Send OTP error:", error)
-    return NextResponse.json({ error: "Failed to send OTP" }, { status: 500 })
+    const session = await getMemberSession()
+    if (!session) return NextResponse.json({ error: "Member login required" }, { status: 401 })
+    if (!(await allowAuthRequest(`phone:${session.memberId}`, 3)))
+      return NextResponse.json({ error: "Too many requests" }, { status: 429 })
+    const { data } = await createAdminClient()
+      .from("members")
+      .select("phone")
+      .eq("id", session.memberId)
+      .maybeSingle()
+    if (!data?.phone)
+      return NextResponse.json({ error: "Add your phone number to your profile first" }, { status: 400 })
+    const result = await sendOTP({ to: data.phone })
+    if (!result.success || !result.pinId)
+      return NextResponse.json({ error: "Unable to send verification code" }, { status: 503 })
+    const token = await new SignJWT({ memberId: session.memberId, phone: data.phone, pinId: result.pinId })
+      .setProtectedHeader({ alg: "HS256" })
+      .setIssuer(SESSION_ISSUER)
+      .setAudience("phone-verification")
+      .setExpirationTime("5m")
+      .sign(sessionSecret("member"))
+    ;(await cookies()).set("phone_challenge", token, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "strict",
+      path: "/",
+      maxAge: 300,
+    })
+    return NextResponse.json({ success: true, pinId: result.pinId })
+  } catch {
+    return NextResponse.json({ error: "Unable to send verification code" }, { status: 503 })
   }
 }
