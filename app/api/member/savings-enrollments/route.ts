@@ -37,6 +37,7 @@ export async function GET(request: Request) {
       `,
       )
       .eq("member_id", memberId)
+      .eq("organization_id", session.organizationId)
       .eq("enrollment_status", "active")
       .order("created_at", { ascending: false });
 

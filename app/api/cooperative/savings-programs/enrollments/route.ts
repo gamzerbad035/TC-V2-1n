@@ -1,3 +1,4 @@
+import { cooperativeEnrollmentHistory } from "@/lib/savings-enrollment-history";
 import { createCooperativeClient } from "@/lib/cooperative-client";
 import { createClient, createAdminClient } from "@/lib/supabase/server";
 import { NextResponse } from "next/server";
@@ -28,56 +29,10 @@ export async function GET() {
       return NextResponse.json({ error: "Not authorized" }, { status: 403 });
     }
 
-    // Fetch all enrollments for this cooperative's programs
-    const { data: enrollments, error: enrollmentsError } = await adminClient
-      .from("member_program_enrollments")
-      .select(
-        `
-        *,
-        members (
-          id,
-          member_id,
-          first_name,
-          last_name,
-          full_name,
-          email,
-          phone
-        ),
-        savings_programs:program_id (
-          id,
-          program_name,
-          description,
-          is_active
-        )
-      `,
-      )
-      .eq("organization_id", orgAdmin.organization_id)
-      .order("created_at", { ascending: false });
-
-    if (enrollmentsError) {
-      console.error("Error fetching enrollments:", enrollmentsError);
-      return NextResponse.json(
-        { error: "Failed to fetch enrollments" },
-        { status: 500 },
-      );
-    }
-
-    const normalized = (enrollments || []).map((e) => ({
-      ...e,
-      status: e.enrollment_status,
-      next_contribution_date: e.next_auto_deduct_date,
-      savings_programs: {
-        ...e.savings_programs,
-        name: e.savings_programs?.program_name,
-      },
-      savings_program_id: e.program_id,
-      contribution_amount: e.auto_deduct_amount || 0,
-      contribution_frequency: e.auto_deduct_frequency || "flexible",
-    }));
-    const {data:legacy,error:legacyError}=await adminClient.from('savings_program_enrollments').select('*,members(id,member_id,first_name,last_name,full_name,email,phone),savings_programs:savings_program_id(id,program_name,description,is_active)').eq('organization_id',orgAdmin.organization_id).order('created_at',{ascending:false})
-    if(legacyError)return NextResponse.json({error:'Legacy enrolment history could not be loaded. Please retry.'},{status:503})
-    const canonicalKeys=new Set(normalized.map(e=>e.member_id+':'+e.program_id))
-    for(const e of legacy||[]){if(!canonicalKeys.has(e.member_id+':'+e.savings_program_id))normalized.push({...e,enrollment_status:e.status,program_id:e.savings_program_id,status:e.status,savings_programs:{...e.savings_programs,name:e.savings_programs?.program_name}} as typeof normalized[number])}
+    const normalized = await cooperativeEnrollmentHistory(
+      adminClient,
+      supabase.actor.organizationId,
+    );
     // Group by status
     const byStatus = {
       active: normalized.filter((e) => e.status === "active") || [],
@@ -95,8 +50,8 @@ export async function GET() {
   } catch (error) {
     console.error("Error in enrollments GET:", error);
     return NextResponse.json(
-      { error: "Failed to fetch enrollments" },
-      { status: 500 },
+      { error: "Enrolment history could not be loaded. Please retry." },
+      { status: 503 },
     );
   }
 }

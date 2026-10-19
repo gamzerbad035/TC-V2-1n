@@ -20,6 +20,7 @@ export async function GET() {
       .from("members")
       .select("organization_id")
       .eq("id", session.memberId)
+      .eq("organization_id", session.organizationId)
       .single();
 
     if (!member) {
@@ -43,12 +44,17 @@ export async function GET() {
     }
 
     // Fetch member's enrollments
-    const { data: enrollments } = await supabase
+    const { data: enrollments, error: enrollmentsError } = await supabase
       .from("member_program_enrollments")
       .select("*")
       .eq("member_id", session.memberId)
       .eq("organization_id", member.organization_id);
 
+    if (enrollmentsError)
+      return NextResponse.json(
+        { error: "Enrolment history unavailable. Please retry." },
+        { status: 503 },
+      );
     const { data: legacyEnrollments, error: legacyError } = await supabase
       .from("savings_program_enrollments")
       .select("*")
@@ -83,7 +89,7 @@ export async function GET() {
 
     return NextResponse.json({
       programs: enrichedPrograms,
-      enrollmentCount: enrollments?.length || 0,
+      enrollmentCount: Object.keys(enrollmentMap).length,
     });
   } catch (error) {
     console.error("Error in savings programs GET:", error);

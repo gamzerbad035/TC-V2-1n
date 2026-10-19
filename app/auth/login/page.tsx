@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { ResendMemberVerification } from "@/components/auth/resend-member-verification";
-import { Eye, EyeOff, Building2, ShieldCheck } from "lucide-react";
+import { Eye, EyeOff, Building2 } from "lucide-react";
 export default function LoginPage() {
   const router = useRouter();
   const [cooperativeId, setId] = useState("");
@@ -44,10 +44,7 @@ export default function LoginPage() {
     >
       <div className="mb-6 flex items-start gap-3 rounded-xl border border-white/10 bg-white/5 p-4 text-sm text-slate-300">
         <Building2 className="mt-0.5 h-5 w-5 shrink-0" />
-        <p>
-          Use the Cooperative ID issued during registration and your primary
-          administrator password.
-        </p>
+        <p>Sign in securely with your Cooperative ID and password.</p>
       </div>
       <form onSubmit={login} className="space-y-5">
         <div className="space-y-2">
@@ -109,10 +106,6 @@ export default function LoginPage() {
           {busy ? "Signing in…" : "Sign in"}
         </Button>
       </form>
-      <p className="mt-5 flex items-center gap-2 text-xs text-slate-400">
-        <ShieldCheck className="h-4 w-4" />
-        If enabled, your authenticator code is requested next.
-      </p>
       <p className="mt-8 text-center text-sm text-slate-400">
         New cooperative?{" "}
         <Link href="/auth/register-org" className="text-indigo-300">
