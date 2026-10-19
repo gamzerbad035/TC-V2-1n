@@ -26,8 +26,8 @@ export async function announcementsApi(
         { status: 403 },
       );
     const db = createAdminClient();
-    const settings = await consoleSettings();
     if (request.method === "GET") {
+      const settings = await consoleSettings();
       let q = db
         .from("console_announcements")
         .select(summaryFields)
@@ -68,8 +68,20 @@ export async function announcementsApi(
       });
     }
     if (request.method === "PATCH") {
-      const body = await request.json();
-      if (typeof body.id !== "string" || !/^[0-9a-f-]{36}$/i.test(body.id))
+      let body;
+      try {
+        body = await request.json();
+      } catch {
+        return NextResponse.json(
+          { error: "Invalid request body" },
+          { status: 400 },
+        );
+      }
+      if (
+        !body ||
+        typeof body.id !== "string" ||
+        !/^[0-9a-f-]{36}$/i.test(body.id)
+      )
         return NextResponse.json(
           { error: "Invalid announcement" },
           { status: 400 },
@@ -97,6 +109,7 @@ export async function announcementsApi(
       );
       return NextResponse.json({ success: true });
     }
+    const settings = await consoleSettings();
     if (
       scope === "members" &&
       (!("organization" in actor) ||
@@ -243,10 +256,14 @@ export async function announcementsApi(
     );
     return NextResponse.json({ id }, { status: 201 });
   } catch (error) {
-    console.error(
-      "Announcement operation failed",
-      error instanceof Error ? error.message : "database operation",
-    );
+    console.error("Announcement operation failed", {
+      code:
+        error && typeof error === "object" && "code" in error
+          ? error.code
+          : undefined,
+      operation: request.method,
+      scope,
+    });
     return NextResponse.json(
       { error: "Unable to update announcements. Please try again." },
       { status: 503 },

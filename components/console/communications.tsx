@@ -113,13 +113,29 @@ export function Communications({ scope }: { scope: "platform" | "members" }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id }),
       });
-      if (!r.ok) throw Error();
+      const data = await r.json().catch(() => null);
+      if (!r.ok)
+        throw Error(
+          data?.error ||
+            (r.status === 401 || r.status === 403
+              ? "Your administrator session could not be verified. Refresh and sign in again if needed."
+              : "Unable to withdraw announcement. Please retry."),
+        );
+      setItems((current) =>
+        current.map((item) =>
+          item.id === id ? { ...item, status: "withdrawn" } : item,
+        ),
+      );
       await load();
       toast.success(
         "Announcement withdrawn; already submitted emails cannot be recalled.",
       );
-    } catch {
-      toast.error("Unable to withdraw announcement");
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Unable to withdraw announcement",
+      );
     } finally {
       setSending("");
     }

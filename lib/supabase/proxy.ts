@@ -1,3 +1,4 @@
+import { hasSameRequestOrigin } from "@/lib/request-origin";
 import {
   verifiedPlatformActor,
   isTemporaryAuthError,
@@ -85,8 +86,7 @@ export async function updateSession(request: NextRequest) {
   };
   // Reject browser cross-site mutations, while preserving server-to-server webhooks and cron.
   if (api && !["GET", "HEAD", "OPTIONS"].includes(request.method)) {
-    const origin = request.headers.get("origin");
-    if (origin && origin !== request.nextUrl.origin)
+    if (!hasSameRequestOrigin(request))
       return deny("Invalid request origin", 403);
   }
   const memberArea =

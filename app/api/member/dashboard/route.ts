@@ -54,7 +54,7 @@ export async function GET() {
       loansResult,
       applicationsResult,
       servicesResult,
-      announcements,
+      announcementsResult,
       totalsResult,
     ] = await Promise.all([
       supabase
@@ -82,7 +82,9 @@ export async function GET() {
         .eq("organization_id", session.organizationId)
         .eq("status", "active")
         .limit(6),
-      visibleAnnouncements("members", session.organizationId),
+      visibleAnnouncements("members", session.organizationId)
+        .then((data) => ({ data, error: null }))
+        .catch(() => ({ data: [], error: true })),
       supabase.rpc("member_dashboard_totals", {
         p_member: session.memberId,
         p_org: session.organizationId,
@@ -95,6 +97,7 @@ export async function GET() {
       applicationsResult,
       servicesResult,
       totalsResult,
+      announcementsResult,
     ].some((result) => !!result.error);
     const { data: transactions, error: transactionsError } = walletResult.data
       ? await supabase
@@ -109,7 +112,7 @@ export async function GET() {
           .limit(8)
       : { data: [], error: null };
     return NextResponse.json({
-      announcements,
+      announcements: announcementsResult.data,
       profileComplete: isProfileComplete,
       totals: totalsResult.error ? null : totalsResult.data,
       transactions: transactions || [],
