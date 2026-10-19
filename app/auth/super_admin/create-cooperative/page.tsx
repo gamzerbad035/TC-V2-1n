@@ -1,5 +1,4 @@
-import { redirect } from "next/navigation";
-import { createClient, createAdminClient } from "@/lib/supabase/server";
+import { requirePlatformActor } from "@/lib/console/page-access";
 import { CreateCooperativeForm } from "@/components/owner/create-cooperative-form";
 import { OwnerNav } from "@/components/owner/owner-nav";
 import {
@@ -13,21 +12,7 @@ import {
 export const dynamic = "force-dynamic";
 
 export default async function CreateCooperativePage() {
-  const supabase = await createClient();
-  const adminClient = createAdminClient();
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) redirect("/auth/login");
-
-  const { data: superAdmin } = await adminClient
-    .from("super_admins")
-    .select("*")
-    .eq("user_id", user.id)
-    .maybeSingle();
-  if (!superAdmin) redirect("/auth/login");
+  const { user } = await requirePlatformActor();
 
   return (
     <div className="min-h-screen bg-background">

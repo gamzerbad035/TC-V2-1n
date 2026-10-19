@@ -1,6 +1,5 @@
-import { redirect } from "next/navigation";
-import { platformActor } from "@/lib/console/server";
-import { createClient, createAdminClient } from "@/lib/supabase/server";
+import { requirePlatformActor } from "@/lib/console/page-access";
+import { createAdminClient } from "@/lib/supabase/server";
 import { OwnerNav } from "@/components/owner/owner-nav";
 import { PageHeading } from "@/components/console/page-heading";
 import {
@@ -9,11 +8,8 @@ import {
 } from "@/components/console/platform-report";
 export const dynamic = "force-dynamic";
 export default async function Page() {
-  if (!(await platformActor())) redirect("/auth/super_admin/login");
-  const {
-    data: { user },
-  } = await (await createClient()).auth.getUser();
-  if (!user) redirect("/auth/super_admin/login");
+  const actor = await requirePlatformActor();
+  const { user } = actor;
   const { data, error } = await createAdminClient().rpc(
     "console_platform_report",
   );

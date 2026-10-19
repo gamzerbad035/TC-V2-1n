@@ -1,6 +1,6 @@
+import { requirePlatformActor } from "@/lib/console/page-access";
 import { PageHeading } from "@/components/console/page-heading";
-import { redirect } from "next/navigation";
-import { createClient, createAdminClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/server";
 import {
   Card,
   CardContent,
@@ -14,20 +14,8 @@ import { OrganizationsList } from "@/components/owner/organizations-list";
 export const dynamic = "force-dynamic";
 
 export default async function OrganizationsPage() {
-  const supabase = await createClient();
+  const { user } = await requirePlatformActor();
   const adminClient = createAdminClient();
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect("/auth/login");
-
-  const { data: superAdmin } = await adminClient
-    .from("super_admins")
-    .select("*")
-    .eq("user_id", user.id)
-    .maybeSingle();
-  if (!superAdmin) redirect("/auth/login");
 
   const { data: organizations } = await adminClient
     .from("organizations")

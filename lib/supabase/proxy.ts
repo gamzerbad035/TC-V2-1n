@@ -1,4 +1,10 @@
 import {
+  verifiedPlatformActor,
+  isTemporaryAuthError,
+  PLATFORM_LOGIN,
+  PLATFORM_ACCESS_UNAVAILABLE,
+} from "@/lib/platform-access";
+import {
   COOPERATIVE_LOGIN_COOKIE,
   cooperativeLoginScope,
   cooperativeMfaSatisfied,
@@ -56,11 +62,24 @@ export async function updateSession(request: NextRequest) {
   const deny = (
     message = "Authentication required",
     status = 401,
-    login = "/auth/login",
+    login = path.startsWith("/auth/super_admin") ||
+    path.startsWith("/api/super_admin/") ||
+    path.startsWith("/api/admin/")
+      ? PLATFORM_LOGIN
+      : "/auth/login",
   ) => {
     const target = api
       ? NextResponse.json({ error: message }, { status })
-      : NextResponse.redirect(new URL(login, request.url));
+      : status >= 500
+        ? new NextResponse(message, {
+            status,
+            headers: {
+              "content-type": "text/plain; charset=utf-8",
+              "cache-control": "no-store",
+              "retry-after": "5",
+            },
+          })
+        : NextResponse.redirect(new URL(login, request.url));
     response.cookies.getAll().forEach((c) => target.cookies.set(c));
     return target;
   };
@@ -128,26 +147,28 @@ export async function updateSession(request: NextRequest) {
     (path.startsWith("/api/cooperative/") && !publicCooperativeApis.has(path));
   const {
     data: { user },
+    error: userError,
   } = await supabase.auth.getUser();
+  if ((superArea || cooperativeArea) && isTemporaryAuthError(userError))
+    return deny(
+      "Session verification is temporarily unavailable. Please retry shortly.",
+      503,
+    );
   if ((superArea || cooperativeArea) && user && !user.email_confirmed_at)
     return deny("Verify your email before continuing", 403);
   if (superArea) {
     if (!user) return deny();
-    const { data } = await createAdminClient()
-      .from("super_admins")
-      .select("id, status")
-      .eq("user_id", user.id)
-      .eq("status", "active")
-      .maybeSingle();
-    if (!data) return deny("Active super-admin account required", 403);
-    {
-      // Platform administrators must complete native MFA.
-      const { data: assurance, error } =
-        await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-      if (error || assurance?.currentLevel !== "aal2")
-        return deny("Complete MFA to continue", 403, "/auth/super_admin/login");
+    try {
+      if (!(await verifiedPlatformActor(supabase, createAdminClient(), user)))
+        return deny(
+          "Active administrator access and completed MFA required",
+          403,
+        );
+    } catch {
+      return deny(PLATFORM_ACCESS_UNAVAILABLE, 503);
     }
   }
+
   if (cooperativeArea) {
     if (!user) return deny();
     const orgScope = await cooperativeLoginScope(

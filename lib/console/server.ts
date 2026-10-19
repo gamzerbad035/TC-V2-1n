@@ -1,33 +1,23 @@
 import {
+  verifiedPlatformActor,
+  isTemporaryAuthError,
+  PLATFORM_ACCESS_UNAVAILABLE,
+} from "@/lib/platform-access";
+import {
   cooperativeLoginScope,
   cooperativeMfaSatisfied,
 } from "@/lib/cooperative-access";
 import { createAdminClient, createClient } from "@/lib/supabase/server";
 import { isIP } from "node:net";
 export async function platformActor() {
-  const s = await createClient();
+  const client = await createClient();
   const {
     data: { user },
-  } = await s.auth.getUser();
-  if (!user?.email_confirmed_at) return null;
-  const [{ data: owner }, { data: aal }] = await Promise.all([
-    createAdminClient()
-      .from("super_admins")
-      .select("id,full_name")
-      .eq("user_id", user.id)
-      .eq("status", "active")
-      .maybeSingle(),
-    s.auth.mfa.getAuthenticatorAssuranceLevel(),
-  ]);
-  return owner && aal?.currentLevel === "aal2"
-    ? {
-        userId: user.id,
-        email: user.email || "",
-        name: owner.full_name,
-        kind: "platform" as const,
-        organizationId: null,
-      }
-    : null;
+    error,
+  } = await client.auth.getUser();
+  if (isTemporaryAuthError(error)) throw new Error(PLATFORM_ACCESS_UNAVAILABLE);
+  if (error) return null;
+  return verifiedPlatformActor(client, createAdminClient(), user);
 }
 export async function cooperativeActor() {
   const s = await createClient();

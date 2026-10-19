@@ -1,22 +1,11 @@
-import { redirect } from "next/navigation";
-import { createClient, createAdminClient } from "@/lib/supabase/server";
+import { requirePlatformActor } from "@/lib/console/page-access";
+import { createAdminClient } from "@/lib/supabase/server";
 import { OwnerNav } from "@/components/owner/owner-nav";
 import { PlatformOverview } from "@/components/dashboard/overview";
 export const dynamic = "force-dynamic";
 export default async function OwnerDashboardPage() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect("/auth/login");
+  const { user } = await requirePlatformActor();
   const admin = createAdminClient();
-  const { data: owner } = await admin
-    .from("super_admins")
-    .select("id")
-    .eq("user_id", user.id)
-    .eq("status", "active")
-    .maybeSingle();
-  if (!owner) redirect("/auth/login");
   const [organizations, members, loans] = await Promise.all([
     admin
       .from("organizations")

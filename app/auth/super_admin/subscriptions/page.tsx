@@ -1,6 +1,6 @@
+import { requirePlatformActor } from "@/lib/console/page-access";
 import { PageHeading } from "@/components/console/page-heading";
-import { redirect } from "next/navigation";
-import { createClient, createAdminClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/server";
 import {
   Card,
   CardContent,
@@ -14,22 +14,9 @@ import { SubscriptionManagement } from "@/components/owner/subscription-manageme
 export const dynamic = "force-dynamic";
 
 export default async function SubscriptionsPage() {
+  const { user } = await requirePlatformActor();
   try {
-    const supabase = await createClient();
     const adminClient = createAdminClient();
-
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    if (!user) redirect("/auth/login");
-
-    const { data: superAdmin } = await adminClient
-      .from("super_admins")
-      .select("*")
-      .eq("user_id", user.id)
-      .maybeSingle();
-
-    if (!superAdmin) redirect("/auth/login");
 
     const { data: pendingPaymentOrgs } = await adminClient
       .from("organizations")
