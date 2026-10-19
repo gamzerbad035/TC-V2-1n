@@ -27,35 +27,40 @@ export async function issueCooperativeLogin(
     maxAge: 28800,
   });
 }
+export async function cooperativeLoginScope(
+  s: SupabaseClient,
+  user: User,
+  token?: string,
+): Promise<string | null> {
+  try {
+    const value =
+      token ?? (await cookies()).get(COOPERATIVE_LOGIN_COOKIE)?.value;
+    if (!value) return null;
+    const { payload } = await jwtVerify(value, sessionSecret("staff"), {
+      issuer: SESSION_ISSUER,
+      audience: "cooperative-id",
+      algorithms: ["HS256"],
+    });
+    const {
+      data: { session },
+    } = await s.auth.getSession();
+    return session &&
+      payload.sub === user.id &&
+      payload.sessionId === decodeJwt(session.access_token).session_id &&
+      typeof payload.organizationId === "string"
+      ? payload.organizationId
+      : null;
+  } catch {
+    return null;
+  }
+}
 export async function validCooperativeLogin(
   s: SupabaseClient,
   user: User,
   org: string,
   token?: string,
 ) {
-  try {
-    const value =
-      token ?? (await cookies()).get(COOPERATIVE_LOGIN_COOKIE)?.value;
-    if (!value) return false;
-    const { payload } = await jwtVerify(value, sessionSecret("staff"), {
-      issuer: SESSION_ISSUER,
-      audience: "cooperative-id",
-      algorithms: ["HS256"],
-    });
-    // getUser() must have validated the user before this check. getSession is used only
-    // to bind the signed ID-login grant to that validated native authentication session.
-    const {
-      data: { session },
-    } = await s.auth.getSession();
-    return (
-      !!session &&
-      payload.sub === user.id &&
-      payload.organizationId === org &&
-      payload.sessionId === decodeJwt(session.access_token).session_id
-    );
-  } catch {
-    return false;
-  }
+  return (await cooperativeLoginScope(s, user, token)) === org;
 }
 export async function cooperativeMfaSatisfied(s: SupabaseClient, user: User) {
   if (!user.factors?.some((f) => f.status === "verified")) return true;

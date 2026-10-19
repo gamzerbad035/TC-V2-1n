@@ -1,6 +1,6 @@
 import {
   COOPERATIVE_LOGIN_COOKIE,
-  validCooperativeLogin,
+  cooperativeLoginScope,
   cooperativeMfaSatisfied,
 } from "@/lib/cooperative-access";
 import { createServerClient } from "@supabase/ssr";
@@ -150,33 +150,43 @@ export async function updateSession(request: NextRequest) {
   }
   if (cooperativeArea) {
     if (!user) return deny();
+    const orgScope = await cooperativeLoginScope(
+      supabase,
+      user,
+      request.cookies.get(COOPERATIVE_LOGIN_COOKIE)?.value,
+    );
+    if (!orgScope) return deny("Sign in with your Cooperative ID", 401);
     const admin = createAdminClient();
-    const { data: owner } = await admin
+    const { data: owner, error: ownerError } = await admin
       .from("organization_admins")
       .select("organization_id")
       .eq("user_id", user.id)
+      .eq("organization_id", orgScope)
       .eq("status", "active")
       .maybeSingle();
-    const { data: staff } = owner
-      ? { data: null }
+    if (ownerError)
+      return deny(
+        "Cooperative access could not be verified. Retry shortly.",
+        503,
+      );
+    const { data: staff, error: staffError } = owner
+      ? { data: null, error: null }
       : await admin
           .from("cooperative_users")
           .select("organization_id")
           .eq("user_id", user.id)
           .eq("role", "admin")
+          .eq("organization_id", orgScope)
           .eq("status", "active")
           .maybeSingle();
+    if (staffError)
+      return deny(
+        "Cooperative access could not be verified. Retry shortly.",
+        503,
+      );
     const organizationId = owner?.organization_id || staff?.organization_id;
-    if (!organizationId) return deny("Cooperative administrator required", 403);
-    if (
-      !(await validCooperativeLogin(
-        supabase,
-        user,
-        organizationId,
-        request.cookies.get(COOPERATIVE_LOGIN_COOKIE)?.value,
-      ))
-    )
-      return deny("Sign in with your Cooperative ID", 401);
+    if (!organizationId)
+      return deny("Your cooperative access changed. Sign in again.", 401);
     if (!(await cooperativeMfaSatisfied(supabase, user)))
       return deny("Complete two-factor authentication", 403, "/auth/mfa");
     // A submitted tenant can narrow a request, never expand the authenticated scope.
@@ -224,11 +234,29 @@ export async function updateSession(request: NextRequest) {
         .maybeSingle();
       if (!resource) return deny("Resource not found", 404);
     }
-    const { data: org } = await admin
+    let { data: org, error: orgError } = await admin
       .from("organizations")
-      .select("status, subscription_status, subscription_end_date")
+      .select(
+        "status,subscription_status,subscription_end_date,scheduled_subscription_plan,scheduled_subscription_start",
+      )
       .eq("id", organizationId)
       .maybeSingle();
+    if (orgError)
+      return deny(
+        "Cooperative account could not be loaded. Retry shortly.",
+        503,
+      );
+    if (
+      org?.scheduled_subscription_start &&
+      Date.parse(org.scheduled_subscription_start) <= Date.now()
+    ) {
+      const due = await admin.rpc("activate_due_cooperative_subscription", {
+        p_org: organizationId,
+      });
+      if (due.error)
+        return deny("Scheduled subscription could not be applied", 503);
+      org = due.data;
+    }
     if (!org || !["active", "approved"].includes(org.status))
       return deny("Cooperative is not active", 403);
     const billing =

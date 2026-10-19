@@ -91,7 +91,7 @@ before(async () => {
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = "test-only";
   const client = `
  const state = globalThis.__trustcoopTest;
- function query(table) { const filters=[]; const q={select(){return q},eq(k,v){filters.push(r=>r[k]===v);return q},in(k,values){filters.push(r=>values.includes(r[k]));return q},maybeSingle:async()=>({data:(state.tables[table]||[]).find(r=>filters.every(f=>f(r)))||null,error:null})};return q; }
+ function query(table) { const filters=[]; const q={select(){return q},eq(k,v){filters.push(r=>r[k]===v);return q},in(k,values){filters.push(r=>values.includes(r[k]));return q},maybeSingle:async()=>{if(state.lookupError===table)return {data:null,error:{message:'temporary lookup outage'}};const rows=(state.tables[table]||[]).filter(r=>filters.every(f=>f(r)));return rows.length>1?{data:null,error:{message:'multiple rows'}}:{data:rows[0]||null,error:null}}};return q; }
  export function createAdminClient(){return {from:query}}
  export function createClient(){return {auth:{getUser:async()=>({data:{user:state.user}}),getSession:async()=>({data:{session:state.nativeSession}}),mfa:{getAuthenticatorAssuranceLevel:async()=>({data:{currentLevel:state.aal}})}}}}
  export const createServerClient=createClient;
@@ -355,4 +355,40 @@ test("cooperative gates require a signed ID-login grant bound to native session 
   assert.equal((await proxy(request("/api/cooperative/members"))).status, 401);
   state.cookies.set("cooperative_id_login", grant.slice(0, -8) + "tampered");
   assert.equal((await proxy(request("/api/cooperative/members"))).status, 401);
+});
+
+test("cooperative access scopes multiple role rows to the signed tenant and distinguishes lookup outages from missing permissions", async () => {
+  reset();
+  state.user = { id: "admin-user", email_confirmed_at: "2026-01-01" };
+  state.nativeSession = {
+    access_token:
+      "eyJhbGciOiJub25lIn0." +
+      Buffer.from(JSON.stringify({ session_id: "scoped-session" })).toString(
+        "base64url",
+      ) +
+      ".x",
+  };
+  state.tables.organization_admins = [
+    { user_id: "admin-user", status: "active", organization_id: "org-a" },
+    { user_id: "admin-user", status: "active", organization_id: "org-b" },
+  ];
+  state.tables.organizations = [
+    {
+      id: "org-a",
+      status: "active",
+      subscription_status: "active",
+      subscription_end_date: "2099-01-01",
+    },
+  ];
+  await auth.issueCooperativeLogin(
+    "admin-user",
+    "org-a",
+    state.nativeSession.access_token,
+  );
+  assert.equal((await proxy(request("/api/cooperative/activity"))).status, 200);
+  state.lookupError = "organization_admins";
+  const result = await proxy(request("/api/cooperative/activity"));
+  assert.equal(result.status, 503);
+  assert.match(await result.text(), /Retry shortly/);
+  state.lookupError = null;
 });

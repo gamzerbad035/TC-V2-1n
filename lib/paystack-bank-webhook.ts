@@ -1,20 +1,10 @@
 import { settleVerifiedCheckout } from "@/lib/paystack-checkout-settlement";
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { validPaystackSignature } from "@/lib/paystack-signature";
+export { validPaystackSignature } from "@/lib/paystack-signature";
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/server";
 import { provider } from "@/lib/cooperative-wallet";
 import { keyFingerprint } from "@/lib/cooperative-receiving-account";
-export function validPaystackSignature(
-  body: string,
-  signature: string | null,
-  key: string,
-) {
-  if (!signature || !/^[a-f0-9]{128}$/i.test(signature)) return false;
-  return timingSafeEqual(
-    createHmac("sha512", key).update(body).digest(),
-    Buffer.from(signature, "hex"),
-  );
-}
 export function checkedBankPayment(d: any, mode: string) {
   const receiver =
     d.authorization?.receiver_bank_account_number ||

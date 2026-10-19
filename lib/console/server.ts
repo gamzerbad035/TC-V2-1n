@@ -1,5 +1,5 @@
 import {
-  validCooperativeLogin,
+  cooperativeLoginScope,
   cooperativeMfaSatisfied,
 } from "@/lib/cooperative-access";
 import { createAdminClient, createClient } from "@/lib/supabase/server";
@@ -35,36 +35,50 @@ export async function cooperativeActor() {
     data: { user },
   } = await s.auth.getUser();
   if (!user?.email_confirmed_at) return null;
+  const orgScope = await cooperativeLoginScope(s, user);
+  if (!orgScope) return null;
   const db = createAdminClient();
-  const { data: owner } = await db
+  const { data: owner, error: ownerError } = await db
     .from("organization_admins")
     .select("organization_id")
     .eq("user_id", user.id)
+    .eq("organization_id", orgScope)
     .eq("status", "active")
     .maybeSingle();
-  const { data: staff } = owner
-    ? { data: null }
+  if (ownerError)
+    throw Error("Cooperative access could not be verified. Retry shortly.");
+  const { data: staff, error: staffError } = owner
+    ? { data: null, error: null }
     : await db
         .from("cooperative_users")
         .select("organization_id")
         .eq("user_id", user.id)
         .eq("role", "admin")
+        .eq("organization_id", orgScope)
         .eq("status", "active")
         .maybeSingle();
+  if (staffError)
+    throw Error("Cooperative access could not be verified. Retry shortly.");
   const orgId = owner?.organization_id || staff?.organization_id;
-  if (
-    !orgId ||
-    !(await validCooperativeLogin(s, user, orgId)) ||
-    !(await cooperativeMfaSatisfied(s, user))
-  )
-    return null;
-  const { data: org } = await db
+  if (!orgId || !(await cooperativeMfaSatisfied(s, user))) return null;
+  let { data: org, error: orgError } = await db
     .from("organizations")
     .select(
-      "id,name,status,subscription_plan,subscription_status,subscription_end_date",
+      "id,name,status,subscription_plan,subscription_status,subscription_end_date,scheduled_subscription_plan,scheduled_subscription_start,scheduled_subscription_end",
     )
     .eq("id", orgId)
     .maybeSingle();
+  if (orgError) throw Error("Cooperative account could not be loaded");
+  if (
+    org?.scheduled_subscription_start &&
+    Date.parse(org.scheduled_subscription_start) <= Date.now()
+  ) {
+    const due = await db.rpc("activate_due_cooperative_subscription", {
+      p_org: orgId,
+    });
+    if (due.error) throw Error("Scheduled subscription could not be applied");
+    org = due.data;
+  }
   return org && ["active", "approved"].includes(org.status)
     ? {
         userId: user.id,

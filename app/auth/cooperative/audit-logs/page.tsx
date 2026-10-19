@@ -1,3 +1,4 @@
+import { loadCooperativeActivity } from "@/lib/cooperative-activity";
 import { redirect } from "next/navigation";
 import { cooperativeActor } from "@/lib/console/server";
 import { createClient, createAdminClient } from "@/lib/supabase/server";
@@ -21,6 +22,13 @@ export default async function Page() {
       .eq("id", actor.organizationId)
       .single(),
   ]);
+  let initialData;
+  try {
+    initialData = await loadCooperativeActivity(
+      actor.organizationId,
+      actor.organization.subscription_plan,
+    );
+  } catch {}
   return (
     <div className="min-h-screen">
       <CooperativeNav user={user || undefined} organization={org} />
@@ -30,7 +38,10 @@ export default async function Page() {
           title="Activity history"
           description="Review administrator access, cooperative settings changes and recorded wallet operations."
         />
-        <CooperativeActivityLog />
+        <CooperativeActivityLog
+          organizationId={actor.organizationId}
+          initialData={initialData}
+        />
       </main>
     </div>
   );

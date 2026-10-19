@@ -28,15 +28,29 @@ const formatter = new Intl.DateTimeFormat("en-GB", {
   timeStyle: "short",
   timeZone: "Africa/Lagos",
 });
-export function CooperativeActivityLog() {
+export function CooperativeActivityLog({
+  organizationId,
+  initialData,
+}: {
+  organizationId: string;
+  initialData?: LogData;
+}) {
   const [outcome, setOutcome] = useState("all");
   const { data, error, mutate, isValidating } = useSWR<LogData>(
-    "/api/cooperative/activity?outcome=" + outcome,
+    "/api/cooperative/activity?organizationId=" +
+      organizationId +
+      "&outcome=" +
+      outcome,
     async (url: string) => {
-      const r = await fetch(url);
+      const r = await fetch(url, { cache: "no-store", credentials: "include" });
       const d = await r.json();
       if (!r.ok) throw Error(d.error);
       return d;
+    },
+    {
+      fallbackData: outcome === "all" ? initialData : undefined,
+      revalidateOnMount: !initialData,
+      shouldRetryOnError: false,
     },
   );
   return (
@@ -77,7 +91,12 @@ export function CooperativeActivityLog() {
           </Button>
           {data?.policy.export && (
             <Button size="sm" asChild>
-              <a href="/api/cooperative/activity?format=csv">
+              <a
+                href={
+                  "/api/cooperative/activity?format=csv&organizationId=" +
+                  organizationId
+                }
+              >
                 <Download className="mr-2 h-4 w-4" />
                 Export CSV
               </a>

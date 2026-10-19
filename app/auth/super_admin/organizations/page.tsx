@@ -34,6 +34,13 @@ export default async function OrganizationsPage() {
     .select("*")
     .order("created_at", { ascending: false });
 
+  const { data: usage, error: usageError } = await adminClient.rpc(
+    "cooperative_member_usage",
+    { p_org: null },
+  );
+  const memberUsage = Object.fromEntries(
+    (usage || []).map((r: any) => [r.organization_id, r]),
+  );
   return (
     <div className="min-h-screen bg-background">
       <OwnerNav user={user} />
@@ -42,7 +49,7 @@ export default async function OrganizationsPage() {
         <PageHeading
           eyebrow="Platform operations"
           title="Cooperative directory"
-          description="Manage registered societies, account status and subscription details."
+          description="Manage societies, subscriptions, member status and plan-capacity usage."
         />
 
         <Card>
@@ -53,7 +60,25 @@ export default async function OrganizationsPage() {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <OrganizationsList organizations={organizations || []} />
+            {usageError && (
+              <p role="alert" className="mb-4 text-sm text-red-700">
+                Member usage could not be loaded. Refresh to retry.
+              </p>
+            )}
+            <OrganizationsList
+              organizations={(organizations || []).map((o) =>
+                o.scheduled_subscription_start &&
+                Date.parse(o.scheduled_subscription_start) <= Date.now()
+                  ? {
+                      ...o,
+                      subscription_plan: o.scheduled_subscription_plan,
+                      subscription_start_date: o.scheduled_subscription_start,
+                      subscription_end_date: o.scheduled_subscription_end,
+                    }
+                  : o,
+              )}
+              memberUsage={memberUsage}
+            />
           </CardContent>
         </Card>
       </main>
