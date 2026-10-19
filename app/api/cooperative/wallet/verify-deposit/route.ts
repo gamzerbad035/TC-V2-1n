@@ -1,3 +1,4 @@
+import { settleVerifiedCheckout } from "@/lib/paystack-checkout-settlement";
 import { NextResponse } from "next/server";
 import { cooperativeActor, recordAdminEvent } from "@/lib/console/server";
 import { createAdminClient } from "@/lib/supabase/server";
@@ -53,23 +54,11 @@ export async function POST(request: Request) {
         },
         { status: 409 },
       );
-    const { data, error: writeError } = await db.rpc(
-      "cooperative_wallet_operation",
-      {
-        p_id: intent.id,
-        p_org: actor.organizationId,
-        p_actor: actor.userId,
-        p_kind: "deposit",
-        p_amount: Number(intent.amount),
-        p_member: null,
-        p_reference: reference,
-        p_note: "Verified Paystack deposit",
-      },
+    const data = await settleVerifiedCheckout(
+      paid,
+      actor.organizationId,
+      settings.secret_key.startsWith("sk_test_") ? "test" : "live",
     );
-    if (writeError)
-      throw Error(
-        "Payment verified but credit could not be saved. Retry verification with the same reference.",
-      );
     if (!data.replayed)
       await recordAdminEvent(
         request,

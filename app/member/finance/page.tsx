@@ -658,7 +658,7 @@ export default function MemberFinancePage() {
               <CheckCircle2 className="h-4 w-4 text-green-600" />
               <AlertTitle className="text-green-800">Automatic Disbursement Account</AlertTitle>
               <AlertDescription className="text-green-700">
-                A dedicated virtual account will be automatically generated for your loan disbursement via Paystack. No need to provide bank details.
+                Receiving accounts are for incoming payments. Loan payouts require a verified member payout account or a confirmed credit to your member wallet.
               </AlertDescription>
             </Alert>
 
@@ -1050,3 +1050,4 @@ export default function MemberFinancePage() {
     </div>
   )
 }
+

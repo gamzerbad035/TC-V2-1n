@@ -1,3 +1,7 @@
+import {
+  validCooperativeLogin,
+  cooperativeMfaSatisfied,
+} from "@/lib/cooperative-access";
 import { recordAdminEvent } from "@/lib/console/server";
 import { createSuperAdminSession } from "@/lib/super-admin-auth";
 import { createStaffSession } from "@/lib/staff-auth";
@@ -114,6 +118,15 @@ export async function POST(request: NextRequest) {
       .maybeSingle();
 
     if (orgAdmin && orgAdmin.status === "active") {
+      if (
+        !(await validCooperativeLogin(supabase, user, orgAdmin.organization_id))
+      )
+        return NextResponse.json(
+          { error: "Sign in with your Cooperative ID" },
+          { status: 403 },
+        );
+      if (!(await cooperativeMfaSatisfied(supabase, user)))
+        return NextResponse.json({ redirectTo: "/auth/mfa" });
       const { data: org } = await adminClient
         .from("organizations")
         .select(
@@ -198,6 +211,11 @@ export async function POST(request: NextRequest) {
       .maybeSingle();
 
     if (coopUser) {
+      if (coopUser.role === "admin")
+        return NextResponse.json(
+          { error: "Sign in with your Cooperative ID" },
+          { status: 403 },
+        );
       if (coopUser.status && coopUser.status !== "active") {
         await supabase.auth.signOut();
         return NextResponse.json(

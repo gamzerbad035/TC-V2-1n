@@ -1,3 +1,5 @@
+import { CooperativeReceivingAccount } from "@/components/cooperative/receiving-account";
+import { BankTransferReceipts } from "@/components/cooperative/bank-receipts";
 import { redirect } from "next/navigation";
 import { createClient, createAdminClient } from "@/lib/supabase/server";
 import { CooperativeNav } from "@/components/cooperative/cooperative-nav";
@@ -215,6 +217,12 @@ export default async function CooperativeWalletPage() {
           />
         </div>
 
+        <div className="mb-8">
+          <CooperativeReceivingAccount organizationId={organization.id} />
+        </div>
+        <div className="mb-8">
+          <BankTransferReceipts />
+        </div>
         {/* Recent Transactions */}
         <Card>
           <CardHeader>

@@ -43,7 +43,13 @@ test("cooperative wallet operations conserve balances, reject cross-tenant trans
         "utf8",
       ),
     );
-    await db.exec(readFileSync(root+"supabase/migrations/20261018182132_protect_payment_credentials.sql","utf8"));
+    await db.exec(
+      readFileSync(
+        root +
+          "supabase/migrations/20261018182132_protect_payment_credentials.sql",
+        "utf8",
+      ),
+    );
     const org = crypto.randomUUID(),
       other = crypto.randomUUID(),
       member = crypto.randomUUID(),
@@ -173,7 +179,10 @@ test("cooperative wallet operations conserve balances, reject cross-tenant trans
     assert.equal(Number(ledger[0].amount), Number(ledger[1].amount));
     for (const role of ["anon", "authenticated"]) {
       await db.exec("set role " + role);
-      await assert.rejects(db.query("select secret_key from public.paystack_settings"),/permission denied/);
+      await assert.rejects(
+        db.query("select secret_key from public.paystack_settings"),
+        /permission denied/,
+      );
       await assert.rejects(
         db.query("select * from cooperative_wallet_operations"),
         /permission denied/,
@@ -355,22 +364,56 @@ test("all plans receive basic activity; extended metadata/filtering and safe CSV
   assert.equal(policy("premium_monthly").days, 365);
   assert.equal(csvCell('=HYPERLINK("bad")'), '"\'=HYPERLINK(""bad"")"');
 });
-test('payment settings GET omits secrets and blank saves retain stored keys while rejecting mode mismatches',async()=>{
- const state={writes:[]};globalThis.__gatewayTest=state
- const mocks={
- 'next/server':`export const NextResponse={json:(b,o)=>Response.json(b,o)}`,
- '@/lib/admin-auth':`export const getAdminSession=async()=>({userId:'actor',organizationId:'own-org',email:'admin@example.invalid'})`,
- '@/lib/console/server':`export const recordAdminEvent=async()=>{}`,
- '@/lib/supabase/server':`export function createAdminClient(){const q={select(){return q},eq(){return q},maybeSingle:async()=>({data:{id:'config',public_key:'pk_test_existing',secret_key:'sk_test_private',is_enabled:true},error:null}),update(values){globalThis.__gatewayTest.writes.push(values);return q},then(resolve){resolve({error:null})}};return {from:()=>q}}`,
- }
- const {GET,POST}=await source(`export {GET,POST} from './app/api/cooperative/settings/paystack/route'`,mocks)
- const d=await (await GET()).json();assert.equal(d.settings.has_secret_key,true);assert.equal(d.settings.secret_key,undefined)
- const request=body=>new Request('http://localhost/api/cooperative/settings/paystack',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
- assert.equal((await POST(request({publicKey:'pk_test_updated',secretKey:'',isEnabled:true}))).status,200)
- assert.equal(state.writes.length,1);assert.equal(state.writes[0].secret_key,undefined)
- assert.equal((await POST(request({publicKey:'pk_live_updated',secretKey:'',isEnabled:true}))).status,400)
- delete globalThis.__gatewayTest
-})
+test("payment settings GET omits secrets and blank saves retain stored keys while rejecting mode mismatches", async () => {
+  const state = { writes: [] };
+  globalThis.__gatewayTest = state;
+  const mocks = {
+    "next/server": `export const NextResponse={json:(b,o)=>Response.json(b,o)}`,
+    "@/lib/admin-auth": `export const getAdminSession=async()=>({userId:'actor',organizationId:'own-org',email:'admin@example.invalid'})`,
+    "@/lib/console/server": `export const recordAdminEvent=async()=>{}`,
+    "@/lib/supabase/server": `export function createAdminClient(){const q={select(){return q},eq(){return q},maybeSingle:async()=>({data:{id:'config',public_key:'pk_test_existing',secret_key:'sk_test_private',is_enabled:true},error:null}),update(values){globalThis.__gatewayTest.writes.push(values);return q},then(resolve){resolve({error:null})}};return {from:()=>q}}`,
+  };
+  const { GET, POST } = await source(
+    `export {GET,POST} from './app/api/cooperative/settings/paystack/route'`,
+    mocks,
+  );
+  const d = await (await GET()).json();
+  assert.equal(d.settings.has_secret_key, true);
+  assert.equal(d.settings.secret_key, undefined);
+  const request = (body) =>
+    new Request("http://localhost/api/cooperative/settings/paystack", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  assert.equal(
+    (
+      await POST(
+        request({
+          publicKey: "pk_test_updated",
+          secretKey: "",
+          isEnabled: true,
+        }),
+      )
+    ).status,
+    200,
+  );
+  assert.equal(state.writes.length, 1);
+  assert.equal(state.writes[0].secret_key, undefined);
+  assert.equal(
+    (
+      await POST(
+        request({
+          publicKey: "pk_live_updated",
+          secretKey: "",
+          isEnabled: true,
+        }),
+      )
+    ).status,
+    400,
+  );
+  delete globalThis.__gatewayTest;
+});
 
 test("deposit verification rejects mismatched currency, amount and metadata; credits only the server-owned intent", async () => {
   const state = {
@@ -395,8 +438,8 @@ test("deposit verification rejects mismatched currency, amount and metadata; cre
   const mocks = {
     "next/server": `export const NextResponse={json:(b,o)=>Response.json(b,o)}`,
     "@/lib/console/server": `export const cooperativeActor=async()=>globalThis.__depositTest.actor;export const recordAdminEvent=async()=>{}`,
-    "@/lib/cooperative-wallet": `export const paymentSettings=async()=>({secret_key:'test-secret'});export const provider=async()=>globalThis.__depositTest.paid`,
-    "@/lib/supabase/server": `export function createAdminClient(){const s=globalThis.__depositTest;const q={select(){return q},eq(){return q},maybeSingle:async()=>({data:s.intent,error:null})};return {from:()=>q,rpc:async(name,args)=>{s.rpc.push(args);return {data:{success:true},error:null}}}}`,
+    "@/lib/cooperative-wallet": `export const paymentSettings=async()=>({secret_key:'sk_live_fixture'});export const provider=async()=>globalThis.__depositTest.paid`,
+    "@/lib/supabase/server": `export function createAdminClient(){const s=globalThis.__depositTest;const q={select(){return q},eq(){return q},maybeSingle:async()=>({data:s.intent,error:null})};return {from:(table)=>{const t={select(){return t},eq(){return t},maybeSingle:async()=>({data:table==="cooperative_wallet_operations"?null:s.intent,error:null})};return t},rpc:async(name,args)=>{s.rpc.push(args);return {data:{success:true},error:null}}}}`,
   };
   const { POST } = await source(
     `export {POST} from './app/api/cooperative/wallet/verify-deposit/route'`,
@@ -414,6 +457,9 @@ test("deposit verification rejects mismatched currency, amount and metadata; cre
     });
   const valid = {
     status: "success",
+    domain: "live",
+    fees: 100,
+    id: 1234,
     reference: state.intent.reference,
     currency: "NGN",
     amount: 10000,
@@ -437,7 +483,7 @@ test("deposit verification rejects mismatched currency, amount and metadata; cre
   state.paid = valid;
   assert.equal((await POST(request())).status, 200);
   assert.equal(state.rpc[0].p_org, "own-org");
-  assert.equal(state.rpc[0].p_amount, 100);
+  assert.equal(state.rpc[0].p_amount, 99);
   assert.equal(state.rpc[0].p_id, state.intent.id);
   delete globalThis.__depositTest;
 });

@@ -103,7 +103,10 @@ export function CooperativeWalletActions({
         const d = await r.json();
         if (!r.ok) throw Error(d.error);
         if (alive) {
-          toast.success("Deposit verified and wallet credited");
+          toast.success(
+            d.message ||
+              "Deposit verified and wallet credited after the provider fee",
+          );
           history.replaceState(null, "", "/auth/cooperative/wallet");
           router.refresh();
         }
@@ -178,7 +181,7 @@ export function CooperativeWalletActions({
       });
       const d = await r.json();
       if (!r.ok) throw Error(d.error);
-      toast.success("Deposit verified");
+      toast.success(d.message || "Deposit verified");
       router.refresh();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Payment not yet confirmed");
@@ -312,7 +315,7 @@ export function CooperativeWalletActions({
             </DialogTitle>
             <DialogDescription>
               {action === "deposit"
-                ? "You’ll continue to Paystack to authorize payment."
+                ? "You’ll continue to Paystack to authorize payment. Your credit is the amount received less Paystack’s reported fee. Test payments do not change real balances."
                 : `Available cooperative balance: NGN ${Number(walletBalance).toLocaleString()}`}
             </DialogDescription>
           </DialogHeader>

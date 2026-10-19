@@ -1,8 +1,13 @@
-import { createServerClient } from "@supabase/ssr"
-import { NextResponse, type NextRequest } from "next/server"
-import { createAdminClient } from "./server"
-import { getMemberSession } from "@/lib/member-auth"
-import { getStaffSession } from "@/lib/staff-auth"
+import {
+  COOPERATIVE_LOGIN_COOKIE,
+  validCooperativeLogin,
+  cooperativeMfaSatisfied,
+} from "@/lib/cooperative-access";
+import { createServerClient } from "@supabase/ssr";
+import { NextResponse, type NextRequest } from "next/server";
+import { createAdminClient } from "./server";
+import { getMemberSession } from "@/lib/member-auth";
+import { getStaffSession } from "@/lib/staff-auth";
 
 const publicCooperativeApis = new Set([
   "/api/cooperative/register",
@@ -10,7 +15,7 @@ const publicCooperativeApis = new Set([
   "/api/cooperative/verify",
   "/api/cooperative/forgot-password",
   "/api/cooperative/reset-password",
-])
+]);
 const publicMemberApis = new Set([
   "/api/member/logout",
   "/api/member/login",
@@ -21,15 +26,15 @@ const publicMemberApis = new Set([
   "/api/member/auth/forgot-password",
   "/api/member/auth/resend-verification",
   "/api/member/auth/account-action",
-])
+]);
 const publicMemberPages = new Set([
   "/member/login",
   "/member/signup",
   "/member/forgot-password",
   "/member/account-action",
-])
+]);
 export async function updateSession(request: NextRequest) {
-  let response = NextResponse.next({ request })
+  let response = NextResponse.next({ request });
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
@@ -37,38 +42,46 @@ export async function updateSession(request: NextRequest) {
       cookies: {
         getAll: () => request.cookies.getAll(),
         setAll(items) {
-          items.forEach(({ name, value }) => request.cookies.set(name, value))
-          response = NextResponse.next({ request })
-          items.forEach(({ name, value, options }) => response.cookies.set(name, value, options))
+          items.forEach(({ name, value }) => request.cookies.set(name, value));
+          response = NextResponse.next({ request });
+          items.forEach(({ name, value, options }) =>
+            response.cookies.set(name, value, options),
+          );
         },
       },
     },
-  )
-  const path = request.nextUrl.pathname.replace(/\/+$/, "") || "/"
-  const api = path.startsWith("/api/")
-  const deny = (message = "Authentication required", status = 401, login = "/auth/login") => {
+  );
+  const path = request.nextUrl.pathname.replace(/\/+$/, "") || "/";
+  const api = path.startsWith("/api/");
+  const deny = (
+    message = "Authentication required",
+    status = 401,
+    login = "/auth/login",
+  ) => {
     const target = api
       ? NextResponse.json({ error: message }, { status })
-      : NextResponse.redirect(new URL(login, request.url))
-    response.cookies.getAll().forEach((c) => target.cookies.set(c))
-    return target
-  }
+      : NextResponse.redirect(new URL(login, request.url));
+    response.cookies.getAll().forEach((c) => target.cookies.set(c));
+    return target;
+  };
   // Reject browser cross-site mutations, while preserving server-to-server webhooks and cron.
   if (api && !["GET", "HEAD", "OPTIONS"].includes(request.method)) {
-    const origin = request.headers.get("origin")
-    if (origin && origin !== request.nextUrl.origin) return deny("Invalid request origin", 403)
+    const origin = request.headers.get("origin");
+    if (origin && origin !== request.nextUrl.origin)
+      return deny("Invalid request origin", 403);
   }
   const memberArea =
     (path.startsWith("/member/") && !publicMemberPages.has(path)) ||
-    (path.startsWith("/api/member/") && !publicMemberApis.has(path))
+    (path.startsWith("/api/member/") && !publicMemberApis.has(path));
   if (memberArea) {
-    const session = path === "/api/member/wallet/debit" ? null : await getMemberSession()
+    const session =
+      path === "/api/member/wallet/debit" ? null : await getMemberSession();
     if (path === "/api/member/wallet/debit") {
-      const staff = await getStaffSession()
+      const staff = await getStaffSession();
       if (!staff || !["admin", "loan_officer"].includes(staff.role))
-        return deny("Staff permission required", 403, "/staff/login")
+        return deny("Staff permission required", 403, "/staff/login");
     } else {
-      if (!session) return deny("Member login required", 401, "/member/login")
+      if (!session) return deny("Member login required", 401, "/member/login");
       if (
         session.requirePasswordChange &&
         ![
@@ -79,55 +92,71 @@ export async function updateSession(request: NextRequest) {
           "/api/member/session",
         ].includes(path)
       )
-        return deny("Change your temporary password first", 403, "/member/change-password")
+        return deny(
+          "Change your temporary password first",
+          403,
+          "/member/change-password",
+        );
     }
-    return response
+    return response;
   }
   const staffArea =
     (path.startsWith("/staff/") && path !== "/staff/login") ||
     ((path.startsWith("/api/staff/") || path.startsWith("/api/loans/")) &&
-      !["/api/staff/login", "/api/staff/unified-login", "/api/staff/logout"].includes(path))
+      ![
+        "/api/staff/login",
+        "/api/staff/unified-login",
+        "/api/staff/logout",
+      ].includes(path));
   if (staffArea) {
-    if (!(await getStaffSession())) return deny("Staff login required", 401, "/staff/login")
-    return response
+    if (!(await getStaffSession()))
+      return deny("Staff login required", 401, "/staff/login");
+    return response;
   }
   const superArea =
-    (path.startsWith("/auth/super_admin") && path !== "/auth/super_admin/login") ||
+    (path.startsWith("/auth/super_admin") &&
+      path !== "/auth/super_admin/login") ||
     path.startsWith("/api/admin/") ||
     (path.startsWith("/api/super_admin/") &&
-      !["/api/super_admin/login", "/api/super_admin/verify-mfa", "/api/super_admin/logout"].includes(path))
+      ![
+        "/api/super_admin/login",
+        "/api/super_admin/verify-mfa",
+        "/api/super_admin/logout",
+      ].includes(path));
   const cooperativeArea =
     path.startsWith("/auth/cooperative") ||
-    (path.startsWith("/api/cooperative/") && !publicCooperativeApis.has(path))
+    (path.startsWith("/api/cooperative/") && !publicCooperativeApis.has(path));
   const {
     data: { user },
-  } = await supabase.auth.getUser()
-  if ((superArea || cooperativeArea) && user && !user.email_confirmed_at) return deny("Verify your email before continuing", 403)
+  } = await supabase.auth.getUser();
+  if ((superArea || cooperativeArea) && user && !user.email_confirmed_at)
+    return deny("Verify your email before continuing", 403);
   if (superArea) {
-    if (!user) return deny()
+    if (!user) return deny();
     const { data } = await createAdminClient()
       .from("super_admins")
       .select("id, status")
       .eq("user_id", user.id)
       .eq("status", "active")
-      .maybeSingle()
-    if (!data) return deny("Active super-admin account required", 403)
+      .maybeSingle();
+    if (!data) return deny("Active super-admin account required", 403);
     {
       // Platform administrators must complete native MFA.
-      const { data: assurance, error } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel()
+      const { data: assurance, error } =
+        await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
       if (error || assurance?.currentLevel !== "aal2")
-        return deny("Complete MFA to continue", 403, "/auth/super_admin/login")
+        return deny("Complete MFA to continue", 403, "/auth/super_admin/login");
     }
   }
   if (cooperativeArea) {
-    if (!user) return deny()
-    const admin = createAdminClient()
+    if (!user) return deny();
+    const admin = createAdminClient();
     const { data: owner } = await admin
       .from("organization_admins")
       .select("organization_id")
       .eq("user_id", user.id)
       .eq("status", "active")
-      .maybeSingle()
+      .maybeSingle();
     const { data: staff } = owner
       ? { data: null }
       : await admin
@@ -136,31 +165,45 @@ export async function updateSession(request: NextRequest) {
           .eq("user_id", user.id)
           .eq("role", "admin")
           .eq("status", "active")
-          .maybeSingle()
-    const organizationId = owner?.organization_id || staff?.organization_id
-    if (!organizationId) return deny("Cooperative administrator required", 403)
+          .maybeSingle();
+    const organizationId = owner?.organization_id || staff?.organization_id;
+    if (!organizationId) return deny("Cooperative administrator required", 403);
+    if (
+      !(await validCooperativeLogin(
+        supabase,
+        user,
+        organizationId,
+        request.cookies.get(COOPERATIVE_LOGIN_COOKIE)?.value,
+      ))
+    )
+      return deny("Sign in with your Cooperative ID", 401);
+    if (!(await cooperativeMfaSatisfied(supabase, user)))
+      return deny("Complete two-factor authentication", 403, "/auth/mfa");
     // A submitted tenant can narrow a request, never expand the authenticated scope.
     if (api) {
-      const tenantInQuery = (request.nextUrl.searchParams.get("organizationId") || request.nextUrl.searchParams.get("org_id"))
-      if (tenantInQuery && tenantInQuery !== organizationId) return deny("Organization mismatch", 403)
+      const tenantInQuery =
+        request.nextUrl.searchParams.get("organizationId") ||
+        request.nextUrl.searchParams.get("org_id");
+      if (tenantInQuery && tenantInQuery !== organizationId)
+        return deny("Organization mismatch", 403);
       if (
         !["GET", "HEAD"].includes(request.method) &&
         request.headers.get("content-type")?.includes("application/json")
       ) {
         try {
-          const body = await request.clone().json()
+          const body = await request.clone().json();
           if (body.organizationId && body.organizationId !== organizationId)
-            return deny("Organization mismatch", 403)
+            return deny("Organization mismatch", 403);
           if (body.organization_id && body.organization_id !== organizationId)
-            return deny("Organization mismatch", 403)
+            return deny("Organization mismatch", 403);
         } catch {
-          return deny("Invalid JSON", 400)
+          return deny("Invalid JSON", 400);
         }
       }
     }
     const resourceMatch = path.match(
       /^\/api\/cooperative\/(members|staff|loan-types|services|savings-programs|savings-requests|withdrawal-requests)\/([0-9a-f-]{36})(?:\/|$)/i,
-    )
+    );
     if (resourceMatch) {
       const table = (
         {
@@ -172,31 +215,41 @@ export async function updateSession(request: NextRequest) {
           "savings-requests": "savings_contribution_requests",
           "withdrawal-requests": "withdrawal_requests",
         } as Record<string, string>
-      )[resourceMatch[1]]
+      )[resourceMatch[1]];
       const { data: resource } = await admin
         .from(table)
         .select("id")
         .eq("id", resourceMatch[2])
         .eq("organization_id", organizationId)
-        .maybeSingle()
-      if (!resource) return deny("Resource not found", 404)
+        .maybeSingle();
+      if (!resource) return deny("Resource not found", 404);
     }
     const { data: org } = await admin
       .from("organizations")
       .select("status, subscription_status, subscription_end_date")
       .eq("id", organizationId)
-      .maybeSingle()
-    if (!org || !["active", "approved"].includes(org.status)) return deny("Cooperative is not active", 403)
-    const billing = path.includes("/subscription") || path === "/api/cooperative/change-subscription"
+      .maybeSingle();
+    if (!org || !["active", "approved"].includes(org.status))
+      return deny("Cooperative is not active", 403);
+    const billing =
+      path.includes("/subscription") ||
+      path === "/api/cooperative/change-subscription";
     if (
       !billing &&
       (!["active", "trial"].includes(org.subscription_status) ||
-        (!org.subscription_end_date || !Number.isFinite(Date.parse(org.subscription_end_date)) || Date.parse(org.subscription_end_date) <= Date.now()))
+        !org.subscription_end_date ||
+        !Number.isFinite(Date.parse(org.subscription_end_date)) ||
+        Date.parse(org.subscription_end_date) <= Date.now())
     )
-      return deny("Subscription requires renewal", 403, "/auth/cooperative/subscription")
+      return deny(
+        "Subscription requires renewal",
+        403,
+        "/auth/cooperative/subscription",
+      );
   }
   if (path.startsWith("/api/upload")) {
-    if (!user && !(await getMemberSession()) && !(await getStaffSession())) return deny()
+    if (!user && !(await getMemberSession()) && !(await getStaffSession()))
+      return deny();
   }
-  return response
+  return response;
 }

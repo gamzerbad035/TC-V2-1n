@@ -71,6 +71,30 @@ export async function POST(request: Request) {
       },
       { status: 400 },
     );
+  if (
+    secret_key &&
+    existing?.secret_key &&
+    secret_key !== existing.secret_key
+  ) {
+    const { data: account, error } = await admin
+      .from("cooperative_receiving_accounts")
+      .select("id")
+      .eq("organization_id", session.organizationId)
+      .maybeSingle();
+    if (error)
+      return NextResponse.json(
+        { error: "Could not verify existing receiving account" },
+        { status: 503 },
+      );
+    if (account)
+      return NextResponse.json(
+        {
+          error:
+            "A receiving account is linked to this integration. Contact support to rotate keys or change merchant without interrupting payments.",
+        },
+        { status: 409 },
+      );
+  }
   const values = {
     public_key,
     ...(secret_key ? { secret_key } : {}),

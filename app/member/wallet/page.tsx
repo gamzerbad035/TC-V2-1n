@@ -1,13 +1,19 @@
-"use client"
+"use client";
 
-import { useEffect, useState, useCallback } from "react"
-import { useRouter } from "next/navigation"
-import { MemberNav } from "@/components/member/member-nav"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
-import { Skeleton } from "@/components/ui/skeleton"
-import { Alert, AlertDescription } from "@/components/ui/alert"
+import { useEffect, useState, useCallback } from "react";
+import { useRouter } from "next/navigation";
+import { MemberNav } from "@/components/member/member-nav";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
   Dialog,
   DialogContent,
@@ -15,9 +21,9 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
-} from "@/components/ui/dialog"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
   Wallet,
   ArrowUpRight,
@@ -27,64 +33,59 @@ import {
   RefreshCw,
   AlertCircle,
   CreditCard,
-} from "lucide-react"
-import { PaystackButton } from "@/components/paystack-button"
-import { toast } from "sonner"
+} from "lucide-react";
+import { CooperativeBankTransfer } from "@/components/member/cooperative-bank-transfer";
 
+import { toast } from "sonner";
 
 export default function MemberWalletPage() {
-  const router = useRouter()
-  const [loading, setLoading] = useState(true)
-  const [member, setMember] = useState<any>(null)
-  const [organization, setOrganization] = useState<any>(null)
-  const [wallet, setWallet] = useState<any>(null)
-  const [transactions, setTransactions] = useState<any[]>([])
-  const [totalSavings, setTotalSavings] = useState(0)
-  const [activeSavingsPlans, setActiveSavingsPlans] = useState(0)
-  const [pendingBalance, setPendingBalance] = useState(0)
+  const router = useRouter();
+  const [loading, setLoading] = useState(true);
+  const [member, setMember] = useState<any>(null);
+  const [organization, setOrganization] = useState<any>(null);
+  const [wallet, setWallet] = useState<any>(null);
+  const [transactions, setTransactions] = useState<any[]>([]);
+  const [totalSavings, setTotalSavings] = useState(0);
+  const [activeSavingsPlans, setActiveSavingsPlans] = useState(0);
+  const [pendingBalance, setPendingBalance] = useState(0);
 
-  const [depositAmount, setDepositAmount] = useState("")
-  const [depositDialogOpen, setDepositDialogOpen] = useState(false)
-  const [depositError, setDepositError] = useState("")
-  const [paystackKey, setPaystackKey] = useState<string | null>(null)
+  const [startingPayment, setStartingPayment] = useState(false);
+  const [depositAmount, setDepositAmount] = useState("");
+  const [depositDialogOpen, setDepositDialogOpen] = useState(false);
+  const [depositError, setDepositError] = useState("");
+  const [paystackKey, setPaystackKey] = useState<string | null>(null);
 
   useEffect(() => {
-    fetchWalletData()
-  }, [])
+    fetchWalletData();
+  }, []);
 
   const fetchWalletData = async () => {
     try {
-      const res = await fetch("/api/member/wallet", { credentials: "include" })
+      const res = await fetch("/api/member/wallet", { credentials: "include" });
 
       if (res.status === 401) {
-        router.push("/member/login")
-        return
+        router.push("/member/login");
+        return;
       }
 
-      const data = await res.json()
-      setMember(data.member)
-      setOrganization(data.organization)
-      setWallet(data.wallet)
-      setTransactions(data.transactions || [])
-      setTotalSavings(data.totalSavings || 0)
-      setActiveSavingsPlans(data.activeSavingsPlans || 0)
-      setPendingBalance(data.pendingBalance || 0)
+      const data = await res.json();
+      if (!res.ok) throw Error(data.error || "Wallet could not be loaded");
+      setMember(data.member);
+      setOrganization(data.organization);
+      setWallet(data.wallet);
+      setTransactions(data.transactions || []);
+      setTotalSavings(data.totalSavings || 0);
+      setActiveSavingsPlans(data.activeSavingsPlans || 0);
+      setPendingBalance(data.pendingBalance || 0);
 
-      // Load Paystack key for this organization
-      if (data.organization?.id) {
-        const settingsRes = await fetch(`/api/cooperative/settings/paystack?organizationId=${data.organization.id}`)
-        const settingsData = await settingsRes.json()
-        if (settingsData.publicKey) {
-          setPaystackKey(settingsData.publicKey)
-        }
-      }
+      setPaystackKey(data.publicKey || null);
     } catch (error) {
-      console.error("Error fetching wallet:", error)
-      toast.error("Failed to load wallet data")
+      console.error("Error fetching wallet:", error);
+      toast.error("Failed to load wallet data");
     } finally {
-      setLoading(false)
+      setLoading(false);
     }
-  }
+  };
 
   const handlePaystackSuccess = useCallback(async (reference: string) => {
     try {
@@ -93,45 +94,74 @@ export default function MemberWalletPage() {
         headers: { "Content-Type": "application/json" },
         credentials: "include",
         body: JSON.stringify({ reference }),
-      })
+      });
 
       if (verifyRes.ok) {
-        toast.success("Deposit successful!")
-        fetchWalletData()
-        setDepositDialogOpen(false)
-        setDepositAmount("")
-        setDepositError("")
+        const verified = await verifyRes.json();
+        toast.success(verified.message || "Deposit verified");
+        fetchWalletData();
+        setDepositDialogOpen(false);
+        setDepositAmount("");
+        setDepositError("");
       } else {
-        const errorData = await verifyRes.json()
-        setDepositError(errorData.error || "Payment verification failed")
+        const errorData = await verifyRes.json();
+        setDepositError(errorData.error || "Payment verification failed");
       }
     } catch (error) {
-      setDepositError("Payment verification failed. Please contact support.")
+      setDepositError("Payment verification failed. Please contact support.");
     }
-  }, [])
+  }, []);
 
-  const handlePaystackClose = useCallback(() => {}, [])
+  useEffect(() => {
+    const reference = new URLSearchParams(window.location.search).get(
+      "reference",
+    );
+    if (reference?.startsWith("TCM-")) handlePaystackSuccess(reference);
+  }, [handlePaystackSuccess]);
+  async function startPayment() {
+    setStartingPayment(true);
+    setDepositError("");
+    try {
+      const r = await fetch("/api/member/wallet/initialize-deposit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ amount: Number(depositAmount) }),
+      });
+      const d = await r.json();
+      if (!r.ok) throw Error(d.error);
+      const url = new URL(d.authorization_url);
+      if (url.protocol !== "https:" || url.hostname !== "checkout.paystack.com")
+        throw Error("Unexpected payment destination");
+      window.location.assign(url.href);
+    } catch (e) {
+      setDepositError(
+        e instanceof Error ? e.message : "Payment could not start",
+      );
+    } finally {
+      setStartingPayment(false);
+    }
+  }
 
   const formatCurrency = (amount: number) => {
     return new Intl.NumberFormat("en-NG", {
       style: "currency",
       currency: "NGN",
-    }).format(amount || 0)
-  }
+    }).format(amount || 0);
+  };
 
   const getTransactionIcon = (type: string) => {
     switch (type) {
       case "deposit":
       case "loan_credit":
-        return <ArrowDownLeft className="h-4 w-4 text-green-500" />
+        return <ArrowDownLeft className="h-4 w-4 text-green-500" />;
       case "withdrawal":
       case "loan_disbursement":
       case "loan_repayment":
-        return <ArrowUpRight className="h-4 w-4 text-red-500" />
+        return <ArrowUpRight className="h-4 w-4 text-red-500" />;
       default:
-        return <CreditCard className="h-4 w-4 text-blue-500" />
+        return <CreditCard className="h-4 w-4 text-blue-500" />;
     }
-  }
+  };
 
   const formatTransactionType = (type: string) => {
     const typeMap: Record<string, string> = {
@@ -141,16 +171,16 @@ export default function MemberWalletPage() {
       loan_disbursement: "Loan Disbursement",
       loan_repayment: "Loan Repayment",
       transfer: "Transfer",
-    }
-    return typeMap[type] || type.replace(/_/g, " ")
-  }
+    };
+    return typeMap[type] || type.replace(/_/g, " ");
+  };
 
   const isCredit = (type: string) => {
-    return ["deposit", "loan_credit"].includes(type)
-  }
+    return ["deposit", "loan_credit"].includes(type);
+  };
 
-  const depositAmountValue = Number.parseFloat(depositAmount) || 0
-  const isValidDeposit = depositAmountValue >= 100
+  const depositAmountValue = Number.parseFloat(depositAmount) || 0;
+  const isValidDeposit = depositAmountValue >= 100;
 
   if (loading) {
     return (
@@ -164,10 +194,10 @@ export default function MemberWalletPage() {
           </div>
         </div>
       </div>
-    )
+    );
   }
 
-  if (!member) return null
+  if (!member) return null;
 
   return (
     <div className="min-h-screen bg-background">
@@ -175,39 +205,49 @@ export default function MemberWalletPage() {
 
       <main className="container mx-auto px-4 py-6 md:py-8">
         <div className="mb-6 md:mb-8">
-          <h1 className="text-2xl font-bold text-foreground md:text-3xl">My Wallet</h1>
-          <p className="text-sm text-muted-foreground">Manage your account balance and transactions</p>
+          <h1 className="text-2xl font-bold text-foreground md:text-3xl">
+            My Wallet
+          </h1>
+          <p className="text-sm text-muted-foreground">
+            Manage your account balance and transactions
+          </p>
         </div>
 
         {paystackKey && (
           <Alert className="mb-6 bg-blue-50 border-blue-200">
             <AlertCircle className="h-4 w-4 text-blue-600" />
             <AlertDescription className="text-sm text-blue-800">
-              <strong>How to fund your wallet:</strong> Click the "Fund Wallet" button below to deposit money via Paystack. 
-              You can pay with your debit card, bank transfer, or USSD. Your wallet will be credited instantly after successful payment.
+              <strong>How to fund your wallet:</strong> Click the "Fund Wallet"
+              button below to deposit money via Paystack. You can pay with your
+              debit card, bank transfer, or USSD. Your wallet is credited after
+              verification, less Paystack’s reported processing fee. Test
+              payments never change real balances.
             </AlertDescription>
           </Alert>
         )}
-
-
 
         {/* Balance Cards */}
         <div className="grid grid-cols-1 gap-4 mb-6 md:grid-cols-4 md:gap-6 md:mb-8">
           <Card className="bg-gradient-to-br from-[#000080] to-[#1a0c5b] text-white">
             <CardHeader className="pb-2">
-<CardDescription className="text-blue-200">Available Balance</CardDescription>
-  <CardTitle className="text-3xl flex items-center gap-2">
-  <Wallet className="h-8 w-8" />
-  {formatCurrency(wallet?.balance || 0)}
-  </CardTitle>
-  {pendingBalance > 0 && (
-    <p className="text-sm text-yellow-300 mt-1">
-      + {formatCurrency(pendingBalance)} pending
-    </p>
-  )}
-  </CardHeader>
-  <CardContent>
-              <Dialog open={depositDialogOpen} onOpenChange={setDepositDialogOpen}>
+              <CardDescription className="text-blue-200">
+                Available Balance
+              </CardDescription>
+              <CardTitle className="text-3xl flex items-center gap-2">
+                <Wallet className="h-8 w-8" />
+                {formatCurrency(wallet?.balance || 0)}
+              </CardTitle>
+              {pendingBalance > 0 && (
+                <p className="text-sm text-yellow-300 mt-1">
+                  + {formatCurrency(pendingBalance)} pending
+                </p>
+              )}
+            </CardHeader>
+            <CardContent>
+              <Dialog
+                open={depositDialogOpen}
+                onOpenChange={setDepositDialogOpen}
+              >
                 <DialogTrigger asChild>
                   <Button variant="secondary" size="sm" className="mt-2">
                     <Plus className="h-4 w-4 mr-1" />
@@ -217,13 +257,18 @@ export default function MemberWalletPage() {
                 <DialogContent>
                   <DialogHeader>
                     <DialogTitle>Fund Your Wallet</DialogTitle>
-                    <DialogDescription>Enter amount to deposit via Paystack</DialogDescription>
+                    <DialogDescription>
+                      Enter amount to deposit via Paystack
+                    </DialogDescription>
                   </DialogHeader>
                   <div className="space-y-4 pt-4">
                     {!paystackKey && (
                       <Alert variant="destructive">
                         <AlertCircle className="h-4 w-4" />
-                        <AlertDescription>Payment not configured. Please contact your cooperative.</AlertDescription>
+                        <AlertDescription>
+                          Payment not configured. Please contact your
+                          cooperative.
+                        </AlertDescription>
                       </Alert>
                     )}
                     <div className="space-y-2">
@@ -235,7 +280,9 @@ export default function MemberWalletPage() {
                         onChange={(e) => setDepositAmount(e.target.value)}
                         min={100}
                       />
-                      <p className="text-xs text-muted-foreground">Minimum deposit: ₦100</p>
+                      <p className="text-xs text-muted-foreground">
+                        Minimum deposit: ₦100
+                      </p>
                     </div>
                     {depositError && (
                       <Alert variant="destructive">
@@ -244,24 +291,21 @@ export default function MemberWalletPage() {
                       </Alert>
                     )}
                     {paystackKey && member && isValidDeposit ? (
-                      <PaystackButton
-                        publicKey={paystackKey}
-                        email={member.email}
-                        amount={depositAmountValue}
-                        reference={`MEM-${member.id.slice(0, 8)}-${Date.now()}`}
-                        metadata={{
-                          member_id: member.id,
-                          organization_id: organization?.id,
-                          deposit_type: "member_wallet",
-                        }}
-                        onSuccess={handlePaystackSuccess}
-                        onClose={handlePaystackClose}
+                      <Button
+                        type="button"
+                        disabled={startingPayment}
+                        onClick={startPayment}
                         className="w-full bg-[#000080] hover:bg-[#000060]"
                       >
-                        Pay {formatCurrency(depositAmountValue)} with Paystack
-                      </PaystackButton>
+                        {startingPayment
+                          ? "Preparing payment…"
+                          : `Pay ${formatCurrency(depositAmountValue)} with Paystack`}
+                      </Button>
                     ) : (
-                      <Button disabled className="w-full bg-[#000080] hover:bg-[#000060]">
+                      <Button
+                        disabled
+                        className="w-full bg-[#000080] hover:bg-[#000060]"
+                      >
                         {!paystackKey
                           ? "Payment not configured"
                           : !isValidDeposit
@@ -278,31 +322,42 @@ export default function MemberWalletPage() {
           <Card>
             <CardHeader className="pb-2">
               <CardDescription>Total Deposits</CardDescription>
-              <CardTitle className="text-2xl text-green-600">{formatCurrency(wallet?.total_deposits || 0)}</CardTitle>
+              <CardTitle className="text-2xl text-green-600">
+                {formatCurrency(wallet?.total_deposits || 0)}
+              </CardTitle>
             </CardHeader>
             <CardContent>
-              <p className="text-xs text-muted-foreground">All-time deposits & loan credits</p>
+              <p className="text-xs text-muted-foreground">
+                All-time deposits & loan credits
+              </p>
             </CardContent>
           </Card>
 
           <Card>
             <CardHeader className="pb-2">
               <CardDescription>Total Withdrawals</CardDescription>
-              <CardTitle className="text-2xl text-red-600">{formatCurrency(wallet?.total_withdrawals || 0)}</CardTitle>
+              <CardTitle className="text-2xl text-red-600">
+                {formatCurrency(wallet?.total_withdrawals || 0)}
+              </CardTitle>
             </CardHeader>
             <CardContent>
-              <p className="text-xs text-muted-foreground">All-time withdrawals & payments</p>
+              <p className="text-xs text-muted-foreground">
+                All-time withdrawals & payments
+              </p>
             </CardContent>
           </Card>
 
           <Card className="border-purple-200 bg-purple-50/50">
             <CardHeader className="pb-2">
               <CardDescription>Total Savings</CardDescription>
-              <CardTitle className="text-2xl text-purple-600">{formatCurrency(totalSavings)}</CardTitle>
+              <CardTitle className="text-2xl text-purple-600">
+                {formatCurrency(totalSavings)}
+              </CardTitle>
             </CardHeader>
             <CardContent>
               <p className="text-xs text-muted-foreground">
-                {activeSavingsPlans} active savings plan{activeSavingsPlans !== 1 ? "s" : ""}
+                {activeSavingsPlans} active savings plan
+                {activeSavingsPlans !== 1 ? "s" : ""}
               </p>
               <Button
                 variant="link"
@@ -322,7 +377,8 @@ export default function MemberWalletPage() {
               <div>
                 <CardTitle>Transaction History</CardTitle>
                 <CardDescription>
-                  All your wallet activities including deposits, withdrawals, and loan transactions
+                  All your wallet activities including deposits, withdrawals,
+                  and loan transactions
                 </CardDescription>
               </div>
               <Button variant="outline" size="sm" onClick={fetchWalletData}>
@@ -346,8 +402,12 @@ export default function MemberWalletPage() {
                         {getTransactionIcon(tx.transaction_type)}
                       </div>
                       <div>
-                        <p className="font-medium text-sm">{formatTransactionType(tx.transaction_type)}</p>
-                        <p className="text-xs text-muted-foreground">{tx.description || "Transaction"}</p>
+                        <p className="font-medium text-sm">
+                          {formatTransactionType(tx.transaction_type)}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          {tx.description || "Transaction"}
+                        </p>
                         <p className="text-xs text-muted-foreground">
                           {new Date(tx.created_at).toLocaleDateString("en-NG", {
                             day: "numeric",
@@ -366,7 +426,12 @@ export default function MemberWalletPage() {
                         {isCredit(tx.transaction_type) ? "+" : "-"}
                         {formatCurrency(Math.abs(tx.amount))}
                       </p>
-                      <Badge variant={tx.status === "completed" ? "default" : "secondary"} className="text-xs">
+                      <Badge
+                        variant={
+                          tx.status === "completed" ? "default" : "secondary"
+                        }
+                        className="text-xs"
+                      >
                         {tx.status}
                       </Badge>
                       {tx.balance_after !== undefined && (
@@ -389,7 +454,12 @@ export default function MemberWalletPage() {
             )}
           </CardContent>
         </Card>
+        <div className="mt-6">
+          <CooperativeBankTransfer
+            memberCode={member?.member_id || "your member ID"}
+          />
+        </div>
       </main>
     </div>
-  )
+  );
 }

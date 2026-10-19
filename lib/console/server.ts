@@ -1,3 +1,7 @@
+import {
+  validCooperativeLogin,
+  cooperativeMfaSatisfied,
+} from "@/lib/cooperative-access";
 import { createAdminClient, createClient } from "@/lib/supabase/server";
 import { isIP } from "node:net";
 export async function platformActor() {
@@ -48,7 +52,12 @@ export async function cooperativeActor() {
         .eq("status", "active")
         .maybeSingle();
   const orgId = owner?.organization_id || staff?.organization_id;
-  if (!orgId) return null;
+  if (
+    !orgId ||
+    !(await validCooperativeLogin(s, user, orgId)) ||
+    !(await cooperativeMfaSatisfied(s, user))
+  )
+    return null;
   const { data: org } = await db
     .from("organizations")
     .select(

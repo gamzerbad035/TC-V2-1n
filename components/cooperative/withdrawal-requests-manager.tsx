@@ -1,14 +1,20 @@
-"use client"
+"use client";
 
-import { useEffect, useState, useCallback } from "react"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
-import { Skeleton } from "@/components/ui/skeleton"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Textarea } from "@/components/ui/textarea"
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { useEffect, useState, useCallback } from "react";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
   Dialog,
   DialogContent,
@@ -16,8 +22,8 @@ import {
   DialogHeader,
   DialogTitle,
   DialogFooter,
-} from "@/components/ui/dialog"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+} from "@/components/ui/dialog";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Table,
   TableBody,
@@ -25,7 +31,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/ui/table"
+} from "@/components/ui/table";
 import {
   CheckCircle2,
   XCircle,
@@ -38,54 +44,46 @@ import {
   User,
   Building2,
   Send,
-} from "lucide-react"
-import { toast } from "sonner"
+} from "lucide-react";
+import { toast } from "sonner";
 
 interface WithdrawalRequest {
-  id: string
-  member_id: string
-  savings_plan_id: string
-  amount: number
-  reason: string
-  status: "pending" | "approved" | "rejected" | "disbursed"
-  bank_account_number: string
-  bank_account_name: string
-  bank_code: string
-  rejection_reason?: string
-  processed_by?: string
-  processed_at?: string
-  created_at: string
+  id: string;
+  member_id: string;
+  savings_plan_id: string;
+  amount: number;
+  reason: string;
+  status: "pending" | "approved" | "rejected" | "disbursed";
+  bank_account_number: string;
+  bank_account_name: string;
+  bank_code: string;
+  rejection_reason?: string;
+  processed_by?: string;
+  processed_at?: string;
+  created_at: string;
   members: {
-    id: string
-    full_name: string
-    first_name: string
-    last_name: string
-    email: string
-    phone: string
-    member_id: string
-    bank_account_number: string
-    bank_account_name: string
-    bank_code: string
-    bank_name: string
-  }
+    id: string;
+    full_name: string;
+    first_name: string;
+    last_name: string;
+    email: string;
+    phone: string;
+    member_id: string;
+    bank_account_number: string;
+    bank_account_name: string;
+    bank_code: string;
+    bank_name: string;
+  };
   savings_plans: {
-    id: string
-    plan_name: string
-    current_amount: number
-    target_amount: number
-  }
-}
-
-interface CooperativeBankDetails {
-  manual_account_name?: string
-  manual_account_number?: string
-  manual_bank_name?: string
-  manual_bank_code?: string
+    id: string;
+    plan_name: string;
+    current_amount: number;
+    target_amount: number;
+  };
 }
 
 interface WithdrawalRequestsManagerProps {
-  organizationId: string
-  cooperativeBankDetails?: CooperativeBankDetails
+  organizationId: string;
 }
 
 const NIGERIAN_BANKS: Record<string, string> = {
@@ -114,103 +112,109 @@ const NIGERIAN_BANKS: Record<string, string> = {
   "101": "PalmPay",
   "102": "Kuda Bank",
   "103": "Moniepoint",
-}
+};
 
-export function WithdrawalRequestsManager({ organizationId, cooperativeBankDetails }: WithdrawalRequestsManagerProps) {
-  const [loading, setLoading] = useState(true)
-  const [requests, setRequests] = useState<WithdrawalRequest[]>([])
-  const [selectedRequest, setSelectedRequest] = useState<WithdrawalRequest | null>(null)
-  const [reviewDialogOpen, setReviewDialogOpen] = useState(false)
-  const [disburseDialogOpen, setDisburseDialogOpen] = useState(false)
-  const [processing, setProcessing] = useState(false)
-  const [rejectionReason, setRejectionReason] = useState("")
-  const [activeTab, setActiveTab] = useState("pending")
-  const [error, setError] = useState<string | null>(null)
+export function WithdrawalRequestsManager({
+  organizationId,
+}: WithdrawalRequestsManagerProps) {
+  const [loading, setLoading] = useState(true);
+  const [requests, setRequests] = useState<WithdrawalRequest[]>([]);
+  const [selectedRequest, setSelectedRequest] =
+    useState<WithdrawalRequest | null>(null);
+  const [reviewDialogOpen, setReviewDialogOpen] = useState(false);
+  const [disburseDialogOpen, setDisburseDialogOpen] = useState(false);
+  const [processing, setProcessing] = useState(false);
+  const [rejectionReason, setRejectionReason] = useState("");
+  const [activeTab, setActiveTab] = useState("pending");
+  const [error, setError] = useState<string | null>(null);
 
   const fetchRequests = useCallback(async () => {
-    setLoading(true)
-    setError(null)
+    setLoading(true);
+    setError(null);
 
     try {
       const res = await fetch("/api/cooperative/withdrawal-requests", {
         headers: { "Cache-Control": "no-cache" },
-      })
+      });
 
       if (!res.ok) {
-        const data = await res.json().catch(() => ({}))
-        throw new Error(data.error || `Server error: ${res.status}`)
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || `Server error: ${res.status}`);
       }
 
-      const data = await res.json()
-      setRequests(data.requests || [])
+      const data = await res.json();
+      setRequests(data.requests || []);
     } catch (err: any) {
-      console.error("[v0] Error fetching requests:", err)
-      setError(err.message || "Failed to load requests")
+      console.error("[v0] Error fetching requests:", err);
+      setError(err.message || "Failed to load requests");
     } finally {
-      setLoading(false)
+      setLoading(false);
     }
-  }, [])
+  }, []);
 
   useEffect(() => {
-    fetchRequests()
-  }, [fetchRequests])
+    fetchRequests();
+  }, [fetchRequests]);
 
   const handleReview = (request: WithdrawalRequest) => {
-    setSelectedRequest(request)
-    setRejectionReason("")
-    setReviewDialogOpen(true)
-  }
+    setSelectedRequest(request);
+    setRejectionReason("");
+    setReviewDialogOpen(true);
+  };
 
   const handleDisburse = (request: WithdrawalRequest) => {
-    setSelectedRequest(request)
-    setDisburseDialogOpen(true)
-  }
+    setSelectedRequest(request);
+    setDisburseDialogOpen(true);
+  };
 
   const handleAction = async (action: "approve" | "reject" | "disburse") => {
-    if (!selectedRequest) return
+    if (!selectedRequest) return;
 
     if (action === "reject" && !rejectionReason.trim()) {
-      toast.error("Please provide a reason for rejection")
-      return
+      toast.error("Please provide a reason for rejection");
+      return;
     }
 
-    setProcessing(true)
+    setProcessing(true);
 
     try {
-      const res = await fetch(`/api/cooperative/withdrawal-requests/${selectedRequest.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action,
-          rejection_reason: rejectionReason,
-        }),
-      })
+      const res = await fetch(
+        `/api/cooperative/withdrawal-requests/${selectedRequest.id}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action,
+            rejection_reason: rejectionReason,
+          }),
+        },
+      );
 
-      const data = await res.json()
+      const data = await res.json();
 
       if (res.ok) {
-        toast.success(data.message || `Request ${action}ed successfully`)
-        setReviewDialogOpen(false)
-        setDisburseDialogOpen(false)
-        setSelectedRequest(null)
-        fetchRequests()
+        toast.success(data.message || `Request ${action}ed successfully`);
+        setReviewDialogOpen(false);
+        setDisburseDialogOpen(false);
+        setSelectedRequest(null);
+        fetchRequests();
       } else {
-        toast.error(data.error || `Failed to ${action} request`)
+        toast.error(data.error || `Failed to ${action} request`);
       }
     } catch (error) {
-      console.error(`[v0] Error ${action}ing request:`, error)
-      toast.error("An error occurred")
+      console.error(`[v0] Error ${action}ing request:`, error);
+      toast.error("An error occurred");
     } finally {
-      setProcessing(false)
+      setProcessing(false);
     }
-  }
+  };
 
   const formatCurrency = (amount: number) => {
     return new Intl.NumberFormat("en-NG", {
       style: "currency",
       currency: "NGN",
-    }).format(amount || 0)
-  }
+    }).format(amount || 0);
+  };
 
   const formatDate = (date: string) => {
     return new Date(date).toLocaleDateString("en-NG", {
@@ -219,8 +223,8 @@ export function WithdrawalRequestsManager({ organizationId, cooperativeBankDetai
       day: "numeric",
       hour: "2-digit",
       minute: "2-digit",
-    })
-  }
+    });
+  };
 
   const getStatusBadge = (status: string) => {
     const variants: Record<string, { className: string }> = {
@@ -228,21 +232,27 @@ export function WithdrawalRequestsManager({ organizationId, cooperativeBankDetai
       approved: { className: "bg-blue-100 text-blue-800" },
       rejected: { className: "bg-red-100 text-red-800" },
       disbursed: { className: "bg-green-100 text-green-800" },
-    }
-    return variants[status] || variants.pending
-  }
+    };
+    return variants[status] || variants.pending;
+  };
 
   const getBankName = (code: string) => {
-    return NIGERIAN_BANKS[code] || code
-  }
+    return NIGERIAN_BANKS[code] || code;
+  };
 
   const getMemberName = (member: WithdrawalRequest["members"]) => {
-    return member.full_name || `${member.first_name || ""} ${member.last_name || ""}`.trim() || "Unknown"
-  }
+    return (
+      member.full_name ||
+      `${member.first_name || ""} ${member.last_name || ""}`.trim() ||
+      "Unknown"
+    );
+  };
 
-  const pendingRequests = requests.filter((r) => r.status === "pending")
-  const approvedRequests = requests.filter((r) => r.status === "approved")
-  const completedRequests = requests.filter((r) => ["rejected", "disbursed"].includes(r.status))
+  const pendingRequests = requests.filter((r) => r.status === "pending");
+  const approvedRequests = requests.filter((r) => r.status === "approved");
+  const completedRequests = requests.filter((r) =>
+    ["rejected", "disbursed"].includes(r.status),
+  );
 
   if (loading) {
     return (
@@ -261,7 +271,7 @@ export function WithdrawalRequestsManager({ organizationId, cooperativeBankDetai
           </CardContent>
         </Card>
       </div>
-    )
+    );
   }
 
   if (error) {
@@ -281,7 +291,7 @@ export function WithdrawalRequestsManager({ organizationId, cooperativeBankDetai
           </Alert>
         </CardContent>
       </Card>
-    )
+    );
   }
 
   return (
@@ -289,8 +299,17 @@ export function WithdrawalRequestsManager({ organizationId, cooperativeBankDetai
       {/* Stats */}
       <div className="flex items-center justify-between mb-2">
         <h2 className="text-lg font-semibold">Overview</h2>
-        <Button variant="outline" size="sm" onClick={fetchRequests} disabled={loading}>
-          {loading ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <RefreshCw className="h-4 w-4 mr-2" />}
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={fetchRequests}
+          disabled={loading}
+        >
+          {loading ? (
+            <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+          ) : (
+            <RefreshCw className="h-4 w-4 mr-2" />
+          )}
           Refresh
         </Button>
       </div>
@@ -298,13 +317,19 @@ export function WithdrawalRequestsManager({ organizationId, cooperativeBankDetai
         <Card>
           <CardHeader className="pb-3">
             <CardDescription className="text-xs">Pending</CardDescription>
-            <CardTitle className="text-2xl text-amber-600">{pendingRequests.length}</CardTitle>
+            <CardTitle className="text-2xl text-amber-600">
+              {pendingRequests.length}
+            </CardTitle>
           </CardHeader>
         </Card>
         <Card>
           <CardHeader className="pb-3">
-            <CardDescription className="text-xs">Ready to Disburse</CardDescription>
-            <CardTitle className="text-2xl text-blue-600">{approvedRequests.length}</CardTitle>
+            <CardDescription className="text-xs">
+              Ready to Disburse
+            </CardDescription>
+            <CardTitle className="text-2xl text-blue-600">
+              {approvedRequests.length}
+            </CardTitle>
           </CardHeader>
         </Card>
         <Card>
@@ -329,14 +354,22 @@ export function WithdrawalRequestsManager({ organizationId, cooperativeBankDetai
       <Card>
         <CardHeader>
           <CardTitle>Withdrawal Requests</CardTitle>
-          <CardDescription>Review and process member withdrawal requests</CardDescription>
+          <CardDescription>
+            Review and process member withdrawal requests
+          </CardDescription>
         </CardHeader>
         <CardContent>
           <Tabs value={activeTab} onValueChange={setActiveTab}>
             <TabsList className="mb-4">
-              <TabsTrigger value="pending">Pending ({pendingRequests.length})</TabsTrigger>
-              <TabsTrigger value="approved">Ready to Disburse ({approvedRequests.length})</TabsTrigger>
-              <TabsTrigger value="completed">Completed ({completedRequests.length})</TabsTrigger>
+              <TabsTrigger value="pending">
+                Pending ({pendingRequests.length})
+              </TabsTrigger>
+              <TabsTrigger value="approved">
+                Ready to Disburse ({approvedRequests.length})
+              </TabsTrigger>
+              <TabsTrigger value="completed">
+                Completed ({completedRequests.length})
+              </TabsTrigger>
             </TabsList>
 
             <TabsContent value="pending">
@@ -344,7 +377,9 @@ export function WithdrawalRequestsManager({ organizationId, cooperativeBankDetai
                 <div className="py-12 text-center">
                   <Clock className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
                   <h3 className="text-lg font-medium">No pending requests</h3>
-                  <p className="text-sm text-muted-foreground">All requests have been reviewed</p>
+                  <p className="text-sm text-muted-foreground">
+                    All requests have been reviewed
+                  </p>
                 </div>
               ) : (
                 <Table>
@@ -363,15 +398,24 @@ export function WithdrawalRequestsManager({ organizationId, cooperativeBankDetai
                       <TableRow key={request.id}>
                         <TableCell>
                           <div>
-                            <p className="font-medium">{getMemberName(request.members)}</p>
-                            <p className="text-xs text-muted-foreground">{request.members.member_id}</p>
+                            <p className="font-medium">
+                              {getMemberName(request.members)}
+                            </p>
+                            <p className="text-xs text-muted-foreground">
+                              {request.members.member_id}
+                            </p>
                           </div>
                         </TableCell>
                         <TableCell>
                           <div>
-                            <p className="font-medium">{request.savings_plans?.plan_name || "N/A"}</p>
+                            <p className="font-medium">
+                              {request.savings_plans?.plan_name || "N/A"}
+                            </p>
                             <p className="text-xs text-muted-foreground">
-                              Balance: {formatCurrency(request.savings_plans?.current_amount || 0)}
+                              Balance:{" "}
+                              {formatCurrency(
+                                request.savings_plans?.current_amount || 0,
+                              )}
                             </p>
                           </div>
                         </TableCell>
@@ -380,9 +424,13 @@ export function WithdrawalRequestsManager({ organizationId, cooperativeBankDetai
                         </TableCell>
                         <TableCell>
                           <div className="text-sm">
-                            <p>{request.members.bank_account_name || "No bank details"}</p>
+                            <p>
+                              {request.members.bank_account_name ||
+                                "No bank details"}
+                            </p>
                             <p className="text-muted-foreground">
-                              {request.members.bank_account_number} - {getBankName(request.members.bank_code)}
+                              {request.members.bank_account_number} -{" "}
+                              {getBankName(request.members.bank_code)}
                             </p>
                           </div>
                         </TableCell>
@@ -390,7 +438,10 @@ export function WithdrawalRequestsManager({ organizationId, cooperativeBankDetai
                           {formatDate(request.created_at)}
                         </TableCell>
                         <TableCell>
-                          <Button size="sm" onClick={() => handleReview(request)}>
+                          <Button
+                            size="sm"
+                            onClick={() => handleReview(request)}
+                          >
                             <Eye className="h-4 w-4 mr-2" />
                             Review
                           </Button>
@@ -406,8 +457,12 @@ export function WithdrawalRequestsManager({ organizationId, cooperativeBankDetai
               {approvedRequests.length === 0 ? (
                 <div className="py-12 text-center">
                   <Banknote className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-                  <h3 className="text-lg font-medium">No requests ready for disbursement</h3>
-                  <p className="text-sm text-muted-foreground">Approved requests will appear here</p>
+                  <h3 className="text-lg font-medium">
+                    No requests ready for disbursement
+                  </h3>
+                  <p className="text-sm text-muted-foreground">
+                    Approved requests will appear here
+                  </p>
                 </div>
               ) : (
                 <Table>
@@ -425,8 +480,12 @@ export function WithdrawalRequestsManager({ organizationId, cooperativeBankDetai
                       <TableRow key={request.id}>
                         <TableCell>
                           <div>
-                            <p className="font-medium">{getMemberName(request.members)}</p>
-                            <p className="text-xs text-muted-foreground">{request.members.email}</p>
+                            <p className="font-medium">
+                              {getMemberName(request.members)}
+                            </p>
+                            <p className="text-xs text-muted-foreground">
+                              {request.members.email}
+                            </p>
                           </div>
                         </TableCell>
                         <TableCell className="font-semibold text-blue-600">
@@ -434,18 +493,28 @@ export function WithdrawalRequestsManager({ organizationId, cooperativeBankDetai
                         </TableCell>
                         <TableCell>
                           <div className="text-sm">
-                            <p className="font-medium">{request.members.bank_account_name}</p>
+                            <p className="font-medium">
+                              {request.members.bank_account_name}
+                            </p>
                             <p className="text-muted-foreground">
                               {request.members.bank_account_number}
                             </p>
-                            <p className="text-muted-foreground">{getBankName(request.members.bank_code)}</p>
+                            <p className="text-muted-foreground">
+                              {getBankName(request.members.bank_code)}
+                            </p>
                           </div>
                         </TableCell>
                         <TableCell className="text-sm text-muted-foreground">
-                          {request.processed_at ? formatDate(request.processed_at) : "N/A"}
+                          {request.processed_at
+                            ? formatDate(request.processed_at)
+                            : "N/A"}
                         </TableCell>
                         <TableCell>
-                          <Button size="sm" className="bg-green-600 hover:bg-green-700" onClick={() => handleDisburse(request)}>
+                          <Button
+                            size="sm"
+                            className="bg-green-600 hover:bg-green-700"
+                            onClick={() => handleDisburse(request)}
+                          >
                             <Send className="h-4 w-4 mr-2" />
                             Disburse
                           </Button>
@@ -462,7 +531,9 @@ export function WithdrawalRequestsManager({ organizationId, cooperativeBankDetai
                 <div className="py-12 text-center">
                   <CheckCircle2 className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
                   <h3 className="text-lg font-medium">No completed requests</h3>
-                  <p className="text-sm text-muted-foreground">Completed requests will appear here</p>
+                  <p className="text-sm text-muted-foreground">
+                    Completed requests will appear here
+                  </p>
                 </div>
               ) : (
                 <Table>
@@ -478,16 +549,22 @@ export function WithdrawalRequestsManager({ organizationId, cooperativeBankDetai
                     {completedRequests.map((request) => (
                       <TableRow key={request.id}>
                         <TableCell>
-                          <p className="font-medium">{getMemberName(request.members)}</p>
+                          <p className="font-medium">
+                            {getMemberName(request.members)}
+                          </p>
                         </TableCell>
                         <TableCell>{formatCurrency(request.amount)}</TableCell>
                         <TableCell>
-                          <Badge className={getStatusBadge(request.status).className}>
+                          <Badge
+                            className={getStatusBadge(request.status).className}
+                          >
                             {request.status}
                           </Badge>
                         </TableCell>
                         <TableCell className="text-sm text-muted-foreground">
-                          {request.processed_at ? formatDate(request.processed_at) : "N/A"}
+                          {request.processed_at
+                            ? formatDate(request.processed_at)
+                            : "N/A"}
                         </TableCell>
                       </TableRow>
                     ))}
@@ -504,7 +581,9 @@ export function WithdrawalRequestsManager({ organizationId, cooperativeBankDetai
         <DialogContent className="max-w-2xl">
           <DialogHeader>
             <DialogTitle>Review Withdrawal Request</DialogTitle>
-            <DialogDescription>Review the member details and bank information before approving</DialogDescription>
+            <DialogDescription>
+              Review the member details and bank information before approving
+            </DialogDescription>
           </DialogHeader>
 
           {selectedRequest && (
@@ -518,19 +597,27 @@ export function WithdrawalRequestsManager({ organizationId, cooperativeBankDetai
                 <div className="grid grid-cols-2 gap-4 text-sm">
                   <div>
                     <p className="text-muted-foreground">Name</p>
-                    <p className="font-medium">{getMemberName(selectedRequest.members)}</p>
+                    <p className="font-medium">
+                      {getMemberName(selectedRequest.members)}
+                    </p>
                   </div>
                   <div>
                     <p className="text-muted-foreground">Member ID</p>
-                    <p className="font-medium">{selectedRequest.members.member_id}</p>
+                    <p className="font-medium">
+                      {selectedRequest.members.member_id}
+                    </p>
                   </div>
                   <div>
                     <p className="text-muted-foreground">Email</p>
-                    <p className="font-medium">{selectedRequest.members.email}</p>
+                    <p className="font-medium">
+                      {selectedRequest.members.email}
+                    </p>
                   </div>
                   <div>
                     <p className="text-muted-foreground">Phone</p>
-                    <p className="font-medium">{selectedRequest.members.phone || "N/A"}</p>
+                    <p className="font-medium">
+                      {selectedRequest.members.phone || "N/A"}
+                    </p>
                   </div>
                 </div>
               </div>
@@ -539,27 +626,37 @@ export function WithdrawalRequestsManager({ organizationId, cooperativeBankDetai
               <div className="bg-blue-50 p-4 rounded-lg space-y-3 border border-blue-200">
                 <div className="flex items-center gap-2">
                   <Building2 className="h-4 w-4 text-blue-600" />
-                  <h4 className="font-semibold text-sm text-blue-800">Disbursement Bank Account</h4>
+                  <h4 className="font-semibold text-sm text-blue-800">
+                    Disbursement Bank Account
+                  </h4>
                 </div>
                 {selectedRequest.members.bank_account_number ? (
                   <div className="grid grid-cols-2 gap-4 text-sm">
                     <div>
                       <p className="text-blue-600">Account Name</p>
-                      <p className="font-medium text-blue-900">{selectedRequest.members.bank_account_name}</p>
+                      <p className="font-medium text-blue-900">
+                        {selectedRequest.members.bank_account_name}
+                      </p>
                     </div>
                     <div>
                       <p className="text-blue-600">Account Number</p>
-                      <p className="font-medium text-blue-900 font-mono">{selectedRequest.members.bank_account_number}</p>
+                      <p className="font-medium text-blue-900 font-mono">
+                        {selectedRequest.members.bank_account_number}
+                      </p>
                     </div>
                     <div className="col-span-2">
                       <p className="text-blue-600">Bank</p>
-                      <p className="font-medium text-blue-900">{getBankName(selectedRequest.members.bank_code)}</p>
+                      <p className="font-medium text-blue-900">
+                        {getBankName(selectedRequest.members.bank_code)}
+                      </p>
                     </div>
                   </div>
                 ) : (
                   <Alert variant="destructive">
                     <AlertCircle className="h-4 w-4" />
-                    <AlertDescription>Member has not added bank details to their profile</AlertDescription>
+                    <AlertDescription>
+                      Member has not added bank details to their profile
+                    </AlertDescription>
                   </Alert>
                 )}
               </div>
@@ -568,26 +665,42 @@ export function WithdrawalRequestsManager({ organizationId, cooperativeBankDetai
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <Label className="text-muted-foreground">Savings Plan</Label>
-                  <p className="font-medium">{selectedRequest.savings_plans?.plan_name || "N/A"}</p>
+                  <p className="font-medium">
+                    {selectedRequest.savings_plans?.plan_name || "N/A"}
+                  </p>
                 </div>
                 <div>
-                  <Label className="text-muted-foreground">Current Balance</Label>
-                  <p className="font-medium">{formatCurrency(selectedRequest.savings_plans?.current_amount || 0)}</p>
+                  <Label className="text-muted-foreground">
+                    Current Balance
+                  </Label>
+                  <p className="font-medium">
+                    {formatCurrency(
+                      selectedRequest.savings_plans?.current_amount || 0,
+                    )}
+                  </p>
                 </div>
                 <div>
-                  <Label className="text-muted-foreground">Requested Amount</Label>
-                  <p className="text-2xl font-bold text-red-600">{formatCurrency(selectedRequest.amount)}</p>
+                  <Label className="text-muted-foreground">
+                    Requested Amount
+                  </Label>
+                  <p className="text-2xl font-bold text-red-600">
+                    {formatCurrency(selectedRequest.amount)}
+                  </p>
                 </div>
                 <div>
                   <Label className="text-muted-foreground">Request Date</Label>
-                  <p className="font-medium">{formatDate(selectedRequest.created_at)}</p>
+                  <p className="font-medium">
+                    {formatDate(selectedRequest.created_at)}
+                  </p>
                 </div>
               </div>
 
               {selectedRequest.reason && (
                 <div>
                   <Label className="text-muted-foreground">Reason</Label>
-                  <p className="mt-1 p-3 bg-muted rounded-lg text-sm">{selectedRequest.reason}</p>
+                  <p className="mt-1 p-3 bg-muted rounded-lg text-sm">
+                    {selectedRequest.reason}
+                  </p>
                 </div>
               )}
 
@@ -605,7 +718,11 @@ export function WithdrawalRequestsManager({ organizationId, cooperativeBankDetai
           )}
 
           <DialogFooter className="gap-2">
-            <Button variant="outline" onClick={() => setReviewDialogOpen(false)} disabled={processing}>
+            <Button
+              variant="outline"
+              onClick={() => setReviewDialogOpen(false)}
+              disabled={processing}
+            >
               Cancel
             </Button>
             <Button
@@ -613,15 +730,25 @@ export function WithdrawalRequestsManager({ organizationId, cooperativeBankDetai
               onClick={() => handleAction("reject")}
               disabled={processing || !rejectionReason.trim()}
             >
-              {processing ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <XCircle className="h-4 w-4 mr-2" />}
+              {processing ? (
+                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+              ) : (
+                <XCircle className="h-4 w-4 mr-2" />
+              )}
               Reject
             </Button>
             <Button
               className="bg-green-600 hover:bg-green-700"
               onClick={() => handleAction("approve")}
-              disabled={processing || !selectedRequest?.members.bank_account_number}
+              disabled={
+                processing || !selectedRequest?.members.bank_account_number
+              }
             >
-              {processing ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <CheckCircle2 className="h-4 w-4 mr-2" />}
+              {processing ? (
+                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+              ) : (
+                <CheckCircle2 className="h-4 w-4 mr-2" />
+              )}
               Approve
             </Button>
           </DialogFooter>
@@ -634,56 +761,66 @@ export function WithdrawalRequestsManager({ organizationId, cooperativeBankDetai
           <DialogHeader>
             <DialogTitle>Confirm Disbursement</DialogTitle>
             <DialogDescription>
-              Transfer funds from cooperative account to member&apos;s bank account
+              Transfer funds from cooperative account to member&apos;s bank
+              account
             </DialogDescription>
           </DialogHeader>
 
           {selectedRequest && (
             <div className="space-y-4 py-4">
-              {/* Cooperative Source Account */}
-              {cooperativeBankDetails?.manual_account_number ? (
-                <div className="p-4 bg-blue-50 rounded-lg border border-blue-200 space-y-2">
-                  <div className="flex items-center gap-2">
-                    <Building2 className="h-4 w-4 text-blue-600" />
-                    <h4 className="font-semibold text-sm text-blue-800">Transfer From (Cooperative Account)</h4>
-                  </div>
-                  <div className="space-y-1 text-sm">
-                    <p className="font-medium text-blue-900">{cooperativeBankDetails.manual_account_name}</p>
-                    <p className="font-mono text-blue-800">{cooperativeBankDetails.manual_account_number}</p>
-                    <p className="text-blue-700">{cooperativeBankDetails.manual_bank_name}</p>
-                  </div>
-                </div>
-              ) : (
-                <Alert variant="destructive">
-                  <AlertCircle className="h-4 w-4" />
-                  <AlertDescription>
-                    No cooperative bank account configured. Please add your bank details in Settings &gt; Payment.
-                  </AlertDescription>
-                </Alert>
-              )}
+              <Alert>
+                <AlertDescription>
+                  Receiving virtual accounts accept incoming payments only.
+                  Complete the external payout from your authorized funding
+                  source and verify bank confirmation before recording
+                  disbursement.
+                </AlertDescription>
+              </Alert>
 
               {/* Member Destination Account */}
               <Alert className="bg-green-50 border-green-200">
                 <Banknote className="h-4 w-4 text-green-600" />
-                <AlertTitle className="text-green-800">Transfer To (Member Account)</AlertTitle>
+                <AlertTitle className="text-green-800">
+                  Transfer To (Member Account)
+                </AlertTitle>
                 <AlertDescription className="text-green-700 mt-2 space-y-1">
-                  <p><strong>Amount:</strong> {formatCurrency(selectedRequest.amount)}</p>
-                  <p><strong>Name:</strong> {selectedRequest.members.bank_account_name}</p>
-                  <p><strong>Account:</strong> {selectedRequest.members.bank_account_number}</p>
-                  <p><strong>Bank:</strong> {getBankName(selectedRequest.members.bank_code)}</p>
+                  <p>
+                    <strong>Amount:</strong>{" "}
+                    {formatCurrency(selectedRequest.amount)}
+                  </p>
+                  <p>
+                    <strong>Name:</strong>{" "}
+                    {selectedRequest.members.bank_account_name}
+                  </p>
+                  <p>
+                    <strong>Account:</strong>{" "}
+                    {selectedRequest.members.bank_account_number}
+                  </p>
+                  <p>
+                    <strong>Bank:</strong>{" "}
+                    {getBankName(selectedRequest.members.bank_code)}
+                  </p>
                 </AlertDescription>
               </Alert>
 
               <div className="p-3 bg-muted rounded-lg">
                 <p className="text-sm text-muted-foreground">
-                  <strong>Instructions:</strong> Log in to your bank&apos;s internet banking or mobile app and transfer the amount shown above to the member&apos;s account. After completing the transfer, click &quot;Mark as Disbursed&quot; to update the record.
+                  <strong>Instructions:</strong> Log in to your bank&apos;s
+                  internet banking or mobile app and transfer the amount shown
+                  above to the member&apos;s account. After completing the
+                  transfer, click &quot;Mark as Disbursed&quot; to update the
+                  record.
                 </p>
               </div>
             </div>
           )}
 
           <DialogFooter className="gap-2">
-            <Button variant="outline" onClick={() => setDisburseDialogOpen(false)} disabled={processing}>
+            <Button
+              variant="outline"
+              onClick={() => setDisburseDialogOpen(false)}
+              disabled={processing}
+            >
               Cancel
             </Button>
             <Button
@@ -691,12 +828,16 @@ export function WithdrawalRequestsManager({ organizationId, cooperativeBankDetai
               onClick={() => handleAction("disburse")}
               disabled={processing}
             >
-              {processing ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <CheckCircle2 className="h-4 w-4 mr-2" />}
+              {processing ? (
+                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+              ) : (
+                <CheckCircle2 className="h-4 w-4 mr-2" />
+              )}
               Mark as Disbursed
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>
-  )
+  );
 }

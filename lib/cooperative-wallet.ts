@@ -48,3 +48,22 @@ export async function provider(path: string, key: string, body?: unknown) {
     throw Error("Paystack could not complete this request");
   return data.data;
 }
+
+/** A missing customer is the only safe reason to create a new one. Network and
+ * authorization errors must not be treated as missing records. */
+export async function findPaystackCustomer(email: string, key: string) {
+  const r = await fetch(
+    "https://api.paystack.co/customer/" + encodeURIComponent(email),
+    {
+      headers: { Authorization: `Bearer ${key}` },
+      signal: AbortSignal.timeout(20000),
+    },
+  );
+  if (r.status === 404) return null;
+  const result = await r.json();
+  if (!r.ok || !result.status)
+    throw Error(
+      "Paystack customer lookup failed. Retry before creating an account.",
+    );
+  return result.data;
+}

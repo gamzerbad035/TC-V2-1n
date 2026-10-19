@@ -38,11 +38,6 @@ const ALLOWED_ORGANIZATION_FIELDS = [
   "contribution_validation_rules",
   "loan_disbursement_logic",
   "allowed_loan_types",
-  // Manual Payment Account
-  "manual_account_name",
-  "manual_account_number",
-  "manual_bank_name",
-  "manual_bank_code",
 ];
 
 export async function POST(req: NextRequest) {
