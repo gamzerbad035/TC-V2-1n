@@ -20,7 +20,7 @@ Deposits, releases and programme contributions continue to use the existing fina
 
 Read-only live checks confirmed the deployed goal columns, numeric(15,2) target precision and UTC database dates. Date comparisons match the deployed UTC financial functions (01:00 WAT). 33 validation assertions and 9 creation-handler scenarios passed in the orchestration JavaScript runtime using the same source with TypeScript annotations removed and a mocked database. These checks do not execute React, PostgREST or the production database.
 
-Added tests/member-savings-goals.test.mjs for the repository test suite. The execution workspace was unavailable during this change, so the repository test suite, TypeScript, production build and browser flows have NOT been rerun for this revision. Earlier PR validation applies only to its earlier commits.
+Added tests/member-savings-goals.test.mjs for the repository test suite. The execution workspace was unavailable during source preparation, so local commands could not run. Vercel subsequently compiled source commit 27cf0490085db695f500c82dbf17b7a41b514d25, completed its TypeScript check and production build, and marked its preview READY. The repository test suite and signed-in browser flows have NOT been rerun for this revision. Earlier test-suite results apply only to earlier commits.
 
 Before release, run:
 
