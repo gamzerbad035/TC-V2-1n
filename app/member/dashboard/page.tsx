@@ -140,7 +140,7 @@ export default function MemberDashboardPage() {
       label: "Programme savings",
       value: data.totals?.programme_savings,
       hint: "Held in cooperative programmes",
-      href: "/member/savings",
+      href: "/member/savings?tab=programmes",
       icon: Layers,
     },
     {

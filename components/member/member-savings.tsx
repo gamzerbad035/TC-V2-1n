@@ -1,4 +1,6 @@
 "use client";
+import { savingsDay, savingsReleaseTerms } from "@/lib/savings-goal";
+import { SavingsGoalCreate } from "@/components/member/savings-goal-create";
 import { useMemberRequestKey } from "@/lib/member-request-key";
 
 import { useState, useEffect } from "react";
@@ -14,16 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { Switch } from "@/components/ui/switch";
 import { Progress } from "@/components/ui/progress";
-import { Textarea } from "@/components/ui/textarea";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import {
   Dialog,
   DialogContent,
@@ -93,6 +86,7 @@ interface MemberBankDetails {
 
 interface MemberSavingsProps {
   walletBalance: number;
+  walletAvailable?: boolean;
   onWalletUpdate: () => void;
   memberBankDetails?: MemberBankDetails;
 }
@@ -127,6 +121,7 @@ const NIGERIAN_BANKS: Record<string, string> = {
 
 export function MemberSavings({
   walletBalance,
+  walletAvailable = true,
   onWalletUpdate,
   memberBankDetails,
 }: MemberSavingsProps) {
@@ -134,10 +129,11 @@ export function MemberSavings({
   const [savingsPlans, setSavingsPlans] = useState<SavingsPlan[]>([]);
   const [loading, setLoading] = useState(true);
   const [totalSavings, setTotalSavings] = useState(0);
+  const [loadError, setLoadError] = useState("");
+  const [requestsError, setRequestsError] = useState("");
   const [withdrawalRequests, setWithdrawalRequests] = useState<any[]>([]);
 
   // Dialog states
-  const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const [depositDialogOpen, setDepositDialogOpen] = useState(false);
   const [withdrawDialogOpen, setWithdrawDialogOpen] = useState(false);
   const [detailsDialogOpen, setDetailsDialogOpen] = useState(false);
@@ -145,16 +141,6 @@ export function MemberSavings({
   const [processing, setProcessing] = useState(false);
 
   // Form states
-  const [newPlan, setNewPlan] = useState({
-    name: "",
-    description: "",
-    targetAmount: "",
-    targetDate: "",
-    autoDebitEnabled: false,
-    autoDebitAmount: "",
-    autoDebitFrequency: "monthly",
-    lockUntilTarget: false,
-  });
   const [depositAmount, setDepositAmount] = useState("");
   const [withdrawAmount, setWithdrawAmount] = useState("");
 
@@ -164,88 +150,51 @@ export function MemberSavings({
   }, []);
 
   const fetchSavingsPlans = async () => {
+    setLoadError("");
     try {
       const res = await fetch("/api/member/savings", {
         credentials: "include",
       });
       const data = await res.json();
 
+      if (!res.ok) throw Error(data.error || "Savings could not be loaded.");
       if (res.ok) {
         setSavingsPlans(data.savingsPlans || []);
         setTotalSavings(data.totalSavings || 0);
       }
     } catch (error) {
-      console.error("Error fetching savings plans:", error);
+      setLoadError(error instanceof Error ? error.message : "Savings could not be loaded.");
     } finally {
       setLoading(false);
     }
   };
 
   const fetchWithdrawalRequests = async () => {
+    setRequestsError("");
     try {
       const res = await fetch("/api/member/withdrawal-requests", {
         credentials: "include",
       });
       const data = await res.json();
 
+      if (!res.ok) throw Error("Release requests could not be loaded.");
       if (res.ok) {
         setWithdrawalRequests(data.requests || []);
       }
     } catch (error) {
-      console.error("Error fetching withdrawal requests:", error);
-    }
-  };
-
-  const handleCreatePlan = async () => {
-    if (!newPlan.name || !newPlan.targetAmount) {
-      toast.error("Please enter a name and target amount");
-      return;
-    }
-
-    setProcessing(true);
-    try {
-      const res = await fetch("/api/member/savings", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify(newPlan),
-      });
-
-      const data = await res.json();
-
-      if (!res.ok) {
-        toast.error(data.error || "Failed to create savings plan");
-        return;
-      }
-
-      toast.success(data.message || "Savings plan created!");
-      setCreateDialogOpen(false);
-      setNewPlan({
-        name: "",
-        description: "",
-        targetAmount: "",
-        targetDate: "",
-        autoDebitEnabled: false,
-        autoDebitAmount: "",
-        autoDebitFrequency: "monthly",
-        lockUntilTarget: false,
-      });
-      fetchSavingsPlans();
-    } catch (error) {
-      toast.error("An error occurred");
-    } finally {
-      setProcessing(false);
+      setRequestsError("Release requests could not be loaded. Retry before requesting another release.");
     }
   };
 
   const handleDeposit = async () => {
+    if (!walletAvailable) { toast.error("Refresh your wallet before adding money."); return; }
     if (!selectedPlan || !depositAmount) {
       toast.error("Please enter an amount");
       return;
     }
 
     const amount = Number(depositAmount);
-    if (amount <= 0) {
+    if (!Number.isFinite(amount) || amount <= 0) {
       toast.error("Please enter a valid amount");
       return;
     }
@@ -313,7 +262,7 @@ export function MemberSavings({
     }
 
     const amount = Number(withdrawAmount);
-    if (amount <= 0) {
+    if (!Number.isFinite(amount) || amount <= 0) {
       toast.error("Please enter a valid amount");
       return;
     }
@@ -382,18 +331,8 @@ export function MemberSavings({
     return Math.min((current / target) * 100, 100);
   };
 
-  const SAVINGS_TEMPLATES = [
-    { name: "Wedding Savings", icon: "💒" },
-    { name: "Christmas Savings", icon: "🎄" },
-    { name: "Emergency Fund", icon: "🏥" },
-    { name: "Education Fund", icon: "📚" },
-    { name: "House Rent", icon: "🏠" },
-    { name: "Vacation Fund", icon: "✈️" },
-    { name: "Car Purchase", icon: "🚗" },
-    { name: "Business Investment", icon: "💼" },
-  ];
-
   const openDepositDialog = (plan: SavingsPlan) => {
+    if (!walletAvailable) { toast.error("Refresh your wallet before adding money."); return; }
     setSelectedPlan(plan);
     setDepositDialogOpen(true);
   };
@@ -408,8 +347,13 @@ export function MemberSavings({
     setDetailsDialogOpen(true);
   };
 
+  if (loadError) return <Alert variant="destructive"><AlertDescription>{loadError} <Button variant="outline" size="sm" onClick={fetchSavingsPlans}>Retry savings</Button></AlertDescription></Alert>;
+
   return (
     <div className="space-y-6">
+      {loadError && <Alert variant="destructive"><AlertDescription>{loadError} <Button variant="outline" size="sm" onClick={fetchSavingsPlans}>Retry savings</Button></AlertDescription></Alert>}
+      {requestsError && <Alert variant="destructive"><AlertDescription>{requestsError} <Button variant="outline" size="sm" onClick={fetchWithdrawalRequests}>Retry requests</Button></AlertDescription></Alert>}
+      {!walletAvailable && <Alert><AlertDescription>Wallet balance is unavailable. Refresh it before adding money.</AlertDescription></Alert>}
       {/* Header */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
@@ -421,186 +365,7 @@ export function MemberSavings({
             Create and manage your savings goals
           </p>
         </div>
-        <Dialog open={createDialogOpen} onOpenChange={setCreateDialogOpen}>
-          <DialogTrigger asChild>
-            <Button className="bg-[#000080] hover:bg-[#000060]">
-              <Plus className="h-4 w-4 mr-2" />
-              New Savings Plan
-            </Button>
-          </DialogTrigger>
-          <DialogContent className="max-w-md">
-            <DialogHeader>
-              <DialogTitle>Create Savings Plan</DialogTitle>
-              <DialogDescription>Set up a new savings goal</DialogDescription>
-            </DialogHeader>
-            <div className="space-y-4 py-4">
-              {/* Quick Templates */}
-              <div className="space-y-2">
-                <Label className="text-xs text-muted-foreground">
-                  Quick Templates
-                </Label>
-                <div className="flex flex-wrap gap-2">
-                  {SAVINGS_TEMPLATES.slice(0, 4).map((template) => (
-                    <Button
-                      key={template.name}
-                      variant="outline"
-                      size="sm"
-                      onClick={() =>
-                        setNewPlan({ ...newPlan, name: template.name })
-                      }
-                      className={
-                        newPlan.name === template.name
-                          ? "border-[#000080] bg-blue-50"
-                          : ""
-                      }
-                    >
-                      {template.icon} {template.name}
-                    </Button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="space-y-2">
-                <Label>Plan Name *</Label>
-                <Input
-                  placeholder="e.g., Wedding Savings"
-                  value={newPlan.name}
-                  onChange={(e) =>
-                    setNewPlan({ ...newPlan, name: e.target.value })
-                  }
-                />
-              </div>
-
-              <div className="space-y-2">
-                <Label>Description (Optional)</Label>
-                <Textarea
-                  placeholder="What are you saving for?"
-                  value={newPlan.description}
-                  onChange={(e) =>
-                    setNewPlan({ ...newPlan, description: e.target.value })
-                  }
-                  rows={2}
-                />
-              </div>
-
-              <div className="space-y-2">
-                <Label>Target Amount (NGN) *</Label>
-                <Input
-                  type="number"
-                  placeholder="Enter target amount"
-                  value={newPlan.targetAmount}
-                  onChange={(e) =>
-                    setNewPlan({ ...newPlan, targetAmount: e.target.value })
-                  }
-                />
-              </div>
-
-              <div className="space-y-2">
-                <Label>Target Date (Optional)</Label>
-                <Input
-                  type="date"
-                  value={newPlan.targetDate}
-                  onChange={(e) =>
-                    setNewPlan({ ...newPlan, targetDate: e.target.value })
-                  }
-                  min={new Date().toISOString().split("T")[0]}
-                />
-              </div>
-
-              <Separator />
-
-              <div className="space-y-4">
-                <h4 className="text-sm font-medium">Optional Features</h4>
-
-                <div className="flex items-center justify-between">
-                  <div className="space-y-0.5">
-                    <Label className="text-sm">Lock Until Target</Label>
-                    <p className="text-xs text-muted-foreground">
-                      Cannot withdraw until target is reached
-                    </p>
-                  </div>
-                  <Switch
-                    checked={newPlan.lockUntilTarget}
-                    onCheckedChange={(checked) =>
-                      setNewPlan({ ...newPlan, lockUntilTarget: checked })
-                    }
-                  />
-                </div>
-
-                <div className="flex items-center justify-between">
-                  <div className="space-y-0.5">
-                    <Label className="text-sm">Auto-Debit</Label>
-                    <p className="text-xs text-muted-foreground">
-                      Scheduled deductions are not active. Contribute manually.
-                    </p>
-                  </div>
-                  <Switch
-                    disabled
-                    checked={newPlan.autoDebitEnabled}
-                    onCheckedChange={(checked) =>
-                      setNewPlan({ ...newPlan, autoDebitEnabled: checked })
-                    }
-                  />
-                </div>
-
-                {newPlan.autoDebitEnabled && (
-                  <div className="grid grid-cols-2 gap-3 pt-2">
-                    <div className="space-y-2">
-                      <Label className="text-xs">Amount</Label>
-                      <Input
-                        type="number"
-                        placeholder="Amount"
-                        value={newPlan.autoDebitAmount}
-                        onChange={(e) =>
-                          setNewPlan({
-                            ...newPlan,
-                            autoDebitAmount: e.target.value,
-                          })
-                        }
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label className="text-xs">Frequency</Label>
-                      <Select
-                        value={newPlan.autoDebitFrequency}
-                        onValueChange={(value) =>
-                          setNewPlan({ ...newPlan, autoDebitFrequency: value })
-                        }
-                      >
-                        <SelectTrigger>
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="daily">Daily</SelectItem>
-                          <SelectItem value="weekly">Weekly</SelectItem>
-                          <SelectItem value="monthly">Monthly</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
-                  </div>
-                )}
-              </div>
-            </div>
-            <DialogFooter>
-              <Button
-                variant="outline"
-                onClick={() => setCreateDialogOpen(false)}
-              >
-                Cancel
-              </Button>
-              <Button
-                onClick={handleCreatePlan}
-                disabled={processing}
-                className="bg-[#000080] hover:bg-[#000060]"
-              >
-                {processing ? (
-                  <Loader2 className="h-4 w-4 animate-spin mr-2" />
-                ) : null}
-                Create Plan
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
+        <SavingsGoalCreate onCreated={() => { void fetchSavingsPlans(); }} />
       </div>
 
       {/* Total Savings Card */}
@@ -611,7 +376,7 @@ export function MemberSavings({
           </CardDescription>
           <CardTitle className="text-3xl flex items-center gap-2">
             <TrendingUp className="h-8 w-8" />
-            {formatCurrency(totalSavings)}
+            {loadError ? "Unavailable" : formatCurrency(totalSavings)}
           </CardTitle>
         </CardHeader>
         <CardContent>
@@ -635,13 +400,7 @@ export function MemberSavings({
             <p className="text-sm text-muted-foreground mb-4">
               Start saving for your goals by creating your first savings plan
             </p>
-            <Button
-              onClick={() => setCreateDialogOpen(true)}
-              className="bg-[#000080] hover:bg-[#000060]"
-            >
-              <Plus className="h-4 w-4 mr-2" />
-              Create First Savings Plan
-            </Button>
+            <SavingsGoalCreate onCreated={() => { void fetchSavingsPlans(); }} />
           </CardContent>
         </Card>
       ) : (
@@ -714,18 +473,18 @@ export function MemberSavings({
                 {plan.target_date && (
                   <div className="flex items-center gap-2 text-sm text-muted-foreground">
                     <Calendar className="h-4 w-4" />
-                    Target: {formatDate(plan.target_date)}
+                    Earliest withdrawal: {formatDate(plan.target_date)}
                   </div>
                 )}
 
                 {plan.auto_debit_enabled && (
                   <div className="text-xs bg-blue-50 text-blue-700 px-2 py-1 rounded">
-                    Auto-debit: {formatCurrency(plan.auto_debit_amount || 0)}{" "}
-                    {plan.auto_debit_frequency}
+                    Legacy schedule: automatic deductions are not active. Add money manually.
                   </div>
                 )}
+                <p className="text-xs text-muted-foreground">{savingsReleaseTerms(plan.lock_until_target && Number(plan.current_amount) < Number(plan.target_amount), plan.target_date || null)} Pending release requests reserve funds; contact your cooperative about early release.</p>
               </CardContent>
-              <CardFooter className="flex gap-2 pt-0">
+              <CardFooter className="flex flex-wrap gap-2 pt-0">
                 <Button
                   size="sm"
                   variant="outline"
@@ -736,27 +495,16 @@ export function MemberSavings({
                   History
                 </Button>
                 {plan.status === "active" && (
-                  <>
-                    <Button
-                      size="sm"
-                      onClick={() => openDepositDialog(plan)}
-                      className="flex-1 bg-[#000080] hover:bg-[#000060]"
-                    >
-                      <ArrowDownToLine className="h-4 w-4 mr-1" />
-                      Add
-                    </Button>
-                    {!plan.lock_until_target && (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => openWithdrawDialog(plan)}
-                        className="flex-1"
-                      >
-                        <ArrowUpFromLine className="h-4 w-4 mr-1" />
-                        Withdraw
-                      </Button>
-                    )}
-                  </>
+                  <Button size="sm" disabled={!walletAvailable} onClick={() => openDepositDialog(plan)} className="flex-1">
+                    <ArrowDownToLine className="h-4 w-4 mr-1" />Add money
+                  </Button>
+                )}
+                {["active", "completed"].includes(plan.status) && Number(plan.current_amount) > 0 && (
+                  <Button size="sm" variant="outline"
+                    disabled={(plan.lock_until_target && Number(plan.current_amount) < Number(plan.target_amount)) || Boolean(plan.target_date && plan.target_date > savingsDay())}
+                    onClick={() => openWithdrawDialog(plan)} className="flex-1">
+                    <ArrowUpFromLine className="h-4 w-4 mr-1" />Release to wallet
+                  </Button>
                 )}
               </CardFooter>
             </Card>
@@ -965,7 +713,7 @@ export function MemberSavings({
           <DialogHeader>
             <DialogTitle>{selectedPlan?.name} - History</DialogTitle>
             <DialogDescription>
-              Transaction history for this savings plan
+              Recent transactions for this savings plan. History includes up to 100 savings entries across your goals.
             </DialogDescription>
           </DialogHeader>
           <ScrollArea className="max-h-[400px]">
@@ -1018,7 +766,7 @@ export function MemberSavings({
                         {formatCurrency(tx.amount)}
                       </p>
                       <p className="text-xs text-muted-foreground">
-                        Bal: {formatCurrency(tx.balance_after)}
+                        Wallet after: {formatCurrency(tx.balance_after)}
                       </p>
                     </div>
                   </div>
@@ -1026,7 +774,7 @@ export function MemberSavings({
               ) : (
                 <div className="text-center py-8 text-muted-foreground">
                   <History className="h-8 w-8 mx-auto mb-2 opacity-50" />
-                  <p>No transactions yet</p>
+                  <p>No recent savings transactions</p>
                 </div>
               )}
             </div>

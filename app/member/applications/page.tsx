@@ -11,6 +11,7 @@ import { FileText, Clock, CheckCircle2, XCircle } from "lucide-react"
 
 export default function MemberApplicationsPage() {
   const router = useRouter()
+  const [error, setError] = useState("")
   const [loading, setLoading] = useState(true)
   const [member, setMember] = useState<any>(null)
   const [organization, setOrganization] = useState<any>(null)
@@ -21,6 +22,7 @@ export default function MemberApplicationsPage() {
   }, [])
 
   const fetchData = async () => {
+    setError("")
     try {
       const res = await fetch("/api/member/applications", { credentials: "include" })
       if (res.status === 401) {
@@ -28,11 +30,12 @@ export default function MemberApplicationsPage() {
         return
       }
       const data = await res.json()
+      if (!res.ok || !data.member || !data.organization) throw Error(data.error || "Applications unavailable")
       setMember(data.member)
       setOrganization(data.organization)
       setApplications(data.applications || [])
     } catch (error) {
-      console.error("Error fetching applications:", error)
+      setError("Your applications could not be loaded. Please retry.")
     } finally {
       setLoading(false)
     }
@@ -75,7 +78,7 @@ export default function MemberApplicationsPage() {
     )
   }
 
-  if (!member) return null
+  if (!member) return <main role="alert" className="mx-auto max-w-md p-8"><h1 className="text-xl font-semibold">Applications could not be loaded</h1><p className="mt-3">{error}</p><button className="mt-4 underline" onClick={fetchData}>Try again</button></main>
 
   const pendingApps = applications.filter((a) => a.status === "pending")
   const approvedApps = applications.filter((a) => a.status === "approved")
@@ -91,6 +94,7 @@ export default function MemberApplicationsPage() {
           <p className="text-sm text-muted-foreground">Track your service and loan applications</p>
         </div>
 
+        {error && <div role="alert" className="mb-5 rounded-xl border border-red-200 p-4 text-sm">{error} <button className="ml-3 underline" onClick={fetchData}>Retry</button></div>}
         {/* Summary */}
         <div className="grid grid-cols-3 gap-4 mb-6">
           <Card>
@@ -171,7 +175,7 @@ function ApplicationsList({ applications, getStatusBadge, getStatusIcon }: any) 
   return (
     <div className="space-y-4">
       {applications.map((app: any) => (
-        <Card key={app.id}>
+        <Card key={`${app.type || "application"}-${app.id}`}>
           <CardContent className="p-4">
             <div className="flex items-start gap-4">
               <div className="p-2 bg-muted rounded-full">{getStatusIcon(app.status)}</div>

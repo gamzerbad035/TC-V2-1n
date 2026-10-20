@@ -13,7 +13,7 @@ export async function GET() {
 
     const supabase = createAdminClient()
 
-    const { data: member, error } = await supabase.from("members").select("*").eq("id", session.memberId).single()
+    const { data: member, error } = await supabase.from("members").select("*").eq("id", session.memberId).eq("organization_id", session.organizationId).single()
 
     if (error || !member) {
       return NextResponse.json({ error: "Member not found" }, { status: 404 })
@@ -21,10 +21,11 @@ export async function GET() {
 
     const { data: organization } = await supabase
       .from("organizations")
-      .select("*")
+      .select("id,name,cooperative_id")
       .eq("id", session.organizationId)
       .single()
 
+    if (!organization) return NextResponse.json({ error: "Your cooperative information could not be loaded." }, { status: 503 })
     return NextResponse.json({ member: member ? publicMember(member) : null, organization })
   } catch (error) {
     console.error("Profile GET error:", error)
@@ -41,20 +42,25 @@ export async function PUT(request: NextRequest) {
     }
 
     const data = await request.json()
+    if (!data || typeof data !== "object" || Array.isArray(data))
+      return NextResponse.json({ error: "Enter valid profile details" }, { status: 400 })
+    const textFields = ["first_name","last_name","phone","date_of_birth","address","occupation","employer","next_of_kin_name","next_of_kin_phone","next_of_kin_relationship","bank_account_number","bank_account_name","bank_code","bank_name"]
+    if (textFields.some(field => data[field] !== undefined && data[field] !== null && (typeof data[field] !== "string" || data[field].length > 2000)))
+      return NextResponse.json({ error: "Enter valid text values for your profile" }, { status: 400 })
     const supabase = createAdminClient()
 
     // Get current member data first
     const { data: currentMember, error: fetchError } = await supabase
       .from("members")
       .select("first_name, last_name, full_name, phone")
-      .eq("id", session.memberId)
+      .eq("id", session.memberId).eq("organization_id", session.organizationId)
       .single()
 
     if (fetchError || !currentMember) {
       console.error("Failed to fetch current member:", fetchError)
       return NextResponse.json({
         error: "Member not found",
-        details: fetchError?.message
+        details: "Please sign in again."
       }, { status: 404 })
     }
 
@@ -104,7 +110,7 @@ export async function PUT(request: NextRequest) {
     // Validate monthly income
     if (data.monthly_income !== undefined && data.monthly_income !== null && data.monthly_income !== "") {
       const income = parseFloat(data.monthly_income)
-      if (isNaN(income) || income < 0) {
+      if (!Number.isFinite(income) || income < 0) {
         validationErrors.push("Monthly income must be a positive number")
       }
     }
@@ -180,7 +186,7 @@ export async function PUT(request: NextRequest) {
     const { data: updatedMember, error } = await supabase
       .from("members")
       .update(updateData)
-      .eq("id", session.memberId)
+      .eq("id", session.memberId).eq("organization_id", session.organizationId)
       .select()
       .single()
 
@@ -189,7 +195,7 @@ export async function PUT(request: NextRequest) {
 
       // Provide specific error messages
       let errorMessage = "Failed to update profile"
-      let details = error.message
+      let details = "Your changes could not be saved. Please retry."
 
       if (error.code === "23502") {
         errorMessage = "Required field missing"
@@ -217,7 +223,7 @@ export async function PUT(request: NextRequest) {
     console.error("Profile PUT error:", error)
     return NextResponse.json({
       error: "Internal server error",
-      details: error?.message || "An unexpected error occurred"
+      details: "Your profile changes could not be saved. Please retry."
     }, { status: 500 })
   }
 }

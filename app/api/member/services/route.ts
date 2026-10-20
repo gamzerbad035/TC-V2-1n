@@ -22,7 +22,7 @@ export async function GET() {
       loanTypesRes,
       savingsProgramsRes,
     ] = await Promise.all([
-      supabase.from("members").select("*").eq("id", session.memberId).single(),
+      supabase.from("members").select("*").eq("id", session.memberId).eq("organization_id", orgId).single(),
       supabase
         .from("organizations")
         .select("id,name,cooperative_id")

@@ -41,6 +41,8 @@ export async function GET() {
       .maybeSingle();
     if (walletError) throw Error("Wallet balance unavailable");
 
+    if (!organization) throw Error("Cooperative information unavailable");
+
     // Get general transactions (wallet transactions table may not exist)
     let transactions = [];
     const { data: generalTransactions, error: txError } = await supabase
@@ -51,6 +53,7 @@ export async function GET() {
       .order("created_at", { ascending: false })
       .limit(20);
 
+    if (txError) throw Error("Wallet activity unavailable");
     if (!txError && generalTransactions) {
       transactions = generalTransactions;
     }
@@ -65,19 +68,16 @@ export async function GET() {
     );
 
     // Get savings totals
-    const { data: savingsPlans } = await supabase
+    const { data: savingsPlans, error: savingsError } = await supabase
       .from("savings_plans")
       .select("current_amount, status")
       .eq("member_id", member.id)
       .eq("organization_id", organizationId)
       .eq("status", "active");
 
-    const totalSavings =
-      savingsPlans?.reduce(
-        (sum, plan) => sum + Number(plan.current_amount || 0),
-        0,
-      ) || 0;
-
+    if (savingsError) throw Error("Savings totals unavailable");
+    const { data: totals, error: totalsError } = await supabase.rpc("member_dashboard_totals", { p_member: session.memberId, p_org: organizationId });
+    if (totalsError || !totals) throw Error("Savings totals unavailable");
     const { data: gateway } = await supabase
       .from("paystack_settings")
       .select("public_key,is_enabled")
@@ -96,7 +96,7 @@ export async function GET() {
         : null,
       wallet,
       transactions,
-      totalSavings,
+      totalSavings: Number(totals.personal_savings || 0) + Number(totals.programme_savings || 0),
       activeSavingsPlans: savingsPlans?.length || 0,
       pendingBalance,
     });

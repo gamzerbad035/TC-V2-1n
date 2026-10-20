@@ -22,6 +22,7 @@ export async function GET(
       .from("members")
       .select("*")
       .eq("id", session.memberId)
+      .eq("organization_id", session.organizationId)
       .single();
 
     // Get organization
@@ -45,6 +46,8 @@ export async function GET(
         { error: "Service not found or inactive" },
         { status: 404 },
       );
+
+    if (!member || !organization) return NextResponse.json({ error: "Your account information could not be loaded." }, { status: 503 });
 
     return NextResponse.json({
       member: member ? publicMember(member) : null,

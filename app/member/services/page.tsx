@@ -45,7 +45,7 @@ export default function MemberServicesPage() {
         return
       }
       const data = await res.json()
-      if (data.error) throw new Error(data.error)
+      if (!res.ok || data.error) throw new Error(data.error || "Offers unavailable")
       setMember(data.member)
       setOrganization(data.organization)
       setServices(data.services || [])
@@ -79,7 +79,13 @@ export default function MemberServicesPage() {
     )
   }
 
-  if (!member) return null
+  if (!member) return (
+    <main className="mx-auto max-w-md p-8" role="alert">
+      <h1 className="text-xl font-semibold">Cooperative offers could not be loaded</h1>
+      <p className="mt-3 text-sm text-muted-foreground">{error || "Please retry."}</p>
+      <Button className="mt-4" onClick={fetchData}>Try again</Button>
+    </main>
+  )
 
   const totalItems = services.length + loanTypes.length + savingsPrograms.length
 
@@ -89,7 +95,7 @@ export default function MemberServicesPage() {
 
       <main className="container mx-auto px-4 py-6 md:py-8">
         <div className="mb-6">
-          <h1 className="text-2xl font-bold text-foreground md:text-3xl">Services</h1>
+          <h1 className="text-2xl font-bold text-foreground md:text-3xl">Cooperative offers</h1>
           <p className="text-sm text-muted-foreground">
             Browse available services, loan products, and savings programs from your cooperative
           </p>
@@ -133,7 +139,7 @@ export default function MemberServicesPage() {
           </Card>
         ) : (
           <Tabs defaultValue={services.length > 0 ? "other-services" : loanTypes.length > 0 ? "loan-products" : "savings-programs"}>
-            <TabsList className="mb-6">
+            <TabsList className="mb-6 h-auto flex-wrap justify-start gap-1">
               <TabsTrigger value="other-services" className="flex items-center gap-2">
                 <Package className="h-4 w-4" />
                 Other Services
@@ -237,7 +243,7 @@ export default function MemberServicesPage() {
                         <div className="flex items-start justify-between">
                           <CardTitle className="text-lg">{loan.name}</CardTitle>
                           <Badge variant={loan.requires_approval ? "outline" : "secondary"}>
-                            {loan.requires_approval ? "Requires Approval" : "Auto-Approve"}
+                            {loan.requires_approval ? "Requires Approval" : "Cooperative review"}
                           </Badge>
                         </div>
                         {loan.description && (
@@ -248,7 +254,7 @@ export default function MemberServicesPage() {
                         <div className="grid grid-cols-2 gap-2 text-sm">
                           <div className="flex items-center gap-1 text-muted-foreground">
                             <Percent className="h-3.5 w-3.5" />
-                            <span>{loan.interest_rate}% interest</span>
+                            <span>{loan.interest_rate}% p.a. interest</span>
                           </div>
                           <div className="flex items-center gap-1 text-muted-foreground">
                             <Clock className="h-3.5 w-3.5" />
@@ -268,7 +274,7 @@ export default function MemberServicesPage() {
                           </div>
                         </div>
                         <Button asChild className="w-full">
-                          <Link href="/member/finance">
+                          <Link href={`/member/loans?product=${encodeURIComponent(loan.id)}`}>
                             Apply Now
                             <ArrowRight className="ml-2 h-4 w-4" />
                           </Link>
@@ -358,8 +364,8 @@ export default function MemberServicesPage() {
                           ) : null}
                         </div>
                         <Button asChild className="w-full">
-                          <Link href="/member/finance">
-                            Enroll Now
+                          <Link href={`/member/savings?tab=programmes&programme=${encodeURIComponent(program.id)}`}>
+                            View programme
                             <ArrowRight className="ml-2 h-4 w-4" />
                           </Link>
                         </Button>

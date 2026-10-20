@@ -64,6 +64,7 @@ export async function GET() {
         .from("member_wallets")
         .select("*")
         .eq("member_id", member.id)
+        .eq("organization_id", session.organizationId)
         .maybeSingle(),
       supabase
         .from("loans")
@@ -71,12 +72,14 @@ export async function GET() {
           "id,loan_amount,balance,status,monthly_payment,next_payment_due_date,loan_types(name)",
         )
         .eq("member_id", member.id)
+        .eq("organization_id", session.organizationId)
         .order("application_date", { ascending: false })
         .limit(5),
       supabase
         .from("service_applications")
         .select("*, cooperative_services(service_name, category)")
         .eq("member_id", member.id)
+        .eq("organization_id", session.organizationId)
         .order("created_at", { ascending: false })
         .limit(5),
       supabase
@@ -134,7 +137,7 @@ export async function GET() {
         name: organization.name,
         cooperative_id: organization.cooperative_id,
       },
-      wallet: walletResult.error ? null : walletResult.data || { balance: 0 },
+      wallet: walletResult.error ? null : walletResult.data,
       loans: loansResult.data || [],
       applications: applicationsResult.data || [],
       services: servicesResult.data || [],

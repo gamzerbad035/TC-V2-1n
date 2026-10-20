@@ -92,6 +92,7 @@ interface FormData {
 interface MultiStepLoanApplicationProps {
   loanTypes: LoanType[];
   memberName: string;
+  initialLoanTypeId?: string;
   onSuccess?: () => void;
 }
 
@@ -123,6 +124,7 @@ const NIGERIAN_BANKS = [
 export function MultiStepLoanApplication({
   loanTypes,
   memberName,
+  initialLoanTypeId = "",
   onSuccess,
 }: MultiStepLoanApplicationProps) {
   const router = useRouter();
@@ -131,7 +133,7 @@ export function MultiStepLoanApplication({
   const [errors, setErrors] = useState<string[]>([]);
 
   const [formData, setFormData] = useState<FormData>({
-    loanTypeId: "",
+    loanTypeId: loanTypes.some((type) => type.id === initialLoanTypeId) ? initialLoanTypeId : "",
     amount: "",
     duration: "",
     purpose: "",

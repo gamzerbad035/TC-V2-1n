@@ -11,6 +11,8 @@ import { toast } from "sonner";
 
 export default function MemberSavingsPage() {
   const router = useRouter();
+  const [tab, setTab] = useState("personal");
+  const [initialProgramId, setInitialProgramId] = useState("");
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [member, setMember] = useState<any>(null);
@@ -18,6 +20,9 @@ export default function MemberSavingsPage() {
   const [walletBalance, setWalletBalance] = useState(0);
 
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("tab") === "programmes" || params.get("programme")) setTab("programmes");
+    setInitialProgramId(params.get("programme") || "");
     fetchMemberData();
   }, []);
 
@@ -35,7 +40,9 @@ export default function MemberSavingsPage() {
       const data = await res.json();
       setMember(data.member);
       setOrganization(data.organization);
-      setWalletBalance(data.wallet?.balance || 0);
+      const balance = Number(data.wallet?.balance);
+      if (!data.member || !data.organization || !data.wallet || !Number.isFinite(balance)) throw Error("Wallet unavailable");
+      setWalletBalance(balance);
     } catch (error) {
       console.error("Error fetching member data:", error);
       setLoadError(true);
@@ -84,23 +91,27 @@ export default function MemberSavingsPage() {
         </div>
         {loadError && (
           <p role="alert" className="mb-4 text-sm text-amber-800">
-            Wallet information could not be refreshed. Retry before making a
-            contribution.
+            Wallet information could not be refreshed. Retry before making a contribution.
+            <button className="ml-3 underline" onClick={fetchMemberData}>Refresh wallet</button>
           </p>
         )}
-        <Tabs defaultValue="personal">
+        <Tabs value={tab} onValueChange={setTab}>
           <TabsList className="mb-5">
             <TabsTrigger value="personal">Personal goals</TabsTrigger>
             <TabsTrigger value="programmes">Cooperative programmes</TabsTrigger>
           </TabsList>
           <TabsContent value="personal">
             <MemberSavings
+              walletAvailable={!loadError}
               walletBalance={walletBalance}
               onWalletUpdate={fetchMemberData}
             />
           </TabsContent>
           <TabsContent value="programmes">
             <MemberSavingsDashboard
+              initialProgramId={initialProgramId}
+              walletAvailable={!loadError}
+              onWalletUpdate={fetchMemberData}
               memberId={member.id}
               organizationId={organization.id}
               walletBalance={walletBalance}

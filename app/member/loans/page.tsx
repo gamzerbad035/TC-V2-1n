@@ -1,8 +1,9 @@
 "use client";
+import { LoanRepaymentDialog } from "@/components/member/loan-repayment-dialog";
 import { MultiStepLoanApplication } from "@/components/member/multi-step-loan-application";
 import { loanIsPayable } from "@/lib/member-dashboard";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { MemberNav } from "@/components/member/member-nav";
 import {
@@ -48,6 +49,8 @@ export default function MemberLoansPage() {
   const [loans, setLoans] = useState<any[]>([]);
   const [loanTypes, setLoanTypes] = useState<any[]>([]);
   const [applyDialogOpen, setApplyDialogOpen] = useState(false);
+  const [initialLoanTypeId, setInitialLoanTypeId] = useState("");
+  const handledOffer = useRef(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -63,7 +66,7 @@ export default function MemberLoansPage() {
         fetch("/api/member/loan-types", { credentials: "include" }),
       ]);
 
-      if (loansRes.status === 401) {
+      if (loansRes.status === 401 || typesRes.status === 401) {
         router.push("/member/login");
         return;
       }
@@ -71,23 +74,33 @@ export default function MemberLoansPage() {
       const loansData = await loansRes.json();
       const typesData = await typesRes.json();
 
-      if (loansData.error) {
+      if (!loansRes.ok || loansData.error) {
         throw new Error(loansData.error);
       }
 
-      if (typesData.error) {
+      if (!typesRes.ok || typesData.error) {
         console.error("Loan types error:", typesData.error);
-        setError("Failed to load loan types. " + (typesData.details || ""));
-        toast.error(
-          "Failed to load loan types: " +
-            (typesData.details || typesData.error),
-        );
+        setError("Your cooperative’s loan products could not be loaded. Please retry.");
+
       }
 
       setMember(loansData.member);
       setOrganization(loansData.organization);
       setLoans(loansData.loans || []);
-      setLoanTypes(typesData.loanTypes || []);
+      const availableTypes = typesRes.ok ? typesData.loanTypes || [] : [];
+      setLoanTypes(availableTypes);
+      if (!handledOffer.current && typesRes.ok && !typesData.error) {
+        handledOffer.current = true;
+        const product = new URLSearchParams(window.location.search).get("product");
+        if (product) {
+          if (availableTypes.some((type: any) => type.id === product)) {
+            setInitialLoanTypeId(product);
+            if (["active", "approved"].includes(loansData.member?.status)) setApplyDialogOpen(true);
+          } else {
+            setError("This loan offer is no longer available from your cooperative. Choose a current product.");
+          }
+        }
+      }
     } catch (error: any) {
       console.error("Error fetching loan data:", error);
       const errorMsg = error?.message || "Failed to load loan data";
@@ -173,7 +186,7 @@ export default function MemberLoansPage() {
           </div>
           <Dialog open={applyDialogOpen} onOpenChange={setApplyDialogOpen}>
             <DialogTrigger asChild>
-              <Button>
+              <Button disabled={!canApplyForLoan || loanTypes.length === 0}>
                 <Plus className="mr-2 h-4 w-4" />
                 Apply for a loan
               </Button>
@@ -187,6 +200,8 @@ export default function MemberLoansPage() {
                 </DialogDescription>
               </DialogHeader>
               <MultiStepLoanApplication
+                key={initialLoanTypeId || "new-loan"}
+                initialLoanTypeId={initialLoanTypeId}
                 loanTypes={loanTypes}
                 memberName={member.full_name || "Member"}
                 onSuccess={() => {
@@ -300,6 +315,7 @@ export default function MemberLoansPage() {
               loans={loans}
               formatCurrency={formatCurrency}
               getStatusBadge={getStatusBadge}
+              onRepaymentSuccess={fetchData}
             />
           </TabsContent>
           <TabsContent value="active">
@@ -307,6 +323,7 @@ export default function MemberLoansPage() {
               loans={activeLoans}
               formatCurrency={formatCurrency}
               getStatusBadge={getStatusBadge}
+              onRepaymentSuccess={fetchData}
             />
           </TabsContent>
           <TabsContent value="pending">
@@ -314,6 +331,7 @@ export default function MemberLoansPage() {
               loans={pendingLoans}
               formatCurrency={formatCurrency}
               getStatusBadge={getStatusBadge}
+              onRepaymentSuccess={fetchData}
             />
           </TabsContent>
         </Tabs>
@@ -322,7 +340,7 @@ export default function MemberLoansPage() {
   );
 }
 
-function LoansList({ loans, formatCurrency, getStatusBadge }: any) {
+function LoansList({ loans, formatCurrency, getStatusBadge, onRepaymentSuccess }: any) {
   if (loans.length === 0) {
     return (
       <Card>
@@ -379,6 +397,7 @@ function LoansList({ loans, formatCurrency, getStatusBadge }: any) {
                     {formatCurrency(loan.balance)}
                   </span>
                 </div>
+                <div className="mt-3 flex justify-end"><LoanRepaymentDialog loan={loan} remainingBalance={Number(loan.balance || 0)} onSuccess={onRepaymentSuccess} /></div>
                 <div className="flex justify-between text-sm">
                   <span>Monthly Payment:</span>
                   <span>{formatCurrency(loan.monthly_payment)}</span>

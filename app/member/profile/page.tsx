@@ -59,6 +59,7 @@ export default function MemberProfilePage() {
   }, [])
 
   const fetchProfile = async () => {
+    setError(null)
     try {
       const res = await fetch("/api/member/profile", { credentials: "include" })
       if (res.status === 401) {
@@ -66,11 +67,12 @@ export default function MemberProfilePage() {
         return
       }
       const data = await res.json()
+      if (!res.ok || !data.member || !data.organization) throw Error("Profile unavailable")
       setMember(data.member)
       setOrganization(data.organization)
       setFormData(data.member)
     } catch (error) {
-      console.error("Error fetching profile:", error)
+      setError("Your profile could not be loaded. Please retry.")
     } finally {
       setLoading(false)
     }
@@ -202,7 +204,7 @@ export default function MemberProfilePage() {
     )
   }
 
-  if (!member) return null
+  if (!member) return <main role="alert" className="mx-auto max-w-md p-8"><h1 className="text-xl font-semibold">Profile could not be loaded</h1><p className="mt-3">{error}</p><Button className="mt-4" onClick={fetchProfile}>Try again</Button></main>
 
   return (
     <div className="min-h-screen bg-background">

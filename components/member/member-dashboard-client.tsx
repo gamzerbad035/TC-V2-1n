@@ -131,7 +131,7 @@ export function MemberDashboardClient({ data }: { data: any }) {
                         </p>
                       </div>
                     </div>
-                    <Link href={`/member/apply-loan?loan_type=${loanType.id}`}>
+                    <Link href={`/member/loans?product=${encodeURIComponent(loanType.id)}`}>
                       <Button className="w-full">Apply Now</Button>
                     </Link>
                   </CardContent>

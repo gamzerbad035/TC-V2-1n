@@ -40,6 +40,7 @@ import { toast } from "sonner";
 
 export default function MemberWalletPage() {
   const router = useRouter();
+  const [loadError, setLoadError] = useState("")
   const [loading, setLoading] = useState(true);
   const [member, setMember] = useState<any>(null);
   const [organization, setOrganization] = useState<any>(null);
@@ -60,6 +61,7 @@ export default function MemberWalletPage() {
   }, []);
 
   const fetchWalletData = async () => {
+    setLoadError("")
     try {
       const res = await fetch("/api/member/wallet", { credentials: "include" });
 
@@ -70,6 +72,7 @@ export default function MemberWalletPage() {
 
       const data = await res.json();
       if (!res.ok) throw Error(data.error || "Wallet could not be loaded");
+      if (!data.member || !data.organization || !data.wallet) throw Error("Wallet unavailable");
       setMember(data.member);
       setOrganization(data.organization);
       setWallet(data.wallet);
@@ -81,7 +84,7 @@ export default function MemberWalletPage() {
       setPaystackKey(data.publicKey || null);
     } catch (error) {
       console.error("Error fetching wallet:", error);
-      toast.error("Failed to load wallet data");
+      setLoadError("Your wallet could not be loaded. Please retry before making a payment.");
     } finally {
       setLoading(false);
     }
@@ -197,7 +200,7 @@ export default function MemberWalletPage() {
     );
   }
 
-  if (!member) return null;
+  if (!member || loadError) return <main role="alert" className="mx-auto max-w-md p-8"><h1 className="text-xl font-semibold">Wallet could not be loaded</h1><p className="mt-3">{loadError}</p><Button className="mt-4" onClick={fetchWalletData}>Try again</Button></main>;
 
   return (
     <div className="min-h-screen bg-background">
@@ -356,8 +359,7 @@ export default function MemberWalletPage() {
             </CardHeader>
             <CardContent>
               <p className="text-xs text-muted-foreground">
-                {activeSavingsPlans} active savings plan
-                {activeSavingsPlans !== 1 ? "s" : ""}
+                Personal goals and cooperative programmes
               </p>
               <Button
                 variant="link"

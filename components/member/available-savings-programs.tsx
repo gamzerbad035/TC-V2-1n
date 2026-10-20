@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useRef } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -34,6 +34,7 @@ import {
   DollarSign,
 } from "lucide-react"
 import { toast } from "sonner"
+import { savingsAmount } from "@/lib/savings-goal"
 
 interface SavingsProgram {
   id: string
@@ -41,7 +42,8 @@ interface SavingsProgram {
   description: string
   contribution_frequency: string
   minimum_contribution: number
-  maximum_contribution: number
+  maximum_contribution: number | null
+  interest_period?: string
   interest_rate: number
   program_duration_months: number
   max_participants: number
@@ -62,6 +64,9 @@ interface AvailableSavingsProgramsProps {
   memberId: string
   organizationId: string
   walletBalance: number
+  initialProgramId?: string
+  walletAvailable?: boolean
+  onViewEnrollment?: () => void
   onEnrollmentSuccess: () => void
 }
 
@@ -70,7 +75,14 @@ export function AvailableSavingsPrograms({
   organizationId,
   walletBalance,
   onEnrollmentSuccess,
+  initialProgramId = "",
+  walletAvailable = true,
+  onViewEnrollment,
 }: AvailableSavingsProgramsProps) {
+  const [loadError, setLoadError] = useState("")
+  const [offerError, setOfferError] = useState("")
+  const handledOffer = useRef("")
+  const busy = useRef(false)
   const [programs, setPrograms] = useState<SavingsProgram[]>([])
   const [loading, setLoading] = useState(true)
   const [selectedProgram, setSelectedProgram] = useState<SavingsProgram | null>(null)
@@ -85,32 +97,28 @@ export function AvailableSavingsPrograms({
   }, [])
 
   const fetchPrograms = async () => {
+    setLoadError("")
+    setLoading(true)
     try {
-      console.log("[v0] Fetching available savings programs...")
-      const res = await fetch("/api/member/savings-programs/available", {
-        credentials: "include",
-        cache: "no-store",
-      })
-      
-      console.log("[v0] API response status:", res.status)
-      
-      if (res.ok) {
-        const data = await res.json()
-        console.log("[v0] Received programs:", data.length, "programs")
-        console.log("[v0] Program data sample:", data[0])
-        setPrograms(data)
-      } else {
-        const errorData = await res.json()
-        console.error("[v0] API error:", errorData)
-        toast.error("Failed to load programs")
-      }
-    } catch (error) {
-      console.error("[v0] Error fetching programs:", error)
-      toast.error("Failed to load programs")
-    } finally {
-      setLoading(false)
-    }
+      const res = await fetch("/api/member/savings-programs/available", { credentials: "include", cache: "no-store" })
+      if (res.status === 401) { window.location.assign("/member/login"); return }
+      const data = await res.json()
+      if (!res.ok || !Array.isArray(data)) throw Error("Programmes unavailable")
+      setPrograms(data)
+    } catch {
+      setLoadError("Your cooperative’s savings programmes could not be loaded. Please retry.")
+    } finally { setLoading(false) }
   }
+
+  useEffect(() => {
+    if (loading || loadError || !initialProgramId || handledOffer.current === initialProgramId) return
+    handledOffer.current = initialProgramId
+    const program = programs.find(row => row.id === initialProgramId)
+    if (!program) { setOfferError("This programme is no longer available to join. Browse your cooperative’s current programmes below."); return }
+    setOfferError("")
+    setSelectedProgram(program)
+    setDetailsDialogOpen(true)
+  }, [loading, loadError, programs, initialProgramId])
 
   const openEnrollDialog = (program: SavingsProgram) => {
     setSelectedProgram(program)
@@ -125,13 +133,16 @@ export function AvailableSavingsPrograms({
   }
 
   const handleEnroll = async () => {
+    if (busy.current) return
+    if (!walletAvailable) { toast.error("Refresh your wallet before joining a programme."); return }
+    if (!selectedProgram?.canJoin) { toast.error("This programme is not accepting new enrolments."); return }
     if (!selectedProgram || !enrollmentAmount) {
       toast.error("Please enter a contribution amount")
       return
     }
 
-    const amount = Number(enrollmentAmount)
-    if (isNaN(amount) || amount <= 0) {
+    const amount = savingsAmount(enrollmentAmount)
+    if (amount === null) {
       toast.error("Please enter a valid amount")
       return
     }
@@ -151,11 +162,11 @@ export function AvailableSavingsPrograms({
       return
     }
 
+    const target = targetAmount ? savingsAmount(targetAmount) : null
+    if (targetAmount && (target === null || target < amount)) { toast.error("Your personal target must be at least the initial contribution."); return }
+    busy.current = true
     setProcessing(true)
     try {
-      console.log("[v0] Starting enrollment process...")
-      console.log("[v0] Program:", selectedProgram.program_name)
-      console.log("[v0] Amount:", amount)
       
       const res = await fetch("/api/member/savings-enrollments", {
         method: "POST",
@@ -166,20 +177,17 @@ export function AvailableSavingsPrograms({
           member_id: memberId,
           organization_id: organizationId,
           enrolled_amount: amount,
-          target_amount: targetAmount ? Number(targetAmount) : null,
+          target_amount: target,
         }),
       })
 
       const data = await res.json()
-      console.log("[v0] Enrollment response:", res.status, data)
 
       if (!res.ok) {
         console.error("[v0] Enrollment failed:", data.error)
         toast.error(data.error || "Failed to enroll")
         return
       }
-
-      console.log("[v0] Enrollment successful!")
       toast.success("Successfully enrolled in savings program!")
       setEnrollDialogOpen(false)
       setEnrollmentAmount("")
@@ -190,6 +198,7 @@ export function AvailableSavingsPrograms({
       console.error("[v0] Enrollment error:", error)
       toast.error("An error occurred")
     } finally {
+      busy.current = false
       setProcessing(false)
     }
   }
@@ -202,7 +211,7 @@ export function AvailableSavingsPrograms({
   }
 
   const getFrequencyBadgeColor = (frequency: string) => {
-    switch (frequency.toLowerCase()) {
+    switch ((frequency || "").toLowerCase()) {
       case "daily":
         return "bg-blue-100 text-blue-800"
       case "weekly":
@@ -222,6 +231,8 @@ export function AvailableSavingsPrograms({
     )
   }
 
+  if (loadError) return <Alert variant="destructive"><AlertDescription>{loadError} <Button variant="outline" size="sm" onClick={fetchPrograms}>Retry</Button></AlertDescription></Alert>
+
   if (programs.length === 0) {
     return (
       <Card className="border-dashed">
@@ -229,7 +240,7 @@ export function AvailableSavingsPrograms({
           <PiggyBank className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
           <h3 className="text-lg font-medium mb-2">No Programs Available</h3>
           <p className="text-sm text-muted-foreground">
-            Your cooperative hasn't created any savings programs yet. Check back later!
+            {offerError || "Your cooperative has no programmes open for enrolment at the moment."}
           </p>
         </CardContent>
       </Card>
@@ -238,6 +249,8 @@ export function AvailableSavingsPrograms({
 
   return (
     <div className="space-y-6">
+      {offerError && <Alert><AlertDescription>{offerError}</AlertDescription></Alert>}
+      {!walletAvailable && <Alert><AlertDescription>Wallet balance is unavailable. Refresh your wallet before joining a programme.</AlertDescription></Alert>}
       {/* Header */}
       <div>
         <h2 className="text-xl font-semibold flex items-center gap-2">
@@ -291,7 +304,7 @@ export function AvailableSavingsPrograms({
                 <div className="flex items-center justify-between text-sm">
                   <span className="text-muted-foreground">Min - Max</span>
                   <span className="font-medium">
-                    {formatCurrency(program.minimum_contribution)} - {formatCurrency(program.maximum_contribution)}
+                    {formatCurrency(program.minimum_contribution)} - {program.maximum_contribution === null ? "No maximum" : formatCurrency(program.maximum_contribution)}
                   </span>
                 </div>
               </div>
@@ -306,7 +319,7 @@ export function AvailableSavingsPrograms({
                       <Percent className="h-3.5 w-3.5" />
                       Interest Rate
                     </span>
-                    <span className="font-medium text-green-600">{program.interest_rate}% p.a.</span>
+                    <span className="font-medium text-green-600">{program.interest_rate}% {program.interest_period || "as set by your cooperative"}</span>
                   </div>
                 )}
 
@@ -374,11 +387,12 @@ export function AvailableSavingsPrograms({
                 <Info className="h-3.5 w-3.5 mr-1" />
                 Details
               </Button>
+              {program.isEnrolled && onViewEnrollment && <Button size="sm" onClick={onViewEnrollment}>My enrolments</Button>}
               {program.canJoin && (
                 <Button
                   size="sm"
                   onClick={() => openEnrollDialog(program)}
-                  className="flex-1 bg-[#000080] hover:bg-[#000060]"
+                  disabled={!walletAvailable} className="flex-1 bg-[#000080] hover:bg-[#000060]"
                 >
                   <Target className="h-3.5 w-3.5 mr-1" />
                   Join Program
@@ -390,8 +404,8 @@ export function AvailableSavingsPrograms({
       </div>
 
       {/* Enrollment Dialog */}
-      <Dialog open={enrollDialogOpen} onOpenChange={setEnrollDialogOpen}>
-        <DialogContent className="max-w-md">
+      <Dialog open={enrollDialogOpen} onOpenChange={value => { if (!busy.current) setEnrollDialogOpen(value) }}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Join Savings Program</DialogTitle>
             <DialogDescription>Enter your initial contribution to join {selectedProgram?.program_name}</DialogDescription>
@@ -408,13 +422,13 @@ export function AvailableSavingsPrograms({
                 <span className="text-muted-foreground">Contribution Range</span>
                 <span className="font-medium">
                   {formatCurrency(selectedProgram?.minimum_contribution || 0)} -{" "}
-                  {formatCurrency(selectedProgram?.maximum_contribution || 0)}
+                  {selectedProgram?.maximum_contribution == null ? "No maximum" : formatCurrency(selectedProgram.maximum_contribution)}
                 </span>
               </div>
               {(selectedProgram?.interest_rate ?? 0) > 0 && (
                 <div className="flex justify-between text-sm">
                   <span className="text-muted-foreground">Interest Rate</span>
-                  <span className="font-medium text-green-600">{(selectedProgram?.interest_rate ?? 0)}% p.a.</span>
+                  <span className="font-medium text-green-600">{(selectedProgram?.interest_rate ?? 0)}% {selectedProgram?.interest_period || "as set by your cooperative"}</span>
                 </div>
               )}
             </div>
@@ -465,19 +479,19 @@ export function AvailableSavingsPrograms({
                 <AlertTitle>Lock-in Period</AlertTitle>
                 <AlertDescription className="text-sm">
                   Your contributions will be locked for {(selectedProgram?.lock_in_period_days ?? 0)} days from enrollment.
-                  Withdrawals before this period may incur penalties.
+                  Contact your cooperative for its release terms; early access is not guaranteed.
                 </AlertDescription>
               </Alert>
             )}
           </div>
 
           <DialogFooter>
-            <Button variant="outline" onClick={() => setEnrollDialogOpen(false)}>
+            <Button variant="outline" disabled={processing} onClick={() => setEnrollDialogOpen(false)}>
               Cancel
             </Button>
             <Button
               onClick={handleEnroll}
-              disabled={processing || !enrollmentAmount}
+              disabled={processing || !enrollmentAmount || !walletAvailable}
               className="bg-[#000080] hover:bg-[#000060]"
             >
               {processing ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <CheckCircle2 className="h-4 w-4 mr-2" />}
@@ -521,12 +535,12 @@ export function AvailableSavingsPrograms({
                 </div>
                 <div className="space-y-1">
                   <p className="text-sm text-muted-foreground">Maximum Amount</p>
-                  <p className="font-medium">{formatCurrency(selectedProgram?.maximum_contribution || 0)}</p>
+                  <p className="font-medium">{selectedProgram?.maximum_contribution == null ? "No maximum" : formatCurrency(selectedProgram.maximum_contribution)}</p>
                 </div>
                 {(selectedProgram?.interest_rate ?? 0) > 0 && (
                   <div className="space-y-1">
                     <p className="text-sm text-muted-foreground">Interest Rate</p>
-                    <p className="font-medium text-green-600">{selectedProgram?.interest_rate}% per annum</p>
+                    <p className="font-medium text-green-600">{selectedProgram?.interest_rate}% {selectedProgram?.interest_period || "as set by your cooperative"}</p>
                   </div>
                 )}
               </div>
@@ -606,11 +620,12 @@ export function AvailableSavingsPrograms({
           </div>
 
           <DialogFooter>
+            {selectedProgram?.isEnrolled && onViewEnrollment && <Button onClick={() => { setDetailsDialogOpen(false); onViewEnrollment() }}>View my enrolment</Button>}
             {selectedProgram?.canJoin && (
               <Button onClick={() => {
                 setDetailsDialogOpen(false)
                 openEnrollDialog(selectedProgram)
-              }} className="bg-[#000080] hover:bg-[#000060]">
+              }} disabled={!walletAvailable} className="bg-[#000080] hover:bg-[#000060]">
                 <Target className="h-4 w-4 mr-2" />
                 Join This Program
               </Button>
