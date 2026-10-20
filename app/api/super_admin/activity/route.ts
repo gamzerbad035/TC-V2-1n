@@ -33,5 +33,8 @@ export async function GET(request: Request) {
         { error: "Activity could not be loaded" },
         { status: 503 },
       )
-    : NextResponse.json({ events: data, total: count, page });
+    : NextResponse.json(
+        { events: data, total: count, page },
+        { headers: { "Cache-Control": "no-store" } },
+      );
 }

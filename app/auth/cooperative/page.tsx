@@ -1,5 +1,5 @@
-import { visibleAnnouncements, consoleSettings } from "@/lib/console/server";
-import { AnnouncementsFeed } from "@/components/console/announcements-feed";
+import { loadCooperativeNotices } from "@/lib/cooperative-notices";
+import { ServiceNotices } from "@/components/cooperative/service-notices";
 import { RegistrationLinkDisplay } from "@/components/cooperative/registration-link-display";
 import { redirect } from "next/navigation";
 import { createClient, createAdminClient } from "@/lib/supabase/server";
@@ -58,16 +58,7 @@ export default async function CooperativeDashboardPage() {
         .order("created_at", { ascending: false })
         .limit(5),
     ]);
-  const [noticesResult, settingsResult] = await Promise.allSettled([
-    visibleAnnouncements("platform"),
-    consoleSettings(),
-  ]);
-  const notices =
-    noticesResult.status === "fulfilled" ? noticesResult.value : [];
-  const settings =
-    settingsResult.status === "fulfilled" ? settingsResult.value : null;
-  const noticeError =
-    noticesResult.status === "rejected" || settingsResult.status === "rejected";
+  const initialNotices = await loadCooperativeNotices();
 
   return (
     <div className="min-h-screen bg-muted/30">
@@ -77,18 +68,7 @@ export default async function CooperativeDashboardPage() {
         pendingCount={pending.count || 0}
       />
       <section className="mx-auto max-w-7xl px-4 pt-6 sm:px-6">
-        {noticeError && (
-          <p
-            role="alert"
-            className="mb-4 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900"
-          >
-            Service notices could not be loaded. Refresh this page to retry.
-          </p>
-        )}
-        <AnnouncementsFeed
-          announcements={notices}
-          maintenanceNotice={settings?.maintenance_notice}
-        />
+        <ServiceNotices organizationId={org.id} initialData={initialNotices} />
       </section>
       <CooperativeOverview
         organization={org}

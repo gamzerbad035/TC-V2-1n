@@ -95,7 +95,10 @@ export async function consoleSettings() {
     )
     .eq("singleton", true)
     .single();
-  if (error) throw new Error("Console settings unavailable");
+  if (error)
+    throw Object.assign(new Error("Console settings unavailable"), {
+      code: error.code,
+    });
   return data as typeof defaultConsoleSettings;
 }
 export function requestMetadata(request: Request) {
@@ -119,7 +122,7 @@ export function requestMetadata(request: Request) {
   };
 }
 type Actor = {
-  userId: string;
+  userId: string | null;
   email: string;
   kind: "platform" | "cooperative";
   organizationId: string | null;
@@ -168,6 +171,9 @@ export async function visibleAnnouncements(
     q = q.eq("organization_id", organizationId);
   }
   const { data, error } = await q;
-  if (error) throw new Error("Announcements unavailable");
+  if (error)
+    throw Object.assign(new Error("Announcements unavailable"), {
+      code: error.code,
+    });
   return data || [];
 }

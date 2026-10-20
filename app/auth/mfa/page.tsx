@@ -1,4 +1,8 @@
 "use client";
+import {
+  pendingSignInLocation,
+  clearSignInLocation,
+} from "@/lib/request-sign-in-location";
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -22,20 +26,20 @@ export default function CooperativeMfa() {
       if (error) throw error;
       const factor = data.totp.find((f) => f.status === "verified");
       if (!factor) throw Error("Sign in again with your Cooperative ID.");
-      const { error: failed } = await s.auth.mfa.challengeAndVerify({
-        factorId: factor.id,
-        code,
+      const r = await fetch("/api/auth/cooperative-mfa", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          factorId: factor.id,
+          code,
+          signInLocation: pendingSignInLocation(),
+        }),
       });
-      if (failed)
-        throw Error(
-          "Invalid or expired code. Check your device time and try the next code.",
-        );
-      const r = await fetch("/api/auth/resolve-role", { method: "POST" });
       const d = await r.json();
       if (!r.ok || d.redirectTo !== "/auth/cooperative")
         throw Error(d.error || "Sign in again with your Cooperative ID.");
-      router.replace(d.redirectTo);
-      router.refresh();
+      clearSignInLocation();
+      window.location.href = d.redirectTo;
     } catch (e) {
       setError(e instanceof Error ? e.message : "Verification failed");
     } finally {

@@ -1,3 +1,4 @@
+import { isSignInEvent } from "@/lib/sign-in-location";
 import { createAdminClient } from "@/lib/supabase/server";
 import { cooperativeLogPolicy } from "@/lib/cooperative-plans";
 export async function loadCooperativeActivity(
@@ -10,9 +11,7 @@ export async function loadCooperativeActivity(
   let q = createAdminClient()
     .from("admin_access_events")
     .select(
-      policy.filters
-        ? "id,event,outcome,actor_email,created_at,ip_address,ip_source,user_agent"
-        : "id,event,outcome,actor_email,created_at",
+      "id,event,outcome,actor_email,created_at,ip_address,ip_source,user_agent,details",
     )
     .eq("organization_id", organizationId)
     .gte("created_at", since)
@@ -23,7 +22,27 @@ export async function loadCooperativeActivity(
   const { data, error } = await q;
   if (error) throw Error("Activity could not be loaded. Please retry.");
   return {
-    events: (data || []) as unknown as Array<{
+    events: (data || []).map((row) => {
+      const signIn = isSignInEvent(row.event);
+      const base = {
+        id: row.id,
+        event: row.event,
+        outcome: row.outcome,
+        actor_email: row.actor_email,
+        created_at: row.created_at,
+      };
+      return policy.filters || signIn
+        ? {
+            ...base,
+            ip_address: row.ip_address,
+            ip_source: row.ip_source,
+            ...(policy.filters ? { user_agent: row.user_agent } : {}),
+            ...(signIn
+              ? { details: { login_location: row.details?.login_location } }
+              : {}),
+          }
+        : base;
+    }) as unknown as Array<{
       id: string;
       event: string;
       outcome: string;
@@ -32,6 +51,7 @@ export async function loadCooperativeActivity(
       ip_address?: string;
       ip_source?: string;
       user_agent?: string;
+      details?: { login_location?: unknown };
     }>,
     policy,
   };

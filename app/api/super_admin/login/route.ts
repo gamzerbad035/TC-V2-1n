@@ -1,3 +1,4 @@
+import { signInDetails } from "@/lib/sign-in-location";
 import { recordAdminEvent } from "@/lib/console/server";
 import { NextResponse } from "next/server";
 import { createClient, createAdminClient } from "@/lib/supabase/server";
@@ -7,6 +8,7 @@ import { normalizeEmail } from "@/lib/auth-input";
 export async function POST(request: Request) {
   try {
     const body = await request.json();
+    const loginDetails = signInDetails(body);
     const email = normalizeEmail(body.email);
     if (!email || typeof body.password !== "string")
       return NextResponse.json(
@@ -24,7 +26,13 @@ export async function POST(request: Request) {
       password: body.password,
     });
     if (error || !data.user) {
-      await recordAdminEvent(request, null, "login.password_failed", "failure");
+      await recordAdminEvent(
+        request,
+        null,
+        "login.password_failed",
+        "failure",
+        loginDetails,
+      );
       return NextResponse.json(
         { error: "Invalid credentials" },
         { status: 401 },
@@ -53,6 +61,7 @@ export async function POST(request: Request) {
       },
       "login.password_verified",
       "info",
+      loginDetails,
     );
     {
       // Platform administrators must complete native MFA.

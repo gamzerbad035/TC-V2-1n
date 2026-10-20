@@ -1,3 +1,4 @@
+import { signInDetails } from "@/lib/sign-in-location";
 import { NextResponse } from "next/server";
 import { createClient, createAdminClient } from "@/lib/supabase/server";
 import { allowAuthRequest } from "@/lib/auth-actions";
@@ -9,6 +10,7 @@ import { recordAdminEvent } from "@/lib/console/server";
 export async function POST(request: Request) {
   try {
     const body = await request.json();
+    const loginDetails = signInDetails(body);
     const id =
       typeof body.cooperativeId === "string"
         ? body.cooperativeId.trim().toUpperCase()
@@ -73,9 +75,15 @@ export async function POST(request: Request) {
       if (data.user) await s.auth.signOut();
       await recordAdminEvent(
         request,
-        null,
+        {
+          userId: null,
+          email: "",
+          kind: "cooperative",
+          organizationId: org?.id || null,
+        },
         "cooperative.login_failed",
         "failure",
+        loginDetails,
       );
       return NextResponse.json(
         { error: "Invalid Cooperative ID or password" },
@@ -112,6 +120,7 @@ export async function POST(request: Request) {
       },
       ready ? "login.success" : "login.password_verified",
       ready ? "success" : "info",
+      loginDetails,
     );
     return NextResponse.json({
       redirectTo: ready ? "/auth/cooperative" : "/auth/mfa",

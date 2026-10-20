@@ -1,3 +1,4 @@
+import { signInDetails } from "@/lib/sign-in-location";
 import {
   validCooperativeLogin,
   cooperativeMfaSatisfied,
@@ -22,6 +23,7 @@ import { createAdminClient, createClient } from "@/lib/supabase/server";
  */
 export async function POST(request: NextRequest) {
   try {
+    const loginDetails = signInDetails(await request.json().catch(() => ({})));
     // Verify the caller has a valid Supabase session
     const supabase = await createClient();
     const {
@@ -101,6 +103,7 @@ export async function POST(request: NextRequest) {
         },
         "login.success",
         "success",
+        loginDetails,
       );
       return NextResponse.json({
         type: "super_admin",
@@ -191,6 +194,7 @@ export async function POST(request: NextRequest) {
         },
         "login.success",
         "success",
+        loginDetails,
       );
       // Active or approved — allow in
       return NextResponse.json({
@@ -256,6 +260,7 @@ export async function POST(request: NextRequest) {
           },
           "login.success",
           "success",
+          loginDetails,
         );
       await createStaffSession({
         staffDbId: coopUser.id,

@@ -1,4 +1,8 @@
 "use client";
+import {
+  requestSignInLocation,
+  clearSignInLocation,
+} from "@/lib/request-sign-in-location";
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -21,14 +25,16 @@ export default function LoginPage() {
     setBusy(true);
     setError("");
     try {
+      const signInLocation = await requestSignInLocation();
       const r = await fetch("/api/auth/cooperative-login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ cooperativeId, password }),
+        body: JSON.stringify({ cooperativeId, password, signInLocation }),
       });
       const d = await r.json();
       if (!r.ok) throw Error(d.error || "Unable to sign in");
       setPassword("");
+      if (d.redirectTo !== "/auth/mfa") clearSignInLocation();
       router.push(d.redirectTo);
       router.refresh();
     } catch (e) {
@@ -46,6 +52,12 @@ export default function LoginPage() {
         <Building2 className="mt-0.5 h-5 w-5 shrink-0" />
         <p>Sign in securely with your Cooperative ID and password.</p>
       </div>
+      <p className="mb-5 text-xs leading-5 text-slate-400">
+        When you sign in, your browser will ask to share an approximate location
+        for security logs visible to your cooperative and platform
+        administrators. You can decline and still sign in. IP information is
+        recorded separately.
+      </p>
       <form onSubmit={login} className="space-y-5">
         <div className="space-y-2">
           <Label htmlFor="cooperative-id" className="text-slate-200">

@@ -1,19 +1,25 @@
-"use client"
+"use client";
 
-import { useState } from "react"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Alert, AlertDescription } from "@/components/ui/alert"
-import { Copy, Check, QrCode, Share2, ExternalLink, Info } from "lucide-react"
-import { toast } from "sonner"
+import { useEffect, useState } from "react";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Copy, Check, QrCode, Share2, ExternalLink, Info } from "lucide-react";
+import { toast } from "sonner";
 
 interface RegistrationLinkDisplayProps {
-  organizationId: string
-  memberRegistrationId: string
-  cooperativeName: string
-  cooperativeId: string
+  organizationId: string;
+  memberRegistrationId: string;
+  cooperativeName: string;
+  cooperativeId: string;
 }
 
 export function RegistrationLinkDisplay({
@@ -22,38 +28,40 @@ export function RegistrationLinkDisplay({
   cooperativeName,
   cooperativeId,
 }: RegistrationLinkDisplayProps) {
-  const [copied, setCopied] = useState(false)
-  
-  // Get the base URL from the current location or use a fallback
-  const baseUrl = typeof window !== "undefined" 
-    ? window.location.origin 
-    : "https://yourdomain.com"
-  
-  const registrationLink = `${baseUrl}/member/signup?reg_id=${memberRegistrationId}`
-  const shortLink = `${baseUrl}/member/signup?reg_id=${memberRegistrationId}`
+  const [copied, setCopied] = useState(false);
+
+  // The server and first browser render share this relative link.
+  const [baseUrl, setBaseUrl] = useState("");
+  useEffect(() => setBaseUrl(window.location.origin), []);
+  const registrationLink = `${baseUrl}/member/signup?reg_id=${encodeURIComponent(memberRegistrationId)}`;
+  const shortLink = registrationLink;
 
   const handleCopyLink = () => {
-    navigator.clipboard.writeText(registrationLink)
-    setCopied(true)
-    toast.success("Registration link copied to clipboard!")
-    setTimeout(() => setCopied(false), 2000)
-  }
+    navigator.clipboard.writeText(
+      new URL(registrationLink, window.location.origin).href,
+    );
+    setCopied(true);
+    toast.success("Registration link copied to clipboard!");
+    setTimeout(() => setCopied(false), 2000);
+  };
 
   const handleOpenLink = () => {
-    window.open(registrationLink, "_blank")
-  }
+    window.open(registrationLink, "_blank", "noopener,noreferrer");
+  };
 
   const handleShareLink = () => {
     if (navigator.share) {
-      navigator.share({
-        title: `Join ${cooperativeName} on TrustCoop`,
-        text: `Join our cooperative and manage your membership with TrustCoop`,
-        url: registrationLink,
-      }).catch((err) => console.error("Share error:", err))
+      navigator
+        .share({
+          title: `Join ${cooperativeName} on TrustCoop`,
+          text: `Join our cooperative and manage your membership with TrustCoop`,
+          url: new URL(registrationLink, window.location.origin).href,
+        })
+        .catch((err) => console.error("Share error:", err));
     } else {
-      toast.info("Share feature not available on this device")
+      toast.info("Share feature not available on this device");
     }
-  }
+  };
 
   return (
     <Card className="border-blue-200 bg-gradient-to-br from-blue-50 to-indigo-50">
@@ -63,7 +71,8 @@ export function RegistrationLinkDisplay({
           Member Registration Link
         </CardTitle>
         <CardDescription>
-          Share this link with members to allow them to register with your cooperative
+          Share this link with members to allow them to register with your
+          cooperative
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
@@ -106,13 +115,17 @@ export function RegistrationLinkDisplay({
           <Label className="text-sm font-semibold">Registration ID</Label>
           <div className="p-4 bg-white rounded-lg border border-blue-200 flex items-center justify-between">
             <div>
-              <p className="text-sm text-muted-foreground">Share this ID with members</p>
-              <p className="font-mono font-bold text-lg text-blue-600">{memberRegistrationId}</p>
+              <p className="text-sm text-muted-foreground">
+                Share this ID with members
+              </p>
+              <p className="font-mono font-bold text-lg text-blue-600">
+                {memberRegistrationId}
+              </p>
             </div>
             <Button
               onClick={() => {
-                navigator.clipboard.writeText(memberRegistrationId)
-                toast.success("Registration ID copied!")
+                navigator.clipboard.writeText(memberRegistrationId);
+                toast.success("Registration ID copied!");
               }}
               variant="ghost"
               size="sm"
@@ -124,10 +137,14 @@ export function RegistrationLinkDisplay({
 
         {/* Cooperative Info */}
         <div className="p-4 bg-white rounded-lg border border-blue-200 space-y-2">
-          <p className="text-sm font-semibold text-muted-foreground">Your Cooperative</p>
+          <p className="text-sm font-semibold text-muted-foreground">
+            Your Cooperative
+          </p>
           <div className="space-y-1">
             <p className="font-medium">{cooperativeName}</p>
-            <p className="text-sm text-muted-foreground">Cooperative ID: {cooperativeId}</p>
+            <p className="text-sm text-muted-foreground">
+              Cooperative ID: {cooperativeId}
+            </p>
           </div>
         </div>
 
@@ -157,21 +174,26 @@ export function RegistrationLinkDisplay({
         <Alert className="bg-blue-50 border-blue-200">
           <Info className="h-4 w-4 text-blue-600" />
           <AlertDescription className="ml-2 text-sm text-blue-700">
-            <strong>How to use:</strong> Share the registration link or Registration ID with members. They can paste either 
-            the full link in their browser or enter the Registration ID on the signup page. Each member will create their own 
-            account using this link.
+            <strong>How to use:</strong> Share the registration link or
+            Registration ID with members. They can paste either the full link in
+            their browser or enter the Registration ID on the signup page. Each
+            member will create their own account using this link.
           </AlertDescription>
         </Alert>
 
         {/* URL Format Info */}
         <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg text-sm">
           <p className="font-semibold text-amber-900 mb-1">Full URL Format:</p>
-          <p className="font-mono text-xs text-amber-800 break-all">{registrationLink}</p>
+          <p className="font-mono text-xs text-amber-800 break-all">
+            {registrationLink}
+          </p>
           <p className="text-xs text-amber-700 mt-2">
-            This link is permanent and can be shared multiple times. Each person who clicks it will create their own account.
+            This registration ID can be reused. Share a link using your deployed
+            site address for members on other devices. Each person who clicks it
+            will create their own account.
           </p>
         </div>
       </CardContent>
     </Card>
-  )
+  );
 }

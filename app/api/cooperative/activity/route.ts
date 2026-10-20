@@ -40,7 +40,10 @@ export async function GET(request: Request) {
     }
     const data = activity.events;
     if (exporting) {
-      const rows = (data || []) as unknown as Record<string, unknown>[];
+      const rows = (data || []).map((e) => ({
+        ...e,
+        location: JSON.stringify(e.details?.login_location || null),
+      })) as unknown as Record<string, unknown>[];
       const cols = [
         "created_at",
         "actor_email",
@@ -48,6 +51,7 @@ export async function GET(request: Request) {
         "outcome",
         "ip_address",
         "ip_source",
+        "location",
       ];
       return new Response(
         [

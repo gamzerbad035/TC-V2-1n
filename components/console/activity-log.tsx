@@ -1,4 +1,6 @@
 "use client";
+import { isSignInEvent } from "@/lib/sign-in-location";
+import { SignInLocation } from "@/components/console/sign-in-location";
 import { useEffect, useState } from "react";
 import { RefreshCw, ShieldCheck, ArrowLeft, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -183,6 +185,9 @@ export function ActivityLog() {
                             ? "Reported header"
                             : "Not provided"}
                       </p>
+                      {isSignInEvent(e.event) && (
+                        <SignInLocation value={e.details?.login_location} />
+                      )}
                     </td>
                     <td className="px-3 py-4">
                       <Badge

@@ -1,3 +1,4 @@
+import { signInDetails } from "@/lib/sign-in-location";
 import { recordAdminEvent } from "@/lib/console/server";
 import { NextResponse } from "next/server";
 import { createClient, createAdminClient } from "@/lib/supabase/server";
@@ -5,7 +6,9 @@ import { createSuperAdminSession } from "@/lib/super-admin-auth";
 import { allowAuthRequest } from "@/lib/auth-actions";
 export async function POST(request: Request) {
   try {
-    const { factorId, code } = await request.json();
+    const body = await request.json();
+    const { factorId, code } = body;
+    const loginDetails = signInDetails(body);
     if (
       typeof factorId !== "string" ||
       !factorId ||
@@ -52,6 +55,7 @@ export async function POST(request: Request) {
         },
         "login.mfa_failed",
         "failure",
+        loginDetails,
       );
       return NextResponse.json(
         {
@@ -87,6 +91,7 @@ export async function POST(request: Request) {
       },
       "login.success",
       "success",
+      loginDetails,
     );
     return NextResponse.json({ success: true });
   } catch {

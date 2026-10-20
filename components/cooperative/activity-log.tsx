@@ -1,4 +1,6 @@
 "use client";
+import { SignInLocation } from "@/components/console/sign-in-location";
+import { isSignInEvent } from "@/lib/sign-in-location";
 import { useState } from "react";
 import useSWR from "swr";
 import Link from "next/link";
@@ -12,6 +14,7 @@ interface Event {
   created_at: string;
   ip_address?: string;
   ip_source?: string;
+  details?: { login_location?: unknown };
 }
 interface LogData {
   events: Event[];
@@ -143,7 +146,7 @@ export function CooperativeActivityLog({
                     "Administrator",
                     "Activity",
                     "Outcome",
-                    ...(data.policy.filters ? ["IP / source"] : []),
+                    "Sign-in security",
                   ].map((c) => (
                     <th
                       key={c}
@@ -161,7 +164,10 @@ export function CooperativeActivityLog({
                       {formatter.format(new Date(e.created_at))}
                     </td>
                     <td className="px-5 py-4 text-xs">
-                      {e.actor_email || "System"}
+                      {e.actor_email ||
+                        (isSignInEvent(e.event)
+                          ? "Unidentified sign-in"
+                          : "System")}
                     </td>
                     <td className="px-5 py-4 text-xs">
                       {e.event.replaceAll(".", " / ").replaceAll("_", " ")}
@@ -169,7 +175,7 @@ export function CooperativeActivityLog({
                     <td className="px-5 py-4 text-xs capitalize">
                       {e.outcome}
                     </td>
-                    {data.policy.filters && (
+                    {data.policy.filters || isSignInEvent(e.event) ? (
                       <td className="px-5 py-4 text-xs">
                         <span className="font-mono">
                           {e.ip_address || "Unavailable"}
@@ -177,7 +183,12 @@ export function CooperativeActivityLog({
                         <span className="mt-1 block text-[10px] text-slate-400">
                           {e.ip_source?.replaceAll("_", " ")}
                         </span>
+                        {isSignInEvent(e.event) && (
+                          <SignInLocation value={e.details?.login_location} />
+                        )}
                       </td>
+                    ) : (
+                      <td className="px-5 py-4 text-xs text-slate-400">—</td>
                     )}
                   </tr>
                 ))}

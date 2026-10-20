@@ -1,6 +1,11 @@
 "use client";
 
 import React from "react";
+import {
+  requestSignInLocation,
+  pendingSignInLocation,
+  clearSignInLocation,
+} from "@/lib/request-sign-in-location";
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -57,10 +62,11 @@ export default function SuperAdminLoginPage() {
     }
 
     try {
+      const signInLocation = await requestSignInLocation();
       const response = await fetch("/api/super_admin/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ email, password, signInLocation }),
       });
 
       const data = await response.json();
@@ -92,6 +98,7 @@ export default function SuperAdminLoginPage() {
       });
 
       // Redirect to super admin dashboard
+      clearSignInLocation();
       window.location.href = "/auth/super_admin";
     } catch (error) {
       console.error("Login error:", error);
@@ -117,6 +124,7 @@ export default function SuperAdminLoginPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          signInLocation: pendingSignInLocation(),
           factorId,
           challengeId,
           code: mfaCode,
@@ -137,6 +145,7 @@ export default function SuperAdminLoginPage() {
         icon: <CheckCircle2 className="h-4 w-4 text-green-500" />,
       });
 
+      clearSignInLocation();
       window.location.href = "/auth/super_admin";
     } catch (error) {
       console.error("MFA verification error:", error);
@@ -159,6 +168,11 @@ export default function SuperAdminLoginPage() {
             </CardDescription>
           </CardHeader>
           <CardContent>
+            <p className="mb-4 text-xs leading-5 text-muted-foreground">
+              Signing in requests optional approximate location for
+              administrator security logs. You can decline and still sign in. IP
+              information is recorded separately.
+            </p>
             <form onSubmit={handleMFAVerification} className="space-y-5">
               {qrCode && (
                 <img
@@ -343,6 +357,11 @@ export default function SuperAdminLoginPage() {
                 )}
 
                 <form onSubmit={handleLogin} className="space-y-5">
+                  <p className="text-xs leading-5 text-slate-400">
+                    Your browser will ask to share an approximate location for
+                    administrator security logs. You can decline and still sign
+                    in. IP information is recorded separately.
+                  </p>
                   {/* Email */}
                   <div className="space-y-2">
                     <Label htmlFor="email" className="text-gray-300">
