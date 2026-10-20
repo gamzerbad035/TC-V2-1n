@@ -1,43 +1,49 @@
-"use client"
+"use client";
+import { MemberSavings } from "@/components/member/member-savings";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
-import { useEffect, useState } from "react"
-import { useRouter } from "next/navigation"
-import { MemberNav } from "@/components/member/member-nav"
-import { MemberSavingsDashboard } from "@/components/member/member-savings-dashboard"
-import { Skeleton } from "@/components/ui/skeleton"
-import { toast } from "sonner"
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { MemberNav } from "@/components/member/member-nav";
+import { MemberSavingsDashboard } from "@/components/member/member-savings-dashboard";
+import { Skeleton } from "@/components/ui/skeleton";
+import { toast } from "sonner";
 
 export default function MemberSavingsPage() {
-  const router = useRouter()
-  const [loading, setLoading] = useState(true)
-  const [member, setMember] = useState<any>(null)
-  const [organization, setOrganization] = useState<any>(null)
-  const [walletBalance, setWalletBalance] = useState(0)
+  const router = useRouter();
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [member, setMember] = useState<any>(null);
+  const [organization, setOrganization] = useState<any>(null);
+  const [walletBalance, setWalletBalance] = useState(0);
 
   useEffect(() => {
-    fetchMemberData()
-  }, [])
+    fetchMemberData();
+  }, []);
 
   const fetchMemberData = async () => {
+    setLoadError(false);
     try {
-      const res = await fetch("/api/member/wallet", { credentials: "include" })
+      const res = await fetch("/api/member/wallet", { credentials: "include" });
 
       if (res.status === 401) {
-        router.push("/member/login")
-        return
+        router.push("/member/login");
+        return;
       }
 
-      const data = await res.json()
-      setMember(data.member)
-      setOrganization(data.organization)
-      setWalletBalance(data.wallet?.balance || 0)
+      if (!res.ok) throw Error("Wallet unavailable");
+      const data = await res.json();
+      setMember(data.member);
+      setOrganization(data.organization);
+      setWalletBalance(data.wallet?.balance || 0);
     } catch (error) {
-      console.error("Error fetching member data:", error)
-      toast.error("Failed to load member data")
+      console.error("Error fetching member data:", error);
+      setLoadError(true);
+      toast.error("Failed to load member data");
     } finally {
-      setLoading(false)
+      setLoading(false);
     }
-  }
+  };
 
   if (loading) {
     return (
@@ -47,10 +53,24 @@ export default function MemberSavingsPage() {
           <Skeleton className="h-64" />
         </div>
       </div>
-    )
+    );
   }
 
-  if (!member) return null
+  if (!member)
+    return (
+      <main className="mx-auto max-w-md p-8">
+        <h1 className="text-xl font-semibold">Savings could not be loaded</h1>
+        <p className="mt-3 text-sm text-slate-500">
+          Refresh your account information to continue.
+        </p>
+        <button
+          onClick={fetchMemberData}
+          className="mt-4 rounded-lg bg-teal-900 px-4 py-2 text-white"
+        >
+          Try again
+        </button>
+      </main>
+    );
 
   return (
     <div className="min-h-screen bg-background">
@@ -58,20 +78,42 @@ export default function MemberSavingsPage() {
       <main className="container mx-auto px-4 py-6">
         <div className="mb-6">
           <h1 className="text-2xl font-bold md:text-3xl">My Savings</h1>
-          <p className="text-muted-foreground">Manage your savings programs and contributions</p>
+          <p className="text-muted-foreground">
+            Save towards personal goals or contribute to cooperative programmes
+          </p>
         </div>
-        <MemberSavingsDashboard 
-          memberId={member.id} 
-          organizationId={organization.id} 
-          walletBalance={walletBalance}
-          memberBankDetails={{
-            bank_account_number: member.bank_account_number,
-            bank_account_name: member.bank_account_name,
-            bank_code: member.bank_code,
-            bank_name: member.bank_name,
-          }}
-        />
+        {loadError && (
+          <p role="alert" className="mb-4 text-sm text-amber-800">
+            Wallet information could not be refreshed. Retry before making a
+            contribution.
+          </p>
+        )}
+        <Tabs defaultValue="personal">
+          <TabsList className="mb-5">
+            <TabsTrigger value="personal">Personal goals</TabsTrigger>
+            <TabsTrigger value="programmes">Cooperative programmes</TabsTrigger>
+          </TabsList>
+          <TabsContent value="personal">
+            <MemberSavings
+              walletBalance={walletBalance}
+              onWalletUpdate={fetchMemberData}
+            />
+          </TabsContent>
+          <TabsContent value="programmes">
+            <MemberSavingsDashboard
+              memberId={member.id}
+              organizationId={organization.id}
+              walletBalance={walletBalance}
+              memberBankDetails={{
+                bank_account_number: member.bank_account_number,
+                bank_account_name: member.bank_account_name,
+                bank_code: member.bank_code,
+                bank_name: member.bank_name,
+              }}
+            />
+          </TabsContent>
+        </Tabs>
       </main>
     </div>
-  )
+  );
 }

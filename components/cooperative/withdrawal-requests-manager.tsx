@@ -51,9 +51,10 @@ interface WithdrawalRequest {
   id: string;
   member_id: string;
   savings_plan_id: string;
+  release_destination?: "wallet" | null;
   amount: number;
   reason: string;
-  status: "pending" | "approved" | "rejected" | "disbursed";
+  status: "pending" | "approved" | "rejected" | "disbursed" | "completed";
   bank_account_number: string;
   bank_account_name: string;
   bank_code: string;
@@ -231,6 +232,7 @@ export function WithdrawalRequestsManager({
       pending: { className: "bg-amber-100 text-amber-800" },
       approved: { className: "bg-blue-100 text-blue-800" },
       rejected: { className: "bg-red-100 text-red-800" },
+      completed: { className: "bg-green-100 text-green-800" },
       disbursed: { className: "bg-green-100 text-green-800" },
     };
     return variants[status] || variants.pending;
@@ -251,7 +253,7 @@ export function WithdrawalRequestsManager({
   const pendingRequests = requests.filter((r) => r.status === "pending");
   const approvedRequests = requests.filter((r) => r.status === "approved");
   const completedRequests = requests.filter((r) =>
-    ["rejected", "disbursed"].includes(r.status),
+    ["rejected", "disbursed", "completed"].includes(r.status),
   );
 
   if (loading) {
@@ -325,7 +327,7 @@ export function WithdrawalRequestsManager({
         <Card>
           <CardHeader className="pb-3">
             <CardDescription className="text-xs">
-              Ready to Disburse
+              Ready to release
             </CardDescription>
             <CardTitle className="text-2xl text-blue-600">
               {approvedRequests.length}
@@ -336,7 +338,11 @@ export function WithdrawalRequestsManager({
           <CardHeader className="pb-3">
             <CardDescription className="text-xs">Disbursed</CardDescription>
             <CardTitle className="text-2xl text-green-600">
-              {requests.filter((r) => r.status === "disbursed").length}
+              {
+                requests.filter((r) =>
+                  ["disbursed", "completed"].includes(r.status),
+                ).length
+              }
             </CardTitle>
           </CardHeader>
         </Card>
@@ -365,7 +371,7 @@ export function WithdrawalRequestsManager({
                 Pending ({pendingRequests.length})
               </TabsTrigger>
               <TabsTrigger value="approved">
-                Ready to Disburse ({approvedRequests.length})
+                Ready to release ({approvedRequests.length})
               </TabsTrigger>
               <TabsTrigger value="completed">
                 Completed ({completedRequests.length})
@@ -516,7 +522,7 @@ export function WithdrawalRequestsManager({
                             onClick={() => handleDisburse(request)}
                           >
                             <Send className="h-4 w-4 mr-2" />
-                            Disburse
+                            Review release
                           </Button>
                         </TableCell>
                       </TableRow>
@@ -759,59 +765,32 @@ export function WithdrawalRequestsManager({
       <Dialog open={disburseDialogOpen} onOpenChange={setDisburseDialogOpen}>
         <DialogContent className="max-w-lg">
           <DialogHeader>
-            <DialogTitle>Confirm Disbursement</DialogTitle>
+            <DialogTitle>Confirm savings release</DialogTitle>
             <DialogDescription>
-              Transfer funds from cooperative account to member&apos;s bank
-              account
+              Move approved savings to the member wallet
             </DialogDescription>
           </DialogHeader>
 
           {selectedRequest && (
             <div className="space-y-4 py-4">
               <Alert>
-                <AlertDescription>
-                  Receiving virtual accounts accept incoming payments only.
-                  Complete the external payout from your authorized funding
-                  source and verify bank confirmation before recording
-                  disbursement.
-                </AlertDescription>
-              </Alert>
-
-              {/* Member Destination Account */}
-              <Alert className="bg-green-50 border-green-200">
-                <Banknote className="h-4 w-4 text-green-600" />
-                <AlertTitle className="text-green-800">
-                  Transfer To (Member Account)
+                <AlertTitle>
+                  {selectedRequest.release_destination === "wallet"
+                    ? "Release to member wallet"
+                    : "Legacy payout needs reconciliation"}
                 </AlertTitle>
-                <AlertDescription className="text-green-700 mt-2 space-y-1">
-                  <p>
-                    <strong>Amount:</strong>{" "}
-                    {formatCurrency(selectedRequest.amount)}
-                  </p>
-                  <p>
-                    <strong>Name:</strong>{" "}
-                    {selectedRequest.members.bank_account_name}
-                  </p>
-                  <p>
-                    <strong>Account:</strong>{" "}
-                    {selectedRequest.members.bank_account_number}
-                  </p>
-                  <p>
-                    <strong>Bank:</strong>{" "}
-                    {getBankName(selectedRequest.members.bank_code)}
-                  </p>
+                <AlertDescription>
+                  {selectedRequest.release_destination === "wallet"
+                    ? "This transfers approved savings into the member wallet with a matching transaction record. It does not pay a bank account. An approved early release overrides the plan date or target lock."
+                    : "This older request may refer to an external payment. Reconcile its bank and savings records before taking further action. No wallet credit will be made here."}
                 </AlertDescription>
               </Alert>
-
-              <div className="p-3 bg-muted rounded-lg">
-                <p className="text-sm text-muted-foreground">
-                  <strong>Instructions:</strong> Log in to your bank&apos;s
-                  internet banking or mobile app and transfer the amount shown
-                  above to the member&apos;s account. After completing the
-                  transfer, click &quot;Mark as Disbursed&quot; to update the
-                  record.
-                </p>
-              </div>
+              <p className="text-lg font-semibold">
+                {formatCurrency(selectedRequest.amount)}
+              </p>
+              <p className="text-sm text-muted-foreground">
+                {selectedRequest.members.full_name}
+              </p>
             </div>
           )}
 
@@ -826,14 +805,16 @@ export function WithdrawalRequestsManager({
             <Button
               className="bg-green-600 hover:bg-green-700"
               onClick={() => handleAction("disburse")}
-              disabled={processing}
+              disabled={
+                processing || selectedRequest?.release_destination !== "wallet"
+              }
             >
               {processing ? (
                 <Loader2 className="h-4 w-4 mr-2 animate-spin" />
               ) : (
                 <CheckCircle2 className="h-4 w-4 mr-2" />
               )}
-              Mark as Disbursed
+              Release to wallet
             </Button>
           </DialogFooter>
         </DialogContent>

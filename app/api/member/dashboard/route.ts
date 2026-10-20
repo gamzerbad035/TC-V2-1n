@@ -19,6 +19,7 @@ export async function GET() {
       .from("members")
       .select("*")
       .eq("id", session.memberId)
+      .eq("organization_id", session.organizationId)
       .single();
 
     if (memberError || !member) {
@@ -27,6 +28,8 @@ export async function GET() {
 
     // Check if profile is complete - require essential fields
     const isProfileComplete = !!(
+      member.phone &&
+      member.occupation &&
       member.date_of_birth &&
       member.address &&
       member.bank_account_number &&
@@ -112,6 +115,14 @@ export async function GET() {
           .limit(8)
       : { data: [], error: null };
     return NextResponse.json({
+      sections: {
+        wallet: !walletResult.error,
+        loans: !loansResult.error,
+        applications: !applicationsResult.error,
+        services: !servicesResult.error,
+        announcements: !announcementsResult.error,
+        transactions: !walletResult.error && !transactionsError,
+      },
       announcements: announcementsResult.data,
       profileComplete: isProfileComplete,
       totals: totalsResult.error ? null : totalsResult.data,

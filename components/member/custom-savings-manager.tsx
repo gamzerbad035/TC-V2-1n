@@ -1,278 +1,330 @@
-"use client"
+"use client";
+import { useMemberRequestKey } from "@/lib/member-request-key";
 
-import { useEffect, useState } from "react"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { Label } from "@/components/ui/label"
-import { Input } from "@/components/ui/input"
-import { Textarea } from "@/components/ui/textarea"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
-import { Progress } from "@/components/ui/progress"
-import { useToast } from "@/hooks/use-toast"
-import { 
-  PiggyBank, 
-  Plus, 
-  Calendar, 
-  TrendingUp, 
-  ArrowUpCircle, 
+import { useEffect, useState } from "react";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Progress } from "@/components/ui/progress";
+import { useToast } from "@/hooks/use-toast";
+import {
+  PiggyBank,
+  Plus,
+  Calendar,
+  TrendingUp,
+  ArrowUpCircle,
   AlertTriangle,
   CheckCircle2,
-  Clock
-} from "lucide-react"
+  Clock,
+} from "lucide-react";
 
 type SavingsPlan = {
-  id: string
-  plan_name: string
-  target_amount: number
-  current_amount: number
-  withdrawal_date: string
-  status: string
-  created_at: string
-  auto_debit_enabled: boolean
-  auto_debit_amount: number | null
-  auto_debit_frequency: string | null
-}
+  id: string;
+  plan_name: string;
+  target_amount: number;
+  current_amount: number;
+  withdrawal_date: string;
+  status: string;
+  created_at: string;
+  auto_debit_enabled: boolean;
+  auto_debit_amount: number | null;
+  auto_debit_frequency: string | null;
+};
 
 type WithdrawalRequest = {
-  id: string
-  savings_plan_id: string
-  amount: number
-  reason: string
-  status: string
-  created_at: string
-  admin_response: string | null
+  id: string;
+  savings_plan_id: string;
+  amount: number;
+  reason: string;
+  status: string;
+  created_at: string;
+  admin_response: string | null;
   savings_plans: {
-    plan_name: string
-  }
-}
+    plan_name: string;
+  };
+};
 
 export function CustomSavingsManager() {
-  const [savingsPlans, setSavingsPlans] = useState<SavingsPlan[]>([])
-  const [withdrawalRequests, setWithdrawalRequests] = useState<WithdrawalRequest[]>([])
-  const [walletBalance, setWalletBalance] = useState(0)
-  const [loading, setLoading] = useState(true)
-  
-  const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false)
-  const [isDepositDialogOpen, setIsDepositDialogOpen] = useState(false)
-  const [isWithdrawDialogOpen, setIsWithdrawDialogOpen] = useState(false)
-  const [isRequestDialogOpen, setIsRequestDialogOpen] = useState(false)
-  
-  const [selectedPlan, setSelectedPlan] = useState<SavingsPlan | null>(null)
+  const requestKey = useMemberRequestKey();
+  const [savingsPlans, setSavingsPlans] = useState<SavingsPlan[]>([]);
+  const [withdrawalRequests, setWithdrawalRequests] = useState<
+    WithdrawalRequest[]
+  >([]);
+  const [walletBalance, setWalletBalance] = useState(0);
+  const [loading, setLoading] = useState(true);
+
+  const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
+  const [isDepositDialogOpen, setIsDepositDialogOpen] = useState(false);
+  const [isWithdrawDialogOpen, setIsWithdrawDialogOpen] = useState(false);
+  const [isRequestDialogOpen, setIsRequestDialogOpen] = useState(false);
+
+  const [selectedPlan, setSelectedPlan] = useState<SavingsPlan | null>(null);
   const [newPlan, setNewPlan] = useState({
     plan_name: "",
     target_amount: "",
     withdrawal_date: "",
     auto_debit_enabled: false,
     auto_debit_amount: "",
-    auto_debit_frequency: "monthly"
-  })
-  const [depositAmount, setDepositAmount] = useState("")
-  const [withdrawAmount, setWithdrawAmount] = useState("")
-  const [withdrawalReason, setWithdrawalReason] = useState("")
-  
-  const { toast } = useToast()
+    auto_debit_frequency: "monthly",
+  });
+  const [depositAmount, setDepositAmount] = useState("");
+  const [withdrawAmount, setWithdrawAmount] = useState("");
+  const [withdrawalReason, setWithdrawalReason] = useState("");
+
+  const { toast } = useToast();
 
   useEffect(() => {
-    fetchData()
-  }, [])
+    fetchData();
+  }, []);
 
   const fetchData = async () => {
     try {
       const [plansRes, requestsRes, walletRes] = await Promise.all([
         fetch("/api/member/savings-plans", { credentials: "include" }),
         fetch("/api/member/withdrawal-requests", { credentials: "include" }),
-        fetch("/api/member/wallet", { credentials: "include" })
-      ])
+        fetch("/api/member/wallet", { credentials: "include" }),
+      ]);
 
       if (plansRes.ok) {
-        const data = await plansRes.json()
-        setSavingsPlans(data.plans || [])
+        const data = await plansRes.json();
+        setSavingsPlans(data.plans || []);
       }
 
       if (requestsRes.ok) {
-        const data = await requestsRes.json()
-        setWithdrawalRequests(data.requests || [])
+        const data = await requestsRes.json();
+        setWithdrawalRequests(data.requests || []);
       }
 
       if (walletRes.ok) {
-        const data = await walletRes.json()
-        setWalletBalance(data.wallet?.balance || 0)
+        const data = await walletRes.json();
+        setWalletBalance(data.wallet?.balance || 0);
       }
     } catch (error) {
-      console.error("[v0] Savings fetch error:", error)
+      console.error("[v0] Savings fetch error:", error);
       toast({
         title: "Error",
         description: "Failed to load savings data",
         variant: "destructive",
-      })
+      });
     } finally {
-      setLoading(false)
+      setLoading(false);
     }
-  }
+  };
 
   const createPlan = async () => {
-    if (!newPlan.plan_name || !newPlan.target_amount || !newPlan.withdrawal_date) {
+    if (
+      !newPlan.plan_name ||
+      !newPlan.target_amount ||
+      !newPlan.withdrawal_date
+    ) {
       toast({
         title: "Validation Error",
         description: "Please fill all required fields",
         variant: "destructive",
-      })
-      return
+      });
+      return;
     }
 
-    setLoading(true)
+    setLoading(true);
     try {
       const response = await fetch("/api/member/savings-plans", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
         body: JSON.stringify(newPlan),
-      })
+      });
 
-      const data = await response.json()
+      const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.error || "Failed to create savings plan")
+        throw new Error(data.error || "Failed to create savings plan");
       }
 
       toast({
         title: "Success",
         description: "Savings plan created successfully!",
-      })
+      });
 
-      setIsCreateDialogOpen(false)
+      setIsCreateDialogOpen(false);
       setNewPlan({
         plan_name: "",
         target_amount: "",
         withdrawal_date: "",
         auto_debit_enabled: false,
         auto_debit_amount: "",
-        auto_debit_frequency: "monthly"
-      })
-      fetchData()
+        auto_debit_frequency: "monthly",
+      });
+      fetchData();
     } catch (error) {
-      console.error("[v0] Create plan error:", error)
+      console.error("[v0] Create plan error:", error);
       toast({
         title: "Error",
-        description: error instanceof Error ? error.message : "Failed to create plan",
+        description:
+          error instanceof Error ? error.message : "Failed to create plan",
         variant: "destructive",
-      })
+      });
     } finally {
-      setLoading(false)
+      setLoading(false);
     }
-  }
+  };
 
   const depositToSavings = async () => {
-    if (!selectedPlan || !depositAmount) return
+    if (!selectedPlan || !depositAmount) return;
 
-    const amount = Number(depositAmount)
+    const amount = Number(depositAmount);
     if (amount <= 0 || amount > walletBalance) {
       toast({
         title: "Invalid Amount",
         description: "Please enter a valid amount within your wallet balance",
         variant: "destructive",
-      })
-      return
+      });
+      return;
     }
 
-    setLoading(true)
+    setLoading(true);
     try {
-      const response = await fetch(`/api/member/savings-plans/${selectedPlan.id}/deposit`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({ amount }),
-      })
+      const response = await fetch(
+        `/api/member/savings/${selectedPlan.id}/deposit`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Idempotency-Key": requestKey.get({
+              plan: selectedPlan.id,
+              action: "deposit",
+              amount,
+            }),
+          },
+          credentials: "include",
+          body: JSON.stringify({ amount }),
+        },
+      );
 
-      const data = await response.json()
+      const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.error || "Failed to deposit")
+        throw new Error(data.error || "Failed to deposit");
       }
 
       toast({
         title: "Success",
         description: `Deposited ${formatCurrency(amount)} to ${selectedPlan.plan_name}`,
-      })
+      });
 
-      setIsDepositDialogOpen(false)
-      setDepositAmount("")
-      fetchData()
+      requestKey.clear();
+      setIsDepositDialogOpen(false);
+      setDepositAmount("");
+      fetchData();
     } catch (error) {
-      console.error("[v0] Deposit error:", error)
+      console.error("[v0] Deposit error:", error);
       toast({
         title: "Error",
-        description: error instanceof Error ? error.message : "Failed to deposit",
+        description:
+          error instanceof Error ? error.message : "Failed to deposit",
         variant: "destructive",
-      })
+      });
     } finally {
-      setLoading(false)
+      setLoading(false);
     }
-  }
+  };
 
   const withdrawFromSavings = async () => {
-    if (!selectedPlan || !withdrawAmount) return
+    if (!selectedPlan || !withdrawAmount) return;
 
-    const amount = Number(withdrawAmount)
+    const amount = Number(withdrawAmount);
     if (amount <= 0 || amount > selectedPlan.current_amount) {
       toast({
         title: "Invalid Amount",
         description: "Please enter a valid amount within your savings balance",
         variant: "destructive",
-      })
-      return
+      });
+      return;
     }
 
     // Check if withdrawal date has passed
-    const withdrawalDate = new Date(selectedPlan.withdrawal_date)
-    const now = new Date()
+    const withdrawalDate = new Date(selectedPlan.withdrawal_date);
+    const now = new Date();
 
     if (now < withdrawalDate) {
       toast({
         title: "Withdrawal Not Allowed",
         description: `You can only withdraw after ${formatDate(selectedPlan.withdrawal_date)}. Use 'Request Early Withdrawal' instead.`,
         variant: "destructive",
-      })
-      return
+      });
+      return;
     }
 
-    setLoading(true)
+    setLoading(true);
     try {
-      const response = await fetch(`/api/member/savings-plans/${selectedPlan.id}/withdraw`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({ amount }),
-      })
+      const response = await fetch(
+        `/api/member/savings/${selectedPlan.id}/withdraw`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Idempotency-Key": requestKey.get({
+              plan: selectedPlan.id,
+              action: "withdraw",
+              amount,
+            }),
+          },
+          credentials: "include",
+          body: JSON.stringify({ amount }),
+        },
+      );
 
-      const data = await response.json()
+      const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.error || "Failed to withdraw")
+        throw new Error(data.error || "Failed to withdraw");
       }
 
       toast({
         title: "Success",
         description: `Withdrawn ${formatCurrency(amount)} from ${selectedPlan.plan_name}`,
-      })
+      });
 
-      setIsWithdrawDialogOpen(false)
-      setWithdrawAmount("")
-      fetchData()
+      requestKey.clear();
+      setIsWithdrawDialogOpen(false);
+      setWithdrawAmount("");
+      fetchData();
     } catch (error) {
-      console.error("[v0] Withdrawal error:", error)
+      console.error("[v0] Withdrawal error:", error);
       toast({
         title: "Error",
-        description: error instanceof Error ? error.message : "Failed to withdraw",
+        description:
+          error instanceof Error ? error.message : "Failed to withdraw",
         variant: "destructive",
-      })
+      });
     } finally {
-      setLoading(false)
+      setLoading(false);
     }
-  }
+  };
 
   const requestEarlyWithdrawal = async () => {
     if (!selectedPlan || !withdrawAmount || !withdrawalReason) {
@@ -280,21 +332,21 @@ export function CustomSavingsManager() {
         title: "Validation Error",
         description: "Please provide amount and reason for withdrawal",
         variant: "destructive",
-      })
-      return
+      });
+      return;
     }
 
-    const amount = Number(withdrawAmount)
+    const amount = Number(withdrawAmount);
     if (amount <= 0 || amount > selectedPlan.current_amount) {
       toast({
         title: "Invalid Amount",
         description: "Please enter a valid amount",
         variant: "destructive",
-      })
-      return
+      });
+      return;
     }
 
-    setLoading(true)
+    setLoading(true);
     try {
       const response = await fetch("/api/member/withdrawal-requests", {
         method: "POST",
@@ -305,57 +357,59 @@ export function CustomSavingsManager() {
           amount,
           reason: withdrawalReason,
         }),
-      })
+      });
 
-      const data = await response.json()
+      const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.error || "Failed to submit request")
+        throw new Error(data.error || "Failed to submit request");
       }
 
       toast({
         title: "Request Submitted",
-        description: "Your withdrawal request has been sent to the cooperative admin for approval",
-      })
+        description:
+          "Your withdrawal request has been sent to the cooperative admin for approval",
+      });
 
-      setIsRequestDialogOpen(false)
-      setWithdrawAmount("")
-      setWithdrawalReason("")
-      fetchData()
+      setIsRequestDialogOpen(false);
+      setWithdrawAmount("");
+      setWithdrawalReason("");
+      fetchData();
     } catch (error) {
-      console.error("[v0] Request error:", error)
+      console.error("[v0] Request error:", error);
       toast({
         title: "Error",
-        description: error instanceof Error ? error.message : "Failed to submit request",
+        description:
+          error instanceof Error ? error.message : "Failed to submit request",
         variant: "destructive",
-      })
+      });
     } finally {
-      setLoading(false)
+      setLoading(false);
     }
-  }
+  };
 
   const formatCurrency = (amount: number) => {
     return new Intl.NumberFormat("en-NG", {
       style: "currency",
       currency: "NGN",
-    }).format(amount)
-  }
+    }).format(amount);
+  };
 
   const formatDate = (dateString: string) => {
     return new Date(dateString).toLocaleDateString("en-US", {
       year: "numeric",
       month: "long",
       day: "numeric",
-    })
-  }
+    });
+  };
 
   const calculateProgress = (current: number, target: number) => {
-    return Math.min((current / target) * 100, 100)
-  }
+    return Math.min((current / target) * 100, 100);
+  };
 
   const canWithdraw = (withdrawalDate: string) => {
-    return new Date() >= new Date(withdrawalDate)
-  }
+    return new Date() >= new Date(withdrawalDate);
+  };
 
   return (
     <div className="space-y-6">
@@ -363,7 +417,9 @@ export function CustomSavingsManager() {
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-2xl font-bold">My Savings</h2>
-          <p className="text-muted-foreground">Manage your custom savings plans</p>
+          <p className="text-muted-foreground">
+            Manage your custom savings plans
+          </p>
         </div>
         <Button onClick={() => setIsCreateDialogOpen(true)}>
           <Plus className="w-4 h-4 mr-2" />
@@ -375,7 +431,9 @@ export function CustomSavingsManager() {
       <Card className="bg-gradient-to-r from-green-500 to-emerald-600 text-white">
         <CardHeader>
           <CardTitle className="text-white">Available Balance</CardTitle>
-          <CardDescription className="text-green-50">Your wallet balance for deposits</CardDescription>
+          <CardDescription className="text-green-50">
+            Your wallet balance for deposits
+          </CardDescription>
         </CardHeader>
         <CardContent>
           <p className="text-3xl font-bold">{formatCurrency(walletBalance)}</p>
@@ -389,7 +447,9 @@ export function CustomSavingsManager() {
             <CardContent className="flex flex-col items-center justify-center py-12">
               <PiggyBank className="w-16 h-16 text-muted-foreground mb-4" />
               <p className="text-lg font-medium">No savings plans yet</p>
-              <p className="text-sm text-muted-foreground mb-4">Create your first custom savings plan</p>
+              <p className="text-sm text-muted-foreground mb-4">
+                Create your first custom savings plan
+              </p>
               <Button onClick={() => setIsCreateDialogOpen(true)}>
                 <Plus className="w-4 h-4 mr-2" />
                 Create Plan
@@ -398,11 +458,17 @@ export function CustomSavingsManager() {
           </Card>
         ) : (
           savingsPlans.map((plan) => {
-            const progress = calculateProgress(plan.current_amount, plan.target_amount)
-            const isWithdrawable = canWithdraw(plan.withdrawal_date)
-            
+            const progress = calculateProgress(
+              plan.current_amount,
+              plan.target_amount,
+            );
+            const isWithdrawable = canWithdraw(plan.withdrawal_date);
+
             return (
-              <Card key={plan.id} className={isWithdrawable ? "border-green-500" : ""}>
+              <Card
+                key={plan.id}
+                className={isWithdrawable ? "border-green-500" : ""}
+              >
                 <CardHeader>
                   <div className="flex items-start justify-between">
                     <div>
@@ -423,20 +489,26 @@ export function CustomSavingsManager() {
                   <div>
                     <div className="flex justify-between text-sm mb-2">
                       <span>Progress</span>
-                      <span className="font-medium">{progress.toFixed(1)}%</span>
+                      <span className="font-medium">
+                        {progress.toFixed(1)}%
+                      </span>
                     </div>
                     <Progress value={progress} className="h-2" />
                   </div>
 
                   <div className="grid grid-cols-2 gap-4">
                     <div>
-                      <p className="text-sm text-muted-foreground">Current Amount</p>
+                      <p className="text-sm text-muted-foreground">
+                        Current Amount
+                      </p>
                       <p className="text-lg font-bold text-green-600">
                         {formatCurrency(plan.current_amount)}
                       </p>
                     </div>
                     <div>
-                      <p className="text-sm text-muted-foreground">Target Amount</p>
+                      <p className="text-sm text-muted-foreground">
+                        Target Amount
+                      </p>
                       <p className="text-lg font-bold">
                         {formatCurrency(plan.target_amount)}
                       </p>
@@ -446,8 +518,12 @@ export function CustomSavingsManager() {
                   <div className="p-3 bg-muted rounded-lg">
                     <div className="flex items-center gap-2 text-sm">
                       <Calendar className="w-4 h-4" />
-                      <span className="text-muted-foreground">Withdrawal Date:</span>
-                      <span className="font-medium">{formatDate(plan.withdrawal_date)}</span>
+                      <span className="text-muted-foreground">
+                        Withdrawal Date:
+                      </span>
+                      <span className="font-medium">
+                        {formatDate(plan.withdrawal_date)}
+                      </span>
                     </div>
                   </div>
 
@@ -456,7 +532,8 @@ export function CustomSavingsManager() {
                       <TrendingUp className="h-4 w-4" />
                       <AlertTitle>Auto-Deposit Active</AlertTitle>
                       <AlertDescription>
-                        {formatCurrency(plan.auto_debit_amount || 0)} {plan.auto_debit_frequency}
+                        {formatCurrency(plan.auto_debit_amount || 0)}{" "}
+                        {plan.auto_debit_frequency}
                       </AlertDescription>
                     </Alert>
                   )}
@@ -466,21 +543,21 @@ export function CustomSavingsManager() {
                       variant="outline"
                       size="sm"
                       onClick={() => {
-                        setSelectedPlan(plan)
-                        setIsDepositDialogOpen(true)
+                        setSelectedPlan(plan);
+                        setIsDepositDialogOpen(true);
                       }}
                       className="flex-1"
                     >
                       <ArrowUpCircle className="w-4 h-4 mr-1" />
                       Deposit
                     </Button>
-                    
+
                     {isWithdrawable ? (
                       <Button
                         size="sm"
                         onClick={() => {
-                          setSelectedPlan(plan)
-                          setIsWithdrawDialogOpen(true)
+                          setSelectedPlan(plan);
+                          setIsWithdrawDialogOpen(true);
                         }}
                         className="flex-1 bg-green-600 hover:bg-green-700"
                       >
@@ -492,8 +569,8 @@ export function CustomSavingsManager() {
                         size="sm"
                         variant="outline"
                         onClick={() => {
-                          setSelectedPlan(plan)
-                          setIsRequestDialogOpen(true)
+                          setSelectedPlan(plan);
+                          setIsRequestDialogOpen(true);
                         }}
                         className="flex-1"
                       >
@@ -504,7 +581,7 @@ export function CustomSavingsManager() {
                   </div>
                 </CardContent>
               </Card>
-            )
+            );
           })
         )}
       </div>
@@ -514,25 +591,39 @@ export function CustomSavingsManager() {
         <Card>
           <CardHeader>
             <CardTitle>Withdrawal Requests</CardTitle>
-            <CardDescription>Track your early withdrawal requests</CardDescription>
+            <CardDescription>
+              Track your early withdrawal requests
+            </CardDescription>
           </CardHeader>
           <CardContent>
             <div className="space-y-3">
               {withdrawalRequests.map((request) => (
-                <div key={request.id} className="flex items-center justify-between p-3 bg-muted rounded-lg">
+                <div
+                  key={request.id}
+                  className="flex items-center justify-between p-3 bg-muted rounded-lg"
+                >
                   <div>
-                    <p className="font-medium">{request.savings_plans?.plan_name}</p>
-                    <p className="text-sm text-muted-foreground">
-                      {formatCurrency(request.amount)} • {formatDate(request.created_at)}
+                    <p className="font-medium">
+                      {request.savings_plans?.plan_name}
                     </p>
-                    {request.status === "rejected" && request.admin_response && (
-                      <p className="text-xs text-red-600 mt-1">Reason: {request.admin_response}</p>
-                    )}
+                    <p className="text-sm text-muted-foreground">
+                      {formatCurrency(request.amount)} •{" "}
+                      {formatDate(request.created_at)}
+                    </p>
+                    {request.status === "rejected" &&
+                      request.admin_response && (
+                        <p className="text-xs text-red-600 mt-1">
+                          Reason: {request.admin_response}
+                        </p>
+                      )}
                   </div>
-                  <Badge 
+                  <Badge
                     variant={
-                      request.status === "pending" ? "secondary" :
-                      request.status === "approved" ? "default" : "destructive"
+                      request.status === "pending"
+                        ? "secondary"
+                        : request.status === "approved"
+                          ? "default"
+                          : "destructive"
                     }
                   >
                     {request.status}
@@ -550,7 +641,8 @@ export function CustomSavingsManager() {
           <DialogHeader>
             <DialogTitle>Create Savings Plan</DialogTitle>
             <DialogDescription>
-              Set up a custom savings plan with your own target and withdrawal date
+              Set up a custom savings plan with your own target and withdrawal
+              date
             </DialogDescription>
           </DialogHeader>
 
@@ -560,7 +652,9 @@ export function CustomSavingsManager() {
               <Input
                 placeholder="e.g., Christmas Savings, Wedding Fund, Emergency Fund"
                 value={newPlan.plan_name}
-                onChange={(e) => setNewPlan({ ...newPlan, plan_name: e.target.value })}
+                onChange={(e) =>
+                  setNewPlan({ ...newPlan, plan_name: e.target.value })
+                }
               />
             </div>
 
@@ -571,7 +665,9 @@ export function CustomSavingsManager() {
                   type="number"
                   placeholder="0.00"
                   value={newPlan.target_amount}
-                  onChange={(e) => setNewPlan({ ...newPlan, target_amount: e.target.value })}
+                  onChange={(e) =>
+                    setNewPlan({ ...newPlan, target_amount: e.target.value })
+                  }
                 />
               </div>
 
@@ -580,8 +676,10 @@ export function CustomSavingsManager() {
                 <Input
                   type="date"
                   value={newPlan.withdrawal_date}
-                  onChange={(e) => setNewPlan({ ...newPlan, withdrawal_date: e.target.value })}
-                  min={new Date().toISOString().split('T')[0]}
+                  onChange={(e) =>
+                    setNewPlan({ ...newPlan, withdrawal_date: e.target.value })
+                  }
+                  min={new Date().toISOString().split("T")[0]}
                 />
               </div>
             </div>
@@ -590,17 +688,24 @@ export function CustomSavingsManager() {
               <Clock className="h-4 w-4" />
               <AlertTitle>Withdrawal Lock</AlertTitle>
               <AlertDescription>
-                You won't be able to withdraw until the selected date unless you request early withdrawal from admin
+                You won't be able to withdraw until the selected date unless you
+                request early withdrawal from admin
               </AlertDescription>
             </Alert>
 
             <div className="space-y-3 p-4 bg-muted rounded-lg">
               <div className="flex items-center justify-between">
-                <Label>Enable Auto-Deposit</Label>
+                <Label>Auto-deposit (not available)</Label>
                 <input
                   type="checkbox"
+                  disabled
                   checked={newPlan.auto_debit_enabled}
-                  onChange={(e) => setNewPlan({ ...newPlan, auto_debit_enabled: e.target.checked })}
+                  onChange={(e) =>
+                    setNewPlan({
+                      ...newPlan,
+                      auto_debit_enabled: e.target.checked,
+                    })
+                  }
                   className="w-4 h-4"
                 />
               </div>
@@ -613,7 +718,12 @@ export function CustomSavingsManager() {
                       type="number"
                       placeholder="Amount to deposit automatically"
                       value={newPlan.auto_debit_amount}
-                      onChange={(e) => setNewPlan({ ...newPlan, auto_debit_amount: e.target.value })}
+                      onChange={(e) =>
+                        setNewPlan({
+                          ...newPlan,
+                          auto_debit_amount: e.target.value,
+                        })
+                      }
                     />
                   </div>
 
@@ -621,7 +731,9 @@ export function CustomSavingsManager() {
                     <Label>Frequency</Label>
                     <Select
                       value={newPlan.auto_debit_frequency}
-                      onValueChange={(value) => setNewPlan({ ...newPlan, auto_debit_frequency: value })}
+                      onValueChange={(value) =>
+                        setNewPlan({ ...newPlan, auto_debit_frequency: value })
+                      }
                     >
                       <SelectTrigger>
                         <SelectValue />
@@ -639,7 +751,10 @@ export function CustomSavingsManager() {
           </div>
 
           <DialogFooter>
-            <Button variant="outline" onClick={() => setIsCreateDialogOpen(false)}>
+            <Button
+              variant="outline"
+              onClick={() => setIsCreateDialogOpen(false)}
+            >
               Cancel
             </Button>
             <Button onClick={createPlan} disabled={loading}>
@@ -661,8 +776,12 @@ export function CustomSavingsManager() {
 
           <div className="space-y-4">
             <div className="p-4 bg-muted rounded-lg">
-              <p className="text-sm text-muted-foreground">Available in Wallet</p>
-              <p className="text-2xl font-bold">{formatCurrency(walletBalance)}</p>
+              <p className="text-sm text-muted-foreground">
+                Available in Wallet
+              </p>
+              <p className="text-2xl font-bold">
+                {formatCurrency(walletBalance)}
+              </p>
             </div>
 
             <div className="space-y-2">
@@ -677,7 +796,13 @@ export function CustomSavingsManager() {
           </div>
 
           <DialogFooter>
-            <Button variant="outline" onClick={() => setIsDepositDialogOpen(false)}>
+            <Button
+              variant="outline"
+              onClick={() => {
+                requestKey.clear();
+                setIsDepositDialogOpen(false);
+              }}
+            >
               Cancel
             </Button>
             <Button onClick={depositToSavings} disabled={loading}>
@@ -688,7 +813,10 @@ export function CustomSavingsManager() {
       </Dialog>
 
       {/* Withdraw Dialog */}
-      <Dialog open={isWithdrawDialogOpen} onOpenChange={setIsWithdrawDialogOpen}>
+      <Dialog
+        open={isWithdrawDialogOpen}
+        onOpenChange={setIsWithdrawDialogOpen}
+      >
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Withdraw from Savings</DialogTitle>
@@ -699,7 +827,9 @@ export function CustomSavingsManager() {
 
           <div className="space-y-4">
             <div className="p-4 bg-muted rounded-lg">
-              <p className="text-sm text-muted-foreground">Available in Savings</p>
+              <p className="text-sm text-muted-foreground">
+                Available in Savings
+              </p>
               <p className="text-2xl font-bold">
                 {formatCurrency(selectedPlan?.current_amount || 0)}
               </p>
@@ -717,7 +847,13 @@ export function CustomSavingsManager() {
           </div>
 
           <DialogFooter>
-            <Button variant="outline" onClick={() => setIsWithdrawDialogOpen(false)}>
+            <Button
+              variant="outline"
+              onClick={() => {
+                requestKey.clear();
+                setIsWithdrawDialogOpen(false);
+              }}
+            >
               Cancel
             </Button>
             <Button onClick={withdrawFromSavings} disabled={loading}>
@@ -733,7 +869,8 @@ export function CustomSavingsManager() {
           <DialogHeader>
             <DialogTitle>Request Early Withdrawal</DialogTitle>
             <DialogDescription>
-              Request approval from cooperative admin to withdraw before the scheduled date
+              Request approval from cooperative admin to withdraw before the
+              scheduled date
             </DialogDescription>
           </DialogHeader>
 
@@ -742,8 +879,9 @@ export function CustomSavingsManager() {
               <AlertTriangle className="h-4 w-4" />
               <AlertTitle>Early Withdrawal</AlertTitle>
               <AlertDescription>
-                This plan is locked until {selectedPlan && formatDate(selectedPlan.withdrawal_date)}. 
-                Your request will need admin approval.
+                This plan is locked until{" "}
+                {selectedPlan && formatDate(selectedPlan.withdrawal_date)}. Your
+                request will need admin approval.
               </AlertDescription>
             </Alert>
 
@@ -769,7 +907,10 @@ export function CustomSavingsManager() {
           </div>
 
           <DialogFooter>
-            <Button variant="outline" onClick={() => setIsRequestDialogOpen(false)}>
+            <Button
+              variant="outline"
+              onClick={() => setIsRequestDialogOpen(false)}
+            >
               Cancel
             </Button>
             <Button onClick={requestEarlyWithdrawal} disabled={loading}>
@@ -779,5 +920,5 @@ export function CustomSavingsManager() {
         </DialogContent>
       </Dialog>
     </div>
-  )
+  );
 }

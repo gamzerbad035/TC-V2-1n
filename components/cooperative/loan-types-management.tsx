@@ -1,14 +1,26 @@
-"use client"
+"use client";
 
-import { useState } from "react"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Textarea } from "@/components/ui/textarea"
-import { Badge } from "@/components/ui/badge"
-import { Switch } from "@/components/ui/switch"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { useState } from "react";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Badge } from "@/components/ui/badge";
+import { Switch } from "@/components/ui/switch";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import {
   Dialog,
   DialogContent,
@@ -16,33 +28,52 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
-import { toast } from "sonner"
-import { Plus, MoreHorizontal, Percent, Users, Edit, Trash2 } from "lucide-react"
+} from "@/components/ui/dialog";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { toast } from "sonner";
+import {
+  Plus,
+  MoreHorizontal,
+  Percent,
+  Users,
+  Edit,
+  Trash2,
+} from "lucide-react";
 
 interface LoanType {
-  id: string
-  name: string
-  code: string
-  description: string | null
-  min_amount: number
-  max_amount: number
-  min_duration_months: number
-  max_duration_months: number
-  interest_rate: number
-  interest_type: "flat" | "reducing" | "compound"
-  processing_fee_percent: number
-  late_payment_penalty_percent: number
-  requires_guarantor: boolean
-  num_guarantors_required: number
-  status: "active" | "inactive"
+  id: string;
+  name: string;
+  code: string;
+  description: string | null;
+  min_amount: number;
+  max_amount: number;
+  min_duration_months: number;
+  max_duration_months: number;
+  interest_rate: number;
+  interest_type: "flat" | "reducing" | "compound";
+  processing_fee_percent: number;
+  late_payment_penalty_percent: number;
+  requires_guarantor: boolean;
+  num_guarantors_required: number;
+  status: "active" | "inactive";
 }
 
 interface LoanTypesManagementProps {
-  loanTypes: LoanType[]
-  organizationId: string
+  loanTypes: LoanType[];
+  organizationId: string;
 }
 
 const defaultFormData = {
@@ -60,24 +91,29 @@ const defaultFormData = {
   requires_guarantor: true,
   num_guarantors_required: 2,
   status: "active" as LoanType["status"],
-}
+};
 
-export function LoanTypesManagement({ loanTypes: initialTypes, organizationId }: LoanTypesManagementProps) {
-  const [loanTypes, setLoanTypes] = useState(initialTypes)
-  const [isDialogOpen, setIsDialogOpen] = useState(false)
-  const [editingType, setEditingType] = useState<LoanType | null>(null)
-  const [isLoading, setIsLoading] = useState(false)
-  const [formData, setFormData] = useState(defaultFormData)
+export function LoanTypesManagement({
+  loanTypes: initialTypes,
+  organizationId,
+}: LoanTypesManagementProps) {
+  const [loanTypes, setLoanTypes] = useState(initialTypes);
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [editingType, setEditingType] = useState<LoanType | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
+  const [formData, setFormData] = useState(defaultFormData);
 
   const formatCurrency = (amount: number) => {
-    return new Intl.NumberFormat("en-NG", { style: "currency", currency: "NGN", minimumFractionDigits: 0 }).format(
-      amount,
-    )
-  }
+    return new Intl.NumberFormat("en-NG", {
+      style: "currency",
+      currency: "NGN",
+      minimumFractionDigits: 0,
+    }).format(amount);
+  };
 
   const handleOpenDialog = (type?: LoanType) => {
     if (type) {
-      setEditingType(type)
+      setEditingType(type);
       setFormData({
         name: type.name,
         code: type.code,
@@ -93,42 +129,45 @@ export function LoanTypesManagement({ loanTypes: initialTypes, organizationId }:
         requires_guarantor: type.requires_guarantor,
         num_guarantors_required: type.num_guarantors_required,
         status: type.status,
-      })
+      });
     } else {
-      setEditingType(null)
-      setFormData(defaultFormData)
+      setEditingType(null);
+      setFormData(defaultFormData);
     }
-    setIsDialogOpen(true)
-  }
+    setIsDialogOpen(true);
+  };
 
   const handleSave = async () => {
     // Enhanced validation
     if (!formData.name?.trim() || !formData.code?.trim()) {
-      toast.error("Please fill name and code")
-      return
+      toast.error("Please fill name and code");
+      return;
     }
 
     if (formData.min_amount <= 0 || formData.max_amount <= 0) {
-      toast.error("Amount values must be greater than 0")
-      return
+      toast.error("Amount values must be greater than 0");
+      return;
     }
 
     if (formData.min_amount > formData.max_amount) {
-      toast.error("Minimum amount cannot be greater than maximum amount")
-      return
+      toast.error("Minimum amount cannot be greater than maximum amount");
+      return;
     }
 
-    if (formData.min_duration_months <= 0 || formData.max_duration_months <= 0) {
-      toast.error("Duration values must be greater than 0")
-      return
+    if (
+      formData.min_duration_months <= 0 ||
+      formData.max_duration_months <= 0
+    ) {
+      toast.error("Duration values must be greater than 0");
+      return;
     }
 
     if (formData.min_duration_months > formData.max_duration_months) {
-      toast.error("Minimum duration cannot be greater than maximum duration")
-      return
+      toast.error("Minimum duration cannot be greater than maximum duration");
+      return;
     }
 
-    setIsLoading(true)
+    setIsLoading(true);
     try {
       const payload = {
         ...formData,
@@ -136,51 +175,57 @@ export function LoanTypesManagement({ loanTypes: initialTypes, organizationId }:
         organization_id: organizationId,
         name: formData.name.trim(),
         code: formData.code.trim().toUpperCase(),
-      }
+      };
 
       const response = await fetch("/api/cooperative/loan-types", {
         method: editingType ? "PUT" : "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
-      })
+      });
 
-      const data = await response.json()
+      const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.error || "Failed to save loan type")
+        throw new Error(data.error || "Failed to save loan type");
       }
 
       if (editingType) {
-        setLoanTypes(loanTypes.map((t) => (t.id === data.loanType.id ? data.loanType : t)))
+        setLoanTypes(
+          loanTypes.map((t) => (t.id === data.loanType.id ? data.loanType : t)),
+        );
       } else {
-        setLoanTypes([data.loanType, ...loanTypes])
+        setLoanTypes([data.loanType, ...loanTypes]);
       }
 
-      setIsDialogOpen(false)
-      toast.success(editingType ? "Loan type updated successfully" : "Loan type created successfully")
+      setIsDialogOpen(false);
+      toast.success(
+        editingType
+          ? "Loan type updated successfully"
+          : "Loan type created successfully",
+      );
     } catch (error: any) {
-      toast.error(error.message || "An error occurred while saving")
+      toast.error(error.message || "An error occurred while saving");
     } finally {
-      setIsLoading(false)
+      setIsLoading(false);
     }
-  }
+  };
 
   const handleDelete = async (id: string) => {
-    if (!confirm("Are you sure you want to delete this loan type?")) return
+    if (!confirm("Are you sure you want to delete this loan type?")) return;
 
     try {
       const response = await fetch(`/api/cooperative/loan-types?id=${id}`, {
         method: "DELETE",
-      })
+      });
 
-      if (!response.ok) throw new Error("Failed to delete")
+      if (!response.ok) throw new Error("Failed to delete");
 
-      setLoanTypes(loanTypes.filter((t) => t.id !== id))
-      toast.success("Loan type deleted")
+      setLoanTypes(loanTypes.filter((t) => t.id !== id));
+      toast.success("Loan type deleted");
     } catch (error) {
-      toast.error("Failed to delete loan type")
+      toast.error("Failed to delete loan type");
     }
-  }
+  };
 
   return (
     <div className="space-y-6">
@@ -188,7 +233,9 @@ export function LoanTypesManagement({ loanTypes: initialTypes, organizationId }:
       <div className="grid gap-4 md:grid-cols-4">
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Total Products</CardTitle>
+            <CardTitle className="text-sm font-medium text-muted-foreground">
+              Total Products
+            </CardTitle>
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">{loanTypes.length}</div>
@@ -196,7 +243,9 @@ export function LoanTypesManagement({ loanTypes: initialTypes, organizationId }:
         </Card>
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Active</CardTitle>
+            <CardTitle className="text-sm font-medium text-muted-foreground">
+              Active
+            </CardTitle>
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold text-green-600">
@@ -206,12 +255,17 @@ export function LoanTypesManagement({ loanTypes: initialTypes, organizationId }:
         </Card>
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Avg Interest</CardTitle>
+            <CardTitle className="text-sm font-medium text-muted-foreground">
+              Avg Interest
+            </CardTitle>
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold text-blue-600">
               {loanTypes.length > 0
-                ? (loanTypes.reduce((sum, t) => sum + t.interest_rate, 0) / loanTypes.length).toFixed(1)
+                ? (
+                    loanTypes.reduce((sum, t) => sum + t.interest_rate, 0) /
+                    loanTypes.length
+                  ).toFixed(1)
                 : 0}
               %
             </div>
@@ -219,11 +273,15 @@ export function LoanTypesManagement({ loanTypes: initialTypes, organizationId }:
         </Card>
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Max Amount</CardTitle>
+            <CardTitle className="text-sm font-medium text-muted-foreground">
+              Max Amount
+            </CardTitle>
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">
-              {formatCurrency(Math.max(...loanTypes.map((t) => t.max_amount), 0))}
+              {formatCurrency(
+                Math.max(...loanTypes.map((t) => t.max_amount), 0),
+              )}
             </div>
           </CardContent>
         </Card>
@@ -235,7 +293,9 @@ export function LoanTypesManagement({ loanTypes: initialTypes, organizationId }:
           <div className="flex items-center justify-between">
             <div>
               <CardTitle>Loan Products</CardTitle>
-              <CardDescription>Define loan types available to your members</CardDescription>
+              <CardDescription>
+                Define loan types available to your members
+              </CardDescription>
             </div>
             <Button onClick={() => handleOpenDialog()}>
               <Plus className="mr-2 h-4 w-4" />
@@ -269,7 +329,9 @@ export function LoanTypesManagement({ loanTypes: initialTypes, organizationId }:
                       <div>
                         <p className="font-medium">{type.name}</p>
                         {type.description && (
-                          <p className="max-w-xs truncate text-xs text-muted-foreground">{type.description}</p>
+                          <p className="max-w-xs truncate text-xs text-muted-foreground">
+                            {type.description}
+                          </p>
                         )}
                       </div>
                     </TableCell>
@@ -277,16 +339,20 @@ export function LoanTypesManagement({ loanTypes: initialTypes, organizationId }:
                       <Badge variant="outline">{type.code}</Badge>
                     </TableCell>
                     <TableCell className="text-sm">
-                      {formatCurrency(type.min_amount)} - {formatCurrency(type.max_amount)}
+                      {formatCurrency(type.min_amount)} -{" "}
+                      {formatCurrency(type.max_amount)}
                     </TableCell>
                     <TableCell className="text-sm">
-                      {type.min_duration_months} - {type.max_duration_months} months
+                      {type.min_duration_months} - {type.max_duration_months}{" "}
+                      months
                     </TableCell>
                     <TableCell>
                       <div className="flex items-center gap-1">
                         <Percent className="h-3 w-3 text-muted-foreground" />
                         <span>{type.interest_rate}%</span>
-                        <span className="text-xs text-muted-foreground">({type.interest_type})</span>
+                        <span className="text-xs text-muted-foreground">
+                          ({type.interest_type})
+                        </span>
                       </div>
                     </TableCell>
                     <TableCell>
@@ -300,7 +366,13 @@ export function LoanTypesManagement({ loanTypes: initialTypes, organizationId }:
                       )}
                     </TableCell>
                     <TableCell>
-                      <Badge variant={type.status === "active" ? "default" : "secondary"}>{type.status}</Badge>
+                      <Badge
+                        variant={
+                          type.status === "active" ? "default" : "secondary"
+                        }
+                      >
+                        {type.status}
+                      </Badge>
                     </TableCell>
                     <TableCell>
                       <DropdownMenu>
@@ -310,11 +382,16 @@ export function LoanTypesManagement({ loanTypes: initialTypes, organizationId }:
                           </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
-                          <DropdownMenuItem onClick={() => handleOpenDialog(type)}>
+                          <DropdownMenuItem
+                            onClick={() => handleOpenDialog(type)}
+                          >
                             <Edit className="mr-2 h-4 w-4" />
                             Edit
                           </DropdownMenuItem>
-                          <DropdownMenuItem onClick={() => handleDelete(type.id)} className="text-red-600">
+                          <DropdownMenuItem
+                            onClick={() => handleDelete(type.id)}
+                            className="text-red-600"
+                          >
                             <Trash2 className="mr-2 h-4 w-4" />
                             Delete
                           </DropdownMenuItem>
@@ -333,8 +410,12 @@ export function LoanTypesManagement({ loanTypes: initialTypes, organizationId }:
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
         <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>{editingType ? "Edit Loan Type" : "Create Loan Type"}</DialogTitle>
-            <DialogDescription>Configure loan product terms and conditions</DialogDescription>
+            <DialogTitle>
+              {editingType ? "Edit Loan Type" : "Create Loan Type"}
+            </DialogTitle>
+            <DialogDescription>
+              Configure loan product terms and conditions
+            </DialogDescription>
           </DialogHeader>
           <div className="grid gap-4 py-4">
             <div className="grid grid-cols-2 gap-4">
@@ -342,7 +423,9 @@ export function LoanTypesManagement({ loanTypes: initialTypes, organizationId }:
                 <Label>Name *</Label>
                 <Input
                   value={formData.name}
-                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                  onChange={(e) =>
+                    setFormData({ ...formData, name: e.target.value })
+                  }
                   placeholder="Personal Loan"
                 />
               </div>
@@ -350,7 +433,12 @@ export function LoanTypesManagement({ loanTypes: initialTypes, organizationId }:
                 <Label>Code *</Label>
                 <Input
                   value={formData.code}
-                  onChange={(e) => setFormData({ ...formData, code: e.target.value.toUpperCase() })}
+                  onChange={(e) =>
+                    setFormData({
+                      ...formData,
+                      code: e.target.value.toUpperCase(),
+                    })
+                  }
                   placeholder="PL001"
                 />
               </div>
@@ -360,7 +448,9 @@ export function LoanTypesManagement({ loanTypes: initialTypes, organizationId }:
               <Label>Description</Label>
               <Textarea
                 value={formData.description}
-                onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                onChange={(e) =>
+                  setFormData({ ...formData, description: e.target.value })
+                }
                 placeholder="Loan for personal needs..."
                 rows={2}
               />
@@ -372,7 +462,12 @@ export function LoanTypesManagement({ loanTypes: initialTypes, organizationId }:
                 <Input
                   type="number"
                   value={formData.min_amount}
-                  onChange={(e) => setFormData({ ...formData, min_amount: Number(e.target.value) })}
+                  onChange={(e) =>
+                    setFormData({
+                      ...formData,
+                      min_amount: Number(e.target.value),
+                    })
+                  }
                 />
               </div>
               <div className="space-y-2">
@@ -380,7 +475,12 @@ export function LoanTypesManagement({ loanTypes: initialTypes, organizationId }:
                 <Input
                   type="number"
                   value={formData.max_amount}
-                  onChange={(e) => setFormData({ ...formData, max_amount: Number(e.target.value) })}
+                  onChange={(e) =>
+                    setFormData({
+                      ...formData,
+                      max_amount: Number(e.target.value),
+                    })
+                  }
                 />
               </div>
             </div>
@@ -391,7 +491,12 @@ export function LoanTypesManagement({ loanTypes: initialTypes, organizationId }:
                 <Input
                   type="number"
                   value={formData.min_duration_months}
-                  onChange={(e) => setFormData({ ...formData, min_duration_months: Number(e.target.value) })}
+                  onChange={(e) =>
+                    setFormData({
+                      ...formData,
+                      min_duration_months: Number(e.target.value),
+                    })
+                  }
                 />
               </div>
               <div className="space-y-2">
@@ -399,26 +504,38 @@ export function LoanTypesManagement({ loanTypes: initialTypes, organizationId }:
                 <Input
                   type="number"
                   value={formData.max_duration_months}
-                  onChange={(e) => setFormData({ ...formData, max_duration_months: Number(e.target.value) })}
+                  onChange={(e) =>
+                    setFormData({
+                      ...formData,
+                      max_duration_months: Number(e.target.value),
+                    })
+                  }
                 />
               </div>
             </div>
 
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label>Interest Rate (%)</Label>
+                <Label>Annual interest rate (%)</Label>
                 <Input
                   type="number"
                   step="0.1"
                   value={formData.interest_rate}
-                  onChange={(e) => setFormData({ ...formData, interest_rate: Number(e.target.value) })}
+                  onChange={(e) =>
+                    setFormData({
+                      ...formData,
+                      interest_rate: Number(e.target.value),
+                    })
+                  }
                 />
               </div>
               <div className="space-y-2">
                 <Label>Interest Type</Label>
                 <Select
                   value={formData.interest_type}
-                  onValueChange={(value: any) => setFormData({ ...formData, interest_type: value })}
+                  onValueChange={(value: any) =>
+                    setFormData({ ...formData, interest_type: value })
+                  }
                 >
                   <SelectTrigger>
                     <SelectValue />
@@ -439,7 +556,12 @@ export function LoanTypesManagement({ loanTypes: initialTypes, organizationId }:
                   type="number"
                   step="0.1"
                   value={formData.processing_fee_percent}
-                  onChange={(e) => setFormData({ ...formData, processing_fee_percent: Number(e.target.value) })}
+                  onChange={(e) =>
+                    setFormData({
+                      ...formData,
+                      processing_fee_percent: Number(e.target.value),
+                    })
+                  }
                 />
               </div>
               <div className="space-y-2">
@@ -448,7 +570,12 @@ export function LoanTypesManagement({ loanTypes: initialTypes, organizationId }:
                   type="number"
                   step="0.1"
                   value={formData.late_payment_penalty_percent}
-                  onChange={(e) => setFormData({ ...formData, late_payment_penalty_percent: Number(e.target.value) })}
+                  onChange={(e) =>
+                    setFormData({
+                      ...formData,
+                      late_payment_penalty_percent: Number(e.target.value),
+                    })
+                  }
                 />
               </div>
             </div>
@@ -456,11 +583,15 @@ export function LoanTypesManagement({ loanTypes: initialTypes, organizationId }:
             <div className="flex items-center justify-between rounded-lg border p-4">
               <div>
                 <Label>Requires Guarantor</Label>
-                <p className="text-xs text-muted-foreground">Members must provide guarantors</p>
+                <p className="text-xs text-muted-foreground">
+                  Members must provide guarantors
+                </p>
               </div>
               <Switch
                 checked={formData.requires_guarantor}
-                onCheckedChange={(checked) => setFormData({ ...formData, requires_guarantor: checked })}
+                onCheckedChange={(checked) =>
+                  setFormData({ ...formData, requires_guarantor: checked })
+                }
               />
             </div>
 
@@ -469,7 +600,12 @@ export function LoanTypesManagement({ loanTypes: initialTypes, organizationId }:
                 <Label>Number of Guarantors Required</Label>
                 <Select
                   value={String(formData.num_guarantors_required)}
-                  onValueChange={(value) => setFormData({ ...formData, num_guarantors_required: Number(value) })}
+                  onValueChange={(value) =>
+                    setFormData({
+                      ...formData,
+                      num_guarantors_required: Number(value),
+                    })
+                  }
                 >
                   <SelectTrigger>
                     <SelectValue />
@@ -487,7 +623,9 @@ export function LoanTypesManagement({ loanTypes: initialTypes, organizationId }:
               <Label>Status</Label>
               <Select
                 value={formData.status}
-                onValueChange={(value: any) => setFormData({ ...formData, status: value })}
+                onValueChange={(value: any) =>
+                  setFormData({ ...formData, status: value })
+                }
               >
                 <SelectTrigger>
                   <SelectValue />
@@ -510,6 +648,5 @@ export function LoanTypesManagement({ loanTypes: initialTypes, organizationId }:
         </DialogContent>
       </Dialog>
     </div>
-  )
+  );
 }
-

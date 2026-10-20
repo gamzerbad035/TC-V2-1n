@@ -1,11 +1,18 @@
-"use client"
+"use client";
+import { useMemberRequestKey } from "@/lib/member-request-key";
 
-import { useState, useEffect } from "react"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Textarea } from "@/components/ui/textarea"
+import { useState, useEffect } from "react";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import {
   Dialog,
   DialogContent,
@@ -13,11 +20,11 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
-} from "@/components/ui/dialog"
-import { Badge } from "@/components/ui/badge"
-import { Alert, AlertDescription } from "@/components/ui/alert"
-import { Progress } from "@/components/ui/progress"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+} from "@/components/ui/dialog";
+import { Badge } from "@/components/ui/badge";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Progress } from "@/components/ui/progress";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   PiggyBank,
   Plus,
@@ -32,51 +39,51 @@ import {
   ArrowRight,
   Lock,
   Users,
-} from "lucide-react"
-import { format } from "date-fns"
-import { AvailableSavingsPrograms } from "./available-savings-programs"
-import { MemberSavings } from "./member-savings"
+} from "lucide-react";
+import { format } from "date-fns";
+import { AvailableSavingsPrograms } from "./available-savings-programs";
+import { MemberSavings } from "./member-savings";
 
 interface SavingsProgram {
-  id: string
-  program_name: string
-  description: string
-  program_type: string
-  minimum_contribution: number
-  maximum_contribution: number | null
-  interest_rate: number
-  interest_calculation_method: string
-  interest_period: string
-  lock_in_period_days: number
-  contribution_frequency: string
-  current_participants: number
-  max_participants: number | null
-  is_active: boolean
-  enrollment_open: boolean
+  id: string;
+  program_name: string;
+  description: string;
+  program_type: string;
+  minimum_contribution: number;
+  maximum_contribution: number | null;
+  interest_rate: number;
+  interest_calculation_method: string;
+  interest_period: string;
+  lock_in_period_days: number;
+  contribution_frequency: string;
+  current_participants: number;
+  max_participants: number | null;
+  is_active: boolean;
+  enrollment_open: boolean;
 }
 
 interface Enrollment {
-  id: string
-  program_id: string
-  enrolled_amount: number
-  target_amount: number | null
-  enrollment_status: string
-  enrollment_date: string
-  savings_programs: SavingsProgram
+  id: string;
+  program_id: string;
+  enrolled_amount: number;
+  target_amount: number | null;
+  enrollment_status: string;
+  enrollment_date: string;
+  savings_programs: SavingsProgram;
 }
 
 interface MemberBankDetails {
-  bank_account_number?: string
-  bank_account_name?: string
-  bank_code?: string
-  bank_name?: string
+  bank_account_number?: string;
+  bank_account_name?: string;
+  bank_code?: string;
+  bank_name?: string;
 }
 
 interface MemberSavingsDashboardProps {
-  memberId: string
-  organizationId: string
-  walletBalance: number
-  memberBankDetails?: MemberBankDetails
+  memberId: string;
+  organizationId: string;
+  walletBalance: number;
+  memberBankDetails?: MemberBankDetails;
 }
 
 export function MemberSavingsDashboard({
@@ -85,77 +92,108 @@ export function MemberSavingsDashboard({
   walletBalance,
   memberBankDetails,
 }: MemberSavingsDashboardProps) {
-  const [availablePrograms, setAvailablePrograms] = useState<SavingsProgram[]>([])
-  const [myEnrollments, setMyEnrollments] = useState<Enrollment[]>([])
-  const [loading, setLoading] = useState(true)
-  const [selectedProgram, setSelectedProgram] = useState<SavingsProgram | null>(null)
-  const [isEnrollDialogOpen, setIsEnrollDialogOpen] = useState(false)
-  const [isContributeDialogOpen, setIsContributeDialogOpen] = useState(false)
-  const [selectedEnrollment, setSelectedEnrollment] = useState<Enrollment | null>(null)
-  const [error, setError] = useState("")
-  const [success, setSuccess] = useState("")
+  const requestKey = useMemberRequestKey();
+  const [availablePrograms, setAvailablePrograms] = useState<SavingsProgram[]>(
+    [],
+  );
+  const [myEnrollments, setMyEnrollments] = useState<Enrollment[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [selectedProgram, setSelectedProgram] = useState<SavingsProgram | null>(
+    null,
+  );
+  const [isEnrollDialogOpen, setIsEnrollDialogOpen] = useState(false);
+  const [isContributeDialogOpen, setIsContributeDialogOpen] = useState(false);
+  const [selectedEnrollment, setSelectedEnrollment] =
+    useState<Enrollment | null>(null);
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
 
   // Enrollment form
-  const [enrollmentAmount, setEnrollmentAmount] = useState("")
-  const [targetAmount, setTargetAmount] = useState("")
+  const [enrollmentAmount, setEnrollmentAmount] = useState("");
+  const [targetAmount, setTargetAmount] = useState("");
 
   // Contribution form
-  const [contributionAmount, setContributionAmount] = useState("")
-  const [paymentMethod, setPaymentMethod] = useState("wallet")
+  const [contributionAmount, setContributionAmount] = useState("");
+  const [paymentMethod, setPaymentMethod] = useState("wallet");
 
   useEffect(() => {
-    fetchData()
-  }, [memberId, organizationId])
+    fetchData();
+  }, [memberId, organizationId]);
 
   const fetchData = async () => {
     try {
       // Fetch available programs
-      const programsRes = await fetch(`/api/member/savings-programs?org_id=${organizationId}`, {
-        credentials: "include",
-        cache: "no-store" // Ensure fresh data
-      })
+      const programsRes = await fetch(
+        `/api/member/savings-programs?org_id=${organizationId}`,
+        {
+          credentials: "include",
+          cache: "no-store", // Ensure fresh data
+        },
+      );
+      if (!programsRes.ok)
+        throw Error("Available programmes could not be loaded. Please retry.");
       if (programsRes.ok) {
-        const programs = await programsRes.json()
-        setAvailablePrograms(Array.isArray(programs)?programs:programs.programs||[])
+        const programs = await programsRes.json();
+        setAvailablePrograms(
+          Array.isArray(programs) ? programs : programs.programs || [],
+        );
       }
 
       // Fetch my enrollments
-      const enrollmentsRes = await fetch(`/api/member/savings-enrollments?member_id=${memberId}`, {
-        credentials: "include",
-        cache: "no-store" // Ensure fresh data
-      })
+      const enrollmentsRes = await fetch(
+        `/api/member/savings-enrollments?member_id=${memberId}`,
+        {
+          credentials: "include",
+          cache: "no-store", // Ensure fresh data
+        },
+      );
+      if (!enrollmentsRes.ok)
+        throw Error(
+          "Your programme enrolments could not be loaded. Please retry.",
+        );
       if (enrollmentsRes.ok) {
-        const enrollments = await enrollmentsRes.json()
-        setMyEnrollments(enrollments)
+        const enrollments = await enrollmentsRes.json();
+        setMyEnrollments(enrollments);
       }
     } catch (error) {
-      console.error("Error fetching savings data:", error)
+      setError(
+        error instanceof Error
+          ? error.message
+          : "Savings data unavailable. Please retry.",
+      );
     } finally {
-      setLoading(false)
+      setLoading(false);
     }
-  }
+  };
 
   const handleEnroll = async (e: React.FormEvent) => {
-    e.preventDefault()
-    setError("")
-    setSuccess("")
+    e.preventDefault();
+    setError("");
+    setSuccess("");
 
-    if (!selectedProgram) return
+    if (!selectedProgram) return;
 
-    const amount = parseFloat(enrollmentAmount)
+    const amount = parseFloat(enrollmentAmount);
     if (amount < selectedProgram.minimum_contribution) {
-      setError(`Minimum contribution is ₦${selectedProgram.minimum_contribution.toLocaleString()}`)
-      return
+      setError(
+        `Minimum contribution is ₦${selectedProgram.minimum_contribution.toLocaleString()}`,
+      );
+      return;
     }
 
-    if (selectedProgram.maximum_contribution && amount > selectedProgram.maximum_contribution) {
-      setError(`Maximum contribution is ₦${selectedProgram.maximum_contribution.toLocaleString()}`)
-      return
+    if (
+      selectedProgram.maximum_contribution &&
+      amount > selectedProgram.maximum_contribution
+    ) {
+      setError(
+        `Maximum contribution is ₦${selectedProgram.maximum_contribution.toLocaleString()}`,
+      );
+      return;
     }
 
     if (amount > walletBalance) {
-      setError("Insufficient wallet balance")
-      return
+      setError("Insufficient wallet balance");
+      return;
     }
 
     try {
@@ -169,51 +207,60 @@ export function MemberSavingsDashboard({
           enrolled_amount: amount,
           target_amount: targetAmount ? parseFloat(targetAmount) : null,
         }),
-      })
+      });
 
       if (response.ok) {
-        setSuccess("Successfully enrolled in program!")
-        setIsEnrollDialogOpen(false)
-        setEnrollmentAmount("")
-        setTargetAmount("")
-        setSelectedProgram(null)
+        requestKey.clear();
+        setSuccess("Successfully enrolled in program!");
+        setIsEnrollDialogOpen(false);
+        setEnrollmentAmount("");
+        setTargetAmount("");
+        setSelectedProgram(null);
         // Refresh both programs and enrollments to show updated data
-        await fetchData()
+        await fetchData();
         // Clear success message after 3 seconds
-        setTimeout(() => setSuccess(""), 3000)
+        setTimeout(() => setSuccess(""), 3000);
       } else {
-        const data = await response.json()
-        setError(data.error || "Failed to enroll in program")
+        const data = await response.json();
+        setError(data.error || "Failed to enroll in program");
       }
     } catch (error) {
-      setError("An error occurred while enrolling")
+      setError("An error occurred while enrolling");
     }
-  }
+  };
 
   const handleContribute = async (e: React.FormEvent) => {
-    e.preventDefault()
-    setError("")
-    setSuccess("")
+    e.preventDefault();
+    setError("");
+    setSuccess("");
 
-    if (!selectedEnrollment) return
+    if (!selectedEnrollment) return;
 
-    const amount = parseFloat(contributionAmount)
-    const program = selectedEnrollment.savings_programs
+    const amount = parseFloat(contributionAmount);
+    const program = selectedEnrollment.savings_programs;
 
     if (amount < program.minimum_contribution) {
-      setError(`Minimum contribution is ₦${program.minimum_contribution.toLocaleString()}`)
-      return
+      setError(
+        `Minimum contribution is ₦${program.minimum_contribution.toLocaleString()}`,
+      );
+      return;
     }
 
     if (amount > walletBalance) {
-      setError("Insufficient wallet balance")
-      return
+      setError("Insufficient wallet balance");
+      return;
     }
 
     try {
       const response = await fetch("/api/member/savings-contributions", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          "Idempotency-Key": requestKey.get({
+            enrollment: selectedEnrollment.id,
+            amount,
+          }),
+        },
         body: JSON.stringify({
           enrollment_id: selectedEnrollment.id,
           member_id: memberId,
@@ -222,21 +269,22 @@ export function MemberSavingsDashboard({
           amount,
           payment_method: paymentMethod,
         }),
-      })
+      });
 
       if (response.ok) {
-        setSuccess("Contribution added successfully!")
-        setIsContributeDialogOpen(false)
-        setContributionAmount("")
-        fetchData()
+        requestKey.clear();
+        setSuccess("Contribution added successfully!");
+        setIsContributeDialogOpen(false);
+        setContributionAmount("");
+        fetchData();
       } else {
-        const data = await response.json()
-        setError(data.error || "Failed to add contribution")
+        const data = await response.json();
+        setError(data.error || "Failed to add contribution");
       }
     } catch (error) {
-      setError("An error occurred while adding contribution")
+      setError("An error occurred while adding contribution");
     }
-  }
+  };
 
   const getProgramTypeColor = (type: string) => {
     const colors: Record<string, string> = {
@@ -245,23 +293,29 @@ export function MemberSavingsDashboard({
       target: "bg-purple-100 text-purple-800",
       thrift: "bg-orange-100 text-orange-800",
       investment: "bg-indigo-100 text-indigo-800",
-    }
-    return colors[type] || "bg-gray-100 text-gray-800"
-  }
+    };
+    return colors[type] || "bg-gray-100 text-gray-800";
+  };
 
   const calculateProgress = (enrollment: Enrollment) => {
-    if (!enrollment.target_amount) return 0
-    return Math.min((enrollment.enrolled_amount / enrollment.target_amount) * 100, 100)
-  }
+    if (!enrollment.target_amount) return 0;
+    return Math.min(
+      (enrollment.enrolled_amount / enrollment.target_amount) * 100,
+      100,
+    );
+  };
 
-  const totalSavings = myEnrollments.reduce((sum, e) => sum + e.enrolled_amount, 0)
+  const totalSavings = myEnrollments.reduce(
+    (sum, e) => sum + e.enrolled_amount,
+    0,
+  );
 
   if (loading) {
     return (
       <div className="flex items-center justify-center p-8">
         <div className="text-muted-foreground">Loading savings data...</div>
       </div>
-    )
+    );
   }
 
   return (
@@ -270,7 +324,9 @@ export function MemberSavingsDashboard({
       {success && (
         <Alert className="border-green-200 bg-green-50">
           <CheckCircle2 className="h-4 w-4 text-green-600" />
-          <AlertDescription className="text-green-800">{success}</AlertDescription>
+          <AlertDescription className="text-green-800">
+            {success}
+          </AlertDescription>
         </Alert>
       )}
       {error && (
@@ -288,23 +344,33 @@ export function MemberSavingsDashboard({
             <PiggyBank className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">₦{totalSavings.toLocaleString()}</div>
-            <p className="text-xs text-muted-foreground">Across {myEnrollments.length} programs</p>
+            <div className="text-2xl font-bold">
+              ₦{totalSavings.toLocaleString()}
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Across {myEnrollments.length} programs
+            </p>
           </CardContent>
         </Card>
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Wallet Balance</CardTitle>
+            <CardTitle className="text-sm font-medium">
+              Wallet Balance
+            </CardTitle>
             <Wallet className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">₦{walletBalance.toLocaleString()}</div>
+            <div className="text-2xl font-bold">
+              ₦{walletBalance.toLocaleString()}
+            </div>
             <p className="text-xs text-muted-foreground">Available to save</p>
           </CardContent>
         </Card>
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Active Programs</CardTitle>
+            <CardTitle className="text-sm font-medium">
+              Active Programs
+            </CardTitle>
             <Target className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
@@ -330,9 +396,9 @@ export function MemberSavingsDashboard({
             organizationId={organizationId}
             walletBalance={walletBalance}
             onEnrollmentSuccess={() => {
-              fetchData()
-              setSuccess("Successfully enrolled in program!")
-              setTimeout(() => setSuccess(""), 3000)
+              fetchData();
+              setSuccess("Successfully enrolled in program!");
+              setTimeout(() => setSuccess(""), 3000);
             }}
           />
         </TabsContent>
@@ -357,8 +423,10 @@ export function MemberSavingsDashboard({
                 </p>
                 <Button
                   onClick={() => {
-                    const tabs = document.querySelector('[value="available-programs"]') as HTMLElement
-                    tabs?.click()
+                    const tabs = document.querySelector(
+                      '[value="available-programs"]',
+                    ) as HTMLElement;
+                    tabs?.click();
                   }}
                 >
                   Browse Programs
@@ -368,24 +436,30 @@ export function MemberSavingsDashboard({
           ) : (
             <div className="grid gap-4 md:grid-cols-2">
               {myEnrollments.map((enrollment) => {
-                const program = enrollment.savings_programs
-                const progress = calculateProgress(enrollment)
+                const program = enrollment.savings_programs;
+                const progress = calculateProgress(enrollment);
 
                 return (
                   <Card key={enrollment.id}>
                     <CardHeader>
                       <div className="flex items-start justify-between">
                         <div>
-                          <CardTitle className="text-lg">{program.program_name}</CardTitle>
-                          <Badge className={getProgramTypeColor(program.program_type)}>
+                          <CardTitle className="text-lg">
+                            {program.program_name}
+                          </CardTitle>
+                          <Badge
+                            className={getProgramTypeColor(
+                              program.program_type,
+                            )}
+                          >
                             {program.program_type}
                           </Badge>
                         </div>
                         <Button
                           size="sm"
                           onClick={() => {
-                            setSelectedEnrollment(enrollment)
-                            setIsContributeDialogOpen(true)
+                            setSelectedEnrollment(enrollment);
+                            setIsContributeDialogOpen(true);
                           }}
                         >
                           <Plus className="mr-1 h-3 w-3" />
@@ -396,7 +470,9 @@ export function MemberSavingsDashboard({
                     <CardContent className="space-y-4">
                       <div className="space-y-2">
                         <div className="flex items-center justify-between text-sm">
-                          <span className="text-muted-foreground">Current Balance</span>
+                          <span className="text-muted-foreground">
+                            Current Balance
+                          </span>
                           <span className="font-bold text-lg">
                             ₦{enrollment.enrolled_amount.toLocaleString()}
                           </span>
@@ -405,7 +481,9 @@ export function MemberSavingsDashboard({
                         {enrollment.target_amount && (
                           <>
                             <div className="flex items-center justify-between text-sm">
-                              <span className="text-muted-foreground">Target</span>
+                              <span className="text-muted-foreground">
+                                Target
+                              </span>
                               <span className="font-medium">
                                 ₦{enrollment.target_amount.toLocaleString()}
                               </span>
@@ -439,7 +517,9 @@ export function MemberSavingsDashboard({
                               <Lock className="h-3 w-3" />
                               Lock-in Period
                             </span>
-                            <span className="font-medium">{program.lock_in_period_days} days</span>
+                            <span className="font-medium">
+                              {program.lock_in_period_days} days
+                            </span>
                           </div>
                         )}
 
@@ -449,13 +529,16 @@ export function MemberSavingsDashboard({
                             Enrolled Since
                           </span>
                           <span className="font-medium">
-                            {format(new Date(enrollment.enrollment_date), "MMM d, yyyy")}
+                            {format(
+                              new Date(enrollment.enrollment_date),
+                              "MMM d, yyyy",
+                            )}
                           </span>
                         </div>
                       </div>
                     </CardContent>
                   </Card>
-                )
+                );
               })}
             </div>
           )}
@@ -477,19 +560,25 @@ export function MemberSavingsDashboard({
               {availablePrograms
                 .filter((program) => {
                   // Don't show programs already enrolled in
-                  return !myEnrollments.some((e) => e.program_id === program.id)
+                  return !myEnrollments.some(
+                    (e) => e.program_id === program.id,
+                  );
                 })
                 .map((program) => {
                   const canJoin =
                     program.enrollment_open &&
                     (!program.max_participants ||
-                      program.current_participants < program.max_participants)
+                      program.current_participants < program.max_participants);
 
                   return (
                     <Card key={program.id} className="relative">
                       <CardHeader>
-                        <CardTitle className="text-lg">{program.program_name}</CardTitle>
-                        <Badge className={getProgramTypeColor(program.program_type)}>
+                        <CardTitle className="text-lg">
+                          {program.program_name}
+                        </CardTitle>
+                        <Badge
+                          className={getProgramTypeColor(program.program_type)}
+                        >
                           {program.program_type}
                         </Badge>
                       </CardHeader>
@@ -518,7 +607,8 @@ export function MemberSavingsDashboard({
                                 Interest Rate
                               </span>
                               <span className="font-medium text-green-600">
-                                {program.interest_rate}% {program.interest_period}
+                                {program.interest_rate}%{" "}
+                                {program.interest_period}
                               </span>
                             </div>
                           )}
@@ -530,7 +620,8 @@ export function MemberSavingsDashboard({
                             </span>
                             <span className="font-medium">
                               {program.current_participants}
-                              {program.max_participants && ` / ${program.max_participants}`}
+                              {program.max_participants &&
+                                ` / ${program.max_participants}`}
                             </span>
                           </div>
 
@@ -540,7 +631,9 @@ export function MemberSavingsDashboard({
                                 <Lock className="h-3 w-3" />
                                 Lock-in Period
                               </span>
-                              <span className="font-medium">{program.lock_in_period_days} days</span>
+                              <span className="font-medium">
+                                {program.lock_in_period_days} days
+                              </span>
                             </div>
                           )}
                         </div>
@@ -549,8 +642,8 @@ export function MemberSavingsDashboard({
                           className="w-full"
                           disabled={!canJoin}
                           onClick={() => {
-                            setSelectedProgram(program)
-                            setIsEnrollDialogOpen(true)
+                            setSelectedProgram(program);
+                            setIsEnrollDialogOpen(true);
                           }}
                         >
                           {canJoin ? (
@@ -564,7 +657,7 @@ export function MemberSavingsDashboard({
                         </Button>
                       </CardContent>
                     </Card>
-                  )
+                  );
                 })}
             </div>
           )}
@@ -583,7 +676,9 @@ export function MemberSavingsDashboard({
 
           <form onSubmit={handleEnroll} className="space-y-4 px-1">
             <div className="space-y-2">
-              <Label htmlFor="enrollment_amount">Initial Contribution (₦) *</Label>
+              <Label htmlFor="enrollment_amount">
+                Initial Contribution (₦) *
+              </Label>
               <Input
                 id="enrollment_amount"
                 type="number"
@@ -621,7 +716,8 @@ export function MemberSavingsDashboard({
             <Alert className="bg-blue-50 border-blue-200">
               <Wallet className="h-4 w-4 text-blue-600" />
               <AlertDescription className="text-blue-800">
-                Funds will be deducted from your wallet balance: ₦{walletBalance.toLocaleString()}
+                Funds will be deducted from your wallet balance: ₦
+                {walletBalance.toLocaleString()}
               </AlertDescription>
             </Alert>
 
@@ -633,9 +729,9 @@ export function MemberSavingsDashboard({
             )}
 
             <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end sm:gap-3">
-              <Button 
-                type="button" 
-                variant="outline" 
+              <Button
+                type="button"
+                variant="outline"
                 onClick={() => setIsEnrollDialogOpen(false)}
                 className="w-full sm:w-auto"
               >
@@ -650,13 +746,18 @@ export function MemberSavingsDashboard({
       </Dialog>
 
       {/* Contribution Dialog */}
-      <Dialog open={isContributeDialogOpen} onOpenChange={setIsContributeDialogOpen}>
+      <Dialog
+        open={isContributeDialogOpen}
+        onOpenChange={setIsContributeDialogOpen}
+      >
         <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto sm:max-h-[85vh]">
           <DialogHeader className="text-left">
             <DialogTitle>
               Add to {selectedEnrollment?.savings_programs.program_name}
             </DialogTitle>
-            <DialogDescription>Make an additional contribution to your savings</DialogDescription>
+            <DialogDescription>
+              Make an additional contribution to your savings
+            </DialogDescription>
           </DialogHeader>
 
           <form onSubmit={handleContribute} className="space-y-4 px-1">
@@ -678,7 +779,9 @@ export function MemberSavingsDashboard({
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="contribution_amount">Contribution Amount (₦) *</Label>
+              <Label htmlFor="contribution_amount">
+                Contribution Amount (₦) *
+              </Label>
               <Input
                 id="contribution_amount"
                 type="number"
@@ -728,6 +831,5 @@ export function MemberSavingsDashboard({
         </DialogContent>
       </Dialog>
     </div>
-  )
+  );
 }
-
