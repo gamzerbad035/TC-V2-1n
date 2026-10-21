@@ -120,10 +120,12 @@ export async function updateSession(request: NextRequest) {
     return response;
   }
   const staffArea =
-    (path.startsWith("/staff/") && path !== "/staff/login") ||
-    ((path.startsWith("/api/staff/") || path.startsWith("/api/loans/")) &&
+    (path.startsWith("/staff/") &&
+      !["/staff/login", "/staff/setup"].includes(path)) ||
+    (path.startsWith("/api/staff/") &&
       ![
         "/api/staff/login",
+        "/api/staff/setup",
         "/api/staff/unified-login",
         "/api/staff/logout",
       ].includes(path));

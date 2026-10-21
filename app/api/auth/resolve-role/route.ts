@@ -5,7 +5,6 @@ import {
 } from "@/lib/cooperative-access";
 import { recordAdminEvent } from "@/lib/console/server";
 import { createSuperAdminSession } from "@/lib/super-admin-auth";
-import { createStaffSession } from "@/lib/staff-auth";
 import { type NextRequest, NextResponse } from "next/server";
 import { createAdminClient, createClient } from "@/lib/supabase/server";
 
@@ -214,74 +213,11 @@ export async function POST(request: NextRequest) {
       .eq("user_id", userId)
       .maybeSingle();
 
-    if (coopUser) {
-      if (coopUser.role === "admin")
-        return NextResponse.json(
-          { error: "Sign in with your Cooperative ID" },
-          { status: 403 },
-        );
-      if (coopUser.status && coopUser.status !== "active") {
-        await supabase.auth.signOut();
-        return NextResponse.json(
-          {
-            type: "inactive",
-            message: `Your staff account is ${coopUser.status}. Contact your administrator.`,
-          },
-          { status: 403 },
-        );
-      }
-
-      const { data: org } = await adminClient
-        .from("organizations")
-        .select("id, name, slug, status")
-        .eq("id", coopUser.organization_id)
-        .maybeSingle();
-
-      if (!org || (org.status !== "active" && org.status !== "approved")) {
-        await supabase.auth.signOut();
-        return NextResponse.json(
-          {
-            type: "org_inactive",
-            message:
-              "Your organization is not currently active. Contact your administrator.",
-          },
-          { status: 403 },
-        );
-      }
-
-      if (coopUser.role === "admin")
-        await recordAdminEvent(
-          request,
-          {
-            userId: user.id,
-            email: user.email || "",
-            kind: "cooperative",
-            organizationId: org.id,
-          },
-          "login.success",
-          "success",
-          loginDetails,
-        );
-      await createStaffSession({
-        staffDbId: coopUser.id,
-        staffUserId: user.id,
-        email: coopUser.email,
-        fullName: coopUser.full_name,
-        role: coopUser.role,
-        organizationId: org.id,
-        organizationSlug: org.slug,
-        organizationName: org.name,
-      });
+    if (coopUser)
       return NextResponse.json({
         type: "coop_user",
-        redirectTo:
-          coopUser.role === "admin" ? "/auth/cooperative" : "/staff/dashboard",
-        name: coopUser.full_name,
-        orgName: org.name,
-        orgId: coopUser.organization_id,
-        role: coopUser.role,
+        redirectTo: "/staff/login",
       });
-    }
 
     // ── 4. No role found ───────────────────────────────────────────────────
     // Sign out immediately — we don't want orphaned auth sessions

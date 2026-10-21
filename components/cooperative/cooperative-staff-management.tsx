@@ -1,474 +1,625 @@
-"use client"
-
-import { useState } from "react"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Badge } from "@/components/ui/badge"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+"use client";
+import { useRef, useState, useEffect } from "react";
+import useSWR from "swr";
+import Link from "next/link";
+import {
+  Plus,
+  RefreshCw,
+  ShieldCheck,
+  Users,
+  Mail,
+  Search,
+  Copy,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
-import { toast } from "sonner"
-import {
-  Plus,
-  MoreHorizontal,
-  UserCheck,
-  UserX,
-  Shield,
-  FileSearch,
-  Briefcase,
-  Copy,
-  LinkIcon,
-  ExternalLink,
-  CheckCircle,
-  AlertCircle,
-} from "lucide-react"
-
-interface StaffMember {
-  id: string
-  user_id: string | null
-  member_id: string | null
-  full_name: string
-  email: string
-  phone: string | null
-  role: "admin" | "loan_officer" | "auditor"
-  status: "active" | "suspended" | "inactive"
-  created_at: string
-  last_login?: string
-  login_count?: number
-}
-
-interface Member {
-  id: string
-  full_name: string
-  email: string
-  member_id: string
-}
-
+  DialogDescription,
+  DialogFooter,
+} from "@/components/ui/dialog";
+import { STAFF_ROLES, isStaffRole, staffPlan } from "@/lib/staff-permissions";
+import { toast } from "sonner";
 interface Props {
-  staff: StaffMember[]
-  members: Member[]
-  organizationId: string
-  organizationSlug: string
-  cooperativeId: string
-  currentUserId: string
+  staff?: any[];
+  members?: any[];
+  organizationId: string;
+  organizationSlug?: string;
+  cooperativeId: string;
+  currentUserId: string;
+  plan?: string;
 }
-
-const roleLabels = {
-  admin: { label: "Admin", icon: Shield, color: "bg-red-100 text-red-700", description: "Full access to all features" },
-  loan_officer: {
-    label: "Loan Officer",
-    icon: Briefcase,
-    color: "bg-blue-100 text-blue-700",
-    description: "Manage loan applications",
-  },
-  auditor: {
-    label: "Auditor",
-    icon: FileSearch,
-    color: "bg-purple-100 text-purple-700",
-    description: "View-only access to records",
-  },
-}
-
+const blank = { full_name: "", email: "", phone: "", role: "loan_officer" };
 export function CooperativeStaffManagement({
-  staff: initialStaff,
-  members,
-  organizationId,
-  organizationSlug,
   cooperativeId,
   currentUserId,
+  plan = "trial",
 }: Props) {
-  const [staff, setStaff] = useState(initialStaff)
-  const [isAddDialogOpen, setIsAddDialogOpen] = useState(false)
-  const [isLoading, setIsLoading] = useState(false)
-  const [copiedText, setCopiedText] = useState<string | null>(null)
-  const [formData, setFormData] = useState({
-    full_name: "",
-    email: "",
-    phone: "",
-    role: "loan_officer" as "admin" | "loan_officer" | "auditor",
-    member_id: "",
-    password: "",
-  })
-
-  const siteUrl = typeof window !== "undefined" ? window.location.origin : "https://www.trustcoopapp.com"
-  const staffLoginUrl = `${siteUrl}/staff/login`
-
-  const copyToClipboard = (text: string, label: string) => {
-    navigator.clipboard.writeText(text)
-    setCopiedText(text)
-    setTimeout(() => setCopiedText(null), 2000)
-    toast.success(`${label} copied to clipboard`)
-  }
-
-  const handleAddStaff = async () => {
-    if (!formData.full_name || !formData.email || !formData.role) {
-      toast.error("Please fill all required fields")
-      return
-    }
-
-    if (!formData.member_id && !formData.password) {
-      toast.error("Password is required for new staff accounts")
-      return
-    }
-
-    if (formData.password && formData.password.length < 6) {
-      toast.error("Password must be at least 6 characters")
-      return
-    }
-
-    setIsLoading(true)
+  const [form, setForm] = useState(blank),
+    [open, setOpen] = useState(false),
+    [pending, setPending] = useState(false),
+    [search, setSearch] = useState(""),
+    [filter, setFilter] = useState("all"),
+    [error, setError] = useState(""),
+    [change, setChange] = useState<any>(null),
+    [role, setRole] = useState(""),
+    [loginUrl, setLoginUrl] = useState("/staff/login");
+  const busy = useRef(false);
+  useEffect(() => {
+    setLoginUrl(new URL("/staff/login", window.location.origin).href);
+  }, []);
+  const {
+    data,
+    error: loadError,
+    isValidating,
+    mutate,
+  } = useSWR(
+    "/api/cooperative/staff",
+    async (url) => {
+      const response = await fetch(url, { cache: "no-store" });
+      const result = await response.json();
+      if (!response.ok) throw Error(result.error);
+      return result;
+    },
+    { shouldRetryOnError: false, revalidateOnFocus: true },
+  );
+  const policy = staffPlan(plan);
+  const staff = data?.staff || [];
+  const seats = data?.seats;
+  const rows = staff.filter(
+    (row: any) =>
+      (filter === "all" || row.role === filter) &&
+      `${row.full_name} ${row.email}`
+        .toLowerCase()
+        .includes(search.toLowerCase()),
+  );
+  const run = async (action: () => Promise<void>) => {
+    if (busy.current) return;
+    busy.current = true;
+    setPending(true);
+    setError("");
     try {
+      await action();
+      void mutate();
+    } catch (cause) {
+      const message =
+        cause instanceof Error ? cause.message : "Action unavailable.";
+      setError(message);
+      toast.error(message);
+    } finally {
+      busy.current = false;
+      setPending(false);
+    }
+  };
+  const create = () =>
+    run(async () => {
       const response = await fetch("/api/cooperative/staff", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...formData, organization_id: organizationId }),
-      })
-
-      const data = await response.json()
-
-      if (!response.ok) {
-        throw new Error(data.error || "Failed to add staff")
-      }
-
-      setStaff([data.staff, ...staff])
-      setIsAddDialogOpen(false)
-      setFormData({ full_name: "", email: "", phone: "", role: "loan_officer", member_id: "", password: "" })
-      toast.success("Staff member added successfully")
-    } catch (error: any) {
-      toast.error(error.message)
-    } finally {
-      setIsLoading(false)
-    }
-  }
-
-  const handleStatusChange = async (staffId: string, newStatus: "active" | "suspended") => {
-    try {
-      const response = await fetch(`/api/cooperative/staff/${staffId}`, {
-        method: "PATCH",
+        body: JSON.stringify(form),
+      });
+      const result = await response.json();
+      if (!response.ok) throw Error(result.error);
+      toast[result.invitationSent ? "success" : "warning"](result.message);
+      setOpen(false);
+      setForm(blank);
+    });
+  const update = () =>
+    run(async () => {
+      if (!change) return;
+      const response = await fetch(`/api/cooperative/staff/${change.row.id}`, {
+        method: change.action === "retire" ? "DELETE" : "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status: newStatus }),
-      })
-
-      if (!response.ok) throw new Error("Failed to update status")
-
-      setStaff(staff.map((s) => (s.id === staffId ? { ...s, status: newStatus } : s)))
-      toast.success(`Staff ${newStatus === "active" ? "activated" : "suspended"}`)
-    } catch (error) {
-      toast.error("Failed to update staff status")
+        body:
+          change.action === "retire"
+            ? undefined
+            : JSON.stringify(
+                change.action === "role" ? { role } : { status: change.action },
+              ),
+      });
+      const result = await response.json();
+      if (!response.ok) throw Error(result.error);
+      toast.success(
+        result.message || "Staff account retired; history retained.",
+      );
+      setChange(null);
+    });
+  const invite = (row: any) =>
+    run(async () => {
+      const response = await fetch(
+        `/api/cooperative/staff/${row.id}/login-url`,
+        { method: "POST" },
+      );
+      const result = await response.json();
+      if (!response.ok) throw Error(result.error);
+      toast.success(result.message);
+      setChange(null);
+    });
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(
+        `Staff sign-in: ${new URL("/staff/login", window.location.origin).href}\nCooperative ID: ${cooperativeId}`,
+      );
+      toast.success("Staff login instructions copied.");
+    } catch {
+      toast.error(
+        "Unable to copy. Select the displayed login address manually.",
+      );
     }
-  }
-
-  const handleSelectMember = (memberId: string) => {
-    const member = members.find((m) => m.id === memberId)
-    if (member) {
-      setFormData({
-        ...formData,
-        member_id: memberId,
-        full_name: member.full_name,
-        email: member.email,
-        password: "",
-      })
-    }
-  }
-
+  };
   return (
     <div className="space-y-6">
-      {/* Cooperative ID and Login URL Card */}
-      <Card className="border-blue-200 bg-gradient-to-br from-blue-50 to-indigo-50">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <LinkIcon className="h-5 w-5 text-blue-600" />
-            Staff Login Information
-          </CardTitle>
-          <CardDescription>
-            Share this information with your staff members so they can access their dashboards
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          {/* Cooperative ID */}
-          <div className="rounded-lg border-2 border-blue-200 bg-white p-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <div className="text-sm font-medium text-muted-foreground mb-1">Your Cooperative ID</div>
-                <div className="text-2xl font-bold font-mono text-blue-600">{cooperativeId}</div>
-              </div>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => copyToClipboard(cooperativeId, "Cooperative ID")}
-                className="shrink-0"
-              >
-                {copiedText === cooperativeId ? (
-                  <>
-                    <CheckCircle className="mr-1 h-4 w-4 text-green-500" /> Copied
-                  </>
-                ) : (
-                  <>
-                    <Copy className="mr-1 h-4 w-4" /> Copy ID
-                  </>
-                )}
-              </Button>
-            </div>
+      <div className="grid gap-4 sm:grid-cols-3">
+        {[
+          {
+            label: "Active staff",
+            value: data
+              ? staff.filter(
+                  (r: any) =>
+                    r.status === "active" && !r.retired && !r.is_primary_admin,
+                ).length
+              : "—",
+          },
+          {
+            label: "Allocated seats · includes owners",
+            value: seats
+              ? `${seats.used} / ${seats.limit ?? "Unlimited"}`
+              : "—",
+          },
+          {
+            label: "Defined responsibilities",
+            value: Object.keys(STAFF_ROLES).length,
+          },
+        ].map((card) => (
+          <div key={card.label} className="rounded-2xl border bg-white p-6">
+            <p className="text-xs text-slate-500">{card.label}</p>
+            <p className="mt-3 text-3xl font-semibold">{card.value}</p>
           </div>
-
-          {/* Staff Login URL */}
-          <div className="rounded-lg border bg-white p-4">
-            <div className="flex items-center justify-between gap-4">
-              <div className="min-w-0 flex-1">
-                <div className="text-sm font-medium text-muted-foreground mb-1">Staff Login URL</div>
-                <code className="text-sm text-blue-600 break-all">{staffLoginUrl}</code>
-              </div>
-              <div className="flex items-center gap-2 shrink-0">
-                <Button variant="outline" size="sm" onClick={() => copyToClipboard(staffLoginUrl, "Login URL")}>
-                  {copiedText === staffLoginUrl ? (
-                    <>
-                      <CheckCircle className="mr-1 h-4 w-4 text-green-500" /> Copied
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="mr-1 h-4 w-4" /> Copy
-                    </>
-                  )}
-                </Button>
-                <Button variant="ghost" size="icon" onClick={() => window.open(staffLoginUrl, "_blank")}>
-                  <ExternalLink className="h-4 w-4" />
-                </Button>
-              </div>
-            </div>
-          </div>
-
-          {/* Instructions */}
-          <div className="rounded-lg bg-amber-50 border border-amber-200 p-4">
-            <div className="flex gap-3">
-              <AlertCircle className="h-5 w-5 text-amber-600 mt-0.5 shrink-0" />
-              <div className="text-sm text-amber-800">
-                <strong className="block mb-1">How staff login works:</strong>
-                <ol className="list-decimal list-inside space-y-1">
-                  <li>
-                    Share the <strong>Staff Login URL</strong> with your staff
-                  </li>
-                  <li>
-                    Staff enter the <strong>Cooperative ID: {cooperativeId}</strong>
-                  </li>
-                  <li>
-                    Staff enter their <strong>email</strong> and <strong>password</strong>
-                  </li>
-                  <li>System automatically redirects them to their role-specific dashboard</li>
-                </ol>
-              </div>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Role Cards */}
-      <div className="grid gap-4 md:grid-cols-3">
-        {(Object.keys(roleLabels) as Array<keyof typeof roleLabels>).map((role) => {
-          const info = roleLabels[role]
-          const Icon = info.icon
-          const count = staff.filter((s) => s.role === role && s.status === "active").length
-          return (
-            <Card key={role}>
-              <CardHeader className="pb-2">
-                <CardTitle className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
-                  <Icon className="h-4 w-4" />
-                  {info.label}s
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold">{count}</div>
-                <p className="text-xs text-muted-foreground">{info.description}</p>
-              </CardContent>
-            </Card>
-          )
-        })}
+        ))}
       </div>
-
-      {/* Staff List */}
-      <Card>
-        <CardHeader>
-          <div className="flex items-center justify-between">
-            <div>
-              <CardTitle>Cooperative Staff</CardTitle>
-              <CardDescription>Staff members with access to your cooperative</CardDescription>
-            </div>
-            <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
-              <DialogTrigger asChild>
-                <Button>
-                  <Plus className="mr-2 h-4 w-4" />
-                  Add Staff
-                </Button>
-              </DialogTrigger>
-              <DialogContent>
-                <DialogHeader>
-                  <DialogTitle>Add Staff Member</DialogTitle>
-                  <DialogDescription>Add a new staff member or assign a role to an existing member</DialogDescription>
-                </DialogHeader>
-                <div className="space-y-4 py-4">
-                  <div className="space-y-2">
-                    <Label>Select Existing Member (Optional)</Label>
-                    <Select value={formData.member_id} onValueChange={handleSelectMember}>
-                      <SelectTrigger>
-                        <SelectValue placeholder="Select a member..." />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {members.map((member) => (
-                          <SelectItem key={member.id} value={member.id}>
-                            {member.full_name} ({member.member_id})
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <p className="text-xs text-muted-foreground">
-                      If selecting an existing member, they will use their member credentials
-                    </p>
-                  </div>
-                  <div className="space-y-2">
-                    <Label>Full Name *</Label>
-                    <Input
-                      value={formData.full_name}
-                      onChange={(e) => setFormData({ ...formData, full_name: e.target.value })}
-                      placeholder="John Doe"
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label>Email *</Label>
-                    <Input
-                      type="email"
-                      value={formData.email}
-                      onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                      placeholder="john@example.com"
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label>Phone</Label>
-                    <Input
-                      value={formData.phone}
-                      onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                      placeholder="+234..."
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label>Role *</Label>
-                    <Select
-                      value={formData.role}
-                      onValueChange={(value: any) => setFormData({ ...formData, role: value })}
-                    >
-                      <SelectTrigger>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="admin">Admin - Full Access</SelectItem>
-                        <SelectItem value="loan_officer">Loan Officer - Loan Management</SelectItem>
-                        <SelectItem value="auditor">Auditor - View Only</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  {!formData.member_id && (
-                    <div className="space-y-2">
-                      <Label>Password * (for new account)</Label>
-                      <Input
-                        type="password"
-                        value={formData.password}
-                        onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                        placeholder="Min 6 characters"
-                      />
-                      <p className="text-xs text-muted-foreground">
-                        This password will be used by the staff member to log in
-                      </p>
-                    </div>
-                  )}
-                </div>
-                <DialogFooter>
-                  <Button variant="outline" onClick={() => setIsAddDialogOpen(false)}>
-                    Cancel
-                  </Button>
-                  <Button onClick={handleAddStaff} disabled={isLoading}>
-                    {isLoading ? "Adding..." : "Add Staff"}
-                  </Button>
-                </DialogFooter>
-              </DialogContent>
-            </Dialog>
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-teal-950 p-6 text-white">
+        <div>
+          <p className="text-xs uppercase tracking-wider text-teal-300">
+            Staff access
+          </p>
+          <p className="mt-2 font-mono text-xl">{cooperativeId}</p>
+          <p className="mt-2 break-all text-xs text-teal-100">{loginUrl}</p>
+          <p className="mt-2 max-w-2xl text-xs leading-5 text-teal-200">
+            Staff use their own verified email and password. Setup links are
+            emailed directly. Member passwords are separate. Suspending or
+            changing a role revokes previous staff sessions.
+          </p>
+        </div>
+        <Button
+          variant="outline"
+          onClick={copy}
+          className="bg-white text-teal-950"
+        >
+          <Copy className="mr-2 h-4 w-4" />
+          Copy login instructions
+        </Button>
+      </div>
+      {!policy.enabled && (
+        <div
+          role="alert"
+          className="rounded-xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900"
+        >
+          Staff access requires an active Standard or Premium subscription. You
+          can still review, suspend and retire existing accounts.{" "}
+          <Link
+            className="ml-2 underline"
+            href="/auth/cooperative/subscription"
+          >
+            View upgrade options
+          </Link>
+        </div>
+      )}
+      {seats && seats.limit !== null && seats.used > seats.limit && (
+        <div
+          role="alert"
+          className="rounded-xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900"
+        >
+          Your account has more allocated staff seats than the current plan
+          allows. Access is limited to the earliest allocated accounts. Retire
+          unused staff accounts or upgrade to restore additional access.
+        </div>
+      )}
+      <section className="overflow-hidden rounded-2xl border bg-white">
+        <header className="flex flex-wrap items-center justify-between gap-4 border-b p-5">
+          <div>
+            <h2 className="text-lg font-semibold">Staff access register</h2>
+            <p className="mt-1 text-xs text-slate-500">
+              Inactive and suspended accounts retain their seat until retired.
+              Owner accounts are protected.
+            </p>
           </div>
-        </CardHeader>
-        <CardContent>
-          {staff.length === 0 ? (
-            <div className="py-8 text-center text-muted-foreground">
-              No staff members yet. Add your first staff member to delegate responsibilities.
+          <div className="flex gap-2">
+            <Button
+              variant="outline"
+              disabled={isValidating}
+              onClick={() => mutate()}
+              aria-label="Refresh staff"
+            >
+              <RefreshCw className="h-4 w-4" />
+            </Button>
+            <Button
+              disabled={
+                !policy.enabled ||
+                !data ||
+                (seats?.limit !== null && seats?.used >= seats?.limit)
+              }
+              onClick={() => {
+                setOpen(true);
+                setError("");
+              }}
+            >
+              <Plus className="mr-2 h-4 w-4" />
+              Add staff
+            </Button>
+          </div>
+        </header>
+        <div className="flex flex-wrap gap-3 border-b p-5">
+          <Input
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            aria-label="Search staff"
+            placeholder="Search name or email…"
+            className="max-w-xs"
+          />
+          <select
+            aria-label="Filter staff role"
+            value={filter}
+            onChange={(event) => setFilter(event.target.value)}
+            className="rounded-md border bg-white px-3 text-sm"
+          >
+            <option value="all">All roles</option>
+            {Object.entries(STAFF_ROLES).map(([key, value]) => (
+              <option key={key} value={key}>
+                {value.label}
+              </option>
+            ))}
+          </select>
+          <Link
+            href="/auth/cooperative/staff-monitoring"
+            className="ml-auto self-center text-sm text-teal-800 underline"
+          >
+            Staff activity & assessments
+          </Link>
+        </div>
+        {loadError ? (
+          <div role="alert" className="p-8 text-sm text-red-700">
+            {loadError.message}{" "}
+            <Button variant="outline" onClick={() => mutate()}>
+              Retry
+            </Button>
+          </div>
+        ) : !data ? (
+          <p role="status" className="p-10 text-center text-sm text-slate-500">
+            Loading staff accounts…
+          </p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[750px] text-left text-sm">
+              <thead className="bg-slate-50 text-xs text-slate-500">
+                <tr>
+                  {[
+                    "Staff member",
+                    "Responsibility",
+                    "Access",
+                    "Last sign-in",
+                    "Actions",
+                  ].map((label) => (
+                    <th key={label} className="p-4 font-medium">
+                      {label}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((row: any) => {
+                  const protectedAccount =
+                    row.is_primary_admin ||
+                    row.user_id === currentUserId ||
+                    seats?.ownerUserIds?.includes(row.user_id);
+                  return (
+                    <tr key={row.id} className="border-t align-top">
+                      <td className="p-4">
+                        <p className="font-medium">{row.full_name}</p>
+                        <p className="mt-1 text-xs text-slate-500">
+                          {row.email}
+                        </p>
+                      </td>
+                      <td className="max-w-xs p-4">
+                        <p>
+                          {protectedAccount
+                            ? "Cooperative owner"
+                            : isStaffRole(row.role)
+                              ? STAFF_ROLES[
+                                  row.role as keyof typeof STAFF_ROLES
+                                ].label
+                              : "Unsupported legacy role"}
+                        </p>
+                        <p className="mt-1 text-xs text-slate-400">
+                          {!protectedAccount && isStaffRole(row.role)
+                            ? STAFF_ROLES[row.role as keyof typeof STAFF_ROLES]
+                                .description
+                            : ""}
+                        </p>
+                      </td>
+                      <td className="p-4">
+                        <span
+                          className={`rounded-full px-3 py-1 text-xs ${row.status === "active" && !row.retired ? "bg-teal-50 text-teal-800" : "bg-slate-100 text-slate-500"}`}
+                        >
+                          {row.retired
+                            ? "Retired"
+                            : seats?.allowedIds &&
+                                !seats.allowedIds.includes(row.id) &&
+                                !protectedAccount
+                              ? "Outside plan allocation"
+                              : row.status}
+                        </span>
+                      </td>
+                      <td className="p-4 text-xs text-slate-500">
+                        {row.last_login
+                          ? new Date(row.last_login).toLocaleString("en-NG", {
+                              timeZone: "Africa/Lagos",
+                            })
+                          : "No sign-in recorded"}
+                      </td>
+                      <td className="p-4">
+                        {protectedAccount || row.retired ? (
+                          <span className="text-xs text-slate-400">
+                            {protectedAccount
+                              ? "Protected owner"
+                              : "History retained"}
+                          </span>
+                        ) : (
+                          <div className="flex max-w-xs flex-wrap gap-2">
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              disabled={pending}
+                              onClick={() => {
+                                setRole(row.role);
+                                setChange({ row, action: "role" });
+                                setError("");
+                              }}
+                            >
+                              Change role
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              disabled={pending}
+                              onClick={() => {
+                                setChange({
+                                  row,
+                                  action:
+                                    row.status === "active"
+                                      ? "suspended"
+                                      : "active",
+                                });
+                                setError("");
+                              }}
+                            >
+                              {row.status === "active" ? "Suspend" : "Activate"}
+                            </Button>
+                            {row.status === "active" ? (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                disabled={pending}
+                                onClick={() => {
+                                  setChange({ row, action: "invite" });
+                                  setError("");
+                                }}
+                              >
+                                Send setup email
+                              </Button>
+                            ) : (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                disabled={pending}
+                                onClick={() => {
+                                  setChange({ row, action: "retire" });
+                                  setError("");
+                                }}
+                              >
+                                Retire account
+                              </Button>
+                            )}
+                          </div>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+            {rows.length === 0 && (
+              <p className="p-10 text-center text-sm text-slate-500">
+                No staff accounts match this view.
+              </p>
+            )}
+          </div>
+        )}
+      </section>
+      <section className="grid gap-4 md:grid-cols-3 xl:grid-cols-5">
+        {Object.entries(STAFF_ROLES).map(([key, value]) => (
+          <div key={key} className="rounded-xl border bg-white p-5">
+            <ShieldCheck className="mb-3 h-5 w-5 text-teal-700" />
+            <h3 className="text-sm font-semibold">{value.label}</h3>
+            <p className="mt-2 text-xs leading-5 text-slate-500">
+              {value.description}
+            </p>
+          </div>
+        ))}
+      </section>
+      <Dialog
+        open={open}
+        onOpenChange={(value) => {
+          if (!busy.current) setOpen(value);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Add staff access</DialogTitle>
+            <DialogDescription>
+              The recipient receives a secure setup email and chooses their own
+              password. No password is shared with the cooperative.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            {(["full_name", "email", "phone"] as const).map((field) => (
+              <div key={field} className="space-y-2">
+                <Label htmlFor={"staff-" + field}>
+                  {field === "full_name"
+                    ? "Full name"
+                    : field === "email"
+                      ? "Staff email"
+                      : "Phone (optional)"}
+                </Label>
+                <Input
+                  id={"staff-" + field}
+                  type={field === "email" ? "email" : "text"}
+                  value={form[field]}
+                  maxLength={
+                    field === "full_name" ? 150 : field === "email" ? 254 : 25
+                  }
+                  disabled={pending}
+                  onChange={(event) =>
+                    setForm({ ...form, [field]: event.target.value })
+                  }
+                />
+              </div>
+            ))}
+            <div className="space-y-2">
+              <Label htmlFor="new-staff-role">Responsibility</Label>
+              <select
+                id="new-staff-role"
+                value={form.role}
+                disabled={pending}
+                onChange={(event) =>
+                  setForm({ ...form, role: event.target.value })
+                }
+                className="w-full rounded-md border p-2"
+              >
+                {Object.entries(STAFF_ROLES).map(([key, value]) => (
+                  <option key={key} value={key}>
+                    {value.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <p className="text-xs text-slate-500">
+              The setup link can also reset an existing TrustCoop login for this
+              email. Only its recipient can complete setup.
+            </p>
+            {error && (
+              <p role="alert" className="text-sm text-red-700">
+                {error}
+              </p>
+            )}
+          </div>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              disabled={pending}
+              onClick={() => setOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              disabled={pending || !form.full_name.trim() || !form.email}
+              onClick={create}
+            >
+              {pending ? "Creating…" : "Create & send setup email"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      <Dialog
+        open={Boolean(change)}
+        onOpenChange={(value) => {
+          if (!value && !busy.current) setChange(null);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>
+              {change?.action === "invite"
+                ? "Send setup email"
+                : change?.action === "retire"
+                  ? "Retire staff access"
+                  : change?.action === "role"
+                    ? "Change responsibility"
+                    : "Confirm access change"}
+            </DialogTitle>
+            <DialogDescription>
+              {change?.row.full_name} · {change?.row.email}
+            </DialogDescription>
+          </DialogHeader>
+          {change?.action === "role" ? (
+            <div className="space-y-2">
+              <Label htmlFor="change-staff-role">New responsibility</Label>
+              <select
+                id="change-staff-role"
+                className="w-full rounded-md border p-2"
+                value={role}
+                disabled={pending}
+                onChange={(event) => setRole(event.target.value)}
+              >
+                {Object.entries(STAFF_ROLES).map(([key, value]) => (
+                  <option key={key} value={key}>
+                    {value.label}
+                  </option>
+                ))}
+              </select>
+              <p className="text-sm text-slate-500">
+                Existing staff sessions will stop working. The staff member must
+                sign in again.
+              </p>
             </div>
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Name</TableHead>
-                  <TableHead>Email</TableHead>
-                  <TableHead>Role</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Last Login</TableHead>
-                  <TableHead className="w-[50px]"></TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {staff.map((member) => {
-                  const roleInfo = roleLabels[member.role]
-                  const RoleIcon = roleInfo.icon
-                  return (
-                    <TableRow key={member.id}>
-                      <TableCell className="font-medium">{member.full_name}</TableCell>
-                      <TableCell>{member.email}</TableCell>
-                      <TableCell>
-                        <Badge variant="secondary" className={roleInfo.color}>
-                          <RoleIcon className="mr-1 h-3 w-3" />
-                          {roleInfo.label}
-                        </Badge>
-                      </TableCell>
-                      <TableCell>
-                        <Badge variant={member.status === "active" ? "default" : "secondary"}>{member.status}</Badge>
-                      </TableCell>
-                      <TableCell className="text-muted-foreground text-sm">
-                        {member.last_login ? new Date(member.last_login).toLocaleString() : "Never"}
-                      </TableCell>
-                      <TableCell>
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" size="icon">
-                              <MoreHorizontal className="h-4 w-4" />
-                            </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end">
-                            {member.status === "active" ? (
-                              <DropdownMenuItem onClick={() => handleStatusChange(member.id, "suspended")}>
-                                <UserX className="mr-2 h-4 w-4" />
-                                Suspend
-                              </DropdownMenuItem>
-                            ) : (
-                              <DropdownMenuItem onClick={() => handleStatusChange(member.id, "active")}>
-                                <UserCheck className="mr-2 h-4 w-4" />
-                                Activate
-                              </DropdownMenuItem>
-                            )}
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      </TableCell>
-                    </TableRow>
-                  )
-                })}
-              </TableBody>
-            </Table>
+            <p className="text-sm text-slate-600">
+              {change?.action === "retire"
+                ? "Retirement permanently disables this staff identity and frees its seat. Existing activity history is retained."
+                : change?.action === "invite"
+                  ? "A one-time setup link will be emailed to this staff address. No secret link is returned to you."
+                  : change?.action === "active"
+                    ? "Restore staff access for the assigned role. The staff member must sign in again."
+                    : "Suspend access now. Existing staff sessions will no longer be accepted."}
+            </p>
           )}
-        </CardContent>
-      </Card>
+          {error && (
+            <p role="alert" className="text-sm text-red-700">
+              {error}
+            </p>
+          )}
+          <DialogFooter>
+            <Button
+              variant="outline"
+              disabled={pending}
+              onClick={() => setChange(null)}
+            >
+              Cancel
+            </Button>
+            <Button
+              disabled={pending}
+              onClick={() =>
+                change?.action === "invite" ? invite(change.row) : update()
+              }
+            >
+              {pending ? "Processing…" : "Confirm"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
-  )
+  );
 }

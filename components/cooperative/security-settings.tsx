@@ -13,7 +13,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { ShieldCheck } from "lucide-react";
-export function CooperativeSecuritySettings() {
+export function CooperativeSecuritySettings({
+  audience = "owner",
+}: {
+  audience?: "owner" | "staff";
+}) {
   const [factor, setFactor] = useState<string | null>(null),
     [pending, setPending] = useState<{
       id: string;
@@ -53,7 +57,10 @@ export function CooperativeSecuritySettings() {
         }
         const { data, error } = await s.auth.mfa.enroll({
           factorType: "totp",
-          friendlyName: "TrustCoop cooperative administrator",
+          friendlyName:
+            audience === "staff"
+              ? "TrustCoop staff account"
+              : "TrustCoop cooperative administrator",
         });
         if (error) throw error;
         setPending({
@@ -112,14 +119,16 @@ export function CooperativeSecuritySettings() {
           </Badge>
         </div>
         <CardDescription>
-          Protect your primary administrator login with Google Authenticator,
-          Microsoft Authenticator, or another TOTP app.
+          Protect your{" "}
+          {audience === "staff"
+            ? "staff account"
+            : "primary administrator login"}{" "}
+          with an authenticator app.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         <p className="text-sm text-slate-600">
-          Sign in with your Cooperative ID and password. Two-factor
-          authentication applies to this administrator account. Keep your
+          Two-factor authentication applies to your own account. Keep your
           authenticator available; recovery requires support and identity
           verification.
         </p>
