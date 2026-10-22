@@ -507,6 +507,25 @@ test("loan submissions use the cooperative annual flat rate, require active tena
   );
   assert.equal((await submit({ amount: "invalid" })).status, 400);
   assert.equal((await submit({ duration: "1.5" })).status, 400);
+  s.product.interest_type = "fixed";
+  s.product.interest_rate = 0;
+  assert.equal((await submit()).status, 200);
+  assert.equal(s.insert.total_amount, 1200);
+  assert.equal(s.insert.monthly_payment, 100);
+  s.product.interest_rate = 5.25;
+  assert.equal(
+    (
+      await submit({
+        amount: 1000,
+        duration: 6,
+        interest_rate: 99,
+        total_amount: 1,
+      })
+    ).status,
+    200,
+  );
+  assert.equal(s.insert.total_amount, 1026.25);
+  assert.equal(s.insert.interest_rate, 5.25);
   s.product.interest_type = "compound";
   assert.equal((await submit()).status, 409);
   delete globalThis.__loanQuote;

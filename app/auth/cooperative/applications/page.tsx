@@ -46,6 +46,8 @@ export default async function ApplicationsPage() {
         `
         id,
         loan_amount,
+        total_amount,
+        monthly_payment,
         interest_rate,
         duration_months,
         purpose,

@@ -37,7 +37,8 @@ export async function ownerLoanDecision(
     if (
       !["approve", "reject"].includes(decision) ||
       typeof notes !== "string" ||
-      notes.length > 1000
+      notes.length > 1000 ||
+      (decision === "reject" && !notes.trim())
     )
       return NextResponse.json(
         { error: "Choose a valid loan decision and notes." },
@@ -53,19 +54,37 @@ export async function ownerLoanDecision(
         p_notes: notes,
       },
     );
-    if (error)
+    if (error) {
+      if (error.code !== "P0001")
+        console.error("Loan decision failed", {
+          code: error.code || "REQUEST_FAILED",
+        });
       return NextResponse.json(
         {
           error:
             error.code === "P0001"
               ? error.message
-              : "Decision unavailable; no changes were saved.",
+              : error.code === "22P02"
+                ? "Invalid loan reference."
+                : "Loan review is temporarily unavailable. Please retry.",
         },
-        { status: 409 },
+        {
+          status:
+            error.code === "P0001" ? 409 : error.code === "22P02" ? 400 : 503,
+        },
       );
-    await recordAdminEvent(request, actor, "loan." + decision, "success", {
-      loanId: id,
-    });
+    }
+    if (!data || !["approved", "rejected"].includes(data.status))
+      return NextResponse.json(
+        {
+          error: "The loan decision could not be confirmed. Refresh and retry.",
+        },
+        { status: 503 },
+      );
+    if (!data.replayed)
+      await recordAdminEvent(request, actor, "loan." + decision, "success", {
+        loanId: id,
+      });
     return NextResponse.json({
       ...data,
       message:

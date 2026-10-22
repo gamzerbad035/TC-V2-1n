@@ -63,9 +63,9 @@ interface LoanType {
   min_duration_months: number;
   max_duration_months: number;
   interest_rate: number;
-  interest_type: "flat" | "reducing" | "compound";
+  interest_type: "flat" | "fixed" | "reducing" | "compound";
   processing_fee_percent: number;
-  late_payment_penalty_percent: number;
+  min_savings_percent: number;
   requires_guarantor: boolean;
   num_guarantors_required: number;
   status: "active" | "inactive";
@@ -86,8 +86,8 @@ const defaultFormData = {
   max_duration_months: 24,
   interest_rate: 5,
   interest_type: "flat" as LoanType["interest_type"],
-  processing_fee_percent: 1,
-  late_payment_penalty_percent: 2,
+  processing_fee_percent: 0,
+  min_savings_percent: 0,
   requires_guarantor: true,
   num_guarantors_required: 2,
   status: "active" as LoanType["status"],
@@ -123,9 +123,10 @@ export function LoanTypesManagement({
         min_duration_months: type.min_duration_months,
         max_duration_months: type.max_duration_months,
         interest_rate: type.interest_rate,
-        interest_type: type.interest_type,
+        interest_type:
+          type.interest_type === "fixed" ? "flat" : type.interest_type,
         processing_fee_percent: type.processing_fee_percent,
-        late_payment_penalty_percent: type.late_payment_penalty_percent,
+        min_savings_percent: type.min_savings_percent ?? 0,
         requires_guarantor: type.requires_guarantor,
         num_guarantors_required: type.num_guarantors_required,
         status: type.status,
@@ -177,11 +178,16 @@ export function LoanTypesManagement({
         code: formData.code.trim().toUpperCase(),
       };
 
-      const response = await fetch("/api/cooperative/loan-types", {
-        method: editingType ? "PUT" : "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
+      const response = await fetch(
+        editingType
+          ? `/api/cooperative/loan-types/${editingType.id}`
+          : "/api/cooperative/loan-types",
+        {
+          method: editingType ? "PUT" : "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        },
+      );
 
       const data = await response.json();
 
@@ -211,17 +217,22 @@ export function LoanTypesManagement({
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm("Are you sure you want to delete this loan type?")) return;
+    if (
+      !confirm(
+        "Are you sure you want to archive this loan product? Existing loans will be retained.",
+      )
+    )
+      return;
 
     try {
-      const response = await fetch(`/api/cooperative/loan-types?id=${id}`, {
+      const response = await fetch(`/api/cooperative/loan-types/${id}`, {
         method: "DELETE",
       });
 
       if (!response.ok) throw new Error("Failed to delete");
 
       setLoanTypes(loanTypes.filter((t) => t.id !== id));
-      toast.success("Loan type deleted");
+      toast.success("Loan product archived");
     } catch (error) {
       toast.error("Failed to delete loan type");
     }
@@ -316,7 +327,7 @@ export function LoanTypesManagement({
                   <TableHead>Code</TableHead>
                   <TableHead>Amount Range</TableHead>
                   <TableHead>Duration</TableHead>
-                  <TableHead>Interest</TableHead>
+                  <TableHead>Annual interest</TableHead>
                   <TableHead>Guarantors</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead className="w-[50px]"></TableHead>
@@ -351,7 +362,11 @@ export function LoanTypesManagement({
                         <Percent className="h-3 w-3 text-muted-foreground" />
                         <span>{type.interest_rate}%</span>
                         <span className="text-xs text-muted-foreground">
-                          ({type.interest_type})
+                          (
+                          {type.interest_type === "fixed"
+                            ? "flat"
+                            : type.interest_type}
+                          )
                         </span>
                       </div>
                     </TableCell>
@@ -519,7 +534,9 @@ export function LoanTypesManagement({
                 <Label>Annual interest rate (%)</Label>
                 <Input
                   type="number"
-                  step="0.1"
+                  step="0.01"
+                  min={0}
+                  max={100}
                   value={formData.interest_rate}
                   onChange={(e) =>
                     setFormData({
@@ -530,7 +547,7 @@ export function LoanTypesManagement({
                 />
               </div>
               <div className="space-y-2">
-                <Label>Interest Type</Label>
+                <Label>Interest method</Label>
                 <Select
                   value={formData.interest_type}
                   onValueChange={(value: any) =>
@@ -541,14 +558,25 @@ export function LoanTypesManagement({
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="flat">Flat Rate</SelectItem>
-                    <SelectItem value="reducing">Reducing Balance</SelectItem>
-                    <SelectItem value="compound">Compound</SelectItem>
+                    <SelectItem value="flat">Annual flat interest</SelectItem>
+                    {["reducing", "compound"].includes(
+                      formData.interest_type,
+                    ) && (
+                      <SelectItem value={formData.interest_type} disabled>
+                        Legacy method — select annual flat interest
+                      </SelectItem>
+                    )}
                   </SelectContent>
                 </Select>
               </div>
             </div>
 
+            <p className="text-sm text-muted-foreground">
+              Interest is an annual flat rate, prorated for the loan duration.
+              Use 0% for an interest-free product. Rate changes apply only to
+              future applications. Products with processing fees require an
+              assisted application.
+            </p>
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label>Processing Fee (%)</Label>
@@ -565,15 +593,15 @@ export function LoanTypesManagement({
                 />
               </div>
               <div className="space-y-2">
-                <Label>Late Payment Penalty (%)</Label>
+                <Label>Minimum savings (% of principal)</Label>
                 <Input
                   type="number"
                   step="0.1"
-                  value={formData.late_payment_penalty_percent}
+                  value={formData.min_savings_percent}
                   onChange={(e) =>
                     setFormData({
                       ...formData,
-                      late_payment_penalty_percent: Number(e.target.value),
+                      min_savings_percent: Number(e.target.value),
                     })
                   }
                 />
@@ -613,7 +641,6 @@ export function LoanTypesManagement({
                   <SelectContent>
                     <SelectItem value="1">1 Guarantor</SelectItem>
                     <SelectItem value="2">2 Guarantors</SelectItem>
-                    <SelectItem value="3">3 Guarantors</SelectItem>
                   </SelectContent>
                 </Select>
               </div>

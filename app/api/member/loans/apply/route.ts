@@ -1,3 +1,4 @@
+import { annualFlatLoanQuote } from "@/lib/loan-quote";
 import { type NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/server";
 import { getMemberSession } from "@/lib/member-auth";
@@ -142,7 +143,8 @@ export async function POST(request: NextRequest) {
         { status: 400 },
       );
     if (
-      (loanType.interest_type && loanType.interest_type !== "flat") ||
+      (loanType.interest_type &&
+        !["flat", "fixed"].includes(loanType.interest_type)) ||
       loanType.requires_collateral ||
       Number(loanType.processing_fee_percent) > 0
     )
@@ -235,11 +237,23 @@ export async function POST(request: NextRequest) {
     }
 
     // Calculate loan details
-    const interestRate = loanType.interest_rate / 100;
-    const totalInterest = loanAmount * interestRate * (durationMonths / 12);
-    const totalAmount = Math.round((loanAmount + totalInterest) * 100) / 100;
-    const monthlyPayment =
-      Math.round((totalAmount / durationMonths) * 100) / 100;
+    let quote;
+    try {
+      quote = annualFlatLoanQuote(
+        loanAmount,
+        Number(loanType.interest_rate),
+        durationMonths,
+      );
+    } catch {
+      return NextResponse.json(
+        {
+          error:
+            "The loan terms could not be quoted. Contact your cooperative.",
+        },
+        { status: 400 },
+      );
+    }
+    const { totalAmount, monthlyPayment } = quote;
 
     // Prepare loan data
     const loanData = {

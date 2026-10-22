@@ -1,43 +1,26 @@
-import { cooperativeActor, recordAdminEvent } from "@/lib/console/server";
+import { staffOwner } from "@/lib/staff-owner";
+import { ownerLoanDecision } from "@/lib/owner-loan-decision";
 import { createAdminClient } from "@/lib/supabase/server";
-import { createCooperativeClient } from "@/lib/cooperative-client";
-import { createClient } from "@/lib/supabase/server";
 import { NextResponse } from "next/server";
 
 // GET - Fetch loans pending review
 export async function GET(request: Request) {
   try {
-    const supabase = await createCooperativeClient();
+    const actor = await staffOwner();
+    if (!actor)
+      return NextResponse.json(
+        { error: "Cooperative owner review required" },
+        { status: 403 },
+      );
     const { searchParams } = new URL(request.url);
     const status = searchParams.get("status") || "pending";
-    const orgId = searchParams.get("org_id");
-
-    if (!orgId) {
+    const orgId = actor.organizationId;
+    if (searchParams.get("org_id") && searchParams.get("org_id") !== orgId)
       return NextResponse.json(
-        { error: "Organization ID is required" },
-        { status: 400 },
+        { error: "Organization mismatch" },
+        { status: 403 },
       );
-    }
-
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-
-    if (!user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    // Verify user is admin of this organization
-    const { data: admin } = await supabase
-      .from("organization_admins")
-      .select("*")
-      .eq("organization_id", orgId)
-      .eq("user_id", user.id)
-      .single();
-
-    if (!admin) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
-    }
+    const supabase = createAdminClient();
 
     // Fetch loans with member details and guarantors
     const { data: loans, error } = await supabase
@@ -77,44 +60,18 @@ export async function GET(request: Request) {
 // POST - Approve or reject loan
 
 export async function POST(request: Request) {
-  const actor = await cooperativeActor();
-  if (!actor)
+  try {
+    const body = await request.clone().json();
+    if (typeof body.loanId !== "string" || !body.loanId)
+      return NextResponse.json(
+        { error: "Valid loan reference required" },
+        { status: 400 },
+      );
+    return ownerLoanDecision(request, Promise.resolve({ id: body.loanId }));
+  } catch {
     return NextResponse.json(
-      { error: "Administrator required" },
-      { status: 403 },
-    );
-  const { loanId, action, notes } = await request.json();
-  if (
-    typeof loanId !== "string" ||
-    !["approve", "reject"].includes(action) ||
-    (notes && typeof notes !== "string")
-  )
-    return NextResponse.json(
-      { error: "Valid loan decision required" },
+      { error: "Valid loan review required" },
       { status: 400 },
     );
-  const { data, error } = await createAdminClient().rpc(
-    "decide_cooperative_loan",
-    {
-      p_org: actor.organizationId,
-      p_loan: loanId,
-      p_actor: actor.userId,
-      p_action: action,
-      p_notes: (notes || "").slice(0, 1000),
-    },
-  );
-  if (error)
-    return NextResponse.json(
-      {
-        error:
-          error.code === "P0001"
-            ? error.message
-            : "Decision unavailable; no changes were saved",
-      },
-      { status: 409 },
-    );
-  await recordAdminEvent(request, actor, "loan." + action, "success", {
-    loanId,
-  });
-  return NextResponse.json({ ...data, message: "Loan " + data.status });
+  }
 }

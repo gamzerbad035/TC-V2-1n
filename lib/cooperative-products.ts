@@ -4,8 +4,11 @@ export const loanProductInput = z
     name: z.string().trim().min(1).max(160),
     code: z.string().trim().max(30).optional(),
     description: z.string().trim().max(5000).optional(),
-    interest_rate: z.coerce.number().finite().min(0).max(100),
-    interest_type: z.enum(["flat", "fixed", "reducing"]).default("flat"),
+    interest_rate: z.coerce.number().finite().min(0).max(100).multipleOf(0.01),
+    interest_type: z
+      .enum(["flat", "fixed"])
+      .transform(() => "flat" as const)
+      .default("flat"),
     min_amount: z.coerce.number().finite().positive(),
     max_amount: z.coerce.number().finite().positive(),
     min_duration_months: z.coerce.number().int().min(1).max(600),
@@ -33,4 +36,10 @@ export const loanProductInput = z
   )
   .refine((v) => !v.requires_guarantor || v.num_guarantors_required > 0, {
     message: "Specify one or two required guarantors",
-  });
+  })
+  .transform((v) => ({
+    ...v,
+    num_guarantors_required: v.requires_guarantor
+      ? v.num_guarantors_required
+      : 0,
+  }));
