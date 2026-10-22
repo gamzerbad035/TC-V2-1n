@@ -4,7 +4,7 @@ import { useSignOutConfirmation } from "@/components/shared/use-sign-out-confirm
 
 import type { User } from "@supabase/supabase-js";
 import type { Organization } from "@/lib/types";
-import Link from "next/link";
+import Link from "@/components/shared/navigation-link";
 import Image from "next/image";
 import { useState, useMemo } from "react";
 import { Button } from "@/components/ui/button";

@@ -375,3 +375,137 @@ test("SMS page keeps the signed cooperative scope, shows an upgrade prompt, and 
   s.actor = null;
   await assert.rejects(SMSPage(), /REDIRECT \/auth\/login/);
 });
+
+test("login gate renders a recovery screen during session outages without exposing a second login form", async () => {
+  globalThis.__recoveryGate = { fail: true, account: null };
+  const { LoginSessionGate } = await bundle(
+    "export * from './components/auth/login-session-gate'",
+    {
+      "@/lib/browser-account": `export async function getBrowserAccount(){const s=globalThis.__recoveryGate;if(s.fail)throw Error('Member session verification is temporarily unavailable.');return s.account}`,
+      "@/components/auth/existing-account": `export function ExistingAccount(){return 'Already signed in'}`,
+      "@/components/auth/session-recovery": `export function SessionRecovery(){return 'Retry connection or sign out'}`,
+    },
+  );
+  const render = async () =>
+    renderToStaticMarkup(
+      await LoginSessionGate({
+        portal: "cooperative",
+        children: React.createElement("form", null, "Enter password"),
+      }),
+    );
+  let html = await render();
+  assert.match(html, /Retry connection/);
+  assert.doesNotMatch(html, /Enter password/);
+  globalThis.__recoveryGate.fail = false;
+  assert.match(await render(), /Enter password/);
+  globalThis.__recoveryGate.account = { portal: "member", ready: true };
+  assert.match(await render(), /Already signed in/);
+});
+
+test("member relationship fallback preserves tenant, status and revocation checks and fails closed on database or network outages", async () => {
+  process.env.JWT_SECRET = "recovery-test-secret-at-least-32-characters";
+  const s = {
+    cookies: new Map(),
+    embeddedError: "PGRST200",
+    error: null,
+    fetchError: false,
+    queries: [],
+    member: {
+      status: "active",
+      organization_id: "org-a",
+      auth_version: 0,
+      email_verified: true,
+      password_changed: true,
+      temporary_password: null,
+    },
+    organization: { status: "active" },
+  };
+  globalThis.__memberRecovery = s;
+  const auth = await bundle("export * from './lib/member-auth'", {
+    "next/headers": `export const cookies=async()=>({get:n=>globalThis.__memberRecovery.cookies.has(n)?{value:globalThis.__memberRecovery.cookies.get(n)}:undefined,set:(n,v)=>globalThis.__memberRecovery.cookies.set(n,v),delete:n=>globalThis.__memberRecovery.cookies.delete(n)})`,
+    "@/lib/supabase/server": `export function createAdminClient(){return {from(table){const s=globalThis.__memberRecovery;let columns='';const q={select:c=>{columns=c;return q},eq:(k,v)=>{s.queries.push([table,k,v]);return q},maybeSingle:async()=>{if(s.fetchError)throw Error('network');if(s.error)return {data:null,error:{code:s.error}};if(table==='members'&&columns.includes('organizations(')&&s.embeddedError)return {data:null,error:{code:s.embeddedError}};return {data:table==='members'?{...s.member,...(columns.includes('organizations(')?{organizations:s.organization}:{})}:s.organization,error:null}}};return q}}}`,
+  });
+  await auth.createMemberSession({
+    memberId: "member-a",
+    organizationId: "org-a",
+    authVersion: 0,
+    email: "a@example.invalid",
+    fullName: "Member A",
+    status: "active",
+  });
+  assert.equal((await auth.getMemberSession(true)).memberId, "member-a");
+  assert.ok(
+    s.queries.some(
+      ([table, k, v]) =>
+        table === "organizations" && k === "id" && v === "org-a",
+    ),
+  );
+  s.member.organization_id = "org-b";
+  assert.equal(await auth.getMemberSession(true), null);
+  s.member.organization_id = "org-a";
+  for (const change of [
+    { status: "suspended" },
+    { auth_version: 1 },
+    { email_verified: false },
+  ]) {
+    const old = { ...s.member };
+    Object.assign(s.member, change);
+    assert.equal(await auth.getMemberSession(true), null);
+    s.member = old;
+  }
+  s.organization.status = "suspended";
+  assert.equal(await auth.getMemberSession(true), null);
+  s.organization.status = "active";
+  s.error = "PGRST000";
+  await assert.rejects(auth.getMemberSession(true), /temporarily unavailable/);
+  assert.equal(await auth.getMemberSession(), null);
+  s.error = null;
+  s.fetchError = true;
+  await assert.rejects(auth.getMemberSession(true), /temporarily unavailable/);
+  s.fetchError = false;
+  s.error = "22P02";
+  assert.equal(await auth.getMemberSession(true), null);
+  s.error = null;
+  await auth.createMemberSession({ organizationId: "org-a", authVersion: 0 });
+  s.queries = [];
+  assert.equal(await auth.getMemberSession(true), null);
+  assert.equal(s.queries.length, 0);
+});
+
+test("navigation feedback follows the router's pending signal and disappears when navigation finishes", async () => {
+  const previousDocument = globalThis.document;
+  globalThis.document = { body: {} };
+  globalThis.__navPending = false;
+  try {
+    const { NavigationFeedback } = await bundle(
+      "export * from './components/shared/navigation-link'",
+      {
+        "next/link": `export function useLinkStatus(){return {pending:globalThis.__navPending}};export default function Link({children}){return children}`,
+        "react-dom": `export const createPortal=(content,target)=>content`,
+      },
+    );
+    assert.equal(NavigationFeedback(), null);
+    globalThis.__navPending = true;
+    const html = renderToStaticMarkup(NavigationFeedback());
+    assert.match(html, /role="status"/);
+    assert.match(html, /Loading page/);
+    assert.match(html, /navigation-progress/);
+    globalThis.__navPending = false;
+    assert.equal(NavigationFeedback(), null);
+  } finally {
+    globalThis.document = previousDocument;
+  }
+});
+
+test("workspace and initial page loaders provide accessible branded placeholders", async () => {
+  const { PageLoading, AppLoading } = await bundle(
+    "export * from './components/shared/page-loading'",
+  );
+  for (const component of [PageLoading, AppLoading]) {
+    const html = renderToStaticMarkup(React.createElement(component));
+    assert.match(html, /TrustCoop/);
+    assert.match(html, /aria-busy="true"/);
+    assert.match(html, /role="status"/);
+    assert.match(html, /motion-safe:animate-spin/);
+  }
+});

@@ -46,10 +46,20 @@ export async function createMemberSession(
 }
 
 class MemberSessionUnavailable extends Error {}
+type SessionMemberRecord = {
+  status: string;
+  organization_id: string;
+  auth_version: number | null;
+  email_verified: boolean | null;
+  password_changed: boolean | null;
+  temporary_password: string | null;
+  organizations?: unknown;
+};
 
 export async function getMemberSession(
   strict = false,
 ): Promise<MemberSession | null> {
+  let lookupStarted = false;
   try {
     const cookieStore = await cookies();
     const token = cookieStore.get("member_session")?.value;
@@ -65,23 +75,67 @@ export async function getMemberSession(
     });
     const session = payload as unknown as MemberSession;
 
+    if (
+      typeof session.memberId !== "string" ||
+      !session.memberId ||
+      typeof session.organizationId !== "string" ||
+      !session.organizationId ||
+      !Number.isFinite(session.expiresAt)
+    )
+      return null;
+
     // Check expiration
     if (session.expiresAt < Date.now()) {
       await destroyMemberSession();
       return null;
     }
 
-    const { data: member, error } = await createAdminClient()
+    lookupStarted = true;
+    const db = createAdminClient();
+    const initial = await db
       .from("members")
       .select(
         "status, organization_id, auth_version, email_verified, password_changed, temporary_password, organizations(status)",
       )
       .eq("id", session.memberId)
       .maybeSingle();
-    if (error && strict)
+    let member: SessionMemberRecord | null = initial.data;
+    let error = initial.error;
+    // Some PostgREST schema caches cannot resolve embedded relationships. Keep
+    // the same signed tenant checks when reading the organisation separately.
+    if (error?.code === "PGRST200" || error?.code === "PGRST201") {
+      const result = await db
+        .from("members")
+        .select(
+          "status,organization_id,auth_version,email_verified,password_changed,temporary_password",
+        )
+        .eq("id", session.memberId)
+        .maybeSingle();
+      member = result.data;
+      error = result.error;
+      if (
+        !error &&
+        member &&
+        member.organization_id === session.organizationId
+      ) {
+        const organization = await db
+          .from("organizations")
+          .select("status")
+          .eq("id", session.organizationId)
+          .maybeSingle();
+        error = organization.error;
+        member = { ...member, organizations: organization.data };
+      }
+    }
+    if (error?.code === "22P02") return null; // Malformed legacy identifier, never a valid session.
+    if (error && strict) {
+      console.error("Member session lookup unavailable", {
+        code: error.code || "REQUEST_FAILED",
+      });
       throw new MemberSessionUnavailable(
         "Member session verification is temporarily unavailable.",
       );
+    }
     const org = member?.organizations as unknown as { status: string } | null;
     if (
       error ||
@@ -101,6 +155,14 @@ export async function getMemberSession(
     };
   } catch (error) {
     if (error instanceof MemberSessionUnavailable) throw error;
+    if (strict && lookupStarted) {
+      console.error("Member session lookup unavailable", {
+        code: "REQUEST_FAILED",
+      });
+      throw new MemberSessionUnavailable(
+        "Member session verification is temporarily unavailable.",
+      );
+    }
     return null;
   }
 }

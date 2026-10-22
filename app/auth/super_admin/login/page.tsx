@@ -168,11 +168,6 @@ export default function SuperAdminLoginPage() {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <p className="mb-4 text-xs leading-5 text-muted-foreground">
-              Signing in requests optional approximate location for
-              administrator security logs. You can decline and still sign in. IP
-              information is recorded separately.
-            </p>
             <form onSubmit={handleMFAVerification} className="space-y-5">
               {qrCode && (
                 <img
@@ -357,11 +352,6 @@ export default function SuperAdminLoginPage() {
                 )}
 
                 <form onSubmit={handleLogin} className="space-y-5">
-                  <p className="text-xs leading-5 text-slate-400">
-                    Your browser will ask to share an approximate location for
-                    administrator security logs. You can decline and still sign
-                    in. IP information is recorded separately.
-                  </p>
                   {/* Email */}
                   <div className="space-y-2">
                     <Label htmlFor="email" className="text-gray-300">

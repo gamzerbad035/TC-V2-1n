@@ -1,5 +1,6 @@
 import { getBrowserAccount } from "@/lib/browser-account";
 import { ExistingAccount } from "@/components/auth/existing-account";
+import { SessionRecovery } from "@/components/auth/session-recovery";
 import type { AccountPortal } from "@/lib/browser-account-policy";
 
 export async function LoginSessionGate({
@@ -9,7 +10,12 @@ export async function LoginSessionGate({
   children: React.ReactNode;
   portal?: AccountPortal;
 }) {
-  const account = await getBrowserAccount();
+  let account;
+  try {
+    account = await getBrowserAccount();
+  } catch {
+    return <SessionRecovery />;
+  }
   if (
     account &&
     (account.ready ||

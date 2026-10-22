@@ -2,7 +2,7 @@
 import { useSignOutConfirmation } from "@/components/shared/use-sign-out-confirmation";
 import type { User } from "@supabase/supabase-js";
 import type { Organization } from "@/lib/types";
-import Link from "next/link";
+import Link from "@/components/shared/navigation-link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import {

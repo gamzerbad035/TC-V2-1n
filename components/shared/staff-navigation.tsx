@@ -2,7 +2,7 @@
 import { toast } from "sonner";
 import { useSignOutConfirmation } from "@/components/shared/use-sign-out-confirmation";
 
-import Link from "next/link";
+import Link from "@/components/shared/navigation-link";
 import { usePathname } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import {

@@ -13,7 +13,11 @@ import { getBrowserAccount } from "@/lib/browser-account";
 export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
-  const account = await getBrowserAccount();
+  // A verification outage must not crash the public home or invite a second sign-in.
+  const account = await getBrowserAccount().catch(() => ({
+    label: "account",
+    href: "/account",
+  }));
   const publicAccount = account
     ? { label: account.label, href: account.href }
     : null;

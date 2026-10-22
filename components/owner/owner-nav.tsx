@@ -1,7 +1,7 @@
 "use client";
 import { useSignOutConfirmation } from "@/components/shared/use-sign-out-confirmation";
 import type { User } from "@supabase/supabase-js";
-import Link from "next/link";
+import Link from "@/components/shared/navigation-link";
 import { useState } from "react";
 import { usePathname } from "next/navigation";
 import {

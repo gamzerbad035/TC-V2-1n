@@ -121,11 +121,6 @@ export default function StaffLoginPage() {
           </AlertDescription>
         </Alert>
       )}
-
-      <p className="mb-4 text-xs text-gray-400">
-        Sign-in attempts record your IP address. Your browser may ask to share
-        an approximate location; declining does not prevent sign-in.
-      </p>
       <form onSubmit={handleLogin} className="space-y-5">
         {mfaRequired && (
           <div className="space-y-2">

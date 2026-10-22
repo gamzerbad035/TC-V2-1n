@@ -52,12 +52,6 @@ export default function LoginPage() {
         <Building2 className="mt-0.5 h-5 w-5 shrink-0" />
         <p>Sign in securely with your Cooperative ID and password.</p>
       </div>
-      <p className="mb-5 text-xs leading-5 text-slate-400">
-        When you sign in, your browser will ask to share an approximate location
-        for security logs visible to your cooperative and platform
-        administrators. You can decline and still sign in. IP information is
-        recorded separately.
-      </p>
       <form onSubmit={login} className="space-y-5">
         <div className="space-y-2">
           <Label htmlFor="cooperative-id" className="text-slate-200">
