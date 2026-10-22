@@ -1,4 +1,5 @@
 "use client";
+import { queueAuthNotice } from "@/lib/auth-feedback";
 
 import Link from "@/components/shared/navigation-link";
 import { usePathname } from "next/navigation";
@@ -69,6 +70,7 @@ export function MemberNav({
         credentials: "include",
       });
       if (!response.ok) throw Error();
+      queueAuthNotice("signed_out", "/member/login");
       window.location.href = "/member/login";
     } catch {
       toast.error("Unable to sign out. Try again.");

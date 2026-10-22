@@ -1,3 +1,4 @@
+import { cooperativeLanding } from "@/lib/cooperative-profile";
 import { signInDetails } from "@/lib/sign-in-location";
 import { NextResponse } from "next/server";
 import { createClient, createAdminClient } from "@/lib/supabase/server";
@@ -33,7 +34,7 @@ export async function POST(request: Request) {
     const db = createAdminClient();
     const { data: org, error: orgError } = await db
       .from("organizations")
-      .select("id,name,status")
+      .select("id,name,status,subscription_status,subscription_end_date")
       .eq("cooperative_id", id)
       .maybeSingle();
     if (orgError) throw orgError;
@@ -99,7 +100,13 @@ export async function POST(request: Request) {
         {
           error: !data.user.email_confirmed_at
             ? "Verify your administrator email before signing in."
-            : "Your cooperative is awaiting approval or is inactive. Contact support.",
+            : "Your cooperative is awaiting background approval or is inactive. Check your registration status or contact support.",
+          ...(org.status === "pending"
+            ? {
+                code: "APPLICATION_PENDING",
+                statusUrl: "/auth/registration-status",
+              }
+            : {}),
         },
         { status: 403 },
       );
@@ -123,7 +130,7 @@ export async function POST(request: Request) {
       loginDetails,
     );
     return NextResponse.json({
-      redirectTo: ready ? "/auth/cooperative" : "/auth/mfa",
+      redirectTo: ready ? cooperativeLanding(org) : "/auth/mfa",
     });
   } catch {
     return NextResponse.json(

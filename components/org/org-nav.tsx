@@ -1,4 +1,5 @@
 "use client";
+import { queueAuthNotice } from "@/lib/auth-feedback";
 import { toast } from "sonner";
 import { useSignOutConfirmation } from "@/components/shared/use-sign-out-confirmation";
 
@@ -36,8 +37,7 @@ import {
   PiggyBank,
   FileCheck,
 } from "lucide-react";
-import { createClient } from "@/lib/supabase/client";
-import { useRouter, usePathname } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { getSubscriptionLimits } from "@/lib/utils/subscription-access";
 import { SUBSCRIPTION_PLANS } from "@/lib/utils/subscription";
 
@@ -47,18 +47,17 @@ interface OrgNavProps {
 }
 
 export function OrgNav({ user, organization }: OrgNavProps) {
-  const router = useRouter();
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const { confirmSignOut, signOutDialog } = useSignOutConfirmation();
   const handleSignOut = async () => {
     if (!(await confirmSignOut())) return;
-    const supabase = createClient();
     try {
-      const { error } = await supabase.auth.signOut();
-      if (error) throw error;
-      router.push("/auth/login");
+      const response = await fetch("/api/account/logout", { method: "POST" });
+      if (!response.ok) throw Error("Sign out failed");
+      queueAuthNotice("signed_out", "/auth/login");
+      window.location.href = "/auth/login";
     } catch {
       toast.error("Unable to sign out. Try again.");
     }

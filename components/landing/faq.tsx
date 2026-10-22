@@ -1,7 +1,12 @@
-import Link from "next/link"
-import { Button } from "@/components/ui/button"
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion"
-import { SectionHeading } from "./section-heading"
+import Link from "next/link";
+import { Button } from "@/components/ui/button";
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@/components/ui/accordion";
+import { SectionHeading } from "./section-heading";
 
 const faqs = [
   {
@@ -16,7 +21,8 @@ const faqs = [
   },
   {
     question: "Can I cancel anytime?",
-    answer: "Absolutely. There are no long-term contracts. Cancel anytime and your data remains accessible for 30 days.",
+    answer:
+      "Absolutely. There are no long-term contracts. Cancel anytime and your data remains accessible for 30 days.",
   },
   {
     question: "Is my cooperative's data safe?",
@@ -25,12 +31,8 @@ const faqs = [
   },
   {
     question: "What if we have more than 500 members?",
-    answer: "Our Premium plan supports unlimited members. Contact our team for a custom quote.",
-  },
-  {
-    question: "Do I need internet to use TrustCoop?",
     answer:
-      "No! TrustCoop works offline. Record transactions without internet, and data syncs automatically when you reconnect. (First download the patch.)",
+      "Our Premium plan supports unlimited members at the published price. Choose Premium during registration. Contact sales if you need additional features or a custom scope.",
   },
   {
     question: "Can multiple people access the system?",
@@ -49,13 +51,17 @@ const faqs = [
   },
   {
     question: "Is there a discount for annual payment?",
-    answer: "Yes! Pay annually and get free cash back on any plan.",
+    answer:
+      "Annual prices are shown in the pricing section. Review the payment quote before checking out through Paystack.",
   },
-]
+];
 
 export function Faq() {
   return (
-    <section id="faq" className="scroll-mt-24 border-y border-border bg-muted/40 py-20 lg:py-24">
+    <section
+      id="faq"
+      className="scroll-mt-24 border-y border-border bg-muted/40 py-20 lg:py-24"
+    >
       <div className="mx-auto grid max-w-7xl gap-12 px-4 sm:px-6 lg:grid-cols-[0.8fr_1.2fr] lg:gap-16 lg:px-8">
         <div className="lg:sticky lg:top-28 lg:self-start">
           <SectionHeading
@@ -69,7 +75,11 @@ export function Faq() {
           </Button>
         </div>
 
-        <Accordion type="single" collapsible className="rounded-2xl border border-border bg-background px-6">
+        <Accordion
+          type="single"
+          collapsible
+          className="rounded-2xl border border-border bg-background px-6"
+        >
           {faqs.map((faq, index) => (
             <AccordionItem key={faq.question} value={`item-${index}`}>
               <AccordionTrigger className="py-5 text-left text-base font-medium text-foreground hover:no-underline">
@@ -83,5 +93,5 @@ export function Faq() {
         </Accordion>
       </div>
     </section>
-  )
+  );
 }

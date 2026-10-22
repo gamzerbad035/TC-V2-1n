@@ -1,47 +1,53 @@
-import { redirect } from "next/navigation"
-import { createClient, createAdminClient } from "@/lib/supabase/server"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Button } from "@/components/ui/button"
-import { CooperativeNav } from "@/components/cooperative/cooperative-nav"
-import { MembersList } from "@/components/org/members-list"
-import { MemberStatistics } from "@/components/cooperative/member-statistics"
-import { PlusCircle } from "lucide-react"
-import Link from "next/link"
-import type { SubscriptionPlan } from "@/lib/utils/subscription"
+import { getAdminSession } from "@/lib/admin-auth";
+import { publicMember } from "@/lib/public-member";
+import type { Member } from "@/lib/types";
+import { redirect } from "next/navigation";
+import { createClient, createAdminClient } from "@/lib/supabase/server";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { CooperativeNav } from "@/components/cooperative/cooperative-nav";
+import { MembersList } from "@/components/org/members-list";
+import { MemberStatistics } from "@/components/cooperative/member-statistics";
+import { PlusCircle } from "lucide-react";
+import Link from "next/link";
+import type { SubscriptionPlan } from "@/lib/utils/subscription";
 
-export const dynamic = "force-dynamic"
+export const dynamic = "force-dynamic";
 
 export default async function MembersPage() {
-  const supabase = await createClient()
-  const adminClient = createAdminClient()
+  const supabase = await createClient();
+  const adminClient = createAdminClient();
 
   const {
     data: { user },
-  } = await supabase.auth.getUser()
-  if (!user) redirect("/auth/login")
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/auth/login");
 
-  const { data: orgAdmin } = await adminClient
-    .from("organization_admins")
-    .select("organization_id")
-    .eq("user_id", user.id)
-    .maybeSingle()
+  const session = await getAdminSession();
 
-  if (!orgAdmin?.organization_id) redirect("/auth/login")
-
-  const { data: organization } = await adminClient
+  const { data: organization, error: organizationError } = await adminClient
     .from("organizations")
     .select("*")
-    .eq("id", orgAdmin.organization_id)
-    .maybeSingle()
+    .eq("id", session.organizationId)
+    .maybeSingle();
 
-  if (!organization) redirect("/auth/login")
+  if (organizationError || !organization)
+    throw Error("Cooperative details could not be loaded. Please retry.");
 
   // Get all members
-  const { data: members } = await adminClient
+  const { data: members, error: membersError } = await adminClient
     .from("members")
     .select("*")
     .eq("organization_id", organization.id)
-    .order("created_at", { ascending: false })
+    .order("created_at", { ascending: false });
+
+  if (membersError) throw Error("Members could not be loaded. Please retry.");
 
   // Calculate member statistics based on subscription plan
   const planLimits = {
@@ -52,17 +58,25 @@ export default async function MembersPage() {
     standard_annual: 500,
     premium_monthly: null, // Unlimited
     premium_annual: null, // Unlimited
-  }
+  };
 
-  const totalRegistered = members?.length || 0
-  const activeMembers = members?.filter((m) => m.status === "active").length || 0
-  const pendingMembers = members?.filter((m) => m.status === "pending").length || 0
-  const suspendedMembers = members?.filter((m) => m.status === "suspended").length || 0
-  const inactiveMembers = members?.filter((m) => m.status === "inactive").length || 0
-  const membersLeft = inactiveMembers + suspendedMembers
+  const totalRegistered = members?.length || 0;
+  const activeMembers =
+    members?.filter((m) => m.status === "active").length || 0;
+  const pendingMembers =
+    members?.filter((m) => m.status === "pending").length || 0;
+  const suspendedMembers =
+    members?.filter((m) => m.status === "suspended").length || 0;
+  const inactiveMembers =
+    members?.filter((m) => m.status === "inactive").length || 0;
+  const membersLeft = inactiveMembers + suspendedMembers;
 
-  const maxMembers = planLimits[organization.subscription_plan as keyof typeof planLimits] || null
-  const percentageUsed = maxMembers ? Math.round((totalRegistered / maxMembers) * 100) : 0
+  const maxMembers =
+    planLimits[organization.subscription_plan as keyof typeof planLimits] ||
+    null;
+  const percentageUsed = maxMembers
+    ? Math.round((totalRegistered / maxMembers) * 100)
+    : 0;
 
   const stats = {
     totalRegistered,
@@ -74,17 +88,23 @@ export default async function MembersPage() {
     maxMembers,
     percentageUsed,
     subscriptionPlan: organization.subscription_plan as SubscriptionPlan,
-  }
+  };
 
   return (
     <div className="min-h-screen bg-background">
-      <CooperativeNav user={user} organization={organization} pendingCount={pendingMembers} />
+      <CooperativeNav
+        user={user}
+        organization={organization}
+        pendingCount={pendingMembers}
+      />
 
       <main className="container mx-auto p-6">
         <div className="mb-8 flex items-center justify-between">
           <div>
             <h1 className="text-3xl font-bold text-foreground">Members</h1>
-            <p className="text-muted-foreground">Manage your cooperative members</p>
+            <p className="text-muted-foreground">
+              Manage your cooperative members
+            </p>
           </div>
           <Link href="/auth/cooperative/members/new">
             <Button>
@@ -100,13 +120,20 @@ export default async function MembersPage() {
         <Card>
           <CardHeader>
             <CardTitle>All Members</CardTitle>
-            <CardDescription>View and manage member applications and profiles</CardDescription>
+            <CardDescription>
+              View and manage member applications and profiles
+            </CardDescription>
           </CardHeader>
           <CardContent>
-            <MembersList members={members || []} organizationId={organization.id} />
+            <MembersList
+              members={(members || []).map(
+                (member) => publicMember(member) as Member,
+              )}
+              organizationId={organization.id}
+            />
           </CardContent>
         </Card>
       </main>
     </div>
-  )
+  );
 }

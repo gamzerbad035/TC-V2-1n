@@ -1,4 +1,5 @@
 "use client";
+import { queueAuthNotice } from "@/lib/auth-feedback";
 import { useSignOutConfirmation } from "@/components/shared/use-sign-out-confirmation";
 import type { User } from "@supabase/supabase-js";
 import type { Organization } from "@/lib/types";
@@ -168,6 +169,7 @@ export function CooperativeNav({
     try {
       const r = await fetch("/api/cooperative/logout", { method: "POST" });
       if (!r.ok) throw Error();
+      queueAuthNotice("signed_out", "/auth/login");
       window.location.href = "/auth/login";
     } catch {
       toast.error("Unable to sign out. Try again.");

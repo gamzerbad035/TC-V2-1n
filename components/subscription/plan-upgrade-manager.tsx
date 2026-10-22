@@ -50,7 +50,9 @@ export function PlanUpgradeManager({
       "/api/cooperative/subscription/billing?organizationId=" + organizationId,
       fetchBilling,
     );
-  const [period, setPeriod] = useState<"monthly" | "annual">("monthly"),
+  const [period, setPeriod] = useState<"monthly" | "annual">(
+      currentPlan.endsWith("annual") ? "annual" : "monthly",
+    ),
     [quote, setQuote] = useState<any>(null),
     [busy, setBusy] = useState(false),
     [message, setMessage] = useState(""),
@@ -159,6 +161,25 @@ export function PlanUpgradeManager({
             until payment is verified. Subscriptions are separate from
             cooperative and member wallet funds.
           </p>
+          {data?.organization?.subscription_status === "pending_payment" && (
+            <Alert>
+              <AlertDescription>
+                <p>
+                  Your cooperative is registered. Activate your selected plan
+                  through Paystack to open your workspace. Access starts after
+                  verified payment.
+                </p>
+                <Button
+                  type="button"
+                  className="mt-3"
+                  disabled={busy || !data.configured}
+                  onClick={() => select(data.organization.subscription_plan)}
+                >
+                  Activate {plan?.name} through Paystack
+                </Button>
+              </AlertDescription>
+            </Alert>
+          )}
           {data?.usage && (
             <p className="text-sm">
               <strong>{data.usage.total_members}</strong> members ·{" "}

@@ -1,4 +1,5 @@
 "use client";
+import { CooperativeProfileEditor } from "@/components/owner/cooperative-profile-editor";
 
 import { MemberCapacity } from "@/components/owner/member-capacity";
 import type { MemberUsage } from "@/lib/member-capacity";
@@ -179,7 +180,7 @@ export function OrganizationsList({
         throw new Error(data.error || "Failed to delete cooperative");
       }
 
-      alert(data.message);
+      alert(data.warning ? `${data.message}\n\n${data.warning}` : data.message);
       setShowDeleteDialog(false);
       setSelectedOrg(null);
       router.refresh();
@@ -361,6 +362,7 @@ export function OrganizationsList({
                 </div>
 
                 <div className="flex flex-col gap-2">
+                  <CooperativeProfileEditor organization={org} />
                   <div className="flex gap-2">
                     {org.status === "active" && (
                       <Button

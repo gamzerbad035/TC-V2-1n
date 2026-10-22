@@ -1,3 +1,4 @@
+import { cooperativeLanding } from "@/lib/cooperative-profile";
 import { NextResponse } from "next/server";
 import { createClient, createAdminClient } from "@/lib/supabase/server";
 import { cooperativeLoginScope } from "@/lib/cooperative-access";
@@ -118,7 +119,14 @@ export async function POST(request: Request) {
       "success",
       signInDetails(body),
     );
-    return NextResponse.json({ redirectTo: "/auth/cooperative" });
+    const { data: organization, error: organizationError } = await db
+      .from("organizations")
+      .select("subscription_status,subscription_end_date")
+      .eq("id", org)
+      .single();
+    if (organizationError || !organization)
+      throw Error("Subscription lookup unavailable");
+    return NextResponse.json({ redirectTo: cooperativeLanding(organization) });
   } catch {
     return NextResponse.json(
       { error: "Verification is temporarily unavailable. Please retry." },

@@ -1,11 +1,11 @@
-"use client"
+"use client";
 
-import type { Organization } from "@/lib/types"
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
-import { Calendar, Mail, Phone, Check, X, Loader2 } from "lucide-react"
-import { useState } from "react"
-import { useRouter } from "next/navigation"
+import type { Organization } from "@/lib/types";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Calendar, Mail, Phone, Check, X, Loader2 } from "lucide-react";
+import { useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   Dialog,
   DialogContent,
@@ -13,123 +13,162 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog"
-import { Textarea } from "@/components/ui/textarea"
-import { Label } from "@/components/ui/label"
-import { toast } from "@/hooks/use-toast"
+} from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
+import { toast as notify } from "sonner";
+const toast = (value: {
+  title: string;
+  description?: string;
+  variant?: string;
+}) =>
+  value.variant === "destructive"
+    ? notify.error(value.title, { description: value.description })
+    : notify.success(value.title, { description: value.description });
 
 interface ApprovalsTableProps {
-  organizations: Organization[]
-  status: "pending" | "processed"
+  organizations: Organization[];
+  status: "pending" | "processed";
+  payments?: {
+    organization_id: string;
+    reference: string;
+    status: string;
+    mode: string;
+    paid_at: string | null;
+    amount_kobo: number;
+  }[];
 }
 
-export function ApprovalsTable({ organizations, status }: ApprovalsTableProps) {
-  const [isApproving, setIsApproving] = useState<string | null>(null)
-  const [isRejecting, setIsRejecting] = useState(false)
-  const [showRejectDialog, setShowRejectDialog] = useState(false)
-  const [rejectReason, setRejectReason] = useState("")
-  const [selectedOrgId, setSelectedOrgId] = useState<string | null>(null)
-  const [localOrgs, setLocalOrgs] = useState(organizations)
-  const router = useRouter()
+export function ApprovalsTable({
+  organizations,
+  status,
+  payments = [],
+}: ApprovalsTableProps) {
+  const [isApproving, setIsApproving] = useState<string | null>(null);
+  const [isRejecting, setIsRejecting] = useState(false);
+  const [showRejectDialog, setShowRejectDialog] = useState(false);
+  const [rejectReason, setRejectReason] = useState("");
+  const [selectedOrgId, setSelectedOrgId] = useState<string | null>(null);
+  const [localOrgs, setLocalOrgs] = useState(organizations);
+  const [approvalOrgId, setApprovalOrgId] = useState<string | null>(null);
+  const [reviewNotes, setReviewNotes] = useState("");
+  const router = useRouter();
 
   const handleApprove = async (orgId: string) => {
-    setIsApproving(orgId)
+    setIsApproving(orgId);
 
     try {
       const response = await fetch("/api/super_admin/approvals/approve", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ orgId }),
-      })
+        body: JSON.stringify({ orgId, reviewNotes }),
+      });
 
-      const data = await response.json()
+      const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.error || "Failed to approve")
+        throw new Error(data.error || "Failed to approve");
       }
 
       toast({
         title: "Cooperative Approved Successfully",
-        description: data.message || "Login credentials have been sent to the cooperative admin email.",
-      })
+        description:
+          data.message || "Background checks completed and access approved.",
+      });
 
+      setApprovalOrgId(null);
+      setReviewNotes("");
       // Remove from local state immediately
-      setLocalOrgs((prev) => prev.filter((org) => org.id !== orgId))
-      router.refresh()
+      setLocalOrgs((prev) => prev.filter((org) => org.id !== orgId));
+      router.refresh();
     } catch (error) {
       toast({
         title: "Error",
-        description: error instanceof Error ? error.message : "Failed to approve cooperative",
+        description:
+          error instanceof Error
+            ? error.message
+            : "Failed to approve cooperative",
         variant: "destructive",
-      })
+      });
     } finally {
-      setIsApproving(null)
+      setIsApproving(null);
     }
-  }
+  };
 
   const handleRejectClick = (orgId: string) => {
-    setSelectedOrgId(orgId)
-    setShowRejectDialog(true)
-  }
+    setSelectedOrgId(orgId);
+    setShowRejectDialog(true);
+  };
 
   const handleRejectConfirm = async () => {
-    if (!selectedOrgId || !rejectReason.trim()) return
+    if (isRejecting || !selectedOrgId || rejectReason.trim().length < 10)
+      return;
 
-    setIsRejecting(true)
+    setIsRejecting(true);
 
     try {
       const response = await fetch("/api/super_admin/approvals/reject", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ orgId: selectedOrgId, reason: rejectReason }),
-      })
+      });
 
-      const data = await response.json()
+      const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.error || "Failed to reject")
+        throw new Error(data.error || "Failed to reject");
       }
 
       toast({
         title: "Rejected",
         description: "Cooperative registration has been rejected",
-      })
+      });
 
       // Remove from local state immediately
-      setLocalOrgs((prev) => prev.filter((org) => org.id !== selectedOrgId))
+      setLocalOrgs((prev) => prev.filter((org) => org.id !== selectedOrgId));
 
-      setShowRejectDialog(false)
-      setRejectReason("")
-      setSelectedOrgId(null)
-      router.refresh()
+      setShowRejectDialog(false);
+      setRejectReason("");
+      setSelectedOrgId(null);
+      router.refresh();
     } catch (error) {
       toast({
         title: "Error",
-        description: error instanceof Error ? error.message : "Failed to reject cooperative",
+        description:
+          error instanceof Error
+            ? error.message
+            : "Failed to reject cooperative",
         variant: "destructive",
-      })
+      });
     } finally {
-      setIsRejecting(false)
+      setIsRejecting(false);
     }
-  }
+  };
 
   if (localOrgs.length === 0) {
     return (
       <p className="text-center text-sm text-muted-foreground py-8">
-        {status === "pending" ? "No pending approvals" : "No recently processed cooperatives"}
+        {status === "pending"
+          ? "No pending approvals"
+          : "No recently processed cooperatives"}
       </p>
-    )
+    );
   }
 
   return (
     <>
       <div className="space-y-4">
         {localOrgs.map((org) => (
-          <div key={org.id} className="rounded-lg border border-border p-4 hover:border-primary/50">
+          <div
+            key={org.id}
+            className="rounded-lg border border-border p-4 hover:border-primary/50"
+          >
             <div className="flex items-start justify-between gap-4">
               <div className="flex-1">
                 <div className="flex items-center gap-3 mb-2">
-                  <h3 className="text-lg font-semibold text-foreground">{org.name}</h3>
+                  <h3 className="text-lg font-semibold text-foreground">
+                    {org.name}
+                  </h3>
                   <Badge
                     variant={
                       org.status === "approved"
@@ -143,12 +182,80 @@ export function ApprovalsTable({ organizations, status }: ApprovalsTableProps) {
                   >
                     {org.status}
                   </Badge>
-                  {org.subscription_status && org.subscription_status !== org.status && (
-                    <Badge variant="outline">{org.subscription_status.replace("_", " ")}</Badge>
-                  )}
+                  {org.subscription_status &&
+                    org.subscription_status !== org.status && (
+                      <Badge variant="outline">
+                        {org.status === "pending"
+                          ? org.subscription_plan === "trial"
+                            ? "Awaiting background review"
+                            : payments.some(
+                                  (payment) =>
+                                    payment.organization_id === org.id &&
+                                    payment.mode === "live" &&
+                                    payment.status === "completed" &&
+                                    payment.paid_at,
+                                )
+                              ? "Paid · awaiting review"
+                              : "Awaiting verified payment"
+                          : org.subscription_status.replaceAll("_", " ")}
+                      </Badge>
+                    )}
                 </div>
 
-                <p className="text-sm font-mono text-muted-foreground mb-2">ID: {org.cooperative_id || org.slug}</p>
+                <div className="mb-3 rounded-lg bg-muted/40 p-3 text-sm">
+                  {(() => {
+                    const payment =
+                      payments.find(
+                        (p) =>
+                          p.organization_id === org.id &&
+                          p.mode === "live" &&
+                          p.status === "completed" &&
+                          p.paid_at,
+                      ) || payments.find((p) => p.organization_id === org.id);
+                    return org.subscription_plan === "trial" ? (
+                      <p>
+                        Free trial — no payment required. Background review is
+                        required.
+                      </p>
+                    ) : payment ? (
+                      <>
+                        <p className="font-medium">
+                          {payment.mode === "live" &&
+                          payment.status === "completed"
+                            ? "Payment successful — live Paystack payment verified"
+                            : payment.mode === "test"
+                              ? "Test payment — does not satisfy paid approval"
+                              : "Payment status: " +
+                                payment.status.replaceAll("_", " ")}
+                        </p>
+                        <p className="mt-1 break-all text-xs">
+                          {payment.reference} ·{" "}
+                          {new Intl.NumberFormat("en-NG", {
+                            style: "currency",
+                            currency: "NGN",
+                          }).format(Number(payment.amount_kobo) / 100)}
+                        </p>
+                        {org.status === "rejected" &&
+                          payment.status === "completed" && (
+                            <p className="mt-2 text-amber-700">
+                              Payment retained for refund review. No automatic
+                              refund has been issued.
+                            </p>
+                          )}
+                      </>
+                    ) : (
+                      <p>
+                        {status === "pending"
+                          ? "Awaiting payment. Approval remains unavailable."
+                          : "No verified registration payment on record."}
+                      </p>
+                    );
+                  })()}
+                </div>
+
+                <p className="text-sm font-mono text-muted-foreground mb-2">
+                  ID: {org.cooperative_id || org.slug}
+                </p>
 
                 <div className="flex flex-wrap gap-4 text-sm text-muted-foreground mb-3">
                   {org.email && (
@@ -171,15 +278,22 @@ export function ApprovalsTable({ organizations, status }: ApprovalsTableProps) {
                     <span>
                       Plan:{" "}
                       <span className="font-medium">
-                        {org.subscription_plan?.replace("_", " ").toUpperCase() || "N/A"}
+                        {org.subscription_plan
+                          ?.replace("_", " ")
+                          .toUpperCase() || "N/A"}
                       </span>
                     </span>
                   </div>
                   <div>
-                    Registered: <span className="font-medium">{new Date(org.created_at).toLocaleDateString()}</span>
+                    Registered:{" "}
+                    <span className="font-medium">
+                      {new Date(org.created_at).toLocaleDateString()}
+                    </span>
                   </div>
                   {org.rejection_reason && (
-                    <div className="w-full text-destructive mt-1">Rejection reason: {org.rejection_reason}</div>
+                    <div className="w-full text-destructive mt-1">
+                      Rejection reason: {org.rejection_reason}
+                    </div>
                   )}
                 </div>
               </div>
@@ -189,8 +303,21 @@ export function ApprovalsTable({ organizations, status }: ApprovalsTableProps) {
                   <Button
                     variant="default"
                     size="sm"
-                    onClick={() => handleApprove(org.id)}
-                    disabled={isApproving === org.id}
+                    onClick={() => {
+                      setApprovalOrgId(org.id);
+                      setReviewNotes("");
+                    }}
+                    disabled={
+                      isApproving === org.id ||
+                      (org.subscription_plan !== "trial" &&
+                        !payments.some(
+                          (payment) =>
+                            payment.organization_id === org.id &&
+                            payment.mode === "live" &&
+                            payment.status === "completed" &&
+                            payment.paid_at,
+                        ))
+                    }
                   >
                     {isApproving === org.id ? (
                       <Loader2 className="h-4 w-4 mr-1 animate-spin" />
@@ -199,7 +326,11 @@ export function ApprovalsTable({ organizations, status }: ApprovalsTableProps) {
                     )}
                     Approve
                   </Button>
-                  <Button variant="destructive" size="sm" onClick={() => handleRejectClick(org.id)}>
+                  <Button
+                    variant="destructive"
+                    size="sm"
+                    onClick={() => handleRejectClick(org.id)}
+                  >
                     <X className="h-4 w-4 mr-1" />
                     Reject
                   </Button>
@@ -210,11 +341,57 @@ export function ApprovalsTable({ organizations, status }: ApprovalsTableProps) {
         ))}
       </div>
 
+      <Dialog
+        open={Boolean(approvalOrgId)}
+        onOpenChange={(open) => {
+          if (!open && !isApproving) setApprovalOrgId(null);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Approve after background checks</DialogTitle>
+            <DialogDescription>
+              Confirm that the cooperative’s registration documents and
+              background checks have been reviewed. Payment alone does not grant
+              access. Approval starts the subscription term.
+            </DialogDescription>
+          </DialogHeader>
+          <Label htmlFor="review-notes">Background-check findings</Label>
+          <Textarea
+            id="review-notes"
+            minLength={10}
+            maxLength={2000}
+            value={reviewNotes}
+            disabled={Boolean(isApproving)}
+            onChange={(event) => setReviewNotes(event.target.value)}
+          />
+          <DialogFooter>
+            <Button
+              variant="outline"
+              disabled={Boolean(isApproving)}
+              onClick={() => setApprovalOrgId(null)}
+            >
+              Cancel
+            </Button>
+            <Button
+              disabled={Boolean(isApproving) || reviewNotes.trim().length < 10}
+              onClick={() => approvalOrgId && handleApprove(approvalOrgId)}
+            >
+              {isApproving ? "Approving…" : "Approve cooperative"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       <Dialog open={showRejectDialog} onOpenChange={setShowRejectDialog}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Reject Cooperative Registration</DialogTitle>
-            <DialogDescription>Please provide a reason for rejecting this cooperative registration.</DialogDescription>
+            <DialogDescription>
+              Record the background-check reason. Any verified payment remains
+              recorded for separate refund review; rejecting does not issue a
+              refund.
+            </DialogDescription>
           </DialogHeader>
           <div className="grid gap-4 py-4">
             <div className="grid gap-2">
@@ -225,14 +402,23 @@ export function ApprovalsTable({ organizations, status }: ApprovalsTableProps) {
                 value={rejectReason}
                 onChange={(e) => setRejectReason(e.target.value)}
                 rows={4}
+                minLength={10}
+                maxLength={2000}
               />
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setShowRejectDialog(false)}>
+            <Button
+              variant="outline"
+              onClick={() => setShowRejectDialog(false)}
+            >
               Cancel
             </Button>
-            <Button variant="destructive" onClick={handleRejectConfirm} disabled={!rejectReason.trim() || isRejecting}>
+            <Button
+              variant="destructive"
+              onClick={handleRejectConfirm}
+              disabled={rejectReason.trim().length < 10 || isRejecting}
+            >
               {isRejecting && <Loader2 className="h-4 w-4 mr-1 animate-spin" />}
               Reject Cooperative
             </Button>
@@ -240,5 +426,5 @@ export function ApprovalsTable({ organizations, status }: ApprovalsTableProps) {
         </DialogContent>
       </Dialog>
     </>
-  )
+  );
 }

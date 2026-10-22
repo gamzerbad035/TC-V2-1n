@@ -37,6 +37,7 @@ export async function billingUsage(org: string) {
 export async function createSubscriptionQuote(
   actor: { userId: string; organizationId: string },
   target: string,
+  purpose: "subscription" | "registration" = "subscription",
 ) {
   if (!Object.hasOwn(SUBSCRIPTION_PLANS, target) || target === "trial")
     throw Error("Choose a paid subscription plan");
@@ -81,6 +82,7 @@ export async function createSubscriptionQuote(
       : new Date().toISOString();
   const invoice = {
     id,
+    purpose,
     organization_id: actor.organizationId,
     created_by: actor.userId,
     reference: "TCPLAN-" + id,
@@ -142,6 +144,7 @@ export async function createSubscriptionQuote(
 export async function startSubscriptionCheckout(
   actor: { userId: string; organizationId: string; email: string },
   id: string,
+  callbackUrl?: string,
 ) {
   const db = createAdminClient(),
     { data: i, error } = await db
@@ -189,7 +192,7 @@ export async function startSubscriptionCheckout(
     amount: Number(i.amount_kobo),
     reference: i.reference,
     currency: "NGN",
-    callback_url: siteUrl() + "/auth/cooperative/subscription",
+    callback_url: callbackUrl || siteUrl() + "/auth/cooperative/subscription",
     metadata: {
       payment_type: "cooperative_subscription",
       organization_id: i.organization_id,

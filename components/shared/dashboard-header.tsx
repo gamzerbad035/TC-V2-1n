@@ -1,4 +1,5 @@
 "use client";
+import { queueAuthNotice } from "@/lib/auth-feedback";
 import { toast } from "sonner";
 import { useSignOutConfirmation } from "@/components/shared/use-sign-out-confirmation";
 
@@ -14,8 +15,6 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Building2, User, LogOut } from "lucide-react";
-import { useRouter } from "next/navigation";
-import { createClient } from "@/lib/supabase/client";
 
 interface DashboardHeaderProps {
   userName: string;
@@ -32,16 +31,14 @@ export function DashboardHeader({
   cooperativeName,
   dashboardType,
 }: DashboardHeaderProps) {
-  const router = useRouter();
-  const supabase = createClient();
-
   const { confirmSignOut, signOutDialog } = useSignOutConfirmation();
   const handleLogout = async () => {
     if (!(await confirmSignOut())) return;
     try {
-      const { error } = await supabase.auth.signOut();
-      if (error) throw error;
-      router.push("/auth/login");
+      const response = await fetch("/api/account/logout", { method: "POST" });
+      if (!response.ok) throw Error("Sign out failed");
+      queueAuthNotice("signed_out", "/auth/login");
+      window.location.href = "/auth/login";
     } catch {
       toast.error("Unable to sign out. Try again.");
     }

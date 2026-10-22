@@ -1,3 +1,4 @@
+import { removeOrphanedAuthUser } from "@/lib/remove-orphaned-auth-user";
 import { platformActor, recordAdminEvent } from "@/lib/console/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/server";
@@ -71,6 +72,54 @@ export async function POST(request: Request) {
       );
     }
 
+    const paid = await adminClient
+      .from("cooperative_subscription_invoices")
+      .select("id", { count: "exact", head: true })
+      .eq("organization_id", organizationId)
+      .eq("mode", "live")
+      .not("paid_at", "is", null);
+    if (paid.error)
+      return NextResponse.json(
+        {
+          error:
+            "Payment records could not be checked. Deletion is unavailable.",
+        },
+        { status: 503 },
+      );
+    if ((paid.count || 0) > 0)
+      return NextResponse.json(
+        {
+          error:
+            "This cooperative has verified payment records. Reject or suspend it and retain its history for review; permanent deletion is unavailable.",
+        },
+        { status: 409 },
+      );
+    const linkedAccounts = await Promise.all(
+      ["members", "cooperative_users", "organization_admins"].map((table) =>
+        adminClient
+          .from(table)
+          .select("user_id")
+          .eq("organization_id", organizationId),
+      ),
+    );
+    if (linkedAccounts.some((result) => result.error))
+      return NextResponse.json(
+        {
+          error:
+            "Linked accounts could not be verified. Deletion is unavailable.",
+        },
+        { status: 503 },
+      );
+    const nativeUserIds = [
+      ...new Set(
+        linkedAccounts.flatMap((result) =>
+          (result.data || [])
+            .map((row) => row.user_id)
+            .filter((id): id is string => typeof id === "string"),
+        ),
+      ),
+    ];
+
     // Count related records to inform the user
     const { count: memberCount } = await adminClient
       .from("members")
@@ -78,7 +127,7 @@ export async function POST(request: Request) {
       .eq("organization_id", organizationId);
 
     const { count: staffCount } = await adminClient
-      .from("staff")
+      .from("cooperative_users")
       .select("*", { count: "exact", head: true })
       .eq("organization_id", organizationId);
 
@@ -185,7 +234,7 @@ export async function POST(request: Request) {
       .delete()
       .eq("organization_id", organizationId);
     await adminClient
-      .from("staff")
+      .from("cooperative_users")
       .delete()
       .eq("organization_id", organizationId);
     await adminClient
@@ -210,6 +259,15 @@ export async function POST(request: Request) {
       );
     }
 
+    let authCleanupIncomplete = false;
+    for (const id of nativeUserIds) {
+      try {
+        await removeOrphanedAuthUser(id);
+      } catch {
+        authCleanupIncomplete = true;
+      }
+    }
+
     // Log the deletion
     console.log("[v0] Organization deleted successfully:", {
       organizationId,
@@ -232,6 +290,10 @@ export async function POST(request: Request) {
 
     return NextResponse.json({
       success: true,
+      authCleanupIncomplete,
+      warning: authCleanupIncomplete
+        ? "Cooperative deleted, but some authentication accounts need cleanup by support before their emails can be reused."
+        : undefined,
       message: `Cooperative "${organization.name}" and all related data have been permanently deleted`,
       deletedRecords: {
         members: memberCount,

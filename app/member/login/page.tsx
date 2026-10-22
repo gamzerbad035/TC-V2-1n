@@ -1,4 +1,5 @@
 "use client";
+import { queueAuthNotice } from "@/lib/auth-feedback";
 import { requestSignInLocation } from "@/lib/request-sign-in-location";
 import { ResendMemberVerification } from "@/components/auth/resend-member-verification";
 
@@ -18,11 +19,9 @@ import {
   Mail,
   Lock,
   AlertCircle,
-  CheckCircle2,
   IdCard,
 } from "lucide-react";
 import { AuthLayout } from "@/components/auth/auth-layout";
-import { toast } from "sonner";
 
 export default function MemberLoginPage() {
   const router = useRouter();
@@ -84,21 +83,19 @@ export default function MemberLoginPage() {
         return;
       }
 
-      toast.success("Login successful!", {
-        description: "Welcome back! Redirecting to your dashboard...",
-        icon: <CheckCircle2 className="h-4 w-4 text-green-500" />,
-      });
-
       if (data.requirePasswordChange) {
+        queueAuthNotice("signed_in", "/member/change-password");
         router.push("/member/change-password");
         return;
       }
 
       if (data.requireProfileCompletion) {
+        queueAuthNotice("signed_in", "/member/complete-profile");
         router.push("/member/complete-profile");
         return;
       }
 
+      queueAuthNotice("signed_in", "/member/dashboard");
       window.location.href = "/member/dashboard";
     } catch (err) {
       setError("An error occurred. Please try again.");

@@ -1,4 +1,5 @@
 "use client";
+import { queueAuthNotice } from "@/lib/auth-feedback";
 import Link from "@/components/shared/navigation-link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -96,6 +97,7 @@ export function StaffNav({
     try {
       const response = await fetch("/api/staff/logout", { method: "POST" });
       if (!response.ok) throw Error();
+      queueAuthNotice("signed_out", "/staff/login");
       router.replace("/staff/login");
       router.refresh();
     } catch {

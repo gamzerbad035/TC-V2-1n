@@ -1,4 +1,5 @@
 "use client";
+import { queueAuthNotice } from "@/lib/auth-feedback";
 import {
   requestSignInLocation,
   clearSignInLocation,
@@ -19,9 +20,12 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [redirecting, setRedirecting] = useState(false);
   const [error, setError] = useState("");
+  const [pendingRegistration, setPendingRegistration] = useState(false);
   async function login(e: FormEvent) {
     e.preventDefault();
+    if (busy || redirecting) return;
     setBusy(true);
     setError("");
     try {
@@ -32,9 +36,24 @@ export default function LoginPage() {
         body: JSON.stringify({ cooperativeId, password, signInLocation }),
       });
       const d = await r.json();
-      if (!r.ok) throw Error(d.error || "Unable to sign in");
+      if (!r.ok) {
+        setPendingRegistration(d.code === "APPLICATION_PENDING");
+        throw Error(d.error || "Unable to sign in");
+      }
       setPassword("");
-      if (d.redirectTo !== "/auth/mfa") clearSignInLocation();
+      if (
+        ![
+          "/auth/mfa",
+          "/auth/cooperative",
+          "/auth/cooperative/subscription",
+        ].includes(d.redirectTo)
+      )
+        throw Error("Unable to open your account. Please retry.");
+      if (d.redirectTo !== "/auth/mfa") {
+        clearSignInLocation();
+        queueAuthNotice("signed_in", d.redirectTo);
+        setRedirecting(true);
+      }
       router.push(d.redirectTo);
       router.refresh();
     } catch (e) {
@@ -100,16 +119,36 @@ export default function LoginPage() {
             </button>
           </div>
         </div>
+        {pendingRegistration && (
+          <Link
+            href="/auth/registration-status"
+            className="block text-sm text-indigo-200 underline"
+          >
+            View registration and payment status
+          </Link>
+        )}
+        {redirecting && (
+          <p
+            role="status"
+            className="rounded-xl border border-emerald-400/30 bg-emerald-500/10 p-4 text-sm text-emerald-200"
+          >
+            Signed in successfully. Opening your dashboard…
+          </p>
+        )}
         {error && (
           <Alert variant="destructive">
             <AlertDescription>{error}</AlertDescription>
           </Alert>
         )}
         <Button
-          disabled={busy}
+          disabled={busy || redirecting}
           className="h-12 w-full bg-indigo-700 hover:bg-indigo-600"
         >
-          {busy ? "Signing in…" : "Sign in"}
+          {redirecting
+            ? "Opening dashboard…"
+            : busy
+              ? "Signing in…"
+              : "Sign in"}
         </Button>
       </form>
       <p className="mt-8 text-center text-sm text-slate-400">

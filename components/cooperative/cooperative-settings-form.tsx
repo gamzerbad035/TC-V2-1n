@@ -1,4 +1,10 @@
 "use client";
+import {
+  lockedCooperativeFields,
+  cooperativeProfileFields,
+  profileLabels,
+} from "@/lib/cooperative-profile";
+import { toast } from "sonner";
 
 import { CooperativeSecuritySettings } from "@/components/cooperative/security-settings";
 import { CooperativeReceivingAccount } from "@/components/cooperative/receiving-account";
@@ -103,7 +109,11 @@ export function CooperativeSettingsForm({
         credentials: "include",
         body: JSON.stringify({
           organizationId: organization.id,
-          ...formData,
+          ...Object.fromEntries(
+            Object.entries(formData).filter(
+              ([key]) => !lockedCooperativeFields.includes(key),
+            ),
+          ),
           allowed_loan_types: formData.allowed_loan_types
             .split(",")
             .map((t: string) => t.trim())
@@ -120,11 +130,11 @@ export function CooperativeSettingsForm({
       } else {
         const data = await response.json();
         console.error("[v0] Settings update failed:", data);
-        alert("Failed to update settings: " + (data.error || "Unknown error"));
+        toast.error(data.error || "Settings could not be saved. Please retry.");
       }
     } catch (error) {
       console.error("[v0] Error updating settings:", error);
-      alert("An error occurred while updating settings");
+      toast.error("Settings could not be saved. Please retry.");
     } finally {
       setLoading(false);
     }
@@ -159,212 +169,30 @@ export function CooperativeSettingsForm({
         <TabsContent value="security" className="space-y-6">
           <CooperativeSecuritySettings />
         </TabsContent>
-        <TabsContent value="profile" className="space-y-6">
+        <TabsContent value="profile">
           <Card>
             <CardHeader>
-              <CardTitle>Organization Profile</CardTitle>
+              <CardTitle>Cooperative profile</CardTitle>
               <CardDescription>
-                Update your cooperative's basic information
+                These details were recorded during registration. Contact
+                TrustCoop support if a correction is needed; only a platform
+                administrator can update them.
               </CardDescription>
             </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="grid gap-4 md:grid-cols-2">
-                <div className="space-y-2">
-                  <Label htmlFor="name">Organization Name</Label>
-                  <Input
-                    id="name"
-                    value={formData.name}
-                    onChange={(e) =>
-                      setFormData({ ...formData, name: e.target.value })
-                    }
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="organization_type">Organization Type</Label>
-                  <Select
-                    value={formData.organization_type}
-                    onValueChange={(value) =>
-                      setFormData({ ...formData, organization_type: value })
-                    }
-                  >
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="cooperative">
-                        Cooperative Society
-                      </SelectItem>
-                      <SelectItem value="thrift">
-                        Thrift & Credit Society
-                      </SelectItem>
-                      <SelectItem value="union">Credit Union</SelectItem>
-                      <SelectItem value="association">
-                        Staff Association
-                      </SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="year_established">Year Established</Label>
-                  <Input
-                    id="year_established"
-                    type="number"
-                    value={formData.year_established}
-                    onChange={(e) =>
-                      setFormData({
-                        ...formData,
-                        year_established: e.target.value,
-                      })
-                    }
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="primary_sector">Primary Sector</Label>
-                  <Select
-                    value={formData.primary_sector}
-                    onValueChange={(value) =>
-                      setFormData({ ...formData, primary_sector: value })
-                    }
-                  >
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="agriculture">Agriculture</SelectItem>
-                      <SelectItem value="education">Education</SelectItem>
-                      <SelectItem value="finance">Finance</SelectItem>
-                      <SelectItem value="healthcare">Healthcare</SelectItem>
-                      <SelectItem value="technology">Technology</SelectItem>
-                      <SelectItem value="manufacturing">
-                        Manufacturing
-                      </SelectItem>
-                      <SelectItem value="retail">Retail</SelectItem>
-                      <SelectItem value="other">Other</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
-
-              <div className="grid gap-4 md:grid-cols-3">
-                <div className="space-y-2">
-                  <Label htmlFor="registration_type">Registration Type</Label>
-                  <Input
-                    id="registration_type"
-                    value={formData.registration_type}
-                    onChange={(e) =>
-                      setFormData({
-                        ...formData,
-                        registration_type: e.target.value,
-                      })
-                    }
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="registration_number">
-                    Registration Number
-                  </Label>
-                  <Input
-                    id="registration_number"
-                    value={formData.registration_number}
-                    onChange={(e) =>
-                      setFormData({
-                        ...formData,
-                        registration_number: e.target.value,
-                      })
-                    }
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="issuing_authority">Issuing Authority</Label>
-                  <Input
-                    id="issuing_authority"
-                    value={formData.issuing_authority}
-                    onChange={(e) =>
-                      setFormData({
-                        ...formData,
-                        issuing_authority: e.target.value,
-                      })
-                    }
-                  />
-                </div>
-              </div>
-
-              <div className="grid gap-4 md:grid-cols-2">
-                <div className="space-y-2">
-                  <Label htmlFor="official_phone">Official Phone</Label>
-                  <Input
-                    id="official_phone"
-                    type="tel"
-                    value={formData.official_phone}
-                    onChange={(e) =>
-                      setFormData({
-                        ...formData,
-                        official_phone: e.target.value,
-                      })
-                    }
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="official_email">Official Email</Label>
-                  <Input
-                    id="official_email"
-                    type="email"
-                    value={formData.official_email}
-                    onChange={(e) =>
-                      setFormData({
-                        ...formData,
-                        official_email: e.target.value,
-                      })
-                    }
-                  />
-                </div>
-              </div>
-
-              <div className="grid gap-4 md:grid-cols-2">
-                <div className="space-y-2">
-                  <Label htmlFor="office_street">Street Address</Label>
-                  <Input
-                    id="office_street"
-                    value={formData.office_street}
-                    onChange={(e) =>
-                      setFormData({
-                        ...formData,
-                        office_street: e.target.value,
-                      })
-                    }
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="office_city">City</Label>
-                  <Input
-                    id="office_city"
-                    value={formData.office_city}
-                    onChange={(e) =>
-                      setFormData({ ...formData, office_city: e.target.value })
-                    }
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="office_lga">LGA</Label>
-                  <Input
-                    id="office_lga"
-                    value={formData.office_lga}
-                    onChange={(e) =>
-                      setFormData({ ...formData, office_lga: e.target.value })
-                    }
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="office_state">State</Label>
-                  <Input
-                    id="office_state"
-                    value={formData.office_state}
-                    onChange={(e) =>
-                      setFormData({ ...formData, office_state: e.target.value })
-                    }
-                  />
-                </div>
-              </div>
+            <CardContent>
+              <dl className="grid gap-6 sm:grid-cols-2">
+                {cooperativeProfileFields.map((key) => (
+                  <div key={key}>
+                    <dt className="text-xs text-muted-foreground">
+                      {profileLabels[key]}
+                    </dt>
+                    <dd className="mt-1 break-words text-sm font-medium">
+                      {String(organization[key] ?? "").trim() ||
+                        "Not recorded — contact support"}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
             </CardContent>
           </Card>
         </TabsContent>
@@ -385,6 +213,7 @@ export function CooperativeSettingsForm({
                   </Label>
                   <Input
                     id="primary_contact_person"
+                    disabled
                     value={formData.primary_contact_person}
                     onChange={(e) =>
                       setFormData({
@@ -666,7 +495,7 @@ export function CooperativeSettingsForm({
             size="lg"
           >
             <Save className="mr-2 h-4 w-4" />
-            {loading ? "Saving..." : "Save profile & policy changes"}
+            {loading ? "Saving..." : "Save preferences & policies"}
           </Button>
         </div>
       </Tabs>

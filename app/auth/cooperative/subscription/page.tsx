@@ -1,3 +1,4 @@
+import { getAdminSession } from "@/lib/admin-auth";
 import { redirect } from "next/navigation";
 import { createClient, createAdminClient } from "@/lib/supabase/server";
 import {
@@ -56,18 +57,12 @@ export default async function SubscriptionPage() {
   } = await supabase.auth.getUser();
   if (!user) redirect("/auth/login");
 
-  const { data: orgAdmin } = await adminClient
-    .from("organization_admins")
-    .select("organization_id")
-    .eq("user_id", user.id)
-    .maybeSingle();
-
-  if (!orgAdmin?.organization_id) redirect("/auth/login");
+  const session = await getAdminSession();
 
   const { data: organization } = await adminClient
     .from("organizations")
     .select("*")
-    .eq("id", orgAdmin.organization_id)
+    .eq("id", session.organizationId)
     .maybeSingle();
 
   if (!organization) redirect("/auth/login");
