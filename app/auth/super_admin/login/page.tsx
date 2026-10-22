@@ -1,4 +1,5 @@
 "use client";
+import { queueAuthNotice } from "@/lib/auth-feedback";
 
 import React from "react";
 import {
@@ -92,13 +93,9 @@ export default function SuperAdminLoginPage() {
         return;
       }
 
-      toast.success("Login successful!", {
-        description: "Welcome to TrustCoop Super Admin Dashboard",
-        icon: <CheckCircle2 className="h-4 w-4 text-green-500" />,
-      });
-
       // Redirect to super admin dashboard
       clearSignInLocation();
+      queueAuthNotice("signed_in", "/auth/super_admin");
       window.location.href = "/auth/super_admin";
     } catch (error) {
       console.error("Login error:", error);
@@ -140,12 +137,8 @@ export default function SuperAdminLoginPage() {
         return;
       }
 
-      toast.success("Verification successful!", {
-        description: "Redirecting to dashboard...",
-        icon: <CheckCircle2 className="h-4 w-4 text-green-500" />,
-      });
-
       clearSignInLocation();
+      queueAuthNotice("signed_in", "/auth/super_admin");
       window.location.href = "/auth/super_admin";
     } catch (error) {
       console.error("MFA verification error:", error);

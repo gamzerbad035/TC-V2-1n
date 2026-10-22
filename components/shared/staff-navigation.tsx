@@ -1,4 +1,5 @@
 "use client";
+import { queueAuthNotice } from "@/lib/auth-feedback";
 import { toast } from "sonner";
 import { useSignOutConfirmation } from "@/components/shared/use-sign-out-confirmation";
 
@@ -64,7 +65,8 @@ export function StaffNavigation({
     try {
       const response = await fetch("/api/staff/logout", { method: "POST" });
       if (!response.ok) throw Error("Sign out failed");
-      window.location.href = `/${slug}/${role === "loan_officer" ? "loan" : role === "auditor" ? "audit" : role === "accountant" ? "account" : "admin"}/login`;
+      queueAuthNotice("signed_out", "/staff/login");
+      window.location.href = "/staff/login";
     } catch {
       toast.error("Unable to sign out. Try again.");
     }

@@ -1,4 +1,5 @@
 "use client";
+import { queueAuthNotice } from "@/lib/auth-feedback";
 import {
   pendingSignInLocation,
   clearSignInLocation,
@@ -39,6 +40,7 @@ export default function CooperativeMfa() {
       if (!r.ok || d.redirectTo !== "/auth/cooperative")
         throw Error(d.error || "Sign in again with your Cooperative ID.");
       clearSignInLocation();
+      queueAuthNotice("signed_in", d.redirectTo);
       window.location.href = d.redirectTo;
     } catch (e) {
       setError(e instanceof Error ? e.message : "Verification failed");

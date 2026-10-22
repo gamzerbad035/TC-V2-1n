@@ -1,4 +1,5 @@
 "use client";
+import { queueAuthNotice } from "@/lib/auth-feedback";
 
 import {
   requestSignInLocation,
@@ -13,7 +14,6 @@ import {
   AlertCircle,
   ArrowRight,
   Building2,
-  CheckCircle2,
   Eye,
   EyeOff,
   HelpCircle,
@@ -89,12 +89,8 @@ export default function StaffLoginPage() {
         return;
       }
 
-      toast.success("Login successful!", {
-        description: "Welcome back! Redirecting to your dashboard...",
-        icon: <CheckCircle2 className="h-4 w-4 text-green-500" />,
-      });
-
       clearSignInLocation();
+      queueAuthNotice("signed_in", "/staff/dashboard");
       router.push("/staff/dashboard");
       router.refresh();
     } catch (error: unknown) {

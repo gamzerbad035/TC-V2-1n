@@ -1,4 +1,5 @@
 "use client";
+import { queueAuthNotice } from "@/lib/auth-feedback";
 import { useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
@@ -17,6 +18,7 @@ export function ExistingAccount({ account }: { account: BrowserAccount }) {
     try {
       const r = await fetch("/api/account/logout", { method: "POST" });
       if (!r.ok) throw Error("Unable to sign out. Please retry.");
+      queueAuthNotice("signed_out", "/auth/login");
       window.location.href = "/auth/login";
     } catch (e) {
       setError(e instanceof Error ? e.message : "Unable to sign out");

@@ -1,4 +1,5 @@
 "use client";
+import { queueAuthNotice } from "@/lib/auth-feedback";
 import { useSignOutConfirmation } from "@/components/shared/use-sign-out-confirmation";
 import type { User } from "@supabase/supabase-js";
 import Link from "@/components/shared/navigation-link";
@@ -96,6 +97,7 @@ export function OwnerNav({
     try {
       const r = await fetch("/api/super_admin/logout", { method: "POST" });
       if (!r.ok) throw Error();
+      queueAuthNotice("signed_out", "/auth/super_admin/login");
       window.location.href = "/auth/super_admin/login";
     } catch {
       toast.error("Unable to sign out. Try again.");
