@@ -68,7 +68,7 @@ export default function StaffLoginPage() {
           email,
           password,
           code,
-          loginLocation,
+          signInLocation: loginLocation,
         }),
       });
 

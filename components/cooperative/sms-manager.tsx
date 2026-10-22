@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   Card,
   CardContent,
@@ -101,6 +102,7 @@ export function SMSManager({
   disabled = false,
 }: SMSManagerProps) {
   const { toast } = useToast();
+  const router = useRouter();
   const [sending, setSending] = useState(false);
   const [title, setTitle] = useState("");
   const [message, setMessage] = useState("");
@@ -211,6 +213,13 @@ export function SMSManager({
       });
 
       const data = await response.json();
+      if (data.warning)
+        toast({
+          title: "Activity history unavailable",
+          description: data.warning,
+          variant: "destructive",
+        });
+      if (response.ok) router.refresh();
 
       if (response.ok && data.success) {
         setSendResult({
@@ -219,7 +228,7 @@ export function SMSManager({
             data.message || `SMS sent to ${data.recipientCount} recipient(s)`,
         });
         toast({
-          title: "SMS Sent Successfully",
+          title: "SMS request accepted",
           description:
             data.message ||
             `Message sent to ${data.recipientCount} recipient(s)`,
@@ -557,10 +566,14 @@ export function SMSManager({
               </CardDescription>
             </CardHeader>
             <CardContent>
+              <p className="mb-4 text-xs text-muted-foreground">
+                Accepted means the provider received the request; it does not
+                confirm handset delivery.
+              </p>
               {smsHistory.length === 0 ? (
                 <div className="py-8 text-center text-muted-foreground">
                   <MessageSquare className="mx-auto mb-2 h-12 w-12 opacity-50" />
-                  <p>No SMS messages sent yet</p>
+                  <p>No SMS dispatches recorded yet</p>
                 </div>
               ) : (
                 <div className="space-y-4">
@@ -573,15 +586,24 @@ export function SMSManager({
                         <div>
                           <h4 className="font-semibold">{sms.title}</h4>
                           <p className="text-sm text-muted-foreground">
-                            {new Date(sms.created_at).toLocaleString()}
+                            {new Intl.DateTimeFormat("en-GB", {
+                              dateStyle: "medium",
+                              timeStyle: "short",
+                              timeZone: "Africa/Lagos",
+                            }).format(new Date(sms.created_at))}{" "}
+                            · WAT
                           </p>
                         </div>
                         <Badge
                           variant={
-                            sms.status === "sent" ? "default" : "secondary"
+                            ["sent", "accepted", "partial"].includes(sms.status)
+                              ? "default"
+                              : "secondary"
                           }
                         >
-                          {sms.status === "sent" ? (
+                          {["sent", "accepted", "partial"].includes(
+                            sms.status,
+                          ) ? (
                             <CheckCircle2 className="mr-1 h-3 w-3" />
                           ) : (
                             <XCircle className="mr-1 h-3 w-3" />

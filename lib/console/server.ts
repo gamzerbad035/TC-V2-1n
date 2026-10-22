@@ -113,7 +113,7 @@ export function requestMetadata(request: Request) {
     .trim();
   return {
     ip_address: isIP(raw) ? raw : null,
-    ip_source: raw
+    ip_source: isIP(raw)
       ? trusted
         ? "trusted_proxy"
         : "reported_header"
@@ -149,8 +149,10 @@ export async function recordAdminEvent(
       });
     if (error)
       console.error("Admin activity write failed", { code: error.code, event });
+    return !error;
   } catch {
     console.error("Admin activity write failed", { event });
+    return false;
   }
 }
 export async function visibleAnnouncements(

@@ -51,6 +51,7 @@ export async function GET(request: Request) {
         "outcome",
         "ip_address",
         "ip_source",
+        "user_agent",
         "location",
       ];
       return new Response(

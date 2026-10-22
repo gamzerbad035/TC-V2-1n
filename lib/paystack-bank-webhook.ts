@@ -115,7 +115,7 @@ export async function processBankWebhook(request: Request, orgId?: string) {
       let q = db
         .from("members")
         .select(
-          "id,organization_id,paystack_customer_code,paystack_dva_id,virtual_account_number,status",
+          "id,organization_id,paystack_customer_code,virtual_account_number,status",
         )
         .eq("virtual_account_number", p.receiver)
         .eq("paystack_customer_code", p.customer);
@@ -134,12 +134,7 @@ export async function processBankWebhook(request: Request, orgId?: string) {
       }
       // Confirm the account assignment is still active at Paystack before crediting.
       let dva;
-      if (member.paystack_dva_id) {
-        dva = await provider(
-          "dedicated_account/" + encodeURIComponent(member.paystack_dva_id),
-          key,
-        );
-      } else {
+      {
         const customer = await provider(
           "customer/" + encodeURIComponent(p.customer),
           key,

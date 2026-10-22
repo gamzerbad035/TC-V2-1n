@@ -1,4 +1,5 @@
 "use client";
+import { ClientDevice } from "@/components/console/client-device";
 import { isSignInEvent } from "@/lib/sign-in-location";
 import { SignInLocation } from "@/components/console/sign-in-location";
 import { useEffect, useState } from "react";
@@ -133,7 +134,7 @@ export function ActivityLog() {
                 <tr className="border-b text-[11px] uppercase tracking-wider text-slate-400">
                   {[
                     "Time · WAT",
-                    "Administrator",
+                    "Account",
                     "Event",
                     "IP address",
                     "Result",
@@ -157,7 +158,10 @@ export function ActivityLog() {
                     </td>
                     <td className="px-3 py-4">
                       <p className="max-w-60 truncate font-medium">
-                        {e.actor_email || "Unidentified attempt"}
+                        {e.actor_email ||
+                          (isSignInEvent(e.event)
+                            ? "Unidentified attempt"
+                            : "System")}
                       </p>
                       <p className="mt-1 text-xs capitalize text-slate-400">
                         {e.actor_kind}
@@ -167,14 +171,7 @@ export function ActivityLog() {
                       <p className="whitespace-nowrap text-xs font-medium">
                         {e.event.replaceAll(".", " / ").replaceAll("_", " ")}
                       </p>
-                      <details className="mt-1 text-xs text-slate-400">
-                        <summary className="cursor-pointer">
-                          Device details
-                        </summary>
-                        <p className="mt-2 max-w-sm break-words leading-5">
-                          {e.user_agent || "Device unavailable"}
-                        </p>
-                      </details>
+                      <ClientDevice userAgent={e.user_agent} />
                     </td>
                     <td className="px-3 py-4 font-mono text-xs">
                       <p>{e.ip_address || "Unavailable"}</p>

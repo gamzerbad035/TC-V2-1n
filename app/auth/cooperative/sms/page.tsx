@@ -38,10 +38,10 @@ export default async function SMSPage() {
       .in("status", ["active", "approved"])
       .order("full_name"),
     db
-      .from("broadcast_messages")
-      .select("id,title,message,created_at,status,sender_name,target_audience")
+      .from("admin_access_events")
+      .select("id,created_at,actor_email,details")
       .eq("organization_id", actor.organizationId)
-      .eq("send_sms", true)
+      .eq("event", "sms.dispatch")
       .order("created_at", { ascending: false })
       .limit(20),
   ]);
@@ -78,7 +78,16 @@ export default async function SMSPage() {
           organizationId={actor.organizationId}
           organizationName={organization.name}
           members={members}
-          smsHistory={historyResult.data || []}
+          smsHistory={(historyResult.data || []).map((row) => ({
+            id: row.id,
+            created_at: row.created_at,
+            title: row.details?.title || "SMS notification",
+            message: row.details?.message || "",
+            status: row.details?.status || "unknown",
+            sender_name: row.actor_email || "Administrator",
+            target_audience:
+              row.details?.target_audience || "Recorded recipients",
+          }))}
           senderName={organization.name}
           disabled={!configured || !!membersResult.error}
         />

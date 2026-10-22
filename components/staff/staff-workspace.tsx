@@ -1,4 +1,7 @@
 "use client";
+import { ClientDevice } from "@/components/console/client-device";
+import { SignInLocation } from "@/components/console/sign-in-location";
+import { isSignInEvent } from "@/lib/sign-in-location";
 import { useEffect, useRef, useState } from "react";
 import useSWR from "swr";
 import { useRouter } from "next/navigation";
@@ -450,6 +453,12 @@ export function StaffWorkspace({
                                 {row.ip_address || "IP unavailable"} ·{" "}
                                 {row.ip_source}
                               </p>
+                              <ClientDevice userAgent={row.user_agent} />
+                              {isSignInEvent(row.event) && (
+                                <SignInLocation
+                                  value={row.details?.login_location}
+                                />
+                              )}
                             </td>
                           </>
                         )}

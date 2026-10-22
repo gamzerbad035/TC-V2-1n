@@ -1,4 +1,5 @@
 "use client";
+import { ClientDevice } from "@/components/console/client-device";
 import { SignInLocation } from "@/components/console/sign-in-location";
 import { isSignInEvent } from "@/lib/sign-in-location";
 import { useState } from "react";
@@ -14,6 +15,7 @@ interface Event {
   created_at: string;
   ip_address?: string;
   ip_source?: string;
+  user_agent?: string;
   details?: { login_location?: unknown };
 }
 interface LogData {
@@ -143,7 +145,7 @@ export function CooperativeActivityLog({
                 <tr>
                   {[
                     "Time · WAT",
-                    "Administrator",
+                    "Account",
                     "Activity",
                     "Outcome",
                     "Sign-in security",
@@ -183,6 +185,9 @@ export function CooperativeActivityLog({
                         <span className="mt-1 block text-[10px] text-slate-400">
                           {e.ip_source?.replaceAll("_", " ")}
                         </span>
+                        {data.policy.filters && (
+                          <ClientDevice userAgent={e.user_agent} />
+                        )}
                         {isSignInEvent(e.event) && (
                           <SignInLocation value={e.details?.login_location} />
                         )}

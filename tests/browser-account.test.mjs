@@ -344,7 +344,7 @@ test("SMS page keeps the signed cooperative scope, shows an upgrade prompt, and 
   const m = {
     "@/lib/console/server": `export const cooperativeActor=async()=>globalThis.__smsPage.actor`,
     "next/navigation": `export const redirect=url=>{throw Error('REDIRECT '+url)}`,
-    "@/lib/supabase/server": `export function createAdminClient(){return {from(table){const s=globalThis.__smsPage;const filters=[];const q={select:()=>q,eq:(k,v)=>{filters.push([k,v]);s.filters.push([table,k,v]);return q},in:()=>q,order:()=>q,limit:()=>q,maybeSingle:async()=>({data:{id:'org-a',name:'A',subscription_plan:s.plan},error:null}),then:resolve=>resolve({data:[],error:table==='broadcast_messages'?s.historyError:null})};return q}}}`,
+    "@/lib/supabase/server": `export function createAdminClient(){return {from(table){const s=globalThis.__smsPage;const filters=[];const q={select:()=>q,eq:(k,v)=>{filters.push([k,v]);s.filters.push([table,k,v]);return q},in:()=>q,order:()=>q,limit:()=>q,maybeSingle:async()=>({data:{id:'org-a',name:'A',subscription_plan:s.plan},error:null}),then:resolve=>resolve({data:[],error:table==='admin_access_events'?s.historyError:null})};return q}}}`,
     "@/components/cooperative/cooperative-nav": `export function CooperativeNav(){return null}`,
     "@/components/cooperative/upgrade-required": `export function UpgradeRequired(){return 'Upgrade to use SMS'}`,
     "@/components/cooperative/sms-manager": `import React from 'react';export function SMSManager(p){return React.createElement('div',{'data-org':p.organizationId,'data-disabled':p.disabled},'SMS composer')}`,

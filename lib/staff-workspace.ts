@@ -129,7 +129,7 @@ export async function staffWorkspace(
     query = db
       .from("admin_access_events")
       .select(
-        "id,actor_email,event,outcome,ip_address,ip_source,created_at,details",
+        "id,actor_email,event,outcome,ip_address,ip_source,user_agent,created_at,details",
         { count: "exact" },
       )
       .eq("organization_id", org)
@@ -153,7 +153,7 @@ export async function staffWorkspace(
                   recommendation: row.details?.recommendation,
                   notes: row.details?.notes,
                 }
-              : undefined,
+              : { login_location: row.details?.login_location },
         }))
       : data || [];
   return { rows, count: count || 0, page, pageSize: 25, days: policy.days };

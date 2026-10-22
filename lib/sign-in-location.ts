@@ -57,11 +57,14 @@ export function sanitizeSignInLocation(
 export function signInDetails(body: unknown) {
   const location = sanitizeSignInLocation(
     body && typeof body === "object"
-      ? (body as Record<string, unknown>).signInLocation
+      ? ((body as Record<string, unknown>).signInLocation ??
+          (body as Record<string, unknown>).loginLocation)
       : null,
   );
   return { login_location: { ...location, source: "browser_reported" } };
 }
 export function isSignInEvent(event: string) {
-  return event.startsWith("login.") || event.startsWith("cooperative.login");
+  return /^(login\.|cooperative\.login|staff\.(?:login|mfa)|member\.login)/.test(
+    event,
+  );
 }

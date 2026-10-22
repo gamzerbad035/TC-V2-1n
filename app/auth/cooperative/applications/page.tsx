@@ -37,6 +37,7 @@ export default async function ApplicationsPage() {
 
   let loans: any[] = [];
   let services: any[] = [];
+  const loadErrors: string[] = [];
 
   // Fetch loans with member and loan type info
   try {
@@ -66,7 +67,9 @@ export default async function ApplicationsPage() {
       .order("created_at", { ascending: false });
 
     if (loansError) {
-      // non-fatal: loans stays empty
+      loadErrors.push(
+        "Loan applications could not be loaded. Refresh to retry.",
+      );
     } else if (loansData && loansData.length > 0) {
       // Get unique member IDs and loan type IDs
       const memberIds = [
@@ -78,13 +81,15 @@ export default async function ApplicationsPage() {
 
       let membersMap: Record<string, any> = {};
       if (memberIds.length > 0) {
-        const { data: membersData } = await adminClient
+        const { data: membersData, error: membersError } = await adminClient
           .from("members")
           .select(
             "id, full_name, member_id, email, phone, address, occupation, bank_account_number, bank_account_name, bank_code",
           )
-          .in("id", memberIds);
+          .in("id", memberIds)
+          .eq("organization_id", organizationId);
 
+        if (membersError) throw membersError;
         if (membersData) {
           membersMap = Object.fromEntries(membersData.map((m) => [m.id, m]));
         }
@@ -93,11 +98,13 @@ export default async function ApplicationsPage() {
       // Fetch loan types
       let loanTypesMap: Record<string, any> = {};
       if (loanTypeIds.length > 0) {
-        const { data: loanTypesData } = await adminClient
+        const { data: loanTypesData, error: loanTypesError } = await adminClient
           .from("loan_types")
           .select("id, name")
-          .in("id", loanTypeIds);
+          .in("id", loanTypeIds)
+          .eq("organization_id", organizationId);
 
+        if (loanTypesError) throw loanTypesError;
         if (loanTypesData) {
           loanTypesMap = Object.fromEntries(
             loanTypesData.map((lt) => [lt.id, lt]),
@@ -115,7 +122,7 @@ export default async function ApplicationsPage() {
         .filter((loan) => loan.members !== null); // Filter out loans with missing members
     }
   } catch (error) {
-    // non-fatal: loans stays empty
+    loadErrors.push("Loan applications could not be loaded. Refresh to retry.");
   }
 
   // Fetch service applications with member and service info
@@ -125,7 +132,7 @@ export default async function ApplicationsPage() {
       .select(
         `
         id,
-        notes,
+        notes:additional_notes,
         status,
         rejection_reason,
         created_at,
@@ -137,7 +144,9 @@ export default async function ApplicationsPage() {
       .order("created_at", { ascending: false });
 
     if (servicesError) {
-      // non-fatal: services stays empty
+      loadErrors.push(
+        "Service applications could not be loaded. Refresh to retry.",
+      );
     } else if (servicesData && servicesData.length > 0) {
       // Get unique member IDs and service IDs
       const memberIds = [
@@ -149,13 +158,15 @@ export default async function ApplicationsPage() {
 
       let membersMap: Record<string, any> = {};
       if (memberIds.length > 0) {
-        const { data: membersData } = await adminClient
+        const { data: membersData, error: membersError } = await adminClient
           .from("members")
           .select(
             "id, full_name, member_id, email, phone, address, occupation, bank_account_number, bank_account_name, bank_code",
           )
-          .in("id", memberIds);
+          .in("id", memberIds)
+          .eq("organization_id", organizationId);
 
+        if (membersError) throw membersError;
         if (membersData) {
           membersMap = Object.fromEntries(membersData.map((m) => [m.id, m]));
         }
@@ -164,11 +175,14 @@ export default async function ApplicationsPage() {
       // Fetch cooperative services
       let servicesMap: Record<string, any> = {};
       if (serviceIds.length > 0) {
-        const { data: coopServicesData } = await adminClient
-          .from("cooperative_services")
-          .select("id, service_name")
-          .in("id", serviceIds);
+        const { data: coopServicesData, error: coopServicesError } =
+          await adminClient
+            .from("cooperative_services")
+            .select("id, service_name")
+            .in("id", serviceIds)
+            .eq("organization_id", organizationId);
 
+        if (coopServicesError) throw coopServicesError;
         if (coopServicesData) {
           servicesMap = Object.fromEntries(
             coopServicesData.map((s) => [s.id, s]),
@@ -186,7 +200,9 @@ export default async function ApplicationsPage() {
         .filter((service) => service.members !== null); // Filter out services with missing members
     }
   } catch (error) {
-    // non-fatal: services stays empty
+    loadErrors.push(
+      "Service applications could not be loaded. Refresh to retry.",
+    );
   }
 
   const { count: pendingMembersCount } = await adminClient
@@ -211,6 +227,16 @@ export default async function ApplicationsPage() {
           </p>
         </div>
 
+        {loadErrors.length > 0 && (
+          <div
+            role="alert"
+            className="mb-5 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800"
+          >
+            {loadErrors.map((message) => (
+              <p key={message}>{message}</p>
+            ))}
+          </div>
+        )}
         <Suspense
           fallback={
             <Card className="p-12 text-center">

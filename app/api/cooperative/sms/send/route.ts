@@ -1,3 +1,4 @@
+import { recordAdminEvent } from "@/lib/console/server";
 import { type NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/server";
 import { staffOwner } from "@/lib/staff-owner";
@@ -29,13 +30,14 @@ export async function POST(request: NextRequest) {
       manualPhones,
     } = await request.json();
     const organizationId = actor.organizationId;
-    const senderName = actor.organization.name;
     if (submittedOrg && submittedOrg !== organizationId)
       return NextResponse.json(
         { error: "Organization mismatch" },
         { status: 403 },
       );
     if (
+      (title !== undefined &&
+        (typeof title !== "string" || title.length > 200)) ||
       typeof message !== "string" ||
       !message.trim() ||
       message.length > 1600 ||
@@ -153,7 +155,8 @@ export async function POST(request: NextRequest) {
 
         if (
           response.ok &&
-          (data.code === "ok" || data.message_id || data.balance)
+          (data.code === "ok" ||
+            (typeof data.message_id === "string" && data.message_id.length > 0))
         ) {
           successCount++;
         } else {
@@ -172,43 +175,39 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // Save to broadcast_messages table
-    const { error: saveError } = await supabase
-      .from("broadcast_messages")
-      .insert({
-        organization_id: organizationId,
-        title: title || "SMS Notification",
+    const historySaved = await recordAdminEvent(
+      request,
+      actor,
+      "sms.dispatch",
+      successCount > 0 ? "success" : "failure",
+      {
+        title: title || "SMS notification",
         message,
-        message_type: "sms",
-        sender_id: actor.userId,
-        sender_name: senderName,
-        target_audience:
-          manualPhones?.length > 0
-            ? `${manualPhones.length} Manual Numbers`
-            : sendToAll
-              ? "All Members"
-              : `${memberIds?.length || 0} Selected Members`,
-        target_member_ids: memberIds || [],
-        send_sms: true,
-        send_email: false,
-        status: successCount > 0 ? "sent" : "failed",
-        sent_at: new Date().toISOString(),
-      });
-
-    // Don't fail if saving history fails
-    if (saveError) {
-      console.error("Failed to save SMS history:", saveError);
-    }
+        status:
+          successCount > 0
+            ? failedCount > 0
+              ? "partial"
+              : "accepted"
+            : "failed",
+        target_audience: `${phoneNumbers.length} recipients`,
+        accepted_count: successCount,
+        failed_count: failedCount,
+      },
+    );
 
     return NextResponse.json({
       success: successCount > 0,
       recipientCount: successCount,
+      historySaved,
+      warning: historySaved
+        ? undefined
+        : "SMS results could not be saved to activity history. Do not resend successful messages.",
       failedCount,
       failedNumbers,
       errors: errors.length > 0 ? errors.slice(0, 5) : undefined, // Return first 5 errors
       message:
         successCount > 0
-          ? `SMS sent to ${successCount} recipient(s)${failedCount > 0 ? `. ${failedCount} failed.` : ""}`
+          ? `SMS accepted by the provider for ${successCount} recipient(s)${failedCount > 0 ? `. ${failedCount} failed.` : ""}`
           : `Failed to send SMS. ${errors[0] || "Unknown error"}`,
     });
   } catch (error) {
