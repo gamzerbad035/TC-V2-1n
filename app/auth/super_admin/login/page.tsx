@@ -1,4 +1,5 @@
 "use client";
+import { useTurnstile } from "@/components/auth/turnstile";
 import { queueAuthNotice } from "@/lib/auth-feedback";
 
 import React from "react";
@@ -37,6 +38,7 @@ import {
 } from "@/components/ui/card";
 
 export default function SuperAdminLoginPage() {
+  const bot = useTurnstile("login");
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -67,10 +69,16 @@ export default function SuperAdminLoginPage() {
       const response = await fetch("/api/super_admin/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password, signInLocation }),
+        body: JSON.stringify({
+          turnstileToken: bot.token,
+          email,
+          password,
+          signInLocation,
+        }),
       });
 
       const data = await response.json();
+      bot.reset();
 
       if (!response.ok) {
         setErrorMessage(data.error || "Login failed");
@@ -98,6 +106,7 @@ export default function SuperAdminLoginPage() {
       queueAuthNotice("signed_in", "/auth/super_admin");
       window.location.href = "/auth/super_admin";
     } catch (error) {
+      bot.reset();
       console.error("Login error:", error);
       setErrorMessage("An error occurred. Please try again.");
       toast.error("An error occurred. Please try again.");
@@ -398,9 +407,10 @@ export default function SuperAdminLoginPage() {
                     </div>
                   </div>
 
+                  {bot.field}
                   <Button
                     type="submit"
-                    disabled={isLoading}
+                    disabled={isLoading || !bot.ready}
                     className="w-full h-12 bg-gradient-to-r from-[#000080] to-red-900 hover:from-[#000060] hover:to-red-800 text-white font-semibold"
                   >
                     {isLoading ? (

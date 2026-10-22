@@ -1,3 +1,4 @@
+import { guardTurnstile } from "@/lib/turnstile";
 import { signInDetails } from "@/lib/sign-in-location";
 import { recordAdminEvent } from "@/lib/console/server";
 import { NextResponse } from "next/server";
@@ -8,6 +9,12 @@ import { normalizeEmail } from "@/lib/auth-input";
 export async function POST(request: Request) {
   try {
     const body = await request.json();
+    const botError = await guardTurnstile(
+      request,
+      body.turnstileToken,
+      "login",
+    );
+    if (botError) return botError;
     const loginDetails = signInDetails(body);
     const email = normalizeEmail(body.email);
     if (!email || typeof body.password !== "string")

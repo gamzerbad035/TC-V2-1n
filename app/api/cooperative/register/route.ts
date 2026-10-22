@@ -1,3 +1,4 @@
+import { guardTurnstile } from "@/lib/turnstile";
 import {
   registrationEmailVerified,
   clearRegistrationEmail,
@@ -25,6 +26,12 @@ import {
 export async function POST(request: Request) {
   try {
     const body = await request.json();
+    const botError = await guardTurnstile(
+      request,
+      body.turnstileToken,
+      "signup",
+    );
+    if (botError) return botError;
     const {
       orgName,
       officialEmail: rawOfficialEmail,

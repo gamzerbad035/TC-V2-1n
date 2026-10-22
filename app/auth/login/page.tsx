@@ -1,4 +1,5 @@
 "use client";
+import { useTurnstile } from "@/components/auth/turnstile";
 import { queueAuthNotice } from "@/lib/auth-feedback";
 import {
   requestSignInLocation,
@@ -15,6 +16,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { ResendMemberVerification } from "@/components/auth/resend-member-verification";
 import { Eye, EyeOff, Building2 } from "lucide-react";
 export default function LoginPage() {
+  const bot = useTurnstile("login");
   const router = useRouter();
   const [cooperativeId, setId] = useState("");
   const [password, setPassword] = useState("");
@@ -33,9 +35,15 @@ export default function LoginPage() {
       const r = await fetch("/api/auth/cooperative-login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ cooperativeId, password, signInLocation }),
+        body: JSON.stringify({
+          turnstileToken: bot.token,
+          cooperativeId,
+          password,
+          signInLocation,
+        }),
       });
       const d = await r.json();
+      bot.reset();
       if (!r.ok) {
         setPendingRegistration(d.code === "APPLICATION_PENDING");
         throw Error(d.error || "Unable to sign in");
@@ -57,6 +65,7 @@ export default function LoginPage() {
       router.push(d.redirectTo);
       router.refresh();
     } catch (e) {
+      bot.reset();
       setError(e instanceof Error ? e.message : "Unable to sign in");
     } finally {
       setBusy(false);
@@ -140,8 +149,10 @@ export default function LoginPage() {
             <AlertDescription>{error}</AlertDescription>
           </Alert>
         )}
+        {bot.field}
         <Button
-          disabled={busy || redirecting}
+          type="submit"
+          disabled={busy || redirecting || !bot.ready}
           className="h-12 w-full bg-indigo-700 hover:bg-indigo-600"
         >
           {redirecting

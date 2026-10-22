@@ -1,4 +1,5 @@
 "use client";
+import { useTurnstile } from "@/components/auth/turnstile";
 import { queueAuthNotice } from "@/lib/auth-feedback";
 
 import {
@@ -32,6 +33,7 @@ const inputClass =
   "h-12 border-white/10 bg-white/5 pl-10 text-white placeholder:text-gray-500 focus:border-[#6366f1] focus:ring-[#6366f1]/20";
 
 export default function StaffLoginPage() {
+  const bot = useTurnstile("login");
   const router = useRouter();
   const [cooperativeId, setCooperativeId] = useState("");
   const [email, setEmail] = useState("");
@@ -64,6 +66,7 @@ export default function StaffLoginPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          turnstileToken: bot.token,
           cooperativeId,
           email,
           password,
@@ -73,6 +76,7 @@ export default function StaffLoginPage() {
       });
 
       const data = await response.json();
+      bot.reset();
 
       if (data.mfaRequired) {
         setMfaRequired(true);
@@ -94,6 +98,7 @@ export default function StaffLoginPage() {
       router.push("/staff/dashboard");
       router.refresh();
     } catch (error: unknown) {
+      bot.reset();
       console.error("Login error:", error);
       toast.error("An error occurred. Please try again.");
       setIsLoading(false);
@@ -213,9 +218,10 @@ export default function StaffLoginPage() {
           </div>
         </div>
 
+        {bot.field}
         <Button
           type="submit"
-          disabled={isLoading}
+          disabled={isLoading || !bot.ready}
           size="lg"
           className="h-12 w-full text-base font-semibold"
         >

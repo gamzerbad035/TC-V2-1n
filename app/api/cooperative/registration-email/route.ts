@@ -1,3 +1,4 @@
+import { guardTurnstile } from "@/lib/turnstile";
 import { NextResponse } from "next/server";
 import { normalizeEmail } from "@/lib/auth-input";
 import {
@@ -14,6 +15,12 @@ export async function POST(request: Request) {
         { status: 400 },
       );
     if (body.action === "send") {
+      const botError = await guardTurnstile(
+        request,
+        body.turnstileToken,
+        "signup",
+      );
+      if (botError) return botError;
       await sendRegistrationCode(email);
       return NextResponse.json({ success: true });
     }
