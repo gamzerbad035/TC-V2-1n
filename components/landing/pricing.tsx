@@ -1,18 +1,18 @@
-import Link from "next/link"
-import { Check, Minus } from "lucide-react"
-import { Button } from "@/components/ui/button"
-import { cn } from "@/lib/utils"
-import { SectionHeading } from "./section-heading"
+import Link from "next/link";
+import { Check, Minus } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import { SectionHeading } from "./section-heading";
 
 interface Plan {
-  name: string
-  price: string
-  members: string
-  features: string[]
-  cta: string
-  href: string
-  annual: string
-  featured?: boolean
+  name: string;
+  price: string;
+  members: string;
+  features: string[];
+  cta: string;
+  href: string;
+  annual: string;
+  featured?: boolean;
 }
 
 const plans: Plan[] = [
@@ -29,7 +29,7 @@ const plans: Plan[] = [
       "Email support",
     ],
     cta: "Get Started",
-    href: "/auth/register-org",
+    href: "/auth/register-org?plan=basic_monthly",
     annual: "Annual: ₦360,000",
   },
   {
@@ -45,8 +45,8 @@ const plans: Plan[] = [
       "Priority email & phone support",
     ],
     cta: "Get Started",
-    href: "/auth/register-org",
-    annual: "Annual: ₦840,000 (Save ₦20,000)",
+    href: "/auth/register-org?plan=standard_monthly",
+    annual: "Annual: ₦840,000",
     featured: true,
   },
   {
@@ -61,13 +61,13 @@ const plans: Plan[] = [
       "Custom branding & API access",
       "Dedicated account manager",
     ],
-    cta: "Contact Sales",
-    href: "/contact",
-    annual: "Annual: ₦1,200,000 (Save ₦50,000)",
+    cta: "Get Started",
+    href: "/auth/register-org?plan=premium_monthly",
+    annual: "Annual: ₦1,200,000",
   },
-]
+];
 
-type Cell = boolean | string
+type Cell = boolean | string;
 
 const comparison: { feature: string; values: [Cell, Cell, Cell] }[] = [
   { feature: "Price (monthly)", values: ["₦30,000", "₦70,000", "₦100,000"] },
@@ -78,15 +78,17 @@ const comparison: { feature: string; values: [Cell, Cell, Cell] }[] = [
   { feature: "Savings tracking", values: ["Basic", "Full", "Full"] },
   { feature: "Loan management", values: ["Basic", "Full", "Full"] },
   { feature: "SMS notifications", values: [false, "500/month", "Unlimited"] },
-  { feature: "Offline mode", values: ["Basic", "Full", "Full"] },
   { feature: "Reporting", values: ["Basic", "Advanced", "Custom"] },
   { feature: "Role-based access", values: [false, true, true] },
   { feature: "Audit trail", values: [false, true, "Advanced"] },
-  { feature: "Support", values: ["Email", "Email + Phone", "Dedicated Manager"] },
+  {
+    feature: "Support",
+    values: ["Email", "Email + Phone", "Dedicated Manager"],
+  },
   { feature: "Training", values: [false, false, true] },
   { feature: "API access", values: [false, false, true] },
   { feature: "Custom branding", values: [false, false, true] },
-]
+];
 
 function ComparisonCell({ value }: { value: Cell }) {
   if (value === true) {
@@ -95,17 +97,20 @@ function ComparisonCell({ value }: { value: Cell }) {
         <Check className="mx-auto size-5 text-primary" aria-hidden="true" />
         <span className="sr-only">Included</span>
       </>
-    )
+    );
   }
   if (value === false) {
     return (
       <>
-        <Minus className="mx-auto size-5 text-muted-foreground/50" aria-hidden="true" />
+        <Minus
+          className="mx-auto size-5 text-muted-foreground/50"
+          aria-hidden="true"
+        />
         <span className="sr-only">Not included</span>
       </>
-    )
+    );
   }
-  return <>{value}</>
+  return <>{value}</>;
 }
 
 export function Pricing() {
@@ -137,12 +142,28 @@ export function Pricing() {
 
               <h3 className="text-xl font-semibold">{plan.name}</h3>
               <p className="mt-4 flex items-baseline gap-1">
-                <span className="text-4xl font-semibold tracking-tight">{plan.price}</span>
-                <span className={cn("text-base", plan.featured ? "text-primary-foreground/70" : "text-muted-foreground")}>
+                <span className="text-4xl font-semibold tracking-tight">
+                  {plan.price}
+                </span>
+                <span
+                  className={cn(
+                    "text-base",
+                    plan.featured
+                      ? "text-primary-foreground/70"
+                      : "text-muted-foreground",
+                  )}
+                >
                   /month
                 </span>
               </p>
-              <p className={cn("mt-1 text-sm", plan.featured ? "text-primary-foreground/70" : "text-muted-foreground")}>
+              <p
+                className={cn(
+                  "mt-1 text-sm",
+                  plan.featured
+                    ? "text-primary-foreground/70"
+                    : "text-muted-foreground",
+                )}
+              >
                 {plan.members}
               </p>
 
@@ -150,7 +171,10 @@ export function Pricing() {
                 {plan.features.map((feature) => (
                   <li key={feature} className="flex items-start gap-3">
                     <Check
-                      className={cn("mt-0.5 size-4 shrink-0", plan.featured ? "text-brand-gold" : "text-primary")}
+                      className={cn(
+                        "mt-0.5 size-4 shrink-0",
+                        plan.featured ? "text-brand-gold" : "text-primary",
+                      )}
                       aria-hidden="true"
                     />
                     <span>{feature}</span>
@@ -164,7 +188,8 @@ export function Pricing() {
                 variant={plan.featured ? "default" : "outline"}
                 className={cn(
                   "mt-8 h-12 w-full text-base",
-                  plan.featured && "bg-brand-gold text-brand-gold-foreground hover:bg-brand-gold/90",
+                  plan.featured &&
+                    "bg-brand-gold text-brand-gold-foreground hover:bg-brand-gold/90",
                 )}
               >
                 <Link href={plan.href}>{plan.cta}</Link>
@@ -172,7 +197,9 @@ export function Pricing() {
               <p
                 className={cn(
                   "mt-4 text-center text-xs",
-                  plan.featured ? "text-primary-foreground/70" : "text-muted-foreground",
+                  plan.featured
+                    ? "text-primary-foreground/70"
+                    : "text-muted-foreground",
                 )}
               >
                 {plan.annual}
@@ -181,34 +208,70 @@ export function Pricing() {
           ))}
         </div>
 
+        <div className="mt-10 flex flex-col items-start justify-between gap-6 rounded-2xl border border-border bg-accent/40 p-7 sm:flex-row sm:items-center">
+          <div>
+            <h3 className="text-xl font-semibold">Need more features?</h3>
+            <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">
+              Discuss custom integrations, data migration, tailored reports or
+              implementation support beyond the published plans. Scope and
+              pricing are agreed separately.
+            </p>
+          </div>
+          <Button asChild variant="outline" size="lg" className="shrink-0">
+            <Link href="/contact#custom-solutions">Contact sales</Link>
+          </Button>
+        </div>
+
         <div className="mt-20">
-          <h3 className="text-center text-2xl font-semibold tracking-tight text-foreground">Detailed plan comparison</h3>
+          <h3 className="text-center text-2xl font-semibold tracking-tight text-foreground">
+            Detailed plan comparison
+          </h3>
           <div className="mt-8 overflow-x-auto rounded-2xl border border-border">
             <table className="w-full min-w-[640px] border-collapse text-sm">
-              <caption className="sr-only">Comparison of Basic, Standard and Premium plans</caption>
+              <caption className="sr-only">
+                Comparison of Basic, Standard and Premium plans
+              </caption>
               <thead>
                 <tr className="border-b border-border bg-muted/50">
-                  <th scope="col" className="p-4 text-left font-semibold text-foreground">
+                  <th
+                    scope="col"
+                    className="p-4 text-left font-semibold text-foreground"
+                  >
                     Feature
                   </th>
-                  <th scope="col" className="p-4 text-center font-semibold text-foreground">
+                  <th
+                    scope="col"
+                    className="p-4 text-center font-semibold text-foreground"
+                  >
                     Basic
                   </th>
-                  <th scope="col" className="bg-primary/5 p-4 text-center font-semibold text-foreground">
+                  <th
+                    scope="col"
+                    className="bg-primary/5 p-4 text-center font-semibold text-foreground"
+                  >
                     Standard
                     <span className="ml-2 inline-block rounded-full bg-primary px-2 py-0.5 text-xs font-medium text-primary-foreground">
                       Popular
                     </span>
                   </th>
-                  <th scope="col" className="p-4 text-center font-semibold text-foreground">
+                  <th
+                    scope="col"
+                    className="p-4 text-center font-semibold text-foreground"
+                  >
                     Premium
                   </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
                 {comparison.map((row) => (
-                  <tr key={row.feature} className="transition-colors hover:bg-muted/30">
-                    <th scope="row" className="p-4 text-left font-medium text-foreground">
+                  <tr
+                    key={row.feature}
+                    className="transition-colors hover:bg-muted/30"
+                  >
+                    <th
+                      scope="row"
+                      className="p-4 text-left font-medium text-foreground"
+                    >
                       {row.feature}
                     </th>
                     <td className="p-4 text-center text-muted-foreground">
@@ -228,5 +291,5 @@ export function Pricing() {
         </div>
       </div>
     </section>
-  )
+  );
 }

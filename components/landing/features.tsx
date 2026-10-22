@@ -1,10 +1,18 @@
-import { Building2, Landmark, PiggyBank, Users, Wallet, WifiOff } from "lucide-react"
-import { SectionHeading } from "./section-heading"
+import {
+  Building2,
+  Landmark,
+  PiggyBank,
+  Users,
+  Wallet,
+  ClipboardList,
+} from "lucide-react";
+import { SectionHeading } from "./section-heading";
 
 const features = [
   {
     title: "Member Management",
-    description: "Register, approve and manage all cooperative members with detailed profiles and status tracking.",
+    description:
+      "Register, approve and manage all cooperative members with detailed profiles and status tracking.",
     icon: Users,
   },
   {
@@ -26,20 +34,25 @@ const features = [
     icon: Wallet,
   },
   {
-    title: "Offline Mode",
-    description: "Work without internet and automatically sync data when your connection is restored.",
-    icon: WifiOff,
+    title: "Activity History",
+    description:
+      "Review recorded actions and sign-ins, with history and export options based on your plan.",
+    icon: ClipboardList,
   },
   {
     title: "Multi-Tenant",
-    description: "Each cooperative has isolated, secure data with role-based access control.",
+    description:
+      "Each cooperative has isolated, secure data with role-based access control.",
     icon: Building2,
   },
-]
+];
 
 export function Features() {
   return (
-    <section id="features" className="scroll-mt-24 border-y border-border bg-muted/40 py-20 lg:py-24">
+    <section
+      id="features"
+      className="scroll-mt-24 border-y border-border bg-muted/40 py-20 lg:py-24"
+    >
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <SectionHeading
           eyebrow="Features"
@@ -56,12 +69,16 @@ export function Features() {
               <span className="flex size-12 items-center justify-center rounded-xl bg-accent text-primary transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
                 <feature.icon className="size-6" aria-hidden="true" />
               </span>
-              <h3 className="mt-6 text-lg font-semibold text-foreground">{feature.title}</h3>
-              <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{feature.description}</p>
+              <h3 className="mt-6 text-lg font-semibold text-foreground">
+                {feature.title}
+              </h3>
+              <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                {feature.description}
+              </p>
             </div>
           ))}
         </div>
       </div>
     </section>
-  )
+  );
 }

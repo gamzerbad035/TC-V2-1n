@@ -2,7 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import {
   ArrowRight,
-  CloudOff,
+  KeyRound,
   Database,
   Lock,
   ShieldCheck,
@@ -108,14 +108,14 @@ export function Hero({ accountUrl }: { accountUrl?: string } = {}) {
 
           <div className="absolute -top-4 right-4 flex items-center gap-3 rounded-xl border border-border bg-background px-4 py-3 shadow-lg sm:-right-4">
             <span className="flex size-10 items-center justify-center rounded-lg bg-brand-gold text-brand-gold-foreground">
-              <CloudOff className="size-5" aria-hidden="true" />
+              <KeyRound className="size-5" aria-hidden="true" />
             </span>
             <span className="flex flex-col">
               <span className="text-sm font-semibold text-foreground">
-                Works offline
+                Secure sign-in
               </span>
               <span className="text-xs text-muted-foreground">
-                Syncs when you reconnect
+                Cooperative ID and password
               </span>
             </span>
           </div>

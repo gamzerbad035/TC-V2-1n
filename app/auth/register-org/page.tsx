@@ -21,7 +21,7 @@ import {
 } from "@/components/ui/select";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { SiteHeader } from "@/components/landing/site-header";
 import { SiteFooter } from "@/components/landing/site-footer";
 import {
@@ -75,6 +75,15 @@ export default function RegisterOrgPage() {
     password: "",
     confirmPassword: "",
   });
+
+  useEffect(() => {
+    const plan = new URL(window.location.href).searchParams.get("plan");
+    if (plan && Object.hasOwn(SUBSCRIPTION_PLANS, plan))
+      setFormData((previous) => ({
+        ...previous,
+        selectedPlan: plan as SubscriptionPlan,
+      }));
+  }, []);
 
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);

@@ -1,5 +1,5 @@
-import { Quote } from "lucide-react"
-import { SectionHeading } from "./section-heading"
+import { Quote } from "lucide-react";
+import { SectionHeading } from "./section-heading";
 
 const testimonials = [
   {
@@ -10,19 +10,13 @@ const testimonials = [
     initials: "TR",
   },
   {
-    quote: "The offline feature is a lifesaver. Our office has poor network, but TrustCoop works perfectly.",
-    name: "Bamidele Ruth",
-    organization: "RICCOM Cooperative",
-    initials: "BR",
-  },
-  {
     quote:
       "We processed 50 loan applications in one week. Before, it took us a month. TrustCoop changed everything.",
     name: "Chairman",
     organization: "Dominium University Cooperative, Abuja",
     initials: "CH",
   },
-]
+];
 
 export function Testimonials() {
   return (
@@ -34,9 +28,12 @@ export function Testimonials() {
           description="Real experiences from cooperatives using TrustCoop."
         />
 
-        <div className="mt-14 grid gap-6 md:grid-cols-3">
+        <div className="mt-14 grid gap-6 md:grid-cols-2">
           {testimonials.map((item) => (
-            <figure key={item.name} className="flex flex-col rounded-2xl border border-border bg-background p-7 shadow-sm">
+            <figure
+              key={item.name}
+              className="flex flex-col rounded-2xl border border-border bg-background p-7 shadow-sm"
+            >
               <Quote className="size-8 text-brand-gold" aria-hidden="true" />
               <blockquote className="mt-4 flex-1 text-pretty leading-relaxed text-foreground">
                 {item.quote}
@@ -46,8 +43,12 @@ export function Testimonials() {
                   {item.initials}
                 </span>
                 <span className="flex flex-col">
-                  <span className="text-sm font-semibold text-foreground">{item.name}</span>
-                  <span className="text-sm text-muted-foreground">{item.organization}</span>
+                  <span className="text-sm font-semibold text-foreground">
+                    {item.name}
+                  </span>
+                  <span className="text-sm text-muted-foreground">
+                    {item.organization}
+                  </span>
                 </span>
               </figcaption>
             </figure>
@@ -55,5 +56,5 @@ export function Testimonials() {
         </div>
       </div>
     </section>
-  )
+  );
 }
