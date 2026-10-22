@@ -1,636 +1,442 @@
-"use client"
-
-import { useState, useEffect, useCallback } from "react"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Textarea } from "@/components/ui/textarea"
+"use client";
+import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { ArrowDownLeft, ArrowUpRight, Send, ShieldCheck } from "lucide-react";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Alert, AlertDescription } from "@/components/ui/alert"
-import { ArrowDownLeft, ArrowUpRight, Send, Loader2, AlertCircle, CheckCircle, Plus, ChevronRight } from "lucide-react"
-import { useRouter } from "next/navigation"
-import { PaystackButton } from "@/components/paystack-button"
-
-interface WalletActionsProps {
-  organizationId: string
-  walletBalance: number
-}
-
-interface Bank {
-  name: string
-  code: string
-}
-
-function WalletActions({ organizationId, walletBalance }: WalletActionsProps) {
-  const router = useRouter()
-  const [isWithdrawing, setIsWithdrawing] = useState(false)
-  const [isTransferring, setIsTransferring] = useState(false)
-  const [isVerifyingAccount, setIsVerifyingAccount] = useState(false)
-  const [depositAmount, setDepositAmount] = useState("")
-  const [withdrawAmount, setWithdrawAmount] = useState("")
-  const [transferAmount, setTransferAmount] = useState("")
-  const [selectedMember, setSelectedMember] = useState("")
-  const [description, setDescription] = useState("")
-  const [error, setError] = useState<string | null>(null)
-  const [success, setSuccess] = useState<string | null>(null)
-  const [depositOpen, setDepositOpen] = useState(false)
-  const [withdrawOpen, setWithdrawOpen] = useState(false)
-  const [transferOpen, setTransferOpen] = useState(false)
-  const [adminInfo, setAdminInfo] = useState<{ id: string; name: string; email: string } | null>(null)
-  const [paystackKey, setPaystackKey] = useState<string | null>(null)
-  const [members, setMembers] = useState<Array<{ id: string; full_name: string; member_id: string }>>([])
-  const [banks, setBanks] = useState<Bank[]>([])
-  const [selectedBank, setSelectedBank] = useState("")
-  const [accountNumber, setAccountNumber] = useState("")
-  const [accountName, setAccountName] = useState("")
-
+  DialogDescription,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Button } from "@/components/ui/button";
+import { toast } from "sonner";
+type Op = {
+  id: string;
+  status: string;
+  reference: string;
+  amount: number;
+  kind: string;
+};
+export function CooperativeWalletActions({
+  organizationId,
+  walletBalance,
+  operations = [],
+  intents = [],
+}: {
+  organizationId: string;
+  walletBalance: number;
+  operations?: Op[];
+  intents?: { id: string; reference: string; amount: number }[];
+}) {
+  const router = useRouter(),
+    [action, setAction] = useState(""),
+    [amount, setAmount] = useState(""),
+    [description, setDescription] = useState(""),
+    [member, setMember] = useState(""),
+    [members, setMembers] = useState<
+      { id: string; full_name: string; member_id: string }[]
+    >([]),
+    [banks, setBanks] = useState<{ name: string; code: string }[]>([]),
+    [bank, setBank] = useState(""),
+    [account, setAccount] = useState(""),
+    [busy, setBusy] = useState(false),
+    [error, setError] = useState(""),
+    [ready, setReady] = useState<boolean | null>(null);
+  const requestId = useRef("");
   useEffect(() => {
-    loadAdminInfo()
-    loadPaystackKey()
-    loadMembers()
-    loadBanks()
-  }, [organizationId])
-
-  const loadAdminInfo = async () => {
-    try {
-      const res = await fetch("/api/cooperative/admin-info")
-      const data = await res.json()
-      if (data.admin) {
-        setAdminInfo({
-          id: data.admin.id,
-          name: data.admin.full_name,
-          email: data.admin.email || `admin-${organizationId}@trustcoop.com`,
-        })
-      }
-    } catch (error) {
-      console.error("[v0] Failed to load admin info:", error)
-    }
-  }
-
-  const loadPaystackKey = async () => {
-    try {
-      const res = await fetch(`/api/cooperative/settings/paystack?organizationId=${organizationId}`)
-      const data = await res.json()
-      if (data.publicKey) {
-        setPaystackKey(data.publicKey)
-      }
-    } catch (error) {
-      console.error("[v0] Failed to load Paystack key:", error)
-    }
-  }
-
-  const loadMembers = async () => {
-    try {
-      const res = await fetch(`/api/cooperative/members?organizationId=${organizationId}`)
-      const data = await res.json()
-      if (data.members) {
-        setMembers(data.members)
-      }
-    } catch (error) {
-      console.error("[v0] Failed to load members:", error)
-    }
-  }
-
-  const loadBanks = async () => {
-    try {
-      const res = await fetch("/api/banks/list")
-      const data = await res.json()
-      if (data.banks) {
-        setBanks(data.banks)
-      }
-    } catch (error) {
-      console.error("[v0] Failed to load banks:", error)
-    }
-  }
-
-  const verifyAccount = async () => {
-    if (!accountNumber || !selectedBank) {
-      setError("Please enter account number and select bank")
-      return
-    }
-
-    setIsVerifyingAccount(true)
-    setError(null)
-    setAccountName("")
-
-    try {
-      const res = await fetch("/api/banks/verify", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          accountNumber,
-          bankCode: selectedBank,
-          organizationId,
-        }),
+    const abort = new AbortController();
+    fetch("/api/cooperative/paystack-settings", { signal: abort.signal })
+      .then(async (r) => {
+        if (!r.ok) throw Error();
+        const d = await r.json();
+        setReady(!!d.settings?.is_enabled && !!d.settings?.has_secret_key);
       })
-
-      const data = await res.json()
-
-      if (!res.ok) {
-        throw new Error(data.error || "Failed to verify account")
-      }
-
-      setAccountName(data.accountName)
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to verify account")
-    } finally {
-      setIsVerifyingAccount(false)
-    }
+      .catch(() => {
+        if (!abort.signal.aborted) setReady(false);
+      });
+    return () => abort.abort();
+  }, [organizationId]);
+  useEffect(() => {
+    if (!action) return;
+    const abort = new AbortController();
+    if (action === "transfer")
+      fetch("/api/cooperative/members?organizationId=" + organizationId, {
+        signal: abort.signal,
+      })
+        .then(async (r) => {
+          const d = await r.json();
+          if (!r.ok) throw Error(d.error);
+          setMembers(
+            (d.members || []).filter(
+              (m: { status: string }) => m.status === "active",
+            ),
+          );
+        })
+        .catch((e) => {
+          if (e.name !== "AbortError") setError(e.message);
+        });
+    if (action === "withdraw")
+      fetch("/api/cooperative/wallet/banks", { signal: abort.signal })
+        .then(async (r) => {
+          const d = await r.json();
+          if (!r.ok) throw Error(d.error);
+          setBanks(d.banks);
+        })
+        .catch((e) => {
+          if (e.name !== "AbortError") setError(e.message);
+        });
+    return () => abort.abort();
+  }, [action, organizationId]);
+  useEffect(() => {
+    const reference = new URL(location.href).searchParams.get("reference");
+    if (!reference) return;
+    let alive = true;
+    fetch("/api/cooperative/wallet/verify-deposit", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ reference }),
+    })
+      .then(async (r) => {
+        const d = await r.json();
+        if (!r.ok) throw Error(d.error);
+        if (alive) {
+          toast.success(
+            d.message ||
+              "Deposit verified and wallet credited after the provider fee",
+          );
+          history.replaceState(null, "", "/auth/cooperative/wallet");
+          router.refresh();
+        }
+      })
+      .catch((e) => {
+        if (alive) setError(e.message);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [router]);
+  function open(kind: string) {
+    setAction(kind);
+    setAmount("");
+    setDescription("");
+    setError("");
+    requestId.current = crypto.randomUUID();
   }
-
-  const formatCurrency = (amount: number) => {
-    return new Intl.NumberFormat("en-NG", {
-      style: "currency",
-      currency: "NGN",
-    }).format(amount)
-  }
-
-  const handlePaystackSuccess = useCallback(
-    async (reference: string) => {
-      console.log("[v0] Payment successful, verifying:", reference)
-      const amount = Number.parseFloat(depositAmount)
-
-      try {
-        const verifyRes = await fetch("/api/cooperative/wallet/verify-deposit", {
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      const r = await fetch(
+        "/api/cooperative/wallet/" +
+          (action === "deposit"
+            ? "initialize-deposit"
+            : action === "transfer"
+              ? "transfer-to-member"
+              : "withdraw"),
+        {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            reference,
-            organizationId,
-            amount,
+            requestId: requestId.current,
+            amount: Number(amount),
+            description,
+            memberId: action === "transfer" ? member : undefined,
+            bankCode: action === "withdraw" ? bank : undefined,
+            accountNumber: action === "withdraw" ? account : undefined,
           }),
-        })
-
-        const data = await verifyRes.json()
-
-        if (!verifyRes.ok) {
-          throw new Error(data.error || "Failed to verify payment")
-        }
-
-        setSuccess(`Successfully deposited ${formatCurrency(amount)}`)
-        setDepositAmount("")
-        setDepositOpen(false)
-        router.refresh()
-      } catch (err) {
-        console.error("[v0] Payment verification failed:", err)
-        setError(err instanceof Error ? err.message : "Payment verification failed")
+        },
+      );
+      const d = await r.json();
+      if (!r.ok) throw Error(d.error);
+      if (d.authorization_url) {
+        window.location.assign(d.authorization_url);
+        return;
       }
-    },
-    [organizationId, depositAmount, router],
-  )
-
-  const handlePaystackClose = useCallback(() => {
-    console.log("[v0] Payment popup closed")
-  }, [])
-
-  const handleWithdraw = async () => {
-    setIsWithdrawing(true)
-    setError(null)
-    setSuccess(null)
-
-    try {
-      const amount = Number.parseFloat(withdrawAmount)
-      if (isNaN(amount) || amount <= 0) {
-        throw new Error("Please enter a valid amount")
-      }
-
-      if (amount > walletBalance) {
-        throw new Error("Insufficient balance")
-      }
-
-      if (!selectedBank || !accountNumber || !accountName) {
-        throw new Error("Please complete bank details and verify account")
-      }
-
-      const response = await fetch("/api/cooperative/wallet/withdraw", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          organizationId,
-          amount,
-          description: description || "Cooperative fund withdrawal",
-          adminId: adminInfo?.id,
-          adminName: adminInfo?.name,
-          bankCode: selectedBank,
-          accountNumber,
-          accountName,
-        }),
-      })
-
-      const data = await response.json()
-
-      if (!response.ok) {
-        throw new Error(data.error || "Failed to withdraw")
-      }
-
-      setSuccess(`Successfully initiated withdrawal of ${formatCurrency(amount)} to ${accountName}`)
-      setWithdrawAmount("")
-      setDescription("")
-      setSelectedBank("")
-      setAccountNumber("")
-      setAccountName("")
-      setWithdrawOpen(false)
-      router.refresh()
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to withdraw")
+      toast.success(
+        d.message ||
+          (action === "transfer"
+            ? "Member wallet credited"
+            : "Payout status: " + d.status),
+      );
+      setAction("");
+      router.refresh();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Unable to complete request");
+      router.refresh();
     } finally {
-      setIsWithdrawing(false)
+      setBusy(false);
     }
   }
-
-  const handleTransfer = async () => {
-    setIsTransferring(true)
-    setError(null)
-    setSuccess(null)
-
+  async function verifySavedDeposit(reference: string) {
+    setBusy(true);
     try {
-      const amount = Number.parseFloat(transferAmount)
-      if (isNaN(amount) || amount <= 0) {
-        throw new Error("Please enter a valid amount")
-      }
-
-      if (amount > walletBalance) {
-        throw new Error("Insufficient balance")
-      }
-
-      if (!selectedMember) {
-        throw new Error("Please select a member")
-      }
-
-      const response = await fetch("/api/cooperative/wallet/transfer-to-member", {
+      const r = await fetch("/api/cooperative/wallet/verify-deposit", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          organizationId,
-          memberId: selectedMember,
-          amount,
-          description: description || "Fund transfer from cooperative",
-          adminId: adminInfo?.id,
-          adminName: adminInfo?.name,
-        }),
-      })
-
-      const data = await response.json()
-
-      if (!response.ok) {
-        throw new Error(data.error || "Failed to transfer")
-      }
-
-      setSuccess(`Successfully transferred ${formatCurrency(amount)}`)
-      setTransferAmount("")
-      setSelectedMember("")
-      setDescription("")
-      setTransferOpen(false)
-      router.refresh()
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to transfer")
+        body: JSON.stringify({ reference }),
+      });
+      const d = await r.json();
+      if (!r.ok) throw Error(d.error);
+      toast.success(d.message || "Deposit verified");
+      router.refresh();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Payment not yet confirmed");
     } finally {
-      setIsTransferring(false)
+      setBusy(false);
     }
   }
-
-  const resetState = () => {
-    setError(null)
-    setSuccess(null)
+  async function check(op: Op) {
+    setBusy(true);
+    try {
+      const r = await fetch("/api/cooperative/wallet/withdraw/status", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: op.id }),
+      });
+      const d = await r.json();
+      if (!r.ok) throw Error(d.error);
+      toast.info("Payout status: " + d.status);
+      router.refresh();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Status unavailable");
+    } finally {
+      setBusy(false);
+    }
   }
-
-  const depositAmountValue = Number.parseFloat(depositAmount) || 0
-  const isValidDeposit = depositAmountValue >= 100
-
   return (
-    <div className="space-y-4">
-      {success && (
-        <Alert className="border-blue-200 bg-blue-50">
-          <CheckCircle className="h-4 w-4 text-blue-600" />
-          <AlertDescription className="text-blue-800">{success}</AlertDescription>
-        </Alert>
+    <section className="space-y-4">
+      {error && !action && (
+        <p
+          role="alert"
+          className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800"
+        >
+          {error}
+        </p>
       )}
-
-      <div className="grid gap-4 md:grid-cols-3">
-        {/* Fund Wallet Card */}
-        <Dialog
-          open={depositOpen}
-          onOpenChange={(open) => {
-            setDepositOpen(open)
-            resetState()
-          }}
-        >
-          <DialogTrigger asChild>
-            <div className="group relative cursor-pointer overflow-hidden rounded-xl border border-blue-200 bg-gradient-to-br from-blue-50 to-indigo-50 p-6 transition-all hover:shadow-lg hover:shadow-blue-100">
-              <div className="absolute right-4 top-4 rounded-full bg-blue-100 p-3 transition-transform group-hover:scale-110">
-                <ArrowDownLeft className="h-6 w-6 text-blue-600" />
-              </div>
-              <div className="space-y-2">
-                <h3 className="text-lg font-semibold text-gray-900">Fund Wallet</h3>
-                <p className="text-sm text-gray-600">Add funds via Paystack payment gateway</p>
-              </div>
-              <div className="mt-4 flex items-center text-sm font-medium text-blue-600">
-                Deposit Now
-                <ChevronRight className="ml-1 h-4 w-4" />
-              </div>
-            </div>
-          </DialogTrigger>
-          <DialogContent className="sm:max-w-md">
-            <DialogHeader>
-              <div className="mx-auto mb-2 flex h-12 w-12 items-center justify-center rounded-full bg-blue-100">
-                <ArrowDownLeft className="h-6 w-6 text-blue-600" />
-              </div>
-              <DialogTitle className="text-center">Fund Wallet</DialogTitle>
-              <DialogDescription className="text-center">
-                Add funds to your cooperative wallet via Paystack
-              </DialogDescription>
-            </DialogHeader>
-            <div className="space-y-4 pt-4">
-              {!paystackKey && (
-                <Alert variant="destructive">
-                  <AlertCircle className="h-4 w-4" />
-                  <AlertDescription>
-                    Paystack not configured. Go to Settings → Payment to set up Paystack.
-                  </AlertDescription>
-                </Alert>
-              )}
-              <div className="space-y-2">
-                <Label className="text-sm font-medium">Amount (NGN)</Label>
-                <Input
-                  type="number"
-                  placeholder="Enter amount (min ₦100)"
-                  value={depositAmount}
-                  onChange={(e) => setDepositAmount(e.target.value)}
-                  min="100"
-                  className="h-12 text-lg"
-                />
-                <p className="text-xs text-muted-foreground">Minimum deposit: ₦100</p>
-              </div>
-              {error && (
-                <Alert variant="destructive">
-                  <AlertCircle className="h-4 w-4" />
-                  <AlertDescription>{error}</AlertDescription>
-                </Alert>
-              )}
-              {paystackKey && adminInfo && isValidDeposit ? (
-                <PaystackButton
-                  publicKey={paystackKey}
-                  email={adminInfo.email}
-                  amount={depositAmountValue}
-                  reference={`COOP-${organizationId.slice(0, 8)}-${Date.now()}`}
-                  metadata={{
-                    custom_fields: [
-                      { display_name: "Organization ID", variable_name: "organization_id", value: organizationId },
-                      { display_name: "Deposit Type", variable_name: "deposit_type", value: "cooperative_wallet" },
-                      { display_name: "Admin ID", variable_name: "admin_id", value: adminInfo.id },
-                      { display_name: "Admin Name", variable_name: "admin_name", value: adminInfo.name },
-                    ],
-                    organization_id: organizationId,
-                    deposit_type: "cooperative_wallet_funding",
-                    admin_id: adminInfo.id,
-                    admin_name: adminInfo.name,
-                  }}
-                  onSuccess={handlePaystackSuccess}
-                  onClose={handlePaystackClose}
-                  className="h-12 w-full bg-[#000080] text-base font-medium hover:bg-[#000060]"
-                >
-                  <Plus className="mr-2 h-5 w-5" />
-                  Pay {formatCurrency(depositAmountValue)} with Paystack
-                </PaystackButton>
-              ) : (
-                <Button disabled className="h-12 w-full bg-[#000080] text-base font-medium hover:bg-[#000060]">
-                  <Plus className="mr-2 h-5 w-5" />
-                  {!isValidDeposit ? "Enter amount (min ₦100)" : "Loading..."}
-                </Button>
-              )}
-            </div>
-          </DialogContent>
-        </Dialog>
-
-        {/* Withdraw Card */}
-        <Dialog
-          open={withdrawOpen}
-          onOpenChange={(open) => {
-            setWithdrawOpen(open)
-            resetState()
-          }}
-        >
-          <DialogTrigger asChild>
-            <div className="group relative cursor-pointer overflow-hidden rounded-xl border border-red-200 bg-gradient-to-br from-red-50 to-orange-50 p-6 transition-all hover:shadow-lg hover:shadow-red-100">
-              <div className="absolute right-4 top-4 rounded-full bg-red-100 p-3 transition-transform group-hover:scale-110">
-                <ArrowUpRight className="h-6 w-6 text-red-600" />
-              </div>
-              <div className="space-y-2">
-                <h3 className="text-lg font-semibold text-gray-900">Withdraw</h3>
-                <p className="text-sm text-gray-600">Transfer funds to your bank account</p>
-              </div>
-              <div className="mt-4 flex items-center text-sm font-medium text-red-600">
-                Withdraw Now
-                <ChevronRight className="ml-1 h-4 w-4" />
-              </div>
-            </div>
-          </DialogTrigger>
-          <DialogContent className="max-w-md">
-            <DialogHeader>
-              <div className="mx-auto mb-2 flex h-12 w-12 items-center justify-center rounded-full bg-red-100">
-                <ArrowUpRight className="h-6 w-6 text-red-600" />
-              </div>
-              <DialogTitle className="text-center">Withdraw to Bank</DialogTitle>
-              <DialogDescription className="text-center">
-                Available Balance: {formatCurrency(walletBalance)}
-              </DialogDescription>
-            </DialogHeader>
-            <div className="space-y-4 pt-4">
-              <div className="space-y-2">
-                <Label className="text-sm font-medium">Amount (NGN)</Label>
-                <Input
-                  type="number"
-                  placeholder="Enter amount"
-                  value={withdrawAmount}
-                  onChange={(e) => setWithdrawAmount(e.target.value)}
-                  min="0"
-                  max={walletBalance}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label className="text-sm font-medium">Bank</Label>
-                <Select value={selectedBank} onValueChange={setSelectedBank}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select bank" />
-                  </SelectTrigger>
-                  <SelectContent className="max-h-60">
-                    {banks.map((bank) => (
-                      <SelectItem key={bank.code} value={bank.code}>
-                        {bank.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-2">
-                <Label className="text-sm font-medium">Account Number</Label>
-                <div className="flex gap-2">
-                  <Input
-                    placeholder="Enter account number"
-                    value={accountNumber}
-                    onChange={(e) => setAccountNumber(e.target.value)}
-                    maxLength={10}
-                  />
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={verifyAccount}
-                    disabled={isVerifyingAccount || !accountNumber || !selectedBank}
-                  >
-                    {isVerifyingAccount ? <Loader2 className="h-4 w-4 animate-spin" /> : "Verify"}
-                  </Button>
-                </div>
-              </div>
-              {accountName && (
-                <Alert className="border-blue-200 bg-blue-50">
-                  <CheckCircle className="h-4 w-4 text-blue-600" />
-                  <AlertDescription className="text-blue-800">Account: {accountName}</AlertDescription>
-                </Alert>
-              )}
-              <div className="space-y-2">
-                <Label className="text-sm font-medium">Description (Optional)</Label>
-                <Textarea
-                  placeholder="Add a note..."
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  rows={2}
-                />
-              </div>
-              {error && (
-                <Alert variant="destructive">
-                  <AlertCircle className="h-4 w-4" />
-                  <AlertDescription>{error}</AlertDescription>
-                </Alert>
-              )}
-              <Button
-                onClick={handleWithdraw}
-                disabled={isWithdrawing || !withdrawAmount || !accountName}
-                className="h-12 w-full bg-red-600 text-base font-medium hover:bg-red-700"
-              >
-                {isWithdrawing ? (
-                  <>
-                    <Loader2 className="mr-2 h-5 w-5 animate-spin" />
-                    Processing...
-                  </>
-                ) : (
-                  <>
-                    <ArrowUpRight className="mr-2 h-5 w-5" />
-                    Withdraw to Bank
-                  </>
-                )}
-              </Button>
-            </div>
-          </DialogContent>
-        </Dialog>
-
-        {/* Transfer Card */}
-        <Dialog
-          open={transferOpen}
-          onOpenChange={(open) => {
-            setTransferOpen(open)
-            resetState()
-          }}
-        >
-          <DialogTrigger asChild>
-            <div className="group relative cursor-pointer overflow-hidden rounded-xl border border-purple-200 bg-gradient-to-br from-purple-50 to-indigo-50 p-6 transition-all hover:shadow-lg hover:shadow-purple-100">
-              <div className="absolute right-4 top-4 rounded-full bg-purple-100 p-3 transition-transform group-hover:scale-110">
-                <Send className="h-6 w-6 text-purple-600" />
-              </div>
-              <div className="space-y-2">
-                <h3 className="text-lg font-semibold text-gray-900">Transfer</h3>
-                <p className="text-sm text-gray-600">Send funds to member wallets</p>
-              </div>
-              <div className="mt-4 flex items-center text-sm font-medium text-purple-600">
-                Transfer Now
-                <ChevronRight className="ml-1 h-4 w-4" />
-              </div>
-            </div>
-          </DialogTrigger>
-          <DialogContent className="max-w-md">
-            <DialogHeader>
-              <div className="mx-auto mb-2 flex h-12 w-12 items-center justify-center rounded-full bg-purple-100">
-                <Send className="h-6 w-6 text-purple-600" />
-              </div>
-              <DialogTitle className="text-center">Transfer to Member</DialogTitle>
-              <DialogDescription className="text-center">
-                Available Balance: {formatCurrency(walletBalance)}
-              </DialogDescription>
-            </DialogHeader>
-            <div className="space-y-4 pt-4">
-              <div className="space-y-2">
-                <Label className="text-sm font-medium">Select Member</Label>
-                <Select value={selectedMember} onValueChange={setSelectedMember}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Choose a member" />
-                  </SelectTrigger>
-                  <SelectContent className="max-h-60">
-                    {members.map((member) => (
-                      <SelectItem key={member.id} value={member.id}>
-                        {member.full_name} ({member.member_id})
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-2">
-                <Label className="text-sm font-medium">Amount (NGN)</Label>
-                <Input
-                  type="number"
-                  placeholder="Enter amount"
-                  value={transferAmount}
-                  onChange={(e) => setTransferAmount(e.target.value)}
-                  min="0"
-                  max={walletBalance}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label className="text-sm font-medium">Description (Optional)</Label>
-                <Textarea
-                  placeholder="Add a note..."
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  rows={2}
-                />
-              </div>
-              {error && (
-                <Alert variant="destructive">
-                  <AlertCircle className="h-4 w-4" />
-                  <AlertDescription>{error}</AlertDescription>
-                </Alert>
-              )}
-              <Button
-                onClick={handleTransfer}
-                disabled={isTransferring || !transferAmount || !selectedMember}
-                className="h-12 w-full bg-purple-600 text-base font-medium hover:bg-purple-700"
-              >
-                {isTransferring ? (
-                  <>
-                    <Loader2 className="mr-2 h-5 w-5 animate-spin" />
-                    Processing...
-                  </>
-                ) : (
-                  <>
-                    <Send className="mr-2 h-5 w-5" />
-                    Transfer Funds
-                  </>
-                )}
-              </Button>
-            </div>
-          </DialogContent>
-        </Dialog>
+      <div className="grid gap-3 sm:grid-cols-3">
+        {[
+          {
+            key: "deposit",
+            title: "Deposit",
+            hint: "Fund through secure Paystack checkout",
+            icon: ArrowDownLeft,
+          },
+          {
+            key: "withdraw",
+            title: "Withdraw",
+            hint: "Request a bank payout and track its status",
+            icon: ArrowUpRight,
+          },
+          {
+            key: "transfer",
+            title: "Transfer to member",
+            hint: "Credit an active member’s wallet",
+            icon: Send,
+          },
+        ].map((a) => (
+          <button
+            key={a.key}
+            onClick={() => open(a.key)}
+            className="flex items-start gap-4 rounded-xl border bg-white p-5 text-left transition hover:border-teal-400 focus-visible:outline-2 focus-visible:outline-teal-500"
+          >
+            <span className="rounded-lg bg-teal-50 p-2.5 text-teal-700">
+              <a.icon className="h-5 w-5" />
+            </span>
+            <span>
+              <span className="block text-sm font-semibold text-slate-900">
+                {a.title}
+              </span>
+              <span className="mt-1 block text-xs leading-5 text-slate-500">
+                {a.hint}
+              </span>
+            </span>
+          </button>
+        ))}
       </div>
-    </div>
-  )
-}
-
-export function CooperativeWalletActions(props: WalletActionsProps) {
-  return <WalletActions {...props} />
+      {intents.map((intent) => (
+        <div
+          key={intent.id}
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-slate-50 p-4 text-xs"
+        >
+          <span>
+            Recent deposit request · NGN{" "}
+            {Number(intent.amount).toLocaleString()}
+            <span className="mt-1 block font-mono text-slate-500">
+              {intent.reference}
+            </span>
+          </span>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={busy}
+            onClick={() => verifySavedDeposit(intent.reference)}
+          >
+            Verify payment
+          </Button>
+        </div>
+      ))}
+      {operations
+        .filter((o) => o.kind === "payout" && o.status === "pending")
+        .map((op) => (
+          <div
+            key={op.id}
+            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-950"
+          >
+            <span>
+              Pending payout · NGN {Number(op.amount).toLocaleString()}
+              <span className="mt-1 block font-mono">{op.reference}</span>
+            </span>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={busy}
+              onClick={() => check(op)}
+            >
+              Check provider status
+            </Button>
+          </div>
+        ))}
+      <Dialog
+        open={!!action}
+        onOpenChange={(v) => !busy && !v && setAction("")}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>
+              {action === "deposit"
+                ? "Deposit to cooperative wallet"
+                : action === "transfer"
+                  ? "Transfer to member wallet"
+                  : "Withdraw to bank account"}
+            </DialogTitle>
+            <DialogDescription>
+              {action === "deposit"
+                ? "You’ll continue to Paystack to authorize payment. Your credit is the amount received less Paystack’s reported fee. Test payments do not change real balances."
+                : `Available cooperative balance: NGN ${Number(walletBalance).toLocaleString()}`}
+            </DialogDescription>
+          </DialogHeader>
+          {action !== "transfer" && ready === false ? (
+            <div className="space-y-4 rounded-xl border bg-slate-50 p-5 text-sm">
+              <p>Online payments are disabled or no secret key is stored.</p>
+              <Button asChild>
+                <a href="/auth/cooperative/settings/payments">
+                  Configure payment gateway
+                </a>
+              </Button>
+            </div>
+          ) : (
+            <form onSubmit={submit} className="space-y-4">
+              {action === "transfer" && (
+                <div className="space-y-2">
+                  <Label htmlFor="wallet-member">Active member</Label>
+                  <select
+                    id="wallet-member"
+                    required
+                    value={member}
+                    onChange={(e) => setMember(e.target.value)}
+                    className="h-10 w-full rounded-md border px-3 text-sm"
+                  >
+                    <option value="">Select member</option>
+                    {members.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.full_name} · {m.member_id}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+              {action === "withdraw" && (
+                <>
+                  <div className="space-y-2">
+                    <Label htmlFor="wallet-bank">Bank</Label>
+                    <select
+                      id="wallet-bank"
+                      required
+                      value={bank}
+                      onChange={(e) => setBank(e.target.value)}
+                      className="h-10 w-full rounded-md border px-3 text-sm"
+                    >
+                      <option value="">Select bank</option>
+                      {banks.map((b) => (
+                        <option key={b.code} value={b.code}>
+                          {b.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="wallet-account">Account number</Label>
+                    <Input
+                      id="wallet-account"
+                      inputMode="numeric"
+                      pattern="[0-9]{10}"
+                      maxLength={10}
+                      required
+                      value={account}
+                      onChange={(e) =>
+                        setAccount(e.target.value.replace(/\D/g, ""))
+                      }
+                    />
+                  </div>
+                </>
+              )}
+              <div className="space-y-2">
+                <Label htmlFor="wallet-amount">Amount · NGN</Label>
+                <Input
+                  id="wallet-amount"
+                  type="number"
+                  min={action === "deposit" ? 100 : 0.01}
+                  max={action === "deposit" ? 100000000 : walletBalance}
+                  step="0.01"
+                  required
+                  value={amount}
+                  onChange={(e) => {
+                    setAmount(e.target.value);
+                    requestId.current = crypto.randomUUID();
+                  }}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="wallet-note">Description</Label>
+                <Input
+                  id="wallet-note"
+                  maxLength={500}
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                />
+              </div>
+              {error && (
+                <p role="alert" className="text-sm text-red-700">
+                  {error}
+                </p>
+              )}
+              <p className="flex gap-2 text-xs leading-5 text-slate-500">
+                <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />
+                {action === "withdraw"
+                  ? "Payout funds are reserved until the provider confirms success or failure. Do not create another payout while its outcome is pending."
+                  : "All balance updates are recorded with a unique request reference."}
+              </p>
+              <Button
+                disabled={busy || (action !== "transfer" && ready === null)}
+                type="submit"
+                className="w-full"
+              >
+                {busy
+                  ? "Processing…"
+                  : action === "deposit"
+                    ? "Continue to Paystack"
+                    : action === "transfer"
+                      ? "Confirm member transfer"
+                      : "Submit bank payout"}
+              </Button>
+            </form>
+          )}
+        </DialogContent>
+      </Dialog>
+    </section>
+  );
 }

@@ -1,112 +1,110 @@
-import { redirect } from "next/navigation"
-import { createClient, createAdminClient } from "@/lib/supabase/server"
-import { CooperativeNav } from "@/components/cooperative/cooperative-nav"
-import { CooperativeDashboardContent } from "@/components/cooperative/dashboard-content"
-import type { Organization } from "@/lib/types"
-
-export const dynamic = "force-dynamic"
-
-export default async function OrgDashboardPage() {
-  const supabase = await createClient()
-
+import { loadCooperativeNotices } from "@/lib/cooperative-notices";
+import { ServiceNotices } from "@/components/cooperative/service-notices";
+import { RegistrationLinkDisplay } from "@/components/cooperative/registration-link-display";
+import { redirect } from "next/navigation";
+import { createClient, createAdminClient } from "@/lib/supabase/server";
+import { getAdminSession } from "@/lib/admin-auth";
+import { CooperativeNav } from "@/components/cooperative/cooperative-nav";
+import { CooperativeOverview } from "@/components/dashboard/overview";
+export const dynamic = "force-dynamic";
+export default async function CooperativeDashboardPage() {
+  const session = await getAdminSession();
+  const supabase = await createClient();
   const {
     data: { user },
-  } = await supabase.auth.getUser()
-
-  if (!user) {
-    redirect("/auth/login")
-  }
-
-  // Use admin client to bypass RLS for auth check (user is already authenticated)
-  const adminClient = createAdminClient()
-
-  const { data: orgAdmin } = await adminClient
-    .from("organization_admins")
-    .select("organization_id")
-    .eq("user_id", user.id)
-    .maybeSingle()
-
-  let organization: Organization | null = null
-
-  if (orgAdmin?.organization_id) {
-    const { data: org } = await adminClient
-      .from("organizations")
-      .select("*")
-      .eq("id", orgAdmin.organization_id)
-      .maybeSingle()
-
-    if (org) {
-      organization = org as Organization
-    }
-  }
-
-  if (!organization) {
-    const { data: coopUser } = await adminClient
-      .from("cooperative_users")
-      .select("organization_id")
-      .eq("user_id", user.id)
-      .eq("role", "admin")
-      .maybeSingle()
-
-    if (coopUser?.organization_id) {
-      const { data: org } = await adminClient
-        .from("organizations")
-        .select("*")
-        .eq("id", coopUser.organization_id)
-        .maybeSingle()
-
-      if (org) {
-        organization = org as Organization
-      }
-    }
-  }
-
-  if (!organization) {
-    redirect("/auth/login")
-  }
-
-  const { count: totalMembers } = await adminClient
-    .from("members")
-    .select("*", { count: "exact", head: true })
-    .eq("organization_id", organization.id)
-
-  const { count: activeLoans } = await adminClient
-    .from("loans")
-    .select("*", { count: "exact", head: true })
-    .eq("organization_id", organization.id)
-    .in("status", ["approved", "disbursed"])
-
-  const { data: totalContributions } = await adminClient
-    .from("contributions")
-    .select("amount")
-    .eq("organization_id", organization.id)
-
-  const totalSavings = totalContributions?.reduce((sum, c) => sum + Number(c.amount), 0) || 0
-
-  const { count: pendingApplications } = await adminClient
-    .from("service_applications")
-    .select("*", { count: "exact", head: true })
-    .eq("organization_id", organization.id)
-    .eq("status", "pending")
-
-  const { count: pendingMembersCount } = await adminClient
-    .from("members")
-    .select("*", { count: "exact", head: true })
-    .eq("organization_id", organization.id)
-    .eq("status", "pending")
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/auth/login");
+  const admin = createAdminClient();
+  const { data: org } = await admin
+    .from("organizations")
+    .select("*")
+    .eq("id", session.organizationId)
+    .maybeSingle();
+  if (!org) redirect("/auth/login");
+  const [members, pending, loans, contributions, applications, wallet, recent] =
+    await Promise.all([
+      admin
+        .from("members")
+        .select("id", { count: "exact", head: true })
+        .eq("organization_id", org.id),
+      admin
+        .from("members")
+        .select("id", { count: "exact", head: true })
+        .eq("organization_id", org.id)
+        .eq("status", "pending"),
+      admin
+        .from("loans")
+        .select("id", { count: "exact", head: true })
+        .eq("organization_id", org.id)
+        .in("status", ["active", "disbursed"]),
+      admin
+        .from("contributions")
+        .select("amount")
+        .eq("organization_id", org.id),
+      admin
+        .from("service_applications")
+        .select("id", { count: "exact", head: true })
+        .eq("organization_id", org.id)
+        .eq("status", "pending"),
+      admin
+        .from("cooperative_wallets")
+        .select("balance")
+        .eq("organization_id", org.id)
+        .maybeSingle(),
+      admin
+        .from("members")
+        .select("id, full_name, member_id, status")
+        .eq("organization_id", org.id)
+        .order("created_at", { ascending: false })
+        .limit(5),
+    ]);
+  const initialNotices = await loadCooperativeNotices();
 
   return (
-    <div className="min-h-screen bg-background">
-      <CooperativeNav user={user} organization={organization} pendingCount={pendingMembersCount || 0} />
-      <CooperativeDashboardContent
-        organization={organization}
-        stats={{
-          totalMembers: totalMembers || 0,
-          activeLoans: activeLoans || 0,
-          totalSavings,
-          pendingApplications: pendingApplications || 0,
-        }}
+    <div className="min-h-screen bg-muted/30">
+      <CooperativeNav
+        user={user}
+        organization={org}
+        pendingCount={pending.count || 0}
       />
+      <section className="mx-auto max-w-7xl px-4 pt-6 sm:px-6">
+        <ServiceNotices organizationId={org.id} initialData={initialNotices} />
+      </section>
+      <CooperativeOverview
+        organization={org}
+        stats={{
+          totalMembers: members.count || 0,
+          activeLoans: loans.count || 0,
+          totalSavings:
+            contributions.data?.reduce(
+              (sum, row) => sum + Number(row.amount || 0),
+              0,
+            ) || 0,
+          pendingApplications: applications.count || 0,
+          pendingMembers: pending.count || 0,
+          walletBalance: Number(wallet.data?.balance || 0),
+        }}
+        recentMembers={recent.data || []}
+        error={[
+          members,
+          pending,
+          loans,
+          contributions,
+          applications,
+          wallet,
+          recent,
+        ].some((r) => !!r.error)}
+      />
+      {org.member_registration_id && (
+        <section className="mx-auto max-w-7xl px-4 pb-8 sm:px-6">
+          <RegistrationLinkDisplay
+            organizationId={org.id}
+            memberRegistrationId={org.member_registration_id}
+            cooperativeId={org.cooperative_id}
+            cooperativeName={org.name}
+          />
+        </section>
+      )}
     </div>
-  )
+  );
 }

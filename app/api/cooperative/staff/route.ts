@@ -1,118 +1,227 @@
-import { type NextRequest, NextResponse } from "next/server"
-import { createClient, createAdminClient } from "@/lib/supabase/server"
-
-export async function POST(request: NextRequest) {
+import { NextResponse } from "next/server";
+import { createAdminClient } from "@/lib/supabase/server";
+import { staffOwner, staffSeatUsage } from "@/lib/staff-owner";
+import {
+  isStaffRole,
+  staffSubscriptionActive,
+  staffPlan,
+} from "@/lib/staff-permissions";
+import { normalizeEmail } from "@/lib/auth-input";
+import {
+  staffInvitationLink,
+  deliverStaffInvitation,
+} from "@/lib/staff-invitation";
+import { recordAdminEvent } from "@/lib/console/server";
+import { allowAuthRequest } from "@/lib/auth-actions";
+const STAFF_FIELDS =
+  "id,user_id,member_id,full_name,email,phone,role,status,is_primary_admin,last_login,created_at,permissions";
+export async function GET() {
   try {
-    const supabase = await createClient()
-    const adminClient = createAdminClient()
-
-    const {
-      data: { user },
-    } = await supabase.auth.getUser()
-    if (!user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+    const actor = await staffOwner();
+    if (!actor)
+      return NextResponse.json(
+        { error: "Cooperative owner required." },
+        { status: 403 },
+      );
+    const db = createAdminClient();
+    const { data, error } = await db
+      .from("cooperative_users")
+      .select(STAFF_FIELDS)
+      .eq("organization_id", actor.organizationId)
+      .order("created_at", { ascending: false });
+    if (error) throw error;
+    return NextResponse.json({
+      staff: (data || []).map(({ permissions, ...row }) => ({
+        ...row,
+        retired: Boolean(permissions?.retired),
+      })),
+      seats: await staffSeatUsage(
+        actor.organizationId,
+        actor.organization.subscription_plan,
+      ),
+    });
+  } catch {
+    return NextResponse.json(
+      { error: "Staff accounts could not be loaded. Please retry." },
+      { status: 503 },
+    );
+  }
+}
+export async function POST(request: Request) {
+  try {
+    const actor = await staffOwner();
+    if (!actor)
+      return NextResponse.json(
+        { error: "Cooperative owner required." },
+        { status: 403 },
+      );
+    if (!staffSubscriptionActive(actor.organization))
+      return NextResponse.json(
+        {
+          error: "An active Standard or Premium subscription is required.",
+          upgradeRequired: true,
+        },
+        { status: 403 },
+      );
+    if (!(await allowAuthRequest(`staff-create:${actor.organizationId}`, 20)))
+      return NextResponse.json(
+        { error: "Too many account requests. Try again later." },
+        { status: 429 },
+      );
+    const body = await request.json();
+    const email = normalizeEmail(body.email);
+    if (
+      !email ||
+      typeof body.full_name !== "string" ||
+      !body.full_name.trim() ||
+      body.full_name.length > 150 ||
+      !isStaffRole(body.role) ||
+      (body.phone &&
+        (typeof body.phone !== "string" ||
+          !/^[+\d ()-]{7,25}$/.test(body.phone))) ||
+      (body.organization_id && body.organization_id !== actor.organizationId)
+    )
+      return NextResponse.json(
+        { error: "Enter valid staff details and a supported role." },
+        { status: 400 },
+      );
+    const db = createAdminClient();
+    const seats = await staffSeatUsage(
+      actor.organizationId,
+      actor.organization.subscription_plan,
+    );
+    if (seats.limit !== null && seats.used >= seats.limit)
+      return NextResponse.json(
+        {
+          error:
+            "Your staff seat limit has been reached. Upgrade or retire an unused staff account.",
+        },
+        { status: 409 },
+      );
+    if (body.member_id) {
+      const { data: member, error } = await db
+        .from("members")
+        .select("id,email,status")
+        .eq("id", body.member_id)
+        .eq("organization_id", actor.organizationId)
+        .maybeSingle();
+      if (
+        error ||
+        !member ||
+        normalizeEmail(member.email) !== email ||
+        !["approved", "active"].includes(member.status)
+      )
+        return NextResponse.json(
+          {
+            error:
+              "Choose an active member of this cooperative with the same email.",
+          },
+          { status: 400 },
+        );
     }
-
-    const body = await request.json()
-    const { organization_id, full_name, email, phone, role, member_id, password } = body
-
-    console.log("[v0] Creating staff:", { organization_id, full_name, email, role, member_id: !!member_id })
-
-    // Verify user is org admin
-    const { data: orgAdmin, error: orgAdminError } = await adminClient
-      .from("organization_admins")
-      .select("*")
-      .eq("user_id", user.id)
-      .eq("organization_id", organization_id)
-      .single()
-
-    if (orgAdminError || !orgAdmin) {
-      console.error("[v0] Not an org admin:", { userId: user.id, error: orgAdminError })
-      return NextResponse.json({ error: "Unauthorized - not an organization admin" }, { status: 401 })
-    }
-
-    // Check if staff with same email already exists
-    const { data: existingStaff } = await adminClient
+    const { data: existing, error: lookupError } = await db
       .from("cooperative_users")
       .select("id")
-      .eq("email", email.toLowerCase())
-      .eq("organization_id", organization_id)
-      .maybeSingle()
-
-    if (existingStaff) {
-      return NextResponse.json({ error: "A staff member with this email already exists" }, { status: 400 })
-    }
-
-    let userId = null
-
-    // If not linking to existing member, we need to create or find auth user
-    if (!member_id) {
-      if (!password) {
-        return NextResponse.json({ error: "Password is required for new staff accounts" }, { status: 400 })
-      }
-
-      if (password.length < 6) {
-        return NextResponse.json({ error: "Password must be at least 6 characters" }, { status: 400 })
-      }
-
-      // Check if auth user already exists
-      const { data: existingUsers } = await adminClient.auth.admin.listUsers()
-      const existingAuthUser = existingUsers?.users?.find((u) => u.email?.toLowerCase() === email.toLowerCase())
-
-      if (existingAuthUser) {
-        // User exists, use their ID
-        userId = existingAuthUser.id
-        console.log("[v0] Using existing auth user:", userId)
-      } else {
-        // Create new auth user
-        const { data: authData, error: authError } = await adminClient.auth.admin.createUser({
-          email: email.toLowerCase(),
-          password,
-          email_confirm: true,
-        })
-
-        if (authError) {
-          console.error("[v0] Auth creation error:", authError)
-          return NextResponse.json({ error: authError.message }, { status: 400 })
-        }
-        userId = authData.user.id
-        console.log("[v0] Created new auth user:", userId)
-      }
-    } else {
-      // Linking to existing member - get their user_id if they have one
-      const { data: member } = await adminClient.from("members").select("user_id").eq("id", member_id).single()
-
-      if (member?.user_id) {
-        userId = member.user_id
-      }
-    }
-
-    const { data: staff, error: staffError } = await adminClient
+      .eq("organization_id", actor.organizationId)
+      .eq("email", email)
+      .maybeSingle();
+    if (lookupError) throw lookupError;
+    if (existing)
+      return NextResponse.json(
+        {
+          error:
+            "This staff account already exists. Manage it from the staff list.",
+        },
+        { status: 409 },
+      );
+    const link = await staffInvitationLink(email);
+    const { data: owner, error: ownerError } = await db
+      .from("organization_admins")
+      .select("user_id")
+      .eq("user_id", link.userId)
+      .eq("organization_id", actor.organizationId)
+      .maybeSingle();
+    if (ownerError) throw ownerError;
+    if (owner)
+      return NextResponse.json(
+        {
+          error:
+            "This email already belongs to a cooperative owner. Use a separate staff account.",
+        },
+        { status: 409 },
+      );
+    const { data: row, error } = await db
       .from("cooperative_users")
       .insert({
-        organization_id,
-        user_id: userId,
-        member_id: member_id || null,
-        full_name,
-        email: email.toLowerCase(),
-        phone,
-        role,
-        status: "active",
-        created_by: user.id,
+        organization_id: actor.organizationId,
+        user_id: link.userId,
+        member_id: body.member_id || null,
+        full_name: body.full_name.trim(),
+        email,
+        phone: body.phone?.trim() || null,
+        role: body.role,
+        status: "inactive",
+        permissions: { session_version: crypto.randomUUID() },
       })
-      .select()
-      .single()
-
-    if (staffError) {
-      console.error("[v0] Staff creation error:", staffError)
-      return NextResponse.json({ error: "Failed to create staff: " + staffError.message }, { status: 400 })
+      .select(STAFF_FIELDS)
+      .single();
+    if (error)
+      return NextResponse.json(
+        { error: "Staff account could not be saved. Please retry." },
+        { status: 409 },
+      );
+    // Count committed reservations, including inactive rows, before activation. Concurrent creates fail closed.
+    const reserved = await staffSeatUsage(
+      actor.organizationId,
+      actor.organization.subscription_plan,
+    );
+    if (reserved.limit !== null && reserved.used > reserved.limit) {
+      await db
+        .from("cooperative_users")
+        .delete()
+        .eq("id", row.id)
+        .eq("organization_id", actor.organizationId)
+        .eq("status", "inactive");
+      return NextResponse.json(
+        {
+          error:
+            "Staff seat limit reached while creating this account. Please refresh.",
+        },
+        { status: 409 },
+      );
     }
-
-    console.log("[v0] Staff created successfully:", staff.id)
-
-    return NextResponse.json({ staff })
-  } catch (error: any) {
-    console.error("[v0] Staff API error:", error)
-    return NextResponse.json({ error: error.message || "Internal server error" }, { status: 500 })
+    const { data: staff, error: activationError } = await db
+      .from("cooperative_users")
+      .update({ status: "active", updated_at: new Date().toISOString() })
+      .eq("id", row.id)
+      .eq("organization_id", actor.organizationId)
+      .select(STAFF_FIELDS)
+      .single();
+    if (activationError) throw activationError;
+    const invitationSent = await deliverStaffInvitation(email, link, {
+      organizationId: actor.organizationId,
+      role: body.role,
+    }).catch(() => false);
+    await recordAdminEvent(request, actor, "staff.created", "success", {
+      staffId: row.id,
+      role: body.role,
+      invitationSent,
+    });
+    const { permissions, ...visibleStaff } = staff;
+    return NextResponse.json({
+      staff: visibleStaff,
+      invitationSent,
+      message: invitationSent
+        ? "Staff account created. Setup email sent."
+        : "Staff account created; setup email was not delivered. Use Send setup email to retry.",
+    });
+  } catch {
+    return NextResponse.json(
+      {
+        error:
+          "Staff account setup is unavailable. Refresh the staff list before retrying.",
+      },
+      { status: 503 },
+    );
   }
 }

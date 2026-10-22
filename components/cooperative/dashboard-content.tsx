@@ -11,7 +11,7 @@ interface DashboardContentProps {
     name: string
     cooperative_id: string
     subscription_status: string
-    subscription_end_date: string | null
+    subscription_end_date?: string | null
   }
   stats: {
     totalMembers: number
@@ -162,3 +162,4 @@ export function CooperativeDashboardContent({ organization, stats }: DashboardCo
     </div>
   )
 }
+

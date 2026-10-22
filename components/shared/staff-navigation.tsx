@@ -1,8 +1,10 @@
-"use client"
+"use client";
+import { toast } from "sonner";
+import { useSignOutConfirmation } from "@/components/shared/use-sign-out-confirmation";
 
-import Link from "next/link"
-import { usePathname } from "next/navigation"
-import { Button } from "@/components/ui/button"
+import Link from "@/components/shared/navigation-link";
+import { usePathname } from "next/navigation";
+import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -10,18 +12,22 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
-import { Home, Users, Settings, Menu, LogOut } from "lucide-react"
-import { cn } from "@/lib/utils"
+} from "@/components/ui/dropdown-menu";
+import { Home, Users, Settings, Menu, LogOut } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 interface StaffNavigationProps {
-  slug: string
-  role: "admin" | "loan_officer" | "auditor" | "accountant"
-  userName: string
+  slug: string;
+  role: "admin" | "loan_officer" | "auditor" | "accountant";
+  userName: string;
 }
 
-export function StaffNavigation({ slug, role, userName }: StaffNavigationProps) {
-  const pathname = usePathname()
+export function StaffNavigation({
+  slug,
+  role,
+  userName,
+}: StaffNavigationProps) {
+  const pathname = usePathname();
 
   const navItems = [
     {
@@ -48,88 +54,109 @@ export function StaffNavigation({ slug, role, userName }: StaffNavigationProps) 
       icon: Settings,
       roles: ["admin"],
     },
-  ]
+  ];
 
-  const filteredNavItems = navItems.filter((item) => item.roles.includes(role))
+  const filteredNavItems = navItems.filter((item) => item.roles.includes(role));
 
+  const { confirmSignOut, signOutDialog } = useSignOutConfirmation();
   const handleLogout = async () => {
-    await fetch("/api/staff/logout", { method: "POST" })
-    window.location.href = `/${slug}/${role === "loan_officer" ? "loan" : role === "auditor" ? "audit" : role === "accountant" ? "account" : "admin"}/login`
-  }
+    if (!(await confirmSignOut())) return;
+    try {
+      const response = await fetch("/api/staff/logout", { method: "POST" });
+      if (!response.ok) throw Error("Sign out failed");
+      window.location.href = `/${slug}/${role === "loan_officer" ? "loan" : role === "auditor" ? "audit" : role === "accountant" ? "account" : "admin"}/login`;
+    } catch {
+      toast.error("Unable to sign out. Try again.");
+    }
+  };
 
   return (
-    <nav className="border-b bg-white">
-      <div className="container mx-auto px-4">
-        <div className="flex h-16 items-center justify-between">
-          <div className="flex items-center gap-6">
-            {/* Mobile Menu */}
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild className="md:hidden">
-                <Button variant="ghost" size="icon">
-                  <Menu className="h-5 w-5" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" className="w-48">
+    <>
+      {signOutDialog}
+      <nav className="border-b bg-white">
+        <div className="container mx-auto px-4">
+          <div className="flex h-16 items-center justify-between">
+            <div className="flex items-center gap-6">
+              {/* Mobile Menu */}
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild className="md:hidden">
+                  <Button variant="ghost" size="icon">
+                    <Menu className="h-5 w-5" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start" className="w-48">
+                  {filteredNavItems.map((item) => {
+                    const Icon = item.icon;
+                    return (
+                      <DropdownMenuItem key={item.href} asChild>
+                        <Link
+                          href={item.href}
+                          className="flex items-center gap-2"
+                        >
+                          <Icon className="h-4 w-4" />
+                          {item.label}
+                        </Link>
+                      </DropdownMenuItem>
+                    );
+                  })}
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    onClick={handleLogout}
+                    className="text-red-600"
+                  >
+                    <LogOut className="mr-2 h-4 w-4" />
+                    Logout
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+
+              {/* Desktop Menu */}
+              <div className="hidden md:flex items-center gap-1">
                 {filteredNavItems.map((item) => {
-                  const Icon = item.icon
+                  const Icon = item.icon;
+                  const isActive = pathname === item.href;
                   return (
-                    <DropdownMenuItem key={item.href} asChild>
-                      <Link href={item.href} className="flex items-center gap-2">
+                    <Link key={item.href} href={item.href}>
+                      <Button
+                        variant={isActive ? "secondary" : "ghost"}
+                        className={cn("gap-2", isActive && "bg-primary/10")}
+                      >
                         <Icon className="h-4 w-4" />
                         {item.label}
-                      </Link>
-                    </DropdownMenuItem>
-                  )
+                      </Button>
+                    </Link>
+                  );
                 })}
+              </div>
+            </div>
+
+            {/* User Menu */}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" className="gap-2">
+                  <div className="hidden md:block text-right">
+                    <div className="text-sm font-medium">{userName}</div>
+                    <div className="text-xs text-muted-foreground capitalize">
+                      {role.replace("_", " ")}
+                    </div>
+                  </div>
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuLabel>My Account</DropdownMenuLabel>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={handleLogout} className="text-red-600">
+                <DropdownMenuItem
+                  onClick={handleLogout}
+                  className="text-red-600"
+                >
                   <LogOut className="mr-2 h-4 w-4" />
                   Logout
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
-
-            {/* Desktop Menu */}
-            <div className="hidden md:flex items-center gap-1">
-              {filteredNavItems.map((item) => {
-                const Icon = item.icon
-                const isActive = pathname === item.href
-                return (
-                  <Link key={item.href} href={item.href}>
-                    <Button
-                      variant={isActive ? "secondary" : "ghost"}
-                      className={cn("gap-2", isActive && "bg-primary/10")}
-                    >
-                      <Icon className="h-4 w-4" />
-                      {item.label}
-                    </Button>
-                  </Link>
-                )
-              })}
-            </div>
           </div>
-
-          {/* User Menu */}
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="ghost" className="gap-2">
-                <div className="hidden md:block text-right">
-                  <div className="text-sm font-medium">{userName}</div>
-                  <div className="text-xs text-muted-foreground capitalize">{role.replace("_", " ")}</div>
-                </div>
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuLabel>My Account</DropdownMenuLabel>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem onClick={handleLogout} className="text-red-600">
-                <LogOut className="mr-2 h-4 w-4" />
-                Logout
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
         </div>
-      </div>
-    </nav>
-  )
+      </nav>
+    </>
+  );
 }

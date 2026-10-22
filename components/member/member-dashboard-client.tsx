@@ -25,7 +25,7 @@ export function MemberDashboardClient({ data }: { data: any }) {
 
   return (
     <div className="min-h-screen bg-background">
-      <MemberNav member={member} session={session} />
+      <MemberNav member={member} />
 
       <main className="container mx-auto px-4 py-4 md:p-6">
         <div className="mb-6 md:mb-8">
@@ -131,7 +131,7 @@ export function MemberDashboardClient({ data }: { data: any }) {
                         </p>
                       </div>
                     </div>
-                    <Link href={`/member/apply-loan?loan_type=${loanType.id}`}>
+                    <Link href={`/member/loans?product=${encodeURIComponent(loanType.id)}`}>
                       <Button className="w-full">Apply Now</Button>
                     </Link>
                   </CardContent>
@@ -210,3 +210,4 @@ export function MemberDashboardClient({ data }: { data: any }) {
     </div>
   )
 }
+

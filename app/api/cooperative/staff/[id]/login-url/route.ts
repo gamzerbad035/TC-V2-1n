@@ -1,74 +1,95 @@
-import { NextResponse } from "next/server"
-import { createClient } from "@/lib/supabase/server"
-import { randomBytes } from "crypto"
-
-export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
+import { NextResponse } from "next/server";
+import { createAdminClient } from "@/lib/supabase/server";
+import { staffOwner } from "@/lib/staff-owner";
+import {
+  staffInvitationLink,
+  deliverStaffInvitation,
+} from "@/lib/staff-invitation";
+import { allowAuthRequest } from "@/lib/auth-actions";
+import { recordAdminEvent } from "@/lib/console/server";
+export async function POST(
+  request: Request,
+  { params }: { params: Promise<{ id: string }> },
+) {
   try {
-    const { id: staffId } = await params
-    const supabase = await createClient()
-
-    const {
-      data: { user },
-    } = await supabase.auth.getUser()
-    if (!user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-    }
-
-    // Verify admin access
-    const { data: orgAdmin } = await supabase
-      .from("organization_admins")
-      .select("organization_id")
-      .eq("user_id", user.id)
-      .single()
-
-    if (!orgAdmin) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-    }
-
-    // Get staff member
-    const { data: staff } = await supabase
+    const actor = await staffOwner();
+    if (!actor)
+      return NextResponse.json(
+        { error: "Cooperative owner required." },
+        { status: 403 },
+      );
+    const { id } = await params;
+    if (
+      !(await allowAuthRequest(`staff-invite:${actor.organizationId}:${id}`, 3))
+    )
+      return NextResponse.json(
+        { error: "Please wait before requesting another setup email." },
+        { status: 429 },
+      );
+    const { data: staff, error } = await createAdminClient()
       .from("cooperative_users")
-      .select("*")
-      .eq("id", staffId)
-      .eq("organization_id", orgAdmin.organization_id)
-      .single()
-
-    if (!staff) {
-      return NextResponse.json({ error: "Staff not found" }, { status: 404 })
+      .select("id,email,user_id,status,role,is_primary_admin,permissions")
+      .eq("id", id)
+      .eq("organization_id", actor.organizationId)
+      .maybeSingle();
+    if (error) throw error;
+    if (
+      !staff ||
+      staff.status !== "active" ||
+      staff.is_primary_admin ||
+      staff.permissions?.retired
+    )
+      return NextResponse.json(
+        {
+          error:
+            "Activate this staff account before sending setup instructions.",
+        },
+        { status: 409 },
+      );
+    const link = await staffInvitationLink(staff.email);
+    if (staff.user_id && link.userId !== staff.user_id)
+      throw Error("Identity mismatch");
+    if (!staff.user_id) {
+      // Repair legacy member-linked staff records without borrowing the member's password.
+      const { data: bound, error: bindingError } = await createAdminClient()
+        .from("cooperative_users")
+        .update({
+          user_id: link.userId,
+          permissions: {
+            ...(staff.permissions || {}),
+            session_version: crypto.randomUUID(),
+          },
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", id)
+        .eq("organization_id", actor.organizationId)
+        .eq("status", "active")
+        .is("user_id", null)
+        .select("id")
+        .maybeSingle();
+      if (bindingError || !bound)
+        throw Error("Staff identity changed. Please retry.");
     }
-
-    // Get organization slug
-    const { data: organization } = await supabase
-      .from("organizations")
-      .select("slug")
-      .eq("id", orgAdmin.organization_id)
-      .single()
-
-    if (!organization) {
-      return NextResponse.json({ error: "Organization not found" }, { status: 404 })
-    }
-
-    // Generate unique token
-    const token = randomBytes(32).toString("hex")
-
-    // Create login URL based on role
-    const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"
-    const loginUrl = `${baseUrl}/staff-login/${organization.slug}?token=${token}&role=${staff.role}`
-
-    // Update staff member with login URL
-    const { error: updateError } = await supabase
-      .from("cooperative_users")
-      .update({ login_url: loginUrl })
-      .eq("id", staffId)
-
-    if (updateError) {
-      console.error("Error updating login URL:", updateError)
-      return NextResponse.json({ error: "Failed to generate login URL" }, { status: 500 })
-    }
-
-    return NextResponse.json({ login_url: loginUrl })
-  } catch (error) {
-    console.error("Error generating login URL:", error)
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
+    const sent = await deliverStaffInvitation(staff.email, link, {
+      organizationId: actor.organizationId,
+      role: staff.role,
+    });
+    if (!sent) throw Error("Delivery failed");
+    await recordAdminEvent(
+      request,
+      actor,
+      "staff.setup_email_sent",
+      "success",
+      { staffId: id },
+    );
+    return NextResponse.json({
+      success: true,
+      message: "Setup email sent. No password or one-time token is shown here.",
+    });
+  } catch {
+    return NextResponse.json(
+      { error: "Setup email could not be delivered. Please retry later." },
+      { status: 503 },
+    );
   }
 }

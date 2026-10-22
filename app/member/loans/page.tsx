@@ -1,14 +1,23 @@
-"use client"
+"use client";
+import { LoanRepaymentDialog } from "@/components/member/loan-repayment-dialog";
+import { MultiStepLoanApplication } from "@/components/member/multi-step-loan-application";
+import { loanIsPayable } from "@/lib/member-dashboard";
 
-import { useEffect, useState } from "react"
-import { useRouter } from "next/navigation"
-import { MemberNav } from "@/components/member/member-nav"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
-import { Skeleton } from "@/components/ui/skeleton"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { MemberNav } from "@/components/member/member-nav";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
   Dialog,
   DialogContent,
@@ -17,150 +26,120 @@ import {
   DialogTitle,
   DialogTrigger,
   DialogFooter,
-} from "@/components/ui/dialog"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Textarea } from "@/components/ui/textarea"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { TrendingUp, Plus, Loader2, AlertTriangle } from "lucide-react"
-import { toast } from "sonner"
-import Link from "next/link"
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { TrendingUp, Plus, Loader2, AlertTriangle } from "lucide-react";
+import { toast } from "sonner";
+import Link from "next/link";
 
 export default function MemberLoansPage() {
-  const router = useRouter()
-  const [loading, setLoading] = useState(true)
-  const [member, setMember] = useState<any>(null)
-  const [organization, setOrganization] = useState<any>(null)
-  const [loans, setLoans] = useState<any[]>([])
-  const [loanTypes, setLoanTypes] = useState<any[]>([])
-  const [applyDialogOpen, setApplyDialogOpen] = useState(false)
-  const [applying, setApplying] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const [formData, setFormData] = useState({
-    loanTypeId: "",
-    amount: "",
-    duration: "",
-    purpose: "",
-  })
+  const router = useRouter();
+  const [loading, setLoading] = useState(true);
+  const [member, setMember] = useState<any>(null);
+  const [organization, setOrganization] = useState<any>(null);
+  const [loans, setLoans] = useState<any[]>([]);
+  const [loanTypes, setLoanTypes] = useState<any[]>([]);
+  const [applyDialogOpen, setApplyDialogOpen] = useState(false);
+  const [initialLoanTypeId, setInitialLoanTypeId] = useState("");
+  const handledOffer = useRef(false);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    fetchData()
-  }, [])
+    fetchData();
+  }, []);
 
   const fetchData = async () => {
-    setError(null)
-    
+    setError(null);
+
     try {
       const [loansRes, typesRes] = await Promise.all([
         fetch("/api/member/loans", { credentials: "include" }),
         fetch("/api/member/loan-types", { credentials: "include" }),
-      ])
+      ]);
 
-      if (loansRes.status === 401) {
-        router.push("/member/login")
-        return
+      if (loansRes.status === 401 || typesRes.status === 401) {
+        router.push("/member/login");
+        return;
       }
 
-      const loansData = await loansRes.json()
-      const typesData = await typesRes.json()
+      const loansData = await loansRes.json();
+      const typesData = await typesRes.json();
 
-      if (loansData.error) {
-        throw new Error(loansData.error)
+      if (!loansRes.ok || loansData.error) {
+        throw new Error(loansData.error);
       }
 
-      if (typesData.error) {
-        console.error("Loan types error:", typesData.error)
-        setError("Failed to load loan types. " + (typesData.details || ""))
-        toast.error("Failed to load loan types: " + (typesData.details || typesData.error))
+      if (!typesRes.ok || typesData.error) {
+        console.error("Loan types error:", typesData.error);
+        setError("Your cooperative’s loan products could not be loaded. Please retry.");
+
       }
 
-      setMember(loansData.member)
-      setOrganization(loansData.organization)
-      setLoans(loansData.loans || [])
-      setLoanTypes(typesData.loanTypes || [])
-    } catch (error: any) {
-      console.error("Error fetching loan data:", error)
-      const errorMsg = error?.message || "Failed to load loan data"
-      setError(errorMsg)
-      toast.error(errorMsg)
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  const handleApply = async () => {
-    if (!formData.loanTypeId || !formData.amount || !formData.duration) {
-      toast.error("Please fill all required fields")
-      return
-    }
-
-    setApplying(true)
-
-    try {
-      const res = await fetch("/api/member/loans/apply", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify(formData),
-      })
-
-      const data = await res.json()
-
-      if (!res.ok) {
-        if (data.bankDetailsRequired) {
-          toast.error(data.error, {
-            action: {
-              label: "Go to Profile",
-              onClick: () => router.push("/member/profile"),
-            },
-            duration: 10000,
-          })
-        } else {
-          toast.error(data.error || "Failed to apply for loan")
+      setMember(loansData.member);
+      setOrganization(loansData.organization);
+      setLoans(loansData.loans || []);
+      const availableTypes = typesRes.ok ? typesData.loanTypes || [] : [];
+      setLoanTypes(availableTypes);
+      if (!handledOffer.current && typesRes.ok && !typesData.error) {
+        handledOffer.current = true;
+        const product = new URLSearchParams(window.location.search).get("product");
+        if (product) {
+          if (availableTypes.some((type: any) => type.id === product)) {
+            setInitialLoanTypeId(product);
+            if (["active", "approved"].includes(loansData.member?.status)) setApplyDialogOpen(true);
+          } else {
+            setError("This loan offer is no longer available from your cooperative. Choose a current product.");
+          }
         }
-        setApplying(false)
-        return
       }
-
-      toast.success("Loan application submitted successfully")
-      setApplyDialogOpen(false)
-      setFormData({ loanTypeId: "", amount: "", duration: "", purpose: "" })
-      fetchData()
-    } catch (error) {
-      toast.error("An error occurred. Please try again.")
+    } catch (error: any) {
+      console.error("Error fetching loan data:", error);
+      const errorMsg = error?.message || "Failed to load loan data";
+      setError(errorMsg);
+      toast.error(errorMsg);
     } finally {
-      setApplying(false)
+      setLoading(false);
     }
-  }
+  };
 
   const formatCurrency = (amount: number) => {
     return new Intl.NumberFormat("en-NG", {
       style: "currency",
       currency: "NGN",
-    }).format(amount || 0)
-  }
+    }).format(amount || 0);
+  };
 
   const getStatusBadge = (status: string) => {
     switch (status) {
       case "approved":
-        return <Badge className="bg-blue-100 text-blue-700">Approved</Badge>
+        return <Badge className="bg-blue-100 text-blue-700">Approved</Badge>;
+      case "active":
+      case "defaulted":
       case "disbursed":
-        return <Badge className="bg-green-100 text-green-700">Active</Badge>
+        return <Badge className="bg-green-100 text-green-700">Active</Badge>;
       case "pending":
-        return <Badge className="bg-yellow-100 text-yellow-700">Pending</Badge>
+        return <Badge className="bg-yellow-100 text-yellow-700">Pending</Badge>;
       case "rejected":
-        return <Badge className="bg-red-100 text-red-700">Rejected</Badge>
+        return <Badge className="bg-red-100 text-red-700">Rejected</Badge>;
       case "completed":
-        return <Badge className="bg-gray-100 text-gray-700">Completed</Badge>
+        return <Badge className="bg-gray-100 text-gray-700">Completed</Badge>;
       default:
-        return <Badge variant="secondary">{status}</Badge>
+        return <Badge variant="secondary">{status}</Badge>;
     }
-  }
-
-  const selectedLoanType = loanTypes.find((lt) => lt.id === formData.loanTypeId)
+  };
 
   // Members can apply for loans once their membership is approved
-  const canApplyForLoan = member?.status === "approved" || member?.status === "active"
+  const canApplyForLoan =
+    member?.status === "approved" || member?.status === "active";
 
   if (loading) {
     return (
@@ -170,13 +149,26 @@ export default function MemberLoansPage() {
           <Skeleton className="h-64" />
         </div>
       </div>
-    )
+    );
   }
 
-  if (!member) return null
+  if (!member)
+    return (
+      <main className="mx-auto max-w-md p-8">
+        <h1 className="text-xl font-semibold">Loans could not be loaded</h1>
+        <p className="mt-3 text-sm text-slate-500">
+          {error || "Refresh your account information to continue."}
+        </p>
+        <Button onClick={fetchData} className="mt-4">
+          Try again
+        </Button>
+      </main>
+    );
 
-  const activeLoans = loans.filter((l) => l.status === "disbursed")
-  const pendingLoans = loans.filter((l) => l.status === "pending" || l.status === "approved")
+  const activeLoans = loans.filter((l) => loanIsPayable(l.status));
+  const pendingLoans = loans.filter(
+    (l) => l.status === "pending" || l.status === "approved",
+  );
 
   return (
     <div className="min-h-screen bg-background">
@@ -185,124 +177,38 @@ export default function MemberLoansPage() {
       <main className="container mx-auto px-4 py-6 md:py-8">
         <div className="flex items-center justify-between mb-6">
           <div>
-            <h1 className="text-2xl font-bold text-foreground md:text-3xl">My Loans</h1>
-            <p className="text-sm text-muted-foreground">View and manage your loan applications</p>
+            <h1 className="text-2xl font-bold text-foreground md:text-3xl">
+              My Loans
+            </h1>
+            <p className="text-sm text-muted-foreground">
+              View and manage your loan applications
+            </p>
           </div>
           <Dialog open={applyDialogOpen} onOpenChange={setApplyDialogOpen}>
             <DialogTrigger asChild>
-              <Button>
-                <Plus className="h-4 w-4 mr-2" />
-                Apply for Loan
+              <Button disabled={!canApplyForLoan || loanTypes.length === 0}>
+                <Plus className="mr-2 h-4 w-4" />
+                Apply for a loan
               </Button>
             </DialogTrigger>
-            <DialogContent className="max-w-md">
+            <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
               <DialogHeader>
-                <DialogTitle>Apply for Loan</DialogTitle>
-                <DialogDescription>Fill in the details to submit your loan application</DialogDescription>
+                <DialogTitle>Loan application</DialogTitle>
+                <DialogDescription>
+                  Provide the details your cooperative needs to review your
+                  request. Approval does not confirm a payout.
+                </DialogDescription>
               </DialogHeader>
-
-              {!canApplyForLoan ? (
-                <>
-                  <Alert variant="destructive" className="mt-4">
-                    <AlertTriangle className="h-4 w-4" />
-                    <AlertTitle>Account Approval Required</AlertTitle>
-                    <AlertDescription>
-                      Your membership application is pending approval. Please wait for the cooperative administrator to approve your account before applying for loans.
-                    </AlertDescription>
-                  </Alert>
-                  <DialogFooter className="mt-4">
-                    <Button variant="outline" onClick={() => setApplyDialogOpen(false)}>
-                      Close
-                    </Button>
-                  </DialogFooter>
-                </>
-              ) : (
-                <>
-                  <div className="space-y-4 pt-4">
-                    <div className="space-y-2">
-                      <Label>Loan Type *</Label>
-                      <Select
-                        value={formData.loanTypeId}
-                        onValueChange={(value) => setFormData({ ...formData, loanTypeId: value })}
-                      >
-                        <SelectTrigger>
-                          <SelectValue placeholder="Select loan type" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {loanTypes.map((lt) => (
-                            <SelectItem key={lt.id} value={lt.id}>
-                              {lt.name} ({lt.interest_rate}% interest)
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
-
-                    {selectedLoanType && (
-                      <div className="p-3 bg-muted rounded-lg text-sm">
-                        <p>
-                          Min: {formatCurrency(selectedLoanType.min_amount)} - Max:{" "}
-                          {formatCurrency(selectedLoanType.max_amount)}
-                        </p>
-                        <p>
-                          Duration: {selectedLoanType.min_duration_months} - {selectedLoanType.max_duration_months}{" "}
-                          months
-                        </p>
-                      </div>
-                    )}
-
-                    <div className="space-y-2">
-                      <Label>Amount (NGN) *</Label>
-                      <Input
-                        type="number"
-                        placeholder="Enter loan amount"
-                        value={formData.amount}
-                        onChange={(e) => setFormData({ ...formData, amount: e.target.value })}
-                      />
-                    </div>
-
-                    <div className="space-y-2">
-                      <Label>Duration (Months) *</Label>
-                      <Input
-                        type="number"
-                        placeholder="Enter duration"
-                        value={formData.duration}
-                        onChange={(e) => setFormData({ ...formData, duration: e.target.value })}
-                      />
-                    </div>
-
-                    <div className="space-y-2">
-                      <Label>Purpose</Label>
-                      <Textarea
-                        placeholder="What is this loan for?"
-                        value={formData.purpose}
-                        onChange={(e) => setFormData({ ...formData, purpose: e.target.value })}
-                      />
-                    </div>
-
-                    <Alert className="border-blue-200 bg-blue-50">
-                      <AlertDescription className="text-blue-800 text-sm">
-                        If approved, the loan will be disbursed according to your cooperative's policies. You will be notified of the disbursement method and account details.
-                      </AlertDescription>
-                    </Alert>
-                  </div>
-                  <DialogFooter className="mt-4">
-                    <Button variant="outline" onClick={() => setApplyDialogOpen(false)} disabled={applying}>
-                      Cancel
-                    </Button>
-                    <Button onClick={handleApply} disabled={applying}>
-                      {applying ? (
-                        <>
-                          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                          Submitting...
-                        </>
-                      ) : (
-                        "Submit Application"
-                      )}
-                    </Button>
-                  </DialogFooter>
-                </>
-              )}
+              <MultiStepLoanApplication
+                key={initialLoanTypeId || "new-loan"}
+                initialLoanTypeId={initialLoanTypeId}
+                loanTypes={loanTypes}
+                memberName={member.full_name || "Member"}
+                onSuccess={() => {
+                  setApplyDialogOpen(false);
+                  void fetchData();
+                }}
+              />
             </DialogContent>
           </Dialog>
         </div>
@@ -313,7 +219,12 @@ export default function MemberLoansPage() {
             <AlertTitle>Error Loading Data</AlertTitle>
             <AlertDescription className="flex items-center justify-between">
               <span>{error}</span>
-              <Button size="sm" variant="outline" className="ml-4" onClick={() => fetchData()}>
+              <Button
+                size="sm"
+                variant="outline"
+                className="ml-4"
+                onClick={() => fetchData()}
+              >
                 Retry
               </Button>
             </AlertDescription>
@@ -325,17 +236,20 @@ export default function MemberLoansPage() {
             <AlertTriangle className="h-4 w-4" />
             <AlertTitle>Membership Approval Required</AlertTitle>
             <AlertDescription>
-              Your membership application is pending approval from the cooperative administrator. You will be able to apply for loans once your membership is approved.
+              Your membership application is pending approval from the
+              cooperative administrator. You will be able to apply for loans
+              once your membership is approved.
             </AlertDescription>
           </Alert>
         )}
-        
+
         {loanTypes.length === 0 && !loading && !error && (
           <Alert className="mb-6">
             <AlertTriangle className="h-4 w-4" />
             <AlertTitle>No Loan Types Available</AlertTitle>
             <AlertDescription>
-              Your cooperative has not set up any loan types yet. Please contact your administrator.
+              Your cooperative has not set up any loan types yet. Please contact
+              your administrator.
             </AlertDescription>
           </Alert>
         )}
@@ -344,7 +258,9 @@ export default function MemberLoansPage() {
         <div className="grid grid-cols-2 gap-4 mb-6 md:grid-cols-4">
           <Card>
             <CardHeader className="pb-2 p-4">
-              <CardDescription className="text-xs">Active Loans</CardDescription>
+              <CardDescription className="text-xs">
+                Active Loans
+              </CardDescription>
               <CardTitle className="text-2xl">{activeLoans.length}</CardTitle>
             </CardHeader>
           </Card>
@@ -356,15 +272,31 @@ export default function MemberLoansPage() {
           </Card>
           <Card>
             <CardHeader className="pb-2 p-4">
-              <CardDescription className="text-xs">Total Borrowed</CardDescription>
-              <CardTitle className="text-xl">{formatCurrency(member.total_loans || 0)}</CardTitle>
+              <CardDescription className="text-xs">
+                Total Borrowed
+              </CardDescription>
+              <CardTitle className="text-xl">
+                {formatCurrency(
+                  loans
+                    .filter(
+                      (l) =>
+                        loanIsPayable(l.status) || l.status === "completed",
+                    )
+                    .reduce((sum, l) => sum + Number(l.loan_amount || 0), 0),
+                )}
+              </CardTitle>
             </CardHeader>
           </Card>
           <Card>
             <CardHeader className="pb-2 p-4">
               <CardDescription className="text-xs">Outstanding</CardDescription>
               <CardTitle className="text-xl text-red-600">
-                {formatCurrency(activeLoans.reduce((sum, l) => sum + (l.balance || 0), 0))}
+                {formatCurrency(
+                  activeLoans.reduce(
+                    (sum, l) => sum + Number(l.balance || 0),
+                    0,
+                  ),
+                )}
               </CardTitle>
             </CardHeader>
           </Card>
@@ -379,31 +311,48 @@ export default function MemberLoansPage() {
           </TabsList>
 
           <TabsContent value="all">
-            <LoansList loans={loans} formatCurrency={formatCurrency} getStatusBadge={getStatusBadge} />
+            <LoansList
+              loans={loans}
+              formatCurrency={formatCurrency}
+              getStatusBadge={getStatusBadge}
+              onRepaymentSuccess={fetchData}
+            />
           </TabsContent>
           <TabsContent value="active">
-            <LoansList loans={activeLoans} formatCurrency={formatCurrency} getStatusBadge={getStatusBadge} />
+            <LoansList
+              loans={activeLoans}
+              formatCurrency={formatCurrency}
+              getStatusBadge={getStatusBadge}
+              onRepaymentSuccess={fetchData}
+            />
           </TabsContent>
           <TabsContent value="pending">
-            <LoansList loans={pendingLoans} formatCurrency={formatCurrency} getStatusBadge={getStatusBadge} />
+            <LoansList
+              loans={pendingLoans}
+              formatCurrency={formatCurrency}
+              getStatusBadge={getStatusBadge}
+              onRepaymentSuccess={fetchData}
+            />
           </TabsContent>
         </Tabs>
       </main>
     </div>
-  )
+  );
 }
 
-function LoansList({ loans, formatCurrency, getStatusBadge }: any) {
+function LoansList({ loans, formatCurrency, getStatusBadge, onRepaymentSuccess }: any) {
   if (loans.length === 0) {
     return (
       <Card>
         <CardContent className="py-12 text-center">
           <TrendingUp className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
           <h3 className="text-lg font-medium">No loans found</h3>
-          <p className="text-sm text-muted-foreground">Apply for a loan to get started</p>
+          <p className="text-sm text-muted-foreground">
+            Apply for a loan to get started
+          </p>
         </CardContent>
       </Card>
-    )
+    );
   }
 
   return (
@@ -413,9 +362,12 @@ function LoansList({ loans, formatCurrency, getStatusBadge }: any) {
           <CardContent className="p-4">
             <div className="flex items-start justify-between">
               <div>
-                <h3 className="font-semibold">{loan.loan_types?.name || "Loan"}</h3>
+                <h3 className="font-semibold">
+                  {loan.loan_types?.name || "Loan"}
+                </h3>
                 <p className="text-sm text-muted-foreground">
-                  Applied: {new Date(loan.application_date).toLocaleDateString()}
+                  Applied:{" "}
+                  {new Date(loan.application_date).toLocaleDateString()}
                 </p>
                 {loan.purpose && <p className="text-sm mt-1">{loan.purpose}</p>}
               </div>
@@ -424,7 +376,9 @@ function LoansList({ loans, formatCurrency, getStatusBadge }: any) {
             <div className="grid grid-cols-3 gap-4 mt-4 pt-4 border-t">
               <div>
                 <p className="text-xs text-muted-foreground">Amount</p>
-                <p className="font-semibold">{formatCurrency(loan.loan_amount)}</p>
+                <p className="font-semibold">
+                  {formatCurrency(loan.loan_amount)}
+                </p>
               </div>
               <div>
                 <p className="text-xs text-muted-foreground">Interest</p>
@@ -435,12 +389,15 @@ function LoansList({ loans, formatCurrency, getStatusBadge }: any) {
                 <p className="font-semibold">{loan.duration_months} months</p>
               </div>
             </div>
-            {loan.status === "disbursed" && (
+            {loanIsPayable(loan.status) && (
               <div className="mt-4 pt-4 border-t">
                 <div className="flex justify-between text-sm">
                   <span>Balance:</span>
-                  <span className="font-semibold text-red-600">{formatCurrency(loan.balance)}</span>
+                  <span className="font-semibold text-red-600">
+                    {formatCurrency(loan.balance)}
+                  </span>
                 </div>
+                <div className="mt-3 flex justify-end"><LoanRepaymentDialog loan={loan} remainingBalance={Number(loan.balance || 0)} onSuccess={onRepaymentSuccess} /></div>
                 <div className="flex justify-between text-sm">
                   <span>Monthly Payment:</span>
                   <span>{formatCurrency(loan.monthly_payment)}</span>
@@ -451,5 +408,5 @@ function LoansList({ loans, formatCurrency, getStatusBadge }: any) {
         </Card>
       ))}
     </div>
-  )
+  );
 }

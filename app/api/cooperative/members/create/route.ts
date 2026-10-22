@@ -1,3 +1,5 @@
+import { sendMemberAction } from "@/lib/auth-actions"
+import { validPassword } from "@/lib/auth-input"
 import { type NextRequest, NextResponse } from "next/server"
 import { createClient, createAdminClient } from "@/lib/supabase/server"
 import bcrypt from "bcryptjs"
@@ -33,16 +35,6 @@ async function generateUniqueMemberId(supabase: ReturnType<typeof createAdminCli
 }
 
 // Generate a 10-digit numeric account number
-function generateAccountNumber(organizationId: string): string {
-  const orgHash = organizationId
-    .replace(/-/g, "")
-    .split("")
-    .map((c) => c.charCodeAt(0) % 10)
-    .slice(0, 4)
-    .join("")
-  const timestamp = Date.now().toString().slice(-6)
-  return (orgHash + timestamp).padStart(10, "0").slice(0, 10)
-}
 
 export async function POST(request: NextRequest) {
   try {
@@ -103,24 +95,19 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "This email is already registered" }, { status: 400 })
     }
 
+    if (!validPassword(password)) return NextResponse.json({ error: "Use a strong password of 8–72 characters" }, { status: 400 })
     // Hash password
     const passwordHash = await bcrypt.hash(password, 12)
 
-// Generate unique member ID
-async function generateUniqueMemberId(client: any): Promise<string> {
-  let attempts = 0
-  while (attempts < 10) {
-    const id = "M" + Math.floor(Math.random() * 1000000)
-      .toString()
-      .padStart(7, "0")
-    const { data } = await client.from("members").select("id").eq("member_id", id).maybeSingle()
-    if (!data) {
-      return id
-    }
-    attempts++
-  }
-  throw new Error("Failed to generate unique member ID")
-}
+    const memberId = await generateUniqueMemberId(adminClient)
+    const { data: member, error: memberError } = await adminClient.from("members").insert({
+      organization_id: organizationId, member_id: memberId, first_name: firstName.trim(), last_name: lastName.trim(),
+      full_name: `${firstName.trim()} ${lastName.trim()}`, email: email.trim().toLowerCase(), phone: phone.trim(),
+      address: address || null, password_hash: passwordHash, password_changed: true, status: "pending", email_verified: false, custom_data: customFields && typeof customFields === "object" ? customFields : {},
+    }).select().single()
+    if (memberError || !member) return NextResponse.json({ error: "Unable to create member" }, { status: 400 })
+    let verificationEmailSent = false
+    try { await sendMemberAction(member, "verify"); verificationEmailSent = true } catch { console.error("Member verification email could not be delivered") }
 
     // Create wallet for member
     await adminClient.from("member_wallets").insert({
@@ -133,6 +120,7 @@ async function generateUniqueMemberId(client: any): Promise<string> {
 
     return NextResponse.json({
       success: true,
+      verificationEmailSent,
       memberId: member.member_id,
       message: "Member created successfully",
     })
@@ -141,3 +129,4 @@ async function generateUniqueMemberId(client: any): Promise<string> {
     return NextResponse.json({ error: "An error occurred during member creation" }, { status: 500 })
   }
 }
+

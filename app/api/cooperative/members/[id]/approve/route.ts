@@ -1,25 +1,17 @@
+import { getAdminSession } from "@/lib/admin-auth"
 import { type NextRequest, NextResponse } from "next/server"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { sendSMS } from "@/lib/sms"
 import { sendEmail, emailTemplates } from "@/lib/email"
 
 // Generate a 10-digit numeric account number (no TC- prefix)
-function generateAccountNumber(organizationId: string): string {
-  // Use organization ID hash + timestamp for uniqueness
-  const orgHash = organizationId
-    .replace(/-/g, "")
-    .split("")
-    .map((c) => c.charCodeAt(0) % 10)
-    .slice(0, 4)
-    .join("")
-  const timestamp = Date.now().toString().slice(-6)
-  return (orgHash + timestamp).padStart(10, "0").slice(0, 10)
-}
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const { id: memberId } = await params
-    const { organizationId, approvedBy } = await request.json()
+    const session = await getAdminSession()
+    const organizationId = session.organizationId
+    const approvedBy = session.userId
 
     if (!memberId || !organizationId) {
       return NextResponse.json({ error: "Missing required fields" }, { status: 400 })
@@ -48,7 +40,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
     let accountNumber = member.virtual_account_number
     if (!accountNumber) {
-      accountNumber = generateAccountNumber(organizationId)
+      accountNumber = null
       console.log("[v0] Generated account number during approval:", accountNumber)
     }
 
@@ -61,7 +53,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         approved_at: new Date().toISOString(),
         approved_by: approvedBy || null,
         virtual_account_number: accountNumber,
-        virtual_account_bank: "TrustCoop Bank",
+        virtual_account_bank: member.virtual_account_number ? undefined : null,
         virtual_account_name: memberName,
       })
       .eq("id", memberId)
@@ -143,3 +135,4 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     return NextResponse.json({ error: "Failed to approve member" }, { status: 500 })
   }
 }
+

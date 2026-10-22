@@ -80,7 +80,7 @@ function emailWrapper(content: string, title: string, subtitle?: string): string
     </head>
     <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px; background-color: #f5f5f5;">
       <div style="background: linear-gradient(135deg, ${BRAND_COLOR} 0%, #1a1a6b 100%); padding: 30px; border-radius: 12px 12px 0 0; text-align: center;">
-        <img src="/images/trust-20coop.png" alt="${BRAND_NAME}" style="height: 50px; margin-bottom: 15px;" />
+        <img src="https://trustcoopapp.com/trustcoop-logo.png" alt="${BRAND_NAME}" style="height: 50px; margin-bottom: 15px;" />
         <h1 style="color: white; margin: 0; font-size: 24px;">${title}</h1>
         ${subtitle ? `<p style="color: rgba(255,255,255,0.9); margin: 10px 0 0 0;">${subtitle}</p>` : ""}
       </div>
@@ -457,38 +457,7 @@ export const emailTemplates = {
   }),
 
   // Password reset (temporary password)
-  passwordReset: (data: {
-    memberName: string
-    cooperativeName: string
-    tempPassword: string
-    loginUrl: string
-  }) => ({
-    subject: `[${BRAND_NAME}] Password Reset - ${data.cooperativeName}`,
-    html: emailWrapper(
-      `
-      <p style="margin: 0 0 20px 0; font-size: 16px;">Dear <strong>${data.memberName}</strong>,</p>
-      
-      <p style="margin: 0 0 20px 0;">You requested a password reset for your account at <strong>${data.cooperativeName}</strong>.</p>
-      
-      <div style="background: #f0f9ff; padding: 20px; border-radius: 8px; border: 2px solid ${BRAND_COLOR}; margin: 20px 0; text-align: center;">
-        <p style="margin: 0; color: #6b7280; font-size: 14px;">Your Temporary Password</p>
-        <p style="margin: 10px 0 0 0; font-size: 28px; font-weight: bold; color: ${BRAND_COLOR}; font-family: monospace; letter-spacing: 2px;">${data.tempPassword}</p>
-      </div>
-      
-      <div style="background: #fef3c7; padding: 15px; border-radius: 8px; border-left: 4px solid #f59e0b; margin: 20px 0;">
-        <p style="margin: 0; color: #92400e;"><strong>Security Notice:</strong> Please log in and change your password immediately. This temporary password will expire in 1 hour.</p>
-      </div>
-      
-      <p style="margin: 20px 0 0 0; color: #6b7280; font-size: 14px;">If you did not request this password reset, please ignore this email or contact your cooperative administrator.</p>
-      
-      <div style="margin-top: 30px; text-align: center;">
-        <a href="${data.loginUrl}" style="display: inline-block; background: ${BRAND_COLOR}; color: white; padding: 14px 28px; text-decoration: none; border-radius: 8px; font-weight: 600;">Login Now</a>
-      </div>
-    `,
-      "Password Reset",
-      `${data.cooperativeName}`,
-    ),
-  }),
+
 
   // Deposit confirmation
   depositConfirmation: (data: {
@@ -1058,3 +1027,4 @@ export function RepaymentFailedEmail({
     </div>
   )
 }
+

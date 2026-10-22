@@ -1,12 +1,12 @@
-import { NextResponse } from "next/server"
-import { destroyMemberSession } from "@/lib/member-auth"
+import { signOutBrowser } from "@/lib/browser-sign-out";
+import { NextResponse } from "next/server";
 
 export async function POST() {
   try {
-    await destroyMemberSession()
-    return NextResponse.json({ success: true })
+    await signOutBrowser();
+    return NextResponse.json({ success: true });
   } catch (error) {
-    console.error("[Member Logout] Error:", error)
-    return NextResponse.json({ error: "Logout failed" }, { status: 500 })
+    console.error("[Member Logout] Error:", error);
+    return NextResponse.json({ error: "Logout failed" }, { status: 500 });
   }
 }

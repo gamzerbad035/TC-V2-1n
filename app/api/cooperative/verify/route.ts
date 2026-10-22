@@ -44,7 +44,7 @@ export async function GET(request: NextRequest) {
       // Lookup by member_registration_id (preferred for member signup)
       const result = await supabase
         .from("organizations")
-        .select("id, name, slug, cooperative_id, member_registration_id, status, subscription_status")
+        .select("id, name, slug, cooperative_id, member_registration_id, status, subscription_status, subscription_end_date")
         .eq("member_registration_id", normalizedRegId)
         .maybeSingle()
       
@@ -67,7 +67,7 @@ export async function GET(request: NextRequest) {
       
       const result = await supabase
         .from("organizations")
-        .select("id, name, slug, cooperative_id, member_registration_id, status, subscription_status")
+        .select("id, name, slug, cooperative_id, member_registration_id, status, subscription_status, subscription_end_date")
         .eq("cooperative_id", normalizedCoopId)
         .maybeSingle()
       
@@ -122,7 +122,7 @@ export async function GET(request: NextRequest) {
     }
 
     // Check subscription status
-    if (organization.subscription_status === "suspended" || organization.subscription_status === "cancelled") {
+    if (!["active", "trial"].includes(organization.subscription_status) || (organization.subscription_end_date && new Date(organization.subscription_end_date) <= new Date())) {
       return NextResponse.json({ 
         error: "This cooperative's subscription is not active. Please contact the administrator.",
         debugInfo: {
@@ -158,3 +158,4 @@ export async function GET(request: NextRequest) {
     }, { status: 500 })
   }
 }
+

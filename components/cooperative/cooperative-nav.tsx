@@ -1,235 +1,323 @@
-"use client"
-
-import type { User } from "@supabase/supabase-js"
-import type { Organization } from "@/lib/types"
-import Link from "next/link"
-import Image from "next/image"
-import { useState, useMemo } from "react"
-import { Button } from "@/components/ui/button"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
-import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet"
+"use client";
+import { useSignOutConfirmation } from "@/components/shared/use-sign-out-confirmation";
+import type { User } from "@supabase/supabase-js";
+import type { Organization } from "@/lib/types";
+import Link from "@/components/shared/navigation-link";
+import { usePathname } from "next/navigation";
+import { useState } from "react";
 import {
   LayoutDashboard,
-  LogOut,
-  Settings,
   Users,
-  Menu,
-  FileText,
   Wallet,
-  MessageSquare,
-  UserCog,
-  Activity,
   CreditCard,
   PiggyBank,
-  Lock,
-  ArrowUpFromLine,
   UserCheck,
-} from "lucide-react"
-import { createClient } from "@/lib/supabase/client"
-import { useRouter, usePathname } from "next/navigation"
-import { Badge } from "@/components/ui/badge"
-import { SUBSCRIPTION_PLANS, type SubscriptionPlan } from "@/lib/utils/subscription"
-
-interface CooperativeNavProps {
-  user?: User
-  organization?: Organization
-  pendingCount?: number
-  organizationName?: string // For backward compatibility with audit-logs page
-}
-
-export function CooperativeNav({ user, organization, pendingCount = 0, organizationName }: CooperativeNavProps) {
-  const router = useRouter()
-  const pathname = usePathname()
-  const [mobileOpen, setMobileOpen] = useState(false)
-
-  const handleSignOut = async () => {
-    const supabase = createClient()
-    await supabase.auth.signOut()
-    router.push("/auth/login")
+  ArrowUpFromLine,
+  FileText,
+  UserCog,
+  MessageSquare,
+  Settings,
+  Activity,
+  Menu,
+  X,
+  LogOut,
+  Lock,
+  Building2,
+  ChevronRight,
+  Search,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  SUBSCRIPTION_PLANS,
+  type SubscriptionPlan,
+} from "@/lib/utils/subscription";
+import { toast } from "sonner";
+const links = [
+  { path: "", label: "Overview", icon: LayoutDashboard, group: "Workspace" },
+  { path: "/members", label: "Members", icon: Users, group: "Workspace" },
+  {
+    path: "/applications",
+    label: "Applications",
+    icon: FileText,
+    group: "Workspace",
+  },
+  {
+    path: "/enrollments",
+    label: "Enrollments",
+    icon: UserCheck,
+    group: "Workspace",
+  },
+  {
+    path: "/wallet",
+    label: "Cooperative wallet",
+    icon: Wallet,
+    group: "Finance",
+  },
+  {
+    path: "/deposits",
+    label: "Deposit requests",
+    icon: Wallet,
+    group: "Finance",
+  },
+  {
+    path: "/withdrawal-requests",
+    label: "Withdrawals",
+    icon: ArrowUpFromLine,
+    group: "Finance",
+  },
+  {
+    path: "/loan-types",
+    label: "Loan products",
+    icon: CreditCard,
+    group: "Finance",
+  },
+  {
+    path: "/savings-programs",
+    label: "Savings programmes",
+    icon: PiggyBank,
+    group: "Finance",
+  },
+  {
+    path: "/savings-requests",
+    label: "Savings requests",
+    icon: FileText,
+    group: "Finance",
+  },
+  {
+    path: "/reports",
+    label: "Reports",
+    icon: FileText,
+    group: "Management",
+    paid: true,
+  },
+  {
+    path: "/broadcasts",
+    label: "Announcements",
+    icon: MessageSquare,
+    group: "Management",
+  },
+  {
+    path: "/sms",
+    label: "SMS messages",
+    icon: MessageSquare,
+    group: "Management",
+    paid: true,
+  },
+  {
+    path: "/staff",
+    label: "Staff & roles",
+    icon: UserCog,
+    group: "Management",
+    paid: true,
+  },
+  {
+    path: "/staff-monitoring",
+    label: "Staff monitoring",
+    icon: Activity,
+    group: "Management",
+    paid: true,
+  },
+  {
+    path: "/audit-logs",
+    label: "Activity history",
+    icon: Activity,
+    group: "Management",
+  },
+  {
+    path: "/subscription",
+    label: "Subscription",
+    icon: CreditCard,
+    group: "Administration",
+  },
+  {
+    path: "/settings",
+    label: "Settings",
+    icon: Settings,
+    group: "Administration",
+  },
+];
+export function CooperativeNav({
+  user,
+  organization,
+  pendingCount = 0,
+  organizationName,
+}: {
+  user?: User;
+  organization?: Organization;
+  pendingCount?: number;
+  organizationName?: string;
+}) {
+  const pathname = usePathname(),
+    [open, setOpen] = useState(false),
+    [filter, setFilter] = useState(""),
+    [busy, setBusy] = useState(false);
+  const plan =
+    SUBSCRIPTION_PLANS[
+      (organization?.subscription_plan || "trial") as SubscriptionPlan
+    ];
+  const paid = plan?.tier === "standard" || plan?.tier === "premium";
+  const name = organization?.name || organizationName || "Cooperative";
+  const current = links.find((l) => pathname === "/auth/cooperative" + l.path);
+  const visible = links.filter((l) =>
+    l.label.toLowerCase().includes(filter.toLowerCase()),
+  );
+  const { confirmSignOut, signOutDialog } = useSignOutConfirmation();
+  async function logout() {
+    if (!(await confirmSignOut())) return;
+    setBusy(true);
+    try {
+      const r = await fetch("/api/cooperative/logout", { method: "POST" });
+      if (!r.ok) throw Error();
+      window.location.href = "/auth/login";
+    } catch {
+      toast.error("Unable to sign out. Try again.");
+      setBusy(false);
+    }
   }
-
-  // Determine subscription tier for access control
-  const subscriptionPlan = organization?.subscription_plan as SubscriptionPlan || "trial"
-  const planConfig = SUBSCRIPTION_PLANS[subscriptionPlan]
-  const tier = planConfig?.tier || "trial"
-  
-  // Check feature access based on subscription tier
-  const hasRoleBasedAccess = tier === "standard" || tier === "premium"
-  const hasSMSAccess = tier === "standard" || tier === "premium"
-  const hasAdvancedReporting = tier === "standard" || tier === "premium"
-  const hasAuditLogs = tier === "standard" || tier === "premium"
-
-  // Build navigation items based on subscription access
-  const navItems = useMemo(() => {
-    const items = [
-      { href: "/auth/cooperative/dashboard", label: "Dashboard", icon: LayoutDashboard },
-      { href: "/auth/cooperative/members", label: "Members", icon: Users, badge: pendingCount },
-      { href: "/auth/cooperative/wallet", label: "Wallet", icon: Wallet },
-      { href: "/auth/cooperative/loan-types", label: "Products", icon: CreditCard },
-      { href: "/auth/cooperative/savings-programs", label: "Savings", icon: PiggyBank },
-      { href: "/auth/cooperative/enrollments", label: "Enrollments", icon: UserCheck },
-      { href: "/auth/cooperative/withdrawal-requests", label: "Withdrawals", icon: ArrowUpFromLine },
-    ]
-
-    // Add Staff menu for Standard and Premium plans
-    if (hasRoleBasedAccess) {
-      items.push({ href: "/auth/cooperative/staff", label: "Staff", icon: UserCog })
-    }
-
-    // Add Reports menu for Standard and Premium plans
-    if (hasAdvancedReporting) {
-      items.push({ href: "/auth/cooperative/reports", label: "Reports", icon: FileText })
-    }
-
-    // Add SMS menu for Standard and Premium plans
-    if (hasSMSAccess) {
-      items.push({ href: "/auth/cooperative/sms", label: "SMS", icon: MessageSquare })
-    }
-
-    // Always add Settings at the end
-    items.push({ href: "/auth/cooperative/settings", label: "Settings", icon: Settings })
-
-    return items
-  }, [pendingCount, hasRoleBasedAccess, hasAdvancedReporting, hasSMSAccess])
-
-  const isActive = (href: string) => pathname === href
-
-  // Get display name (support backward compatibility with organizationName prop)
-  const displayName = organization?.name || organizationName || "Cooperative"
-  const cooperativeId = organization?.cooperative_id || ""
-  const userEmail = user?.email || ""
-
   return (
-    <header className="sticky top-0 z-50 border-b bg-white/95 backdrop-blur supports-[backdrop-filter]:bg-white/60">
-      <div className="container mx-auto flex h-16 items-center justify-between px-4">
-        {/* Left section */}
-        <div className="flex items-center gap-6">
-          <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
-            <SheetTrigger asChild className="lg:hidden">
-              <Button variant="ghost" size="icon" className="hover:bg-gray-100">
-                <Menu className="h-5 w-5" />
-              </Button>
-            </SheetTrigger>
-            <SheetContent side="left" className="w-72 p-0">
-              <div className="border-b p-6">
-                <Image src="/trustcoop-logo.png" alt="TrustCoop" width={120} height={32} />
-              </div>
-              <div className="border-b bg-gradient-to-r from-emerald-50 to-teal-50 p-4">
-                <p className="text-xs font-medium text-emerald-600">COOPERATIVE</p>
-                <p className="mt-1 truncate font-semibold text-gray-900">{displayName}</p>
-                {cooperativeId && <p className="text-xs font-mono text-gray-500">{cooperativeId}</p>}
-                {!hasRoleBasedAccess && (
-                  <Badge variant="outline" className="mt-2 text-xs">
-                    <Lock className="mr-1 h-3 w-3" />
-                    {planConfig?.name || "Trial"}
-                  </Badge>
-                )}
-              </div>
-              <nav className="flex flex-col gap-1 p-4">
-                {navItems.map((item) => {
-                  const Icon = item.icon
-                  const active = isActive(item.href)
-                  return (
-                    <Link
-                      key={item.href}
-                      href={item.href}
-                      onClick={() => setMobileOpen(false)}
-                      className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-all ${
-                        active ? "bg-emerald-50 text-emerald-700" : "text-gray-600 hover:bg-gray-50 hover:text-gray-900"
-                      }`}
-                    >
-                      <Icon className="h-4 w-4" />
-                      {item.label}
-                      {item.badge && item.badge > 0 && (
-                        <Badge variant="destructive" className="ml-auto h-5 min-w-[20px] px-1.5 text-xs">
-                          {item.badge}
-                        </Badge>
-                      )}
-                    </Link>
-                  )
-                })}
-              </nav>
-            </SheetContent>
-          </Sheet>
-
-          <Link href="/auth/cooperative/dashboard" className="hidden lg:block">
-            <Image src="/trustcoop-logo.png" alt="TrustCoop" width={110} height={30} priority />
-          </Link>
-
-          <nav className="hidden items-center gap-1 lg:flex">
-            {navItems.map((item) => {
-              const Icon = item.icon
-              const active = isActive(item.href)
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-all ${
-                    active ? "bg-emerald-50 text-emerald-700" : "text-gray-600 hover:bg-gray-50 hover:text-gray-900"
-                  }`}
-                >
-                  <Icon className="h-4 w-4" />
-                  {item.label}
-                  {item.badge && item.badge > 0 && (
-                    <Badge variant="destructive" className="ml-1 h-5 min-w-[20px] px-1 text-xs">
-                      {item.badge}
-                    </Badge>
-                  )}
-                </Link>
-              )
-            })}
-          </nav>
-        </div>
-
-        {/* Right section */}
-        <div className="flex items-center gap-3">
-          <div className="hidden text-right md:block">
-            <p className="truncate text-sm font-medium text-gray-900">{displayName}</p>
-            {userEmail && <p className="text-xs text-gray-500">{userEmail}</p>}
-          </div>
-
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="outline"
-                className="h-9 w-9 rounded-full border-gray-200 bg-gradient-to-br from-emerald-50 to-teal-50 p-0 hover:from-emerald-100 hover:to-teal-100"
+    <>
+      {signOutDialog}
+      <>
+        {open && (
+          <button
+            aria-label="Close cooperative navigation"
+            onClick={() => setOpen(false)}
+            className="fixed inset-0 z-40 bg-slate-950/50 lg:hidden"
+          />
+        )}
+        <aside
+          className={`cooperative-sidebar fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r bg-[#102e33] text-slate-200 transition-transform lg:translate-x-0 ${open ? "translate-x-0" : "-translate-x-full"}`}
+        >
+          <div className="border-b border-white/10 px-5 py-6">
+            <div className="flex items-center gap-3">
+              <span className="rounded-xl bg-teal-400/15 p-2 text-teal-300">
+                <Building2 className="h-5 w-5" />
+              </span>
+              <Link
+                href="/auth/cooperative"
+                className="text-lg font-semibold text-white"
               >
-                <span className="text-sm font-semibold text-emerald-700">
-                  {displayName.substring(0, 2).toUpperCase()}
-                </span>
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-56">
-              <DropdownMenuLabel className="font-normal">
-                <div className="flex flex-col space-y-1">
-                  <p className="text-sm font-medium text-gray-900">{displayName}</p>
-                  {userEmail && <p className="truncate text-xs text-gray-500">{userEmail}</p>}
-                  {cooperativeId && <p className="text-xs font-mono text-gray-400">{cooperativeId}</p>}
+                TrustCoop
+              </Link>
+              <button
+                className="ml-auto lg:hidden"
+                aria-label="Close cooperative navigation"
+                onClick={() => setOpen(false)}
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <p
+              className="mt-4 truncate text-sm font-medium text-white"
+              title={name}
+            >
+              {name}
+            </p>
+            <p className="mt-1 text-[10px] uppercase tracking-wider text-teal-200/50">
+              {organization?.cooperative_id || "Cooperative workspace"}
+            </p>
+          </div>
+          <div className="relative mx-4 mt-4">
+            <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-500" />
+            <input
+              aria-label="Find a workspace page"
+              placeholder="Find a page…"
+              value={filter}
+              onChange={(e) => setFilter(e.target.value)}
+              className="h-9 w-full rounded-lg border border-white/10 bg-white/5 pl-9 pr-3 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-teal-500"
+            />
+          </div>
+          <nav
+            aria-label="Cooperative navigation"
+            className="flex-1 overflow-y-auto px-4 pb-5"
+          >
+            {visible.map((l, i) => {
+              const href = "/auth/cooperative" + l.path;
+              const Icon = l.icon;
+              const locked = l.paid && !paid;
+              const active =
+                pathname === href ||
+                (l.path === "/members" && pathname.startsWith(href + "/")) ||
+                (l.path === "/settings" && pathname.startsWith(href + "/"));
+              return (
+                <div key={href}>
+                  {(i === 0 || visible[i - 1].group !== l.group) && (
+                    <p className="mb-2 mt-5 px-3 text-[10px] font-semibold uppercase tracking-[.18em] text-teal-100/35">
+                      {l.group}
+                    </p>
+                  )}
+                  <Link
+                    href={href}
+                    onClick={() => setOpen(false)}
+                    aria-current={active ? "page" : undefined}
+                    className={`mb-1 flex min-h-10 items-center gap-3 rounded-lg px-3 py-2 text-[13px] transition-colors ${active ? "bg-teal-400/15 text-teal-200 ring-1 ring-inset ring-teal-300/20" : "text-slate-400 hover:bg-white/5 hover:text-white"}`}
+                  >
+                    <Icon className="h-4 w-4 shrink-0" />
+                    {l.label}
+                    {locked ? (
+                      <Lock className="ml-auto h-3 w-3 text-slate-500" />
+                    ) : l.path === "/members" && pendingCount > 0 ? (
+                      <span className="ml-auto rounded bg-amber-300/15 px-1.5 text-xs text-amber-200">
+                        {pendingCount}
+                      </span>
+                    ) : null}
+                  </Link>
                 </div>
-              </DropdownMenuLabel>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem asChild>
-                <Link href="/auth/cooperative/settings">
-                  <Settings className="mr-2 h-4 w-4" />
-                  Settings
-                </Link>
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem onClick={handleSignOut} className="text-red-600 focus:text-red-600">
-                <LogOut className="mr-2 h-4 w-4" />
-                Sign Out
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
-      </div>
-    </header>
-  )
+              );
+            })}
+            {!visible.length && (
+              <p className="mt-6 text-center text-xs text-slate-400">
+                No matching pages
+              </p>
+            )}
+          </nav>
+          <div className="border-t border-white/10 p-5">
+            <Link
+              href="/auth/cooperative/subscription"
+              className="mb-3 block truncate text-xs text-teal-200"
+            >
+              {plan?.name || "Subscription"} · Manage plan
+            </Link>
+            <p className="truncate text-xs text-slate-400">
+              {user?.email || "Administrator"}
+            </p>
+            <button
+              disabled={busy}
+              onClick={logout}
+              className="mt-3 flex items-center gap-2 text-xs text-slate-400 hover:text-white"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              {busy ? "Signing out…" : "Sign out"}
+            </button>
+          </div>
+        </aside>
+        <header className="sticky top-0 z-30 flex h-[76px] items-center justify-between gap-3 border-b bg-white/95 px-4 backdrop-blur sm:px-8">
+          <div className="flex min-w-0 items-center gap-3">
+            <Button
+              variant="ghost"
+              size="icon"
+              className="lg:hidden"
+              aria-label="Open cooperative navigation"
+              onClick={() => setOpen(true)}
+            >
+              <Menu className="h-5 w-5" />
+            </Button>
+            <span className="hidden max-w-60 truncate text-sm text-slate-400 sm:inline">
+              {name}
+            </span>
+            <ChevronRight className="hidden h-3.5 w-3.5 text-slate-300 sm:block" />
+            <p className="truncate text-sm font-medium text-slate-700">
+              {current?.label || "Cooperative workspace"}
+            </p>
+          </div>
+          <Link
+            href="/auth/cooperative/broadcasts"
+            className="shrink-0 rounded-full border bg-slate-50 px-3 py-1.5 text-xs text-slate-600"
+          >
+            Announcements
+          </Link>
+        </header>
+      </>
+    </>
+  );
 }

@@ -1,111 +1,128 @@
-import { type NextRequest, NextResponse } from "next/server"
-import { createClient, createAdminClient } from "@/lib/supabase/server"
-
-export async function GET(request: NextRequest) {
-  const supabase = await createClient()
-  const { searchParams } = new URL(request.url)
-  const organizationId = searchParams.get("organizationId")
-
-  if (!organizationId) {
-    return NextResponse.json({ error: "Organization ID required" }, { status: 400 })
-  }
-
-  // Verify user is admin of this organization
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-  }
-
-  const { data: orgAdmin } = await supabase
-    .from("organization_admins")
-    .select("organization_id")
-    .eq("user_id", user.id)
-    .eq("organization_id", organizationId)
-    .single()
-
-  if (!orgAdmin) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-  }
-
-  // Fetch Paystack settings
-  const { data: settings, error } = await supabase
+import { recordAdminEvent } from "@/lib/console/server";
+import { NextResponse } from "next/server";
+import { createAdminClient } from "@/lib/supabase/server";
+import { getAdminSession } from "@/lib/admin-auth";
+export async function GET() {
+  const session = await getAdminSession();
+  const { data, error } = await createAdminClient()
     .from("paystack_settings")
-    .select("*")
-    .eq("organization_id", organizationId)
-    .single()
-
-  if (error && error.code !== "PGRST116") {
-    return NextResponse.json({ error: "Failed to fetch settings" }, { status: 500 })
-  }
-
-  return NextResponse.json({ settings })
+    .select("public_key, secret_key, is_enabled")
+    .eq("organization_id", session.organizationId)
+    .maybeSingle();
+  if (error)
+    return NextResponse.json(
+      { error: "Unable to load payment settings" },
+      { status: 503 },
+    );
+  return NextResponse.json({
+    settings: data
+      ? {
+          public_key: data.public_key,
+          is_enabled: data.is_enabled,
+          has_secret_key: !!data.secret_key,
+        }
+      : null,
+  });
 }
-
-export async function POST(request: NextRequest) {
-  const supabase = await createClient()
-  const adminClient = createAdminClient()
-  const body = await request.json()
-
-  const { organizationId, public_key, secret_key, is_enabled } = body
-
-  if (!organizationId) {
-    return NextResponse.json({ error: "Organization ID required" }, { status: 400 })
-  }
-
-  // Verify user is admin of this organization
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-  }
-
-  const { data: orgAdmin } = await supabase
-    .from("organization_admins")
-    .select("organization_id")
-    .eq("user_id", user.id)
-    .eq("organization_id", organizationId)
-    .single()
-
-  if (!orgAdmin) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-  }
-
-  // Check if settings exist
-  const { data: existingSettings } = await adminClient
+export async function POST(request: Request) {
+  const session = await getAdminSession();
+  const { public_key, secret_key, is_enabled } = await request.json();
+  if (
+    typeof public_key !== "string" ||
+    !/^pk_(test|live)_[a-zA-Z0-9]+$/.test(public_key) ||
+    typeof is_enabled !== "boolean" ||
+    (secret_key !== undefined &&
+      (typeof secret_key !== "string" ||
+        !/^sk_(test|live)_[a-zA-Z0-9]+$/.test(secret_key)))
+  )
+    return NextResponse.json(
+      { error: "Invalid payment settings" },
+      { status: 400 },
+    );
+  if (secret_key && public_key.split("_")[1] !== secret_key.split("_")[1])
+    return NextResponse.json(
+      { error: "Public and secret keys must use the same mode" },
+      { status: 400 },
+    );
+  const admin = createAdminClient();
+  const { data: existing } = await admin
     .from("paystack_settings")
-    .select("id")
-    .eq("organization_id", organizationId)
-    .single()
-
-  let result
-  if (existingSettings) {
-    // Update existing settings
-    result = await adminClient
-      .from("paystack_settings")
-      .update({
-        public_key,
-        secret_key,
-        is_enabled,
-        updated_at: new Date().toISOString(),
-      })
-      .eq("organization_id", organizationId)
-  } else {
-    // Insert new settings
-    result = await adminClient.from("paystack_settings").insert({
-      organization_id: organizationId,
-      public_key,
-      secret_key,
-      is_enabled,
-    })
+    .select("id, secret_key")
+    .eq("organization_id", session.organizationId)
+    .maybeSingle();
+  if (is_enabled && !secret_key && !existing?.secret_key)
+    return NextResponse.json(
+      { error: "Add a secret key before enabling payments" },
+      { status: 400 },
+    );
+  const effectiveSecret = secret_key || existing?.secret_key;
+  if (
+    effectiveSecret &&
+    public_key.split("_")[1] !== effectiveSecret.split("_")[1]
+  )
+    return NextResponse.json(
+      { error: "Provide a matching secret key when changing test/live mode" },
+      { status: 400 },
+    );
+  if (!existing && !secret_key)
+    return NextResponse.json(
+      {
+        error: "Add a secret key when configuring Paystack for the first time",
+      },
+      { status: 400 },
+    );
+  if (
+    secret_key &&
+    existing?.secret_key &&
+    secret_key !== existing.secret_key
+  ) {
+    const { data: account, error } = await admin
+      .from("cooperative_receiving_accounts")
+      .select("id")
+      .eq("organization_id", session.organizationId)
+      .maybeSingle();
+    if (error)
+      return NextResponse.json(
+        { error: "Could not verify existing receiving account" },
+        { status: 503 },
+      );
+    if (account)
+      return NextResponse.json(
+        {
+          error:
+            "A receiving account is linked to this integration. Contact support to rotate keys or change merchant without interrupting payments.",
+        },
+        { status: 409 },
+      );
   }
-
-  if (result.error) {
-    console.error("Failed to save Paystack settings:", result.error)
-    return NextResponse.json({ error: "Failed to save settings" }, { status: 500 })
-  }
-
-  return NextResponse.json({ success: true })
+  const values = {
+    public_key,
+    ...(secret_key ? { secret_key } : {}),
+    is_enabled,
+    is_active: is_enabled,
+    updated_at: new Date().toISOString(),
+  };
+  const result = existing
+    ? await admin.from("paystack_settings").update(values).eq("id", existing.id)
+    : await admin
+        .from("paystack_settings")
+        .insert({ ...values, organization_id: session.organizationId });
+  if (result.error)
+    return NextResponse.json(
+      { error: "Unable to save payment settings" },
+      { status: 503 },
+    );
+  await recordAdminEvent(
+    request,
+    {
+      userId: session.userId,
+      email: session.email,
+      kind: "cooperative",
+      organizationId: session.organizationId,
+    },
+    "payment.settings_updated",
+    "success",
+    { enabled: is_enabled, mode: public_key.split("_")[1] },
+  );
+  return NextResponse.json({ success: true });
 }

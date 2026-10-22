@@ -1,106 +1,96 @@
-import { createAdminClient } from "@/lib/supabase/server"
-import { getMemberSession } from "@/lib/member-auth"
-import { NextResponse } from "next/server"
-
-export const dynamic = "force-dynamic"
-
-// PATCH - Update enrollment (pause, resume, cancel)
-export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  try {
-    const { id: enrollmentId } = await params
-    const session = await getMemberSession()
-
-    if (!session || !session.memberId) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-    }
-
-    const body = await request.json()
-    const { action } = body
-
-    if (!action || !["pause", "resume", "cancel"].includes(action)) {
-      return NextResponse.json({ error: "Invalid action" }, { status: 400 })
-    }
-
-    const supabase = createAdminClient()
-
-    // Get enrollment
-    const { data: enrollment } = await supabase
-      .from("savings_program_enrollments")
+import { NextResponse } from "next/server";
+import { getMemberSession } from "@/lib/member-auth";
+import { createAdminClient } from "@/lib/supabase/server";
+export async function PATCH(
+  request: Request,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  const session = await getMemberSession();
+  if (!session)
+    return NextResponse.json(
+      { error: "Member login required" },
+      { status: 401 },
+    );
+  const { id } = await params;
+  const { action } = await request.json();
+  if (!["pause", "resume", "cancel"].includes(action))
+    return NextResponse.json(
+      { error: "Invalid enrolment action" },
+      { status: 400 },
+    );
+  const db = createAdminClient();
+  let table = "member_program_enrollments";
+  let result = await db
+    .from(table)
+    .select("*")
+    .eq("id", id)
+    .eq("member_id", session.memberId)
+    .eq("organization_id", session.organizationId)
+    .maybeSingle();
+  if (result.error)
+    return NextResponse.json(
+      { error: "Enrolment unavailable" },
+      { status: 503 },
+    );
+  if (!result.data) {
+    table = "savings_program_enrollments";
+    result = await db
+      .from(table)
       .select("*")
-      .eq("id", enrollmentId)
+      .eq("id", id)
       .eq("member_id", session.memberId)
-      .single()
-
-    if (!enrollment) {
-      return NextResponse.json({ error: "Enrollment not found" }, { status: 404 })
-    }
-
-    const newStatus = action === "pause" ? "paused" : action === "resume" ? "active" : "cancelled"
-
-    const { data: updated, error } = await supabase
-      .from("savings_program_enrollments")
-      .update({ status: newStatus })
-      .eq("id", enrollmentId)
-      .select()
-      .single()
-
-    if (error) {
-      console.error("Update enrollment error:", error)
-      return NextResponse.json({ error: "Failed to update enrollment" }, { status: 500 })
-    }
-
-    return NextResponse.json({
-      success: true,
-      enrollment: updated,
-      message: `Enrollment ${action}ed successfully`,
-    })
-  } catch (error) {
-    console.error("Error in enrollment PATCH:", error)
-    return NextResponse.json({ error: "Failed to update enrollment" }, { status: 500 })
+      .eq("organization_id", session.organizationId)
+      .maybeSingle();
   }
+  const e = result.data;
+  if (!e)
+    return NextResponse.json({ error: "Enrolment not found" }, { status: 404 });
+  if (
+    action === "cancel" &&
+    Number(e.enrolled_amount || e.total_contributed || 0) > 0
+  )
+    return NextResponse.json(
+      {
+        error:
+          "Request release of your programme savings before cancelling this enrolment.",
+      },
+      { status: 409 },
+    );
+  const status =
+    action === "pause"
+      ? "paused"
+      : action === "resume"
+        ? "active"
+        : "cancelled";
+  const { data, error } = await db
+    .from(table)
+    .update(
+      table === "member_program_enrollments"
+        ? { enrollment_status: status }
+        : { status },
+    )
+    .eq("id", id)
+    .eq("member_id", session.memberId)
+    .eq("organization_id", session.organizationId)
+    .select()
+    .single();
+  return error
+    ? NextResponse.json(
+        { error: "Enrolment could not be updated" },
+        { status: 503 },
+      )
+    : NextResponse.json({ success: true, enrollment: { ...data, status } });
 }
-
-// DELETE - Cancel enrollment
-export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  try {
-    const { id: enrollmentId } = await params
-    const session = await getMemberSession()
-
-    if (!session || !session.memberId) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-    }
-
-    const supabase = createAdminClient()
-
-    // Get enrollment
-    const { data: enrollment } = await supabase
-      .from("savings_program_enrollments")
-      .select("*")
-      .eq("id", enrollmentId)
-      .eq("member_id", session.memberId)
-      .single()
-
-    if (!enrollment) {
-      return NextResponse.json({ error: "Enrollment not found" }, { status: 404 })
-    }
-
-    // Update status to cancelled instead of deleting
-    const { error } = await supabase
-      .from("savings_program_enrollments")
-      .update({ status: "cancelled" })
-      .eq("id", enrollmentId)
-
-    if (error) {
-      console.error("Delete enrollment error:", error)
-      return NextResponse.json({ error: "Failed to cancel enrollment" }, { status: 500 })
-    }
-
-    return NextResponse.json({
-      success: true,
-      message: "Enrollment cancelled successfully",
-    })
-  } catch (error) {
-    console.error("Error in enrollment DELETE:", error)
-    return NextResponse.json({ error: "Failed to cancel enrollment" }, { status: 500 })
-  }
+export async function DELETE(
+  request: Request,
+  context: { params: Promise<{ id: string }> },
+) {
+  return PATCH(
+    new Request(request.url, {
+      method: "PATCH",
+      headers: request.headers,
+      body: JSON.stringify({ action: "cancel" }),
+    }),
+    context,
+  );
 }

@@ -1,68 +1,85 @@
-import { NextResponse } from "next/server"
-import { createAdminClient } from "@/lib/supabase/server"
-import { getMemberSession } from "@/lib/member-auth"
+import { visibleAnnouncements } from "@/lib/console/server";
+import { publicMember } from "@/lib/public-member";
+import { NextResponse } from "next/server";
+import { createAdminClient } from "@/lib/supabase/server";
+import { getMemberSession } from "@/lib/member-auth";
 
 export async function GET() {
   try {
-    const session = await getMemberSession()
+    const session = await getMemberSession();
 
     if (!session) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const supabase = createAdminClient()
+    const supabase = createAdminClient();
 
     // Get member with organization
     const { data: member, error: memberError } = await supabase
       .from("members")
       .select("*")
       .eq("id", session.memberId)
-      .single()
+      .eq("organization_id", session.organizationId)
+      .single();
 
     if (memberError || !member) {
-      return NextResponse.json({ error: "Member not found" }, { status: 404 })
+      return NextResponse.json({ error: "Member not found" }, { status: 404 });
     }
 
     // Check if profile is complete - require essential fields
     const isProfileComplete = !!(
+      member.phone &&
+      member.occupation &&
       member.date_of_birth &&
       member.address &&
       member.bank_account_number &&
       member.bank_account_name &&
       member.bank_code
-    )
-
-    if (!isProfileComplete) {
-      return NextResponse.json({ 
-        requireProfileCompletion: true,
-        message: "Please complete your profile to access your dashboard"
-      })
-    }
+    );
 
     // Get organization
     const { data: organization } = await supabase
       .from("organizations")
       .select("*")
       .eq("id", session.organizationId)
-      .maybeSingle()
+      .maybeSingle();
 
     if (!organization) {
-      return NextResponse.json({ error: "Organization not found" }, { status: 404 })
+      return NextResponse.json(
+        { error: "Organization not found" },
+        { status: 404 },
+      );
     }
 
     // Fetch all data in parallel
-    const [walletResult, loansResult, applicationsResult, servicesResult] = await Promise.all([
-      supabase.from("member_wallets").select("*").eq("member_id", member.id).maybeSingle(),
+    const [
+      walletResult,
+      loansResult,
+      applicationsResult,
+      servicesResult,
+      announcementsResult,
+      totalsResult,
+    ] = await Promise.all([
+      supabase
+        .from("member_wallets")
+        .select("*")
+        .eq("member_id", member.id)
+        .eq("organization_id", session.organizationId)
+        .maybeSingle(),
       supabase
         .from("loans")
-        .select("*, loan_types(name, interest_rate)")
+        .select(
+          "id,loan_amount,balance,status,monthly_payment,next_payment_due_date,loan_types(name)",
+        )
         .eq("member_id", member.id)
+        .eq("organization_id", session.organizationId)
         .order("application_date", { ascending: false })
         .limit(5),
       supabase
         .from("service_applications")
         .select("*, cooperative_services(service_name, category)")
         .eq("member_id", member.id)
+        .eq("organization_id", session.organizationId)
         .order("created_at", { ascending: false })
         .limit(5),
       supabase
@@ -71,37 +88,67 @@ export async function GET() {
         .eq("organization_id", session.organizationId)
         .eq("status", "active")
         .limit(6),
-    ])
+      visibleAnnouncements("members", session.organizationId)
+        .then((data) => ({ data, error: null }))
+        .catch(() => ({ data: [], error: true })),
+      supabase.rpc("member_dashboard_totals", {
+        p_member: session.memberId,
+        p_org: session.organizationId,
+      }),
+    ]);
 
-    // Create wallet if doesn't exist
-    let wallet = walletResult.data
-    if (!wallet) {
-      const { data: newWallet } = await supabase
-        .from("member_wallets")
-        .insert({
-          member_id: member.id,
-          organization_id: session.organizationId,
-          balance: 0,
-          total_deposits: 0,
-          total_withdrawals: 0,
-        })
-        .select()
-        .single()
-      wallet = newWallet
-    }
-
+    const warnings = [
+      walletResult,
+      loansResult,
+      applicationsResult,
+      servicesResult,
+      totalsResult,
+      announcementsResult,
+    ].some((result) => !!result.error);
+    const { data: transactions, error: transactionsError } = walletResult.data
+      ? await supabase
+          .from("transactions")
+          .select(
+            "id,amount,transaction_type,status,description,created_at,metadata",
+          )
+          .eq("organization_id", session.organizationId)
+          .eq("member_id", session.memberId)
+          .eq("wallet_id", walletResult.data.id)
+          .order("created_at", { ascending: false })
+          .limit(8)
+      : { data: [], error: null };
     return NextResponse.json({
-      member,
-      organization,
-      wallet,
+      sections: {
+        wallet: !walletResult.error,
+        loans: !loansResult.error,
+        applications: !applicationsResult.error,
+        services: !servicesResult.error,
+        announcements: !announcementsResult.error,
+        transactions: !walletResult.error && !transactionsError,
+      },
+      announcements: announcementsResult.data,
+      profileComplete: isProfileComplete,
+      totals: totalsResult.error ? null : totalsResult.data,
+      transactions: transactions || [],
+      partialError: warnings || !!transactionsError,
+      member: publicMember(member),
+      organization: {
+        id: organization.id,
+        name: organization.name,
+        cooperative_id: organization.cooperative_id,
+      },
+      wallet: walletResult.error ? null : walletResult.data,
       loans: loansResult.data || [],
       applications: applicationsResult.data || [],
       services: servicesResult.data || [],
       // Savings programs are now only accessible via the Services page
       // This keeps the main dashboard focused on personal finances
-    })
+    });
   } catch (error) {
-    console.error("Dashboard error:", error)
-    return NextResponse.json({ error: "Failed to load dashboard" }, { status: 500 })
+    console.error("Dashboard error:", error);
+    return NextResponse.json(
+      { error: "Failed to load dashboard" },
+      { status: 500 },
+    );
   }
 }

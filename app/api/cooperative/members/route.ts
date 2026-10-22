@@ -1,3 +1,8 @@
+import { getAdminSession } from "@/lib/admin-auth"
+import { randomBytes } from "node:crypto"
+import { normalizeEmail } from "@/lib/auth-input"
+import { sendMemberAction } from "@/lib/auth-actions"
+import { publicMember } from "@/lib/public-member"
 import { type NextRequest, NextResponse } from "next/server"
 import { createAdminClient } from "@/lib/supabase/admin"
 import bcrypt from "bcryptjs"
@@ -10,31 +15,16 @@ function generateMemberId(organizationId: string): string {
   return `${prefix}${orgPart}${timestamp}${random}`.substring(0, 12)
 }
 
-function generateTempPassword(): string {
-  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789"
-  let password = ""
-  for (let i = 0; i < 10; i++) {
-    password += chars.charAt(Math.floor(Math.random() * chars.length))
-  }
-  return password
-}
 
 // Generate a 10-digit numeric account number
-function generateAccountNumber(organizationId: string): string {
-  const orgHash = organizationId
-    .replace(/-/g, "")
-    .split("")
-    .map((c) => c.charCodeAt(0) % 10)
-    .slice(0, 4)
-    .join("")
-  const timestamp = Date.now().toString().slice(-6)
-  return (orgHash + timestamp).padStart(10, "0").slice(0, 10)
-}
 
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json()
-    const { organization_id, full_name, email, phone, address, custom_data } = body
+    const session = await getAdminSession()
+    const { full_name, phone, address, custom_data } = body
+    const email = normalizeEmail(body.email)
+    const organization_id = session.organizationId
 
     if (!organization_id || !full_name || !email) {
       return NextResponse.json(
@@ -62,16 +52,14 @@ export async function POST(request: NextRequest) {
 
     // Generate member ID, temporary password, and virtual account number
     const memberId = generateMemberId(organization_id)
-    const tempPassword = generateTempPassword()
+    const tempPassword = randomBytes(32).toString("hex")
     const passwordHash = await bcrypt.hash(tempPassword, 10)
-    const accountNumber = generateAccountNumber(organization_id)
 
     // Parse full name into first and last names
     const nameParts = full_name.trim().split(" ")
     const firstName = nameParts[0] || ""
     const lastName = nameParts.slice(1).join(" ") || ""
 
-    console.log("[v0] Creating member with account number:", accountNumber)
 
     // Create the member with virtual account number
     const { data: newMember, error: insertError } = await supabase
@@ -86,14 +74,11 @@ export async function POST(request: NextRequest) {
         phone: phone || null,
         address: address || null,
         password_hash: passwordHash,
-        password_changed: false,
+        custom_data: custom_data && typeof custom_data === "object" && !Array.isArray(custom_data) ? custom_data : {},
+        password_changed: true,
+        email_verified: false,
         status: "active", // Manually added members are active immediately
         join_date: new Date().toISOString(),
-        date_joined: new Date().toISOString(),
-        custom_data: custom_data || {},
-        virtual_account_number: accountNumber,
-        virtual_account_bank: "TrustCoop Bank",
-        virtual_account_name: full_name.trim(),
       })
       .select()
       .single()
@@ -112,6 +97,8 @@ export async function POST(request: NextRequest) {
       total_withdrawals: 0,
     })
 
+    let invitationEmailSent = false
+    try { await sendMemberAction(newMember, "reset"); invitationEmailSent = true } catch { console.error("Member invitation email could not be delivered") }
     // Log the activity
     try {
       await supabase.from("staff_activity_logs").insert({
@@ -139,8 +126,7 @@ export async function POST(request: NextRequest) {
         id: newMember.id,
         member_id: memberId,
         email: email,
-        tempPassword: tempPassword, // Return temp password so admin can share with member
-        accountNumber: accountNumber, // Return account number
+        invitationEmailSent,
       },
       message: "Member added successfully",
     })
@@ -156,7 +142,8 @@ export async function POST(request: NextRequest) {
 export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url)
-    const organizationId = searchParams.get("organizationId")
+    const session = await getAdminSession()
+    const organizationId = session.organizationId
 
     if (!organizationId) {
       return NextResponse.json({ error: "Organization ID required" }, { status: 400 })
@@ -175,9 +162,10 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: "Failed to fetch members" }, { status: 500 })
     }
 
-    return NextResponse.json({ members })
+    return NextResponse.json({ members: members.map(publicMember) })
   } catch (error) {
     console.error("Get members error:", error)
     return NextResponse.json({ error: "Internal server error" }, { status: 500 })
   }
 }
+

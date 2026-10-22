@@ -28,8 +28,7 @@ interface CreatedMember {
   id: string
   member_id: string
   email: string
-  tempPassword: string
-  accountNumber: string
+  invitationEmailSent: boolean
 }
 
 export function AddMemberForm({
@@ -54,15 +53,6 @@ export function AddMemberForm({
     currentMemberCount,
     canAdd: memberLimitCheck.canAdd,
   })
-
-  const copyCredentials = () => {
-    if (createdMember) {
-      const text = `Member ID: ${createdMember.member_id}\nEmail: ${createdMember.email}\nAccount Number: ${createdMember.accountNumber}\nTemporary Password: ${createdMember.tempPassword}`
-      navigator.clipboard.writeText(text)
-      setCopied(true)
-      setTimeout(() => setCopied(false), 2000)
-    }
-  }
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
@@ -94,7 +84,7 @@ export function AddMemberForm({
 
       // Show success with credentials
       toast.success("Member added successfully!", {
-        description: "Member credentials have been generated.",
+        description: "A secure account setup link will be emailed to the member.",
         icon: <CheckCircle className="h-4 w-4 text-green-500" />,
       })
       
@@ -106,40 +96,7 @@ export function AddMemberForm({
     }
   }
 
-  // Show success screen with credentials
-  if (createdMember) {
-    return (
-      <Card className="max-w-md">
-        <CardHeader>
-          <div className="flex items-center gap-2">
-            <CheckCircle className="h-6 w-6 text-green-600" />
-            <CardTitle>Member Added Successfully</CardTitle>
-          </div>
-          <CardDescription>Share these credentials with the new member</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="p-4 bg-muted rounded-lg space-y-2 font-mono text-sm">
-            <div><span className="text-muted-foreground">Member ID:</span> {createdMember.member_id}</div>
-            <div><span className="text-muted-foreground">Email:</span> {createdMember.email}</div>
-            <div><span className="text-muted-foreground">Account No:</span> {createdMember.accountNumber}</div>
-            <div><span className="text-muted-foreground">Temp Password:</span> {createdMember.tempPassword}</div>
-          </div>
-          <div className="flex gap-2">
-            <Button onClick={copyCredentials} variant="outline" className="flex-1 bg-transparent">
-              <Copy className="h-4 w-4 mr-2" />
-              {copied ? "Copied!" : "Copy Credentials"}
-            </Button>
-            <Button onClick={() => router.push("/auth/cooperative/members")} className="flex-1">
-              View Members
-            </Button>
-          </div>
-          <p className="text-xs text-muted-foreground">
-            The member will be required to change their password on first login.
-          </p>
-        </CardContent>
-      </Card>
-    )
-  }
+  if (createdMember) return <Card className="max-w-xl"><CardHeader><CardTitle>Member added</CardTitle><CardDescription>A secure setup link lets the member choose their own password.</CardDescription></CardHeader><CardContent className="space-y-4"><p>Member ID: <strong>{createdMember.member_id}</strong></p><p>Email: {createdMember.email}</p><p>{createdMember.invitationEmailSent ? "The setup link has been emailed. It expires in one hour." : "Email delivery failed. Ask the member to use Forgot password with their Cooperative ID and email to request a new setup link."}</p><Button onClick={() => router.push("/auth/cooperative/members")}>View members</Button></CardContent></Card>
 
   return (
     <form onSubmit={handleSubmit} className="space-y-6 max-w-2xl">
@@ -189,7 +146,7 @@ export function AddMemberForm({
             <CardDescription>Custom fields specific to your cooperative</CardDescription>
           </CardHeader>
           <CardContent>
-            <MemberCustomFieldsInput fields={customFields} values={customData} onChange={setCustomData} />
+            <MemberCustomFieldsInput fields={customFields} values={customData} onChange={(fieldName, value) => setCustomData(current => ({ ...current, [fieldName]: value }))} />
           </CardContent>
         </Card>
       )}
@@ -207,3 +164,4 @@ export function AddMemberForm({
     </form>
   )
 }
+

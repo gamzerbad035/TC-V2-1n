@@ -1,31 +1,48 @@
-import { createAdminClient } from "@/lib/supabase/admin"
-import { createClient } from "@/lib/supabase/server"
-import { NextResponse } from "next/server"
+import { platformActor, recordAdminEvent } from "@/lib/console/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { createClient } from "@/lib/supabase/server";
+import { NextResponse } from "next/server";
 
 export async function POST(request: Request) {
   try {
-    const supabase = await createClient()
+    const consoleActor = await platformActor();
+    if (!consoleActor)
+      return NextResponse.json(
+        { error: "Active platform administrator with MFA required" },
+        { status: 403 },
+      );
+    const supabase = await createClient();
     const {
       data: { user },
-    } = await supabase.auth.getUser()
+    } = await supabase.auth.getUser();
 
     if (!user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
     // Verify super admin
-    const adminClient = createAdminClient()
-    const { data: superAdmin } = await adminClient.from("super_admins").select("*").eq("user_id", user.id).single()
+    const adminClient = createAdminClient();
+    const { data: superAdmin } = await adminClient
+      .from("super_admins")
+      .select("*")
+      .eq("user_id", user.id)
+      .single();
 
     if (!superAdmin) {
-      return NextResponse.json({ error: "Unauthorized - Not a super admin" }, { status: 403 })
+      return NextResponse.json(
+        { error: "Unauthorized - Not a super admin" },
+        { status: 403 },
+      );
     }
 
-    const body = await request.json()
-    const { organizationId, reason } = body
+    const body = await request.json();
+    const { organizationId, reason } = body;
 
     if (!organizationId) {
-      return NextResponse.json({ error: "Organization ID is required" }, { status: 400 })
+      return NextResponse.json(
+        { error: "Organization ID is required" },
+        { status: 400 },
+      );
     }
 
     // Get organization details
@@ -33,10 +50,13 @@ export async function POST(request: Request) {
       .from("organizations")
       .select("*")
       .eq("id", organizationId)
-      .single()
+      .single();
 
     if (orgError || !org) {
-      return NextResponse.json({ error: "Organization not found" }, { status: 404 })
+      return NextResponse.json(
+        { error: "Organization not found" },
+        { status: 404 },
+      );
     }
 
     // Update organization
@@ -46,11 +66,14 @@ export async function POST(request: Request) {
         subscription_status: "suspended",
         status: "suspended",
       })
-      .eq("id", organizationId)
+      .eq("id", organizationId);
 
     if (updateError) {
-      console.error("Error updating organization:", updateError)
-      return NextResponse.json({ error: "Failed to deactivate subscription" }, { status: 500 })
+      console.error("Error updating organization:", updateError);
+      return NextResponse.json(
+        { error: "Failed to deactivate subscription" },
+        { status: 500 },
+      );
     }
 
     // Log activity
@@ -69,14 +92,25 @@ export async function POST(request: Request) {
         previous_status: org.subscription_status,
       },
       is_platform_level: true,
-    })
+    });
+
+    await recordAdminEvent(
+      request,
+      consoleActor,
+      "subscription.deactivated",
+      "success",
+      { organizationId: organizationId },
+    );
 
     return NextResponse.json({
       success: true,
       message: `${org.name} has been deactivated`,
-    })
+    });
   } catch (error) {
-    console.error("Error deactivating subscription:", error)
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
+    console.error("Error deactivating subscription:", error);
+    return NextResponse.json(
+      { error: "Internal server error" },
+      { status: 500 },
+    );
   }
 }

@@ -1,18 +1,23 @@
-import { createClient } from "@/lib/supabase/server"
-import { NextResponse } from "next/server"
+import {recordAdminEvent} from "@/lib/console/server"
+import { createCooperativeClient } from "@/lib/cooperative-client";
+import { createClient } from "@/lib/supabase/server";
+import { NextResponse } from "next/server";
 
-export async function PUT(request: Request, { params }: { params: Promise<{ id: string }> }) {
+export async function PUT(
+  request: Request,
+  { params }: { params: Promise<{ id: string }> },
+) {
   try {
-    const { id: programId } = await params
-    const supabase = await createClient()
-    const body = await request.json()
+    const { id: programId } = await params;
+    const supabase = await createCooperativeClient();
+    const body = await request.json();
 
     const {
       data: { user },
-    } = await supabase.auth.getUser()
+    } = await supabase.auth.getUser();
 
     if (!user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
     // Get the program to verify organization
@@ -20,10 +25,10 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
       .from("savings_programs")
       .select("organization_id")
       .eq("id", programId)
-      .single()
+      .single();
 
     if (!program) {
-      return NextResponse.json({ error: "Program not found" }, { status: 404 })
+      return NextResponse.json({ error: "Program not found" }, { status: 404 });
     }
 
     // Verify user is admin of this organization
@@ -32,40 +37,52 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
       .select("*")
       .eq("organization_id", program.organization_id)
       .eq("user_id", user.id)
-      .single()
+      .single();
 
     if (!admin) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 403 })
+      return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
     }
 
+    delete body.id;
+    delete body.organization_id;
+    delete body.created_by;
+    delete body.current_participants;
+    delete body.total_contributions_actual;
     // Update the program
     const { data: updatedProgram, error } = await supabase
       .from("savings_programs")
       .update(body)
       .eq("id", programId)
       .select()
-      .single()
+      .single();
 
-    if (error) throw error
+    if (error) throw error;
 
-    return NextResponse.json(updatedProgram)
+    await recordAdminEvent(request,supabase.actor,"programme.updated","success")
+    return NextResponse.json(updatedProgram);
   } catch (error) {
-    console.error("Error updating savings program:", error)
-    return NextResponse.json({ error: "Failed to update savings program" }, { status: 500 })
+    console.error("Error updating savings program:", error);
+    return NextResponse.json(
+      { error: "Failed to update savings program" },
+      { status: 500 },
+    );
   }
 }
 
-export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
+export async function DELETE(
+  request: Request,
+  { params }: { params: Promise<{ id: string }> },
+) {
   try {
-    const { id: programId } = await params
-    const supabase = await createClient()
+    const { id: programId } = await params;
+    const supabase = await createCooperativeClient();
 
     const {
       data: { user },
-    } = await supabase.auth.getUser()
+    } = await supabase.auth.getUser();
 
     if (!user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
     // Get the program to verify organization
@@ -73,10 +90,10 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
       .from("savings_programs")
       .select("organization_id, current_participants")
       .eq("id", programId)
-      .single()
+      .single();
 
     if (!program) {
-      return NextResponse.json({ error: "Program not found" }, { status: 404 })
+      return NextResponse.json({ error: "Program not found" }, { status: 404 });
     }
 
     // Verify user is admin of this organization
@@ -85,54 +102,34 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
       .select("*")
       .eq("organization_id", program.organization_id)
       .eq("user_id", user.id)
-      .single()
+      .single();
 
     if (!admin) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 403 })
+      return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
     }
 
-    // Check if program has active enrollments
-    const { data: enrollments, error: enrollmentError } = await supabase
-      .from("member_program_enrollments")
-      .select("id")
-      .eq("program_id", programId)
-      .eq("enrollment_status", "active")
-
-    if (enrollmentError) {
-      console.error("Error checking enrollments:", enrollmentError)
-    }
-
-    if (enrollments && enrollments.length > 0) {
-      return NextResponse.json({ 
-        error: "Cannot delete program with active enrollments", 
-        details: `This program has ${enrollments.length} active enrollment(s). Please close enrollments first.`
-      }, { status: 400 })
-    }
-
-    // Delete related data in order
-    await supabase.from("savings_contributions").delete().eq("program_id", programId)
-    await supabase.from("member_program_enrollments").delete().eq("program_id", programId)
-    await supabase.from("savings_program_transactions").delete().eq("program_id", programId)
-    await supabase.from("savings_interest_calculations").delete().eq("program_id", programId)
-    await supabase.from("savings_withdrawal_requests").delete().eq("program_id", programId)
-
-    // Delete the program
-    const { error: deleteError } = await supabase
+    const { error: archiveError } = await supabase
       .from("savings_programs")
-      .delete()
-      .eq("id", programId)
-
-    if (deleteError) {
-      console.error("Error deleting program:", deleteError)
-      throw deleteError
-    }
-
-    return NextResponse.json({ success: true, message: "Program deleted successfully" })
+      .update({
+        is_active: false,
+        enrollment_open: false,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", programId);
+    if (archiveError) throw archiveError;
+    await recordAdminEvent(request,supabase.actor,"programme.archived","success")
+    return NextResponse.json({
+      success: true,
+      message: "Program archived; financial history retained",
+    });
   } catch (error: any) {
-    console.error("Error deleting savings program:", error)
-    return NextResponse.json({ 
-      error: "Failed to delete savings program", 
-      details: error.message || "Unknown error occurred"
-    }, { status: 500 })
+    console.error("Error deleting savings program:", error);
+    return NextResponse.json(
+      {
+        error: "Failed to delete savings program",
+        details: error.message || "Unknown error occurred",
+      },
+      { status: 500 },
+    );
   }
 }

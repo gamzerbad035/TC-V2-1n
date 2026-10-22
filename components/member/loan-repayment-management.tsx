@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useRef, useState, useEffect } from "react"
 import { useRouter } from "next/navigation"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -81,6 +81,7 @@ interface LoanRepaymentManagementProps {
 
 export function LoanRepaymentManagement({ loanId, walletBalance }: LoanRepaymentManagementProps) {
   const router = useRouter()
+  const repaymentRequest = useRef<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [loan, setLoan] = useState<Loan | null>(null)
   const [schedule, setSchedule] = useState<RepaymentScheduleItem[]>([])
@@ -174,6 +175,7 @@ export function LoanRepaymentManagement({ loanId, walletBalance }: LoanRepayment
         headers: { "Content-Type": "application/json" },
         credentials: "include",
         body: JSON.stringify({
+          requestId: repaymentRequest.current ||= crypto.randomUUID(),
           loanId,
           amount,
         }),
@@ -185,6 +187,7 @@ export function LoanRepaymentManagement({ loanId, walletBalance }: LoanRepayment
         throw new Error(data.error || "Failed to process repayment")
       }
 
+      repaymentRequest.current = null
       setPaymentDialogOpen(false)
       fetchData()
       router.refresh()
@@ -553,3 +556,4 @@ export function LoanRepaymentManagement({ loanId, walletBalance }: LoanRepayment
     </div>
   )
 }
+

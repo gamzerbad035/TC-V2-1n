@@ -1,43 +1,46 @@
-import { type NextRequest, NextResponse } from "next/server"
+import { NextResponse } from "next/server"
 import { verifyOTP } from "@/lib/sms"
+import { getMemberSession } from "@/lib/member-auth"
 import { createAdminClient } from "@/lib/supabase/server"
-
-export async function POST(request: NextRequest) {
+import { allowAuthRequest } from "@/lib/auth-actions"
+import { cookies } from "next/headers"
+import { jwtVerify } from "jose"
+import { sessionSecret, SESSION_ISSUER } from "@/lib/session-secret"
+export async function POST(request: Request) {
   try {
-    const { pinId, pin, phone, memberId, type } = await request.json()
-
-    if (!pinId || !pin) {
-      return NextResponse.json({ error: "PIN ID and OTP are required" }, { status: 400 })
-    }
-
-    const result = await verifyOTP({ pinId, pin })
-
-    if (result.success && result.verified) {
-      // If memberId provided, update member's phone verification status
-      if (memberId && phone) {
-        const supabase = createAdminClient()
-        await supabase
-          .from("members")
-          .update({
-            phone_verified: true,
-            phone_verified_at: new Date().toISOString(),
-          })
-          .eq("id", memberId)
-      }
-
-      return NextResponse.json({ success: true, verified: true })
-    } else {
-      return NextResponse.json(
-        {
-          success: false,
-          verified: false,
-          error: result.error || "Invalid OTP",
-        },
-        { status: 400 },
-      )
-    }
-  } catch (error) {
-    console.error("Verify OTP error:", error)
-    return NextResponse.json({ error: "Verification failed" }, { status: 500 })
+    const session = await getMemberSession()
+    if (!session) return NextResponse.json({ error: "Member login required" }, { status: 401 })
+    const { pin } = await request.json()
+    if (typeof pin !== "string" || !/^\d{4,8}$/.test(pin))
+      return NextResponse.json({ error: "Invalid verification code" }, { status: 400 })
+    if (!(await allowAuthRequest(`phone-verify:${session.memberId}`, 10)))
+      return NextResponse.json({ error: "Too many attempts" }, { status: 429 })
+    const store = await cookies()
+    const { payload } = await jwtVerify(store.get("phone_challenge")?.value || "", sessionSecret("member"), {
+      issuer: SESSION_ISSUER,
+      audience: "phone-verification",
+      algorithms: ["HS256"],
+    })
+    if (
+      payload.memberId !== session.memberId ||
+      typeof payload.phone !== "string" ||
+      typeof payload.pinId !== "string"
+    )
+      throw new Error("Invalid challenge")
+    const result = await verifyOTP({ pinId: payload.pinId, pin })
+    if (!result.success || !result.verified)
+      return NextResponse.json({ error: "Invalid verification code" }, { status: 400 })
+    const { data, error } = await createAdminClient()
+      .from("members")
+      .update({ phone_verified: true, phone_verified_at: new Date().toISOString() })
+      .eq("id", session.memberId)
+      .eq("phone", payload.phone)
+      .select("id")
+      .maybeSingle()
+    store.delete("phone_challenge")
+    if (error || !data) throw new Error("Phone changed")
+    return NextResponse.json({ success: true, verified: true })
+  } catch {
+    return NextResponse.json({ error: "Verification expired. Request a new code." }, { status: 400 })
   }
 }

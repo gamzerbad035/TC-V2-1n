@@ -1,166 +1,213 @@
-"use client"
+"use client";
 
-import Link from "next/link"
-import Image from "next/image"
-import { Button } from "@/components/ui/button"
+import Link from "@/components/shared/navigation-link";
+import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
+import {
+  LayoutDashboard,
+  Wallet,
+  PiggyBank,
+  Landmark,
+  Layers,
+  ClipboardList,
+  UserRound,
+  Menu,
+  LogOut,
+  ChevronDown,
+  Building2,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetDescription,
+} from "@/components/ui/sheet";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
-import { Wallet, LayoutDashboard, LogOut, UserCircle, Package, FileText, Menu, X, Landmark } from "lucide-react"
-import { useRouter, usePathname } from "next/navigation"
-import { useState } from "react"
+} from "@/components/ui/dropdown-menu";
+import { useSignOutConfirmation } from "@/components/shared/use-sign-out-confirmation";
+import { toast } from "sonner";
 
-interface MemberNavProps {
-  member: any
-  organization?: any
-}
-
-export function MemberNav({ member, organization }: MemberNavProps) {
-  const router = useRouter()
-  const pathname = usePathname()
-  const [mobileOpen, setMobileOpen] = useState(false)
-  const [loggingOut, setLoggingOut] = useState(false)
-
-  const handleSignOut = async () => {
-    setLoggingOut(true)
+export const memberNavigation = [
+  { href: "/member/dashboard", label: "Overview", icon: LayoutDashboard },
+  { href: "/member/wallet", label: "Wallet", icon: Wallet },
+  { href: "/member/savings", label: "Savings", icon: PiggyBank },
+  { href: "/member/loans", label: "Loans", icon: Landmark },
+  { href: "/member/services", label: "Cooperative offers", icon: Layers },
+  { href: "/member/applications", label: "Applications", icon: ClipboardList },
+  { href: "/member/profile", label: "My profile", icon: UserRound },
+];
+export function MemberNav({
+  member,
+  organization,
+}: {
+  member: any;
+  organization?: any;
+}) {
+  const path = usePathname();
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const { confirmSignOut, signOutDialog } = useSignOutConfirmation();
+  useEffect(() => setOpen(false), [path]);
+  const name =
+    member?.full_name ||
+    [member?.first_name, member?.last_name].filter(Boolean).join(" ") ||
+    "Member";
+  const cooperative =
+    organization?.name || member?.organizations?.name || "Your cooperative";
+  async function signOut() {
+    if (!(await confirmSignOut())) return;
+    setBusy(true);
     try {
-      await fetch("/api/member/logout", {
+      const response = await fetch("/api/member/logout", {
         method: "POST",
         credentials: "include",
-      })
-    } catch (error) {
-      console.error("Logout error:", error)
+      });
+      if (!response.ok) throw Error();
+      window.location.href = "/member/login";
+    } catch {
+      toast.error("Unable to sign out. Try again.");
+      setBusy(false);
     }
-    window.location.href = "/member/login"
   }
-
-  const navItems = [
-    { href: "/member/dashboard", label: "Dashboard", icon: LayoutDashboard },
-    { href: "/member/wallet", label: "Wallet", icon: Wallet },
-    { href: "/member/finance", label: "Finance", icon: Landmark },
-    { href: "/member/services", label: "Services", icon: Package },
-    { href: "/member/applications", label: "Applications", icon: FileText },
-  ]
-
+  function links(mobile = false) {
+    return memberNavigation.map(({ href, label, icon: Icon }) => {
+      const active =
+        path === href ||
+        path.startsWith(href + "/") ||
+        (href === "/member/profile" && path === "/member/complete-profile");
+      return (
+        <Link
+          key={href}
+          href={href}
+          onClick={() => setOpen(false)}
+          aria-current={active ? "page" : undefined}
+          className={`flex shrink-0 items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 ${mobile ? "w-full py-3.5" : ""} ${active ? "bg-[#173c3b] text-white shadow-sm" : "text-slate-500 hover:bg-slate-100 hover:text-slate-900"}`}
+        >
+          <Icon className="h-4 w-4" aria-hidden="true" />
+          {label}
+        </Link>
+      );
+    });
+  }
   return (
     <>
-      <header className="sticky top-0 z-50 border-b border-border bg-card">
-        <div className="container mx-auto flex items-center justify-between px-4 py-3">
-          <div className="flex items-center gap-4 md:gap-6">
-            <Link href="/member/dashboard" className="flex items-center gap-2">
-              <Image src="/trustcoop-logo.png" alt="TrustCoop" width={80} height={22} className="md:h-7 md:w-[100px]" />
+      {signOutDialog}
+      <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/95 backdrop-blur-lg">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-4 sm:px-6">
+          <div className="flex min-w-0 items-center gap-3">
+            <Button
+              variant="ghost"
+              size="icon"
+              className="lg:hidden"
+              aria-label="Open member navigation"
+              onClick={() => setOpen(true)}
+            >
+              <Menu className="h-5 w-5" />
+            </Button>
+            <Link
+              href="/member/dashboard"
+              aria-label="TrustCoop member overview"
+              className="flex items-center gap-2.5"
+            >
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#173c3b] text-white">
+                <Layers className="h-5 w-5" />
+              </span>
+              <span className="text-lg font-bold tracking-tight text-[#173c3b]">
+                trustcoop<span className="ml-1 text-teal-500">.</span>
+              </span>
             </Link>
-
-            <nav className="hidden items-center gap-1 lg:flex">
-              {navItems.map((item) => {
-                const Icon = item.icon
-                const isActive = pathname === item.href || pathname.startsWith(item.href + "/")
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    className={`flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition-colors ${
-                      isActive
-                        ? "bg-primary text-primary-foreground"
-                        : "text-muted-foreground hover:bg-muted hover:text-foreground"
-                    }`}
-                  >
-                    <Icon className="h-4 w-4" />
-                    {item.label}
-                  </Link>
-                )
-              })}
-            </nav>
+            <div className="ml-3 hidden min-w-0 border-l pl-5 md:block">
+              <p className="max-w-64 truncate text-xs font-semibold text-slate-700">
+                {cooperative}
+              </p>
+              <p className="mt-0.5 text-[10px] uppercase tracking-[.15em] text-slate-400">
+                Member workspace
+              </p>
+            </div>
           </div>
-
-          <div className="flex items-center gap-2 md:gap-3">
-            {organization && (
-              <div className="hidden rounded-full bg-primary/10 px-3 py-1 text-xs font-medium text-primary md:block">
-                {organization.name}
-              </div>
-            )}
-
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="ghost" className="flex items-center gap-2 px-2 md:px-4">
-                  <div className="flex h-7 w-7 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground md:h-8 md:w-8 md:text-sm">
-                    {member?.full_name?.charAt(0) || member?.first_name?.charAt(0) || "M"}
-                  </div>
-                  <div className="hidden text-left md:block">
-                    <p className="text-sm font-medium">
-                      {member?.full_name || `${member?.first_name} ${member?.last_name}`}
-                    </p>
-                    <p className="text-xs text-muted-foreground">{member?.member_id}</p>
-                  </div>
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-56">
-                <DropdownMenuLabel>
-                  <div>
-                    <p className="font-medium">{member?.full_name || `${member?.first_name} ${member?.last_name}`}</p>
-                    <p className="text-xs text-muted-foreground">{member?.email}</p>
-                  </div>
-                </DropdownMenuLabel>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem asChild>
-                  <Link href="/member/profile" className="flex items-center gap-2">
-                    <UserCircle className="h-4 w-4" />
-                    My Profile
-                  </Link>
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={handleSignOut} className="text-destructive" disabled={loggingOut}>
-                  <LogOut className="mr-2 h-4 w-4" />
-                  {loggingOut ? "Signing out..." : "Sign Out"}
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-
-            <Button variant="ghost" size="icon" className="lg:hidden" onClick={() => setMobileOpen(!mobileOpen)}>
-              {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="ghost"
+                aria-label="Member account menu"
+                className="h-auto gap-2 px-2"
+              >
+                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#edf2e6] font-semibold text-[#173c3b]">
+                  {name.charAt(0).toUpperCase()}
+                </span>
+                <span className="hidden max-w-40 text-left sm:block">
+                  <span className="block truncate text-xs font-semibold">
+                    {name}
+                  </span>
+                  <span className="block text-[10px] font-normal text-slate-400">
+                    {member?.member_id || "Membership"}
+                  </span>
+                </span>
+                <ChevronDown className="h-3 w-3 text-slate-400" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-52">
+              <DropdownMenuItem asChild>
+                <Link href="/member/profile">
+                  <UserRound className="mr-2 h-4 w-4" />
+                  Profile & account
+                </Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                disabled={busy}
+                onClick={signOut}
+                className="text-red-700"
+              >
+                <LogOut className="mr-2 h-4 w-4" />
+                {busy ? "Signing out…" : "Sign out"}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+        <nav
+          aria-label="Member navigation"
+          className="mx-auto hidden max-w-7xl items-center gap-1 px-6 pb-3 lg:flex"
+        >
+          {links()}
+        </nav>
+      </header>
+      <Sheet open={open} onOpenChange={setOpen}>
+        <SheetContent
+          side="left"
+          className="flex w-[min(90vw,340px)] flex-col overflow-y-auto"
+        >
+          <SheetHeader className="text-left">
+            <SheetTitle>Member workspace</SheetTitle>
+            <SheetDescription className="flex items-center gap-2">
+              <Building2 className="h-4 w-4 shrink-0" />
+              {cooperative}
+            </SheetDescription>
+          </SheetHeader>
+          <nav aria-label="Mobile member navigation" className="mt-7 space-y-1">
+            {links(true)}
+          </nav>
+          <div className="mt-auto border-t pt-5">
+            <p className="mb-3 text-xs text-slate-500">
+              {name} · {member?.member_id}
+            </p>
+            <Button
+              variant="outline"
+              onClick={signOut}
+              disabled={busy}
+              className="w-full justify-start"
+            >
+              <LogOut className="mr-2 h-4 w-4" />
+              {busy ? "Signing out…" : "Sign out"}
             </Button>
           </div>
-        </div>
-
-        {mobileOpen && (
-          <div className="border-t border-border bg-card lg:hidden">
-            <nav className="container mx-auto flex flex-col px-4 py-2">
-              {navItems.map((item) => {
-                const Icon = item.icon
-                const isActive = pathname === item.href || pathname.startsWith(item.href + "/")
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    onClick={() => setMobileOpen(false)}
-                    className={`flex items-center gap-3 rounded-md px-3 py-3 text-sm font-medium transition-colors ${
-                      isActive
-                        ? "bg-primary text-primary-foreground"
-                        : "text-muted-foreground hover:bg-muted hover:text-foreground"
-                    }`}
-                  >
-                    <Icon className="h-5 w-5" />
-                    {item.label}
-                  </Link>
-                )
-              })}
-              <Link
-                href="/member/profile"
-                onClick={() => setMobileOpen(false)}
-                className="flex items-center gap-3 rounded-md px-3 py-3 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
-              >
-                <UserCircle className="h-5 w-5" />
-                Profile
-              </Link>
-            </nav>
-          </div>
-        )}
-      </header>
+        </SheetContent>
+      </Sheet>
     </>
-  )
+  );
 }

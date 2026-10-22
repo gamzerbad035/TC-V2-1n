@@ -1,9 +1,9 @@
+import { createClient, createAdminClient } from "@/lib/supabase/server"
+import { sessionSecret, SESSION_ISSUER } from "@/lib/session-secret"
 import { SignJWT, jwtVerify } from "jose"
 import { cookies } from "next/headers"
 
-const JWT_SECRET = new TextEncoder().encode(
-  process.env.SUPABASE_JWT_SECRET || process.env.JWT_SECRET || "super-admin-secret-key-min-32-chars-long!",
-)
+
 
 export interface SuperAdminSession {
   superAdminId: string
@@ -21,7 +21,7 @@ export async function createSuperAdminSession(data: Omit<SuperAdminSession, "exp
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
     .setExpirationTime("8h")
-    .sign(JWT_SECRET)
+    .setIssuer(SESSION_ISSUER).setAudience("super-admin").sign(sessionSecret("super-admin"))
 
   const cookieStore = await cookies()
   cookieStore.set("super_admin_session", token, {
@@ -42,7 +42,7 @@ export async function getSuperAdminSession(): Promise<SuperAdminSession | null> 
 
     if (!token) return null
 
-    const { payload } = await jwtVerify(token, JWT_SECRET)
+    const { payload } = await jwtVerify(token, sessionSecret("super-admin"), { issuer: SESSION_ISSUER, audience: "super-admin", algorithms: ["HS256"] })
     const session = payload as unknown as SuperAdminSession
 
     if (session.expiresAt < Date.now()) {
@@ -50,6 +50,15 @@ export async function getSuperAdminSession(): Promise<SuperAdminSession | null> 
       return null
     }
 
+    const supabase = await createClient()
+    const { data: { user } } = await supabase.auth.getUser()
+    if (!user || user.id !== session.userId) return null
+    const { data: owner } = await createAdminClient().from("super_admins").select("id").eq("id", session.superAdminId).eq("user_id", user.id).eq("status", "active").maybeSingle()
+    if (!owner) return null
+    { // Platform administrators must complete native MFA.
+      const { data: assurance } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel()
+      if (assurance?.currentLevel !== "aal2") return null
+    }
     return session
   } catch {
     return null
@@ -72,3 +81,4 @@ export function hasSuperAdminPermission(
   if (!permissions) return false
   return permissions[requiredPermission] === true
 }
+

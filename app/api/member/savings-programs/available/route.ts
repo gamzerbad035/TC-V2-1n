@@ -72,8 +72,9 @@ export async function GET() {
       // Can join if: not enrolled, not full, and enrollment is open
       const canJoin = !isEnrolled && !isFull && program.enrollment_open
 
+      const {member_program_enrollments:privateEnrollments,...visibleProgram}=program
       return {
-        ...program,
+        ...visibleProgram,
         isEnrolled,
         isFull,
         canJoin,
@@ -104,3 +105,4 @@ export async function GET() {
     return NextResponse.json({ error: "Failed to fetch programs", details: error instanceof Error ? error.message : "Unknown error" }, { status: 500 })
   }
 }
+

@@ -194,7 +194,7 @@ export function LoanTrackingDashboard({ loans, loanTypes, onViewDetails, onMakeP
   }: {
     step: {
       label: string
-      date: string | null
+      date: string | null | undefined
       completed: boolean
       pending?: boolean
       icon: any
@@ -572,3 +572,4 @@ export function LoanTrackingDashboard({ loans, loanTypes, onViewDetails, onMakeP
     </div>
   )
 }
+

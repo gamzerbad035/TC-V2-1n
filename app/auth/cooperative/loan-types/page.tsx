@@ -62,11 +62,10 @@ export default async function ProductsServicesPage() {
         </div>
 
         <ProductsServicesManager
-          loanTypes={loanTypes || []}
-          services={services || []}
           organizationId={organization.id}
         />
       </main>
     </div>
   )
 }
+

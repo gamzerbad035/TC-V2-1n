@@ -1,80 +1,55 @@
-import { NextResponse } from "next/server"
-import { createClient } from "@/lib/supabase/server"
-
+import { NextResponse } from "next/server";
+import { cooperativeActor } from "@/lib/console/server";
+import { createAdminClient } from "@/lib/supabase/server";
 export async function GET(request: Request) {
-  try {
-    const supabase = await createClient()
-    const { searchParams } = new URL(request.url)
-    const organizationId = searchParams.get("organizationId")
-
-    if (!organizationId) {
-      return NextResponse.json({ error: "Organization ID required" }, { status: 400 })
-    }
-
-    // Authenticate user
-    const {
-      data: { user },
-    } = await supabase.auth.getUser()
-
-    if (!user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-    }
-
-    // Verify user has access to this organization
-    const { data: orgAdmin } = await supabase
-      .from("organization_admins")
-      .select("role")
-      .eq("user_id", user.id)
-      .eq("organization_id", organizationId)
-      .single()
-
-    if (!orgAdmin) {
-      return NextResponse.json({ error: "Unauthorized: No access to this organization" }, { status: 403 })
-    }
-
-    // Get organization subscription details
-    const { data: organization } = await supabase
+  const actor = await cooperativeActor();
+  if (!actor)
+    return NextResponse.json(
+      { error: "Cooperative sign in required" },
+      { status: 401 },
+    );
+  const submitted = new URL(request.url).searchParams.get("organizationId");
+  if (submitted && submitted !== actor.organizationId)
+    return NextResponse.json(
+      { error: "Organization mismatch" },
+      { status: 403 },
+    );
+  const db = createAdminClient(),
+    org = actor.organizationId;
+  const [organization, members, admins] = await Promise.all([
+    db
       .from("organizations")
-      .select("subscription_plan, subscription_status, subscription_start_date, subscription_end_date")
-      .eq("id", organizationId)
-      .single()
-
-    if (!organization) {
-      return NextResponse.json({ error: "Organization not found" }, { status: 404 })
-    }
-
-    // Get member count
-    const { count: memberCount } = await supabase
+      .select(
+        "subscription_plan,subscription_status,subscription_start_date,subscription_end_date",
+      )
+      .eq("id", org)
+      .single(),
+    db
       .from("members")
       .select("*", { count: "exact", head: true })
-      .eq("organization_id", organizationId)
-      .eq("status", "active")
-
-    // Get admin count
-    const { count: adminCount } = await supabase
+      .eq("organization_id", org)
+      .eq("status", "active"),
+    db
       .from("organization_admins")
       .select("*", { count: "exact", head: true })
-      .eq("organization_id", organizationId)
-
-    // Get SMS usage (if tracking table exists)
-    const { data: smsUsage } = await supabase
-      .from("subscription_usage_tracking")
-      .select("sms_sent")
-      .eq("organization_id", organizationId)
-      .eq("usage_month", new Date().toISOString().slice(0, 7)) // Current month YYYY-MM
-      .single()
-
-    return NextResponse.json({
-      plan: organization.subscription_plan,
-      status: organization.subscription_status,
-      startDate: organization.subscription_start_date,
-      endDate: organization.subscription_end_date,
-      memberCount: memberCount || 0,
-      adminCount: adminCount || 0,
-      smsUsed: smsUsage?.sms_sent || 0,
-    })
-  } catch (error) {
-    console.error("[v0] Subscription API error:", error)
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
-  }
+      .eq("organization_id", org),
+  ]);
+  if (organization.error || !organization.data || members.error || admins.error)
+    return NextResponse.json(
+      { error: "Subscription details could not be loaded. Please retry." },
+      { status: 503 },
+    );
+  const o = organization.data;
+  // No usage tracking table is installed. Do not query a nonexistent relation or
+  // report an invented zero for usage that the system cannot measure.
+  return NextResponse.json({
+    plan: o.subscription_plan,
+    status: o.subscription_status,
+    startDate: o.subscription_start_date,
+    endDate: o.subscription_end_date,
+    memberCount: members.count ?? 0,
+    adminCount: admins.count ?? 0,
+    smsUsed: null,
+    smsUsageAvailable: false,
+  });
 }

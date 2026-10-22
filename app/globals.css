@@ -171,7 +171,7 @@
 /* Mobile Optimizations */
 @media (max-width: 768px) {
   /* Improved touch targets */
-  button, 
+  button,
   a,
   [role="button"] {
     min-height: 44px;
@@ -187,7 +187,8 @@
   }
 
   /* Prevent horizontal scroll */
-  body, html {
+  body,
+  html {
     overflow-x: hidden;
   }
 
@@ -251,4 +252,104 @@
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+/* Shared platform shell; login has no sidebar and retains its own full-screen design. */
+.platform-console:has(.console-sidebar) {
+  background: #f4f6fa;
+  min-height: 100vh;
+  color: #18243b;
+}
+.platform-console:has(.console-sidebar) > div {
+  background: #f4f6fa;
+}
+.platform-console:has(.console-sidebar) main {
+  max-width: 1480px;
+  padding: 32px;
+}
+.platform-console:has(.console-sidebar) main h1 {
+  letter-spacing: -0.035em;
+}
+.platform-console:has(.console-sidebar) [data-slot="card"] {
+  border-color: #e4e9f1;
+  box-shadow: 0 2px 5px #17243b04;
+  border-radius: 14px;
+}
+.platform-console:has(.console-sidebar) [data-slot="table-container"] {
+  overflow-x: auto;
+}
+@media (min-width: 1024px) {
+  .platform-console:has(.console-sidebar) {
+    padding-left: 256px;
+  }
+}
+@media (max-width: 640px) {
+  .platform-console:has(.console-sidebar) main {
+    padding: 24px 16px;
+  }
+}
+
+.cooperative-console:has(.cooperative-sidebar) {
+  background: #f4f7f8;
+  min-height: 100vh;
+  color: #18243b;
+}
+.cooperative-console:has(.cooperative-sidebar) > div {
+  background: #f4f7f8;
+}
+.cooperative-console:has(.cooperative-sidebar) main {
+  max-width: 1480px;
+  padding: 32px;
+}
+.cooperative-console:has(.cooperative-sidebar) main h1 {
+  letter-spacing: -0.035em;
+}
+.cooperative-console:has(.cooperative-sidebar) [data-slot="card"] {
+  border-color: #e1e8eb;
+  box-shadow: 0 2px 5px #17243b04;
+  border-radius: 14px;
+}
+@media (min-width: 1024px) {
+  .cooperative-console:has(.cooperative-sidebar) {
+    padding-left: 256px;
+  }
+}
+@media (max-width: 640px) {
+  .cooperative-console:has(.cooperative-sidebar) main {
+    padding: 24px 16px;
+  }
+}
+
+/* Pending navigation follows the router; no timers or simulated percentages. */
+.navigation-feedback {
+  animation: navigation-feedback-in 160ms ease 120ms both;
+}
+.navigation-progress {
+  animation: navigation-progress-slide 1.25s ease-in-out infinite;
+}
+@keyframes navigation-feedback-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes navigation-progress-slide {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(400%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .navigation-feedback {
+    animation: none;
+  }
+  .navigation-progress {
+    animation: none;
+    width: 100%;
+    opacity: 0.7;
+  }
 }

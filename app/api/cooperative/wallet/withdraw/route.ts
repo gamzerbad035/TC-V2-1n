@@ -1,152 +1,123 @@
-import { NextResponse } from "next/server"
-import { createAdminClient } from "@/lib/supabase/server"
-
+import { NextResponse } from "next/server";
+import { cooperativeActor, recordAdminEvent } from "@/lib/console/server";
+import { createAdminClient } from "@/lib/supabase/server";
+import {
+  operationInput,
+  paymentSettings,
+  provider,
+} from "@/lib/cooperative-wallet";
 export async function POST(request: Request) {
+  const actor = await cooperativeActor();
+  if (!actor)
+    return NextResponse.json(
+      { error: "Administrator required" },
+      { status: 403 },
+    );
+  const db = createAdminClient();
+  let reserved = false,
+    transferStarted = false,
+    id = "";
   try {
-    const body = await request.json()
-    const { organizationId, amount, description, adminId, adminName, bankCode, accountNumber, accountName } = body
-
-    if (!organizationId || !amount || amount <= 0) {
-      return NextResponse.json({ error: "Invalid request - missing organization or amount" }, { status: 400 })
+    const parsed = operationInput.safeParse(await request.json());
+    if (!parsed.success || !parsed.data.bankCode || !parsed.data.accountNumber)
+      return NextResponse.json(
+        { error: "Valid amount, request ID and bank account required" },
+        { status: 400 },
+      );
+    const b = parsed.data;
+    id = b.requestId;
+    const settings = await paymentSettings(actor.organizationId);
+    // Verify the account server-side rather than trusting a client-supplied account name.
+    const account = await provider(
+      `bank/resolve?account_number=${b.accountNumber}&bank_code=${b.bankCode}`,
+      settings.secret_key,
+    );
+    const recipient = await provider("transferrecipient", settings.secret_key, {
+      type: "nuban",
+      name: account.account_name,
+      account_number: b.accountNumber,
+      bank_code: b.bankCode,
+      currency: "NGN",
+    });
+    const { data, error } = await db.rpc("cooperative_wallet_operation", {
+      p_id: id,
+      p_org: actor.organizationId,
+      p_actor: actor.userId,
+      p_kind: "payout",
+      p_amount: b.amount,
+      p_member: null,
+      p_reference: "TCOUT-" + id,
+      p_note: b.description,
+    });
+    if (error)
+      return NextResponse.json(
+        {
+          error:
+            error.code === "P0001"
+              ? error.message
+              : "Payout reservation unavailable",
+        },
+        { status: 409 },
+      );
+    if (data.replayed) return NextResponse.json(data);
+    reserved = true;
+    transferStarted = true;
+    const payout = await provider("transfer", settings.secret_key, {
+      source: "balance",
+      amount: Math.round(b.amount * 100),
+      recipient: recipient.recipient_code,
+      reference: "TCOUT-" + id,
+      reason: b.description,
+    });
+    if (["success", "failed", "reversed"].includes(payout.status)) {
+      const { error: settleError } = await db.rpc("settle_cooperative_payout", {
+        p_id: id,
+        p_org: actor.organizationId,
+        p_status: payout.status === "success" ? "completed" : "failed",
+      });
+      if (settleError)
+        throw Error("Payout sent; refresh its status before retrying");
     }
-
-    const supabase = createAdminClient()
-
-    // Get current wallet
-    const { data: wallet, error: walletError } = await supabase
-      .from("cooperative_wallets")
-      .select("*")
-      .eq("organization_id", organizationId)
-      .single()
-
-    if (walletError || !wallet) {
-      return NextResponse.json({ error: "Wallet not found" }, { status: 404 })
-    }
-
-    if (Number(wallet.balance) < Number(amount)) {
-      return NextResponse.json({ error: "Insufficient funds" }, { status: 400 })
-    }
-
-    // If bank details provided, initiate Paystack transfer
-    let transferReference = null
-    if (bankCode && accountNumber) {
-      // Get Paystack settings
-      const { data: paystackSettings } = await supabase
-        .from("paystack_settings")
-        .select("secret_key")
-        .eq("organization_id", organizationId)
-        .eq("is_enabled", true)
-        .maybeSingle()
-
-      const secretKey = paystackSettings?.secret_key || process.env.PAYSTACK_SECRET_KEY
-
-      if (secretKey) {
-        // Create transfer recipient
-        const recipientRes = await fetch("https://api.paystack.co/transferrecipient", {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${secretKey}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            type: "nuban",
-            name: accountName || "Recipient",
-            account_number: accountNumber,
-            bank_code: bankCode,
-            currency: "NGN",
-          }),
-        })
-
-        const recipientData = await recipientRes.json()
-
-        if (recipientData.status && recipientData.data?.recipient_code) {
-          // Initiate transfer
-          const transferRes = await fetch("https://api.paystack.co/transfer", {
-            method: "POST",
-            headers: {
-              Authorization: `Bearer ${secretKey}`,
-              "Content-Type": "application/json",
-            },
-            body: JSON.stringify({
-              source: "balance",
-              amount: amount * 100, // Paystack uses kobo
-              recipient: recipientData.data.recipient_code,
-              reason: description || "Cooperative withdrawal",
-            }),
-          })
-
-          const transferData = await transferRes.json()
-
-          if (!transferData.status) {
-            console.error("[Withdrawal] Transfer failed:", transferData)
-            // Continue with local deduction even if Paystack fails
-          } else {
-            transferReference = transferData.data?.reference
-          }
-        }
-      }
-    }
-
-    const newBalance = Number(wallet.balance) - Number(amount)
-    const newTotalWithdrawals = Number(wallet.total_withdrawals || 0) + Number(amount)
-
-    // Update wallet
-    const { error: updateError } = await supabase
-      .from("cooperative_wallets")
-      .update({
-        balance: newBalance,
-        total_withdrawals: newTotalWithdrawals,
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", wallet.id)
-
-    if (updateError) {
-      console.error("[Withdrawal] Wallet update error:", updateError)
-      return NextResponse.json({ error: "Failed to update wallet" }, { status: 500 })
-    }
-
-    // Record transaction
-    await supabase.from("transactions").insert({
-      organization_id: organizationId,
-      wallet_id: wallet.id,
-      transaction_type: "cooperative_withdrawal",
-      amount: amount,
-      balance_before: wallet.balance,
-      balance_after: newBalance,
-      description: description || "Cooperative wallet withdrawal",
-      payment_method: bankCode ? "bank_transfer" : "internal",
-      payment_reference: transferReference,
-      status: "completed",
-      metadata: {
-        withdrawn_by: adminName,
-        admin_id: adminId,
-        bank_code: bankCode,
-        account_number: accountNumber,
-        account_name: accountName,
+    if (["failed", "reversed"].includes(payout.status))
+      return NextResponse.json(
+        {
+          error:
+            "The payout failed. Reserved funds were returned to the cooperative wallet.",
+        },
+        { status: 409 },
+      );
+    await recordAdminEvent(
+      request,
+      actor,
+      "wallet.payout_requested",
+      "success",
+      { id, amount: b.amount, providerStatus: payout.status },
+    );
+    return NextResponse.json({
+      success: true,
+      status: payout.status === "success" ? "completed" : "pending",
+      id,
+      message:
+        payout.status === "otp"
+          ? "Authorize this transfer in your Paystack dashboard, then check its status."
+          : "Payout submitted. Funds remain reserved until its outcome is confirmed.",
+    });
+  } catch (e) {
+    if (reserved && !transferStarted)
+      await db.rpc("settle_cooperative_payout", {
+        p_id: id,
+        p_org: actor.organizationId,
+        p_status: "failed",
+      });
+    return NextResponse.json(
+      {
+        error: reserved
+          ? "Payout outcome is unconfirmed. Funds remain reserved; check status before starting another withdrawal."
+          : e instanceof Error
+            ? e.message
+            : "Payout unavailable",
       },
-    })
-
-    // Log activity
-    await supabase.from("staff_activity_logs").insert({
-      organization_id: organizationId,
-      staff_name: adminName || "Admin",
-      staff_role: "cooperative_admin",
-      action: "Wallet Withdrawal",
-      action_category: "financial",
-      target_type: "cooperative_wallet",
-      target_id: wallet.id,
-      details: {
-        amount: amount,
-        description: description,
-        balance_after: newBalance,
-        bank_code: bankCode,
-        account_number: accountNumber,
-      },
-    })
-
-    return NextResponse.json({ success: true, newBalance, transferReference })
-  } catch (error) {
-    console.error("[Withdrawal] Error:", error)
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
+      { status: 503 },
+    );
   }
 }

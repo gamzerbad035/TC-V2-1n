@@ -35,6 +35,7 @@ export default function ApplyServicePage() {
   }, [serviceId])
 
   const fetchData = async () => {
+    setError("")
     try {
       const res = await fetch(`/api/member/services/${serviceId}`, { credentials: "include" })
       if (res.status === 401) {
@@ -42,17 +43,19 @@ export default function ApplyServicePage() {
         return
       }
       const data = await res.json()
+      if (!res.ok || !data.member || !data.organization || !data.service) throw Error(data.error || "Service unavailable")
       setMember(data.member)
       setOrganization(data.organization)
       setService(data.service)
     } catch (error) {
-      console.error("Error fetching service:", error)
+      setError(error instanceof Error ? error.message : "This service could not be loaded.")
     } finally {
       setLoading(false)
     }
   }
 
   const handleSubmit = async () => {
+    if (submitting || !service) return
     setError("")
 
     // Validate required fields
@@ -62,7 +65,7 @@ export default function ApplyServicePage() {
         return
       }
       const amount = Number(formData.requestedAmount)
-      if (isNaN(amount) || amount <= 0) {
+      if (!Number.isFinite(amount) || amount <= 0) {
         setError("Please enter a valid amount")
         return
       }
@@ -127,7 +130,7 @@ export default function ApplyServicePage() {
     )
   }
 
-  if (!member) return null
+  if (!member || !service) return <main role="alert" className="mx-auto max-w-md p-8"><h1 className="text-xl font-semibold">Service unavailable</h1><p className="mt-3">{error || "This offer may no longer be active."}</p><Button className="mt-4" onClick={fetchData}>Retry</Button><p className="mt-4"><Link href="/member/services" className="underline">Back to cooperative offers</Link></p></main>
 
   if (success) {
     return (

@@ -80,6 +80,7 @@ export const SUBSCRIPTION_PLANS = {
       "Unlimited savings & loan products",
       "SMS notifications (500 SMS/month)",
       "Advanced reporting & analytics",
+      "Member dashboard announcements",
       "Up to 5 admin users",
       "Role-based access",
       "Printable receipts & statements",
@@ -106,6 +107,7 @@ export const SUBSCRIPTION_PLANS = {
       "Unlimited savings & loan products",
       "SMS notifications (500 SMS/month)",
       "Advanced reporting & analytics",
+      "Member dashboard announcements",
       "Up to 5 admin users",
       "Role-based access",
       "Printable receipts & statements",
@@ -251,3 +253,4 @@ export function getStatusColor(status: string): string {
       return "text-gray-600 bg-gray-50"
   }
 }
+

@@ -1,3 +1,5 @@
+import { allowAuthRequest, sendMemberAction } from "@/lib/auth-actions"
+import { normalizeEmail, validPassword } from "@/lib/auth-input"
 import { type NextRequest, NextResponse } from "next/server"
 import { createAdminClient } from "@/lib/supabase/server"
 import bcrypt from "bcryptjs"
@@ -35,35 +37,29 @@ async function generateUniqueMemberId(supabase: ReturnType<typeof createAdminCli
 }
 
 // Generate a 10-digit numeric account number
-function generateAccountNumber(organizationId: string): string {
-  const orgHash = organizationId
-    .replace(/-/g, "")
-    .split("")
-    .map((c) => c.charCodeAt(0) % 10)
-    .slice(0, 4)
-    .join("")
-  const timestamp = Date.now().toString().slice(-6)
-  return (orgHash + timestamp).padStart(10, "0").slice(0, 10)
-}
 
 export async function POST(request: NextRequest) {
   try {
-    const { organizationId, registrationId, firstName, lastName, email, phone, password } = await request.json()
+    const body = await request.json()
+    const { organizationId, registrationId, firstName, lastName, phone, password } = body
+    const email = normalizeEmail(body.email)
 
     if (!organizationId || !firstName || !lastName || !email || !phone || !password) {
       return NextResponse.json({ error: "All fields are required" }, { status: 400 })
     }
 
-    if (password.length < 8) {
-      return NextResponse.json({ error: "Password must be at least 8 characters" }, { status: 400 })
+    if (!validPassword(password)) {
+      return NextResponse.json({ error: "Use 8–72 characters with uppercase, lowercase, a number and a symbol" }, { status: 400 })
     }
 
+    if (![firstName, lastName, phone, registrationId].every(v => typeof v === "string" && v.trim().length > 0 && v.length < 200)) return NextResponse.json({ error: "Invalid registration details" }, { status: 400 })
+    if (!await allowAuthRequest(`member-register:${email}`, 3)) return NextResponse.json({ error: "Too many registration attempts. Try again later." }, { status: 429 })
     const supabase = createAdminClient()
 
     // Verify organization exists and is active
     const { data: org } = await supabase
       .from("organizations")
-      .select("id, name, cooperative_id, status, phone, email, notification_email, notification_phone, email_alerts_enabled, sms_alerts_enabled")
+      .select("id, name, cooperative_id, member_registration_id, subscription_status, subscription_end_date, status, phone, email, notification_email, notification_phone, email_alerts_enabled, sms_alerts_enabled")
       .eq("id", organizationId)
       .maybeSingle()
 
@@ -75,6 +71,10 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "This cooperative is not currently accepting new members." }, { status: 400 })
     }
 
+    if (org.member_registration_id !== registrationId.trim().toUpperCase() ||
+      !["active", "trial"].includes(org.subscription_status) ||
+      (org.subscription_end_date && new Date(org.subscription_end_date) <= new Date()))
+      return NextResponse.json({ error: "Invalid registration link or inactive subscription" }, { status: 403 })
     // Check if email already exists in this cooperative
     const { data: existingMember } = await supabase
       .from("members")
@@ -92,7 +92,6 @@ export async function POST(request: NextRequest) {
 
     // Generate unique member ID
     const memberId = await generateUniqueMemberId(supabase)
-    const accountNumber = generateAccountNumber(organizationId)
 
     // Create member with account number already assigned
     const { data: member, error: memberError } = await supabase
@@ -107,11 +106,10 @@ export async function POST(request: NextRequest) {
         phone: phone.trim(),
         password_hash: passwordHash,
         password_changed: true,
+        email_verified: false,
         status: "pending",
         join_date: new Date().toISOString(),
-        virtual_account_number: accountNumber,
-        virtual_account_bank: "TrustCoop Bank",
-        virtual_account_name: `${firstName.trim()} ${lastName.trim()}`,
+
       })
       .select()
       .single()
@@ -142,22 +140,9 @@ export async function POST(request: NextRequest) {
 
     const memberFullName = `${firstName} ${lastName}`
 
-    // Send registration confirmation email to the new member
-    try {
-      const memberConfirmationEmail = emailTemplates.memberRegistrationConfirmation({
-        memberName: memberFullName,
-        cooperativeName: org.name,
-        memberId: memberId,
-        email: email,
-      })
-      await sendEmail({
-        to: email,
-        subject: memberConfirmationEmail.subject,
-        html: memberConfirmationEmail.html,
-      })
-    } catch {
-      // Don't fail the registration if email fails
-    }
+    let verificationEmailSent = false
+    try { await sendMemberAction(member, "verify"); verificationEmailSent = true }
+    catch { console.error("Member verification email could not be delivered") }
 
     // Notify cooperative via SMS if enabled
     if (org.sms_alerts_enabled !== false) {
@@ -238,11 +223,13 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({
       success: true,
+      verificationEmailSent,
       memberId: member.member_id,
-      message: "Account created successfully. Please wait for admin approval.",
+      message: verificationEmailSent ? "Verify your email, then wait for admin approval." : "Account created, but email delivery failed. Request a new verification link using your Member ID.",
     })
   } catch (error) {
     console.error("Registration error:", error)
     return NextResponse.json({ error: "An error occurred during registration" }, { status: 500 })
   }
 }
+

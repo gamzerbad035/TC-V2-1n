@@ -10,7 +10,7 @@ export type SubscriptionStatus =
   | "pending_payment" 
   | "cancelled"
 
-export type OrganizationStatus = "pending" | "active" | "paused" | "suspended" | "rejected"
+export type OrganizationStatus = "pending" | "active" | "approved" | "paused" | "suspended" | "rejected"
 
 export interface Organization {
   id: string
@@ -26,6 +26,7 @@ export interface Organization {
   subscription_end_date?: string
   subscription_status: SubscriptionStatus
   status: OrganizationStatus
+  rejection_reason?: string
   admin_created?: boolean
   approved_by?: string
   approved_at?: string
@@ -34,6 +35,11 @@ export interface Organization {
 }
 
 export interface Member {
+  first_name?: string
+  last_name?: string
+  occupation?: string
+  total_contributions?: number
+  total_loans?: number
   id: string
   organization_id: string
   member_id: string
@@ -270,3 +276,4 @@ export interface ActivityLog {
   is_platform_level?: boolean
   created_at: string
 }
+

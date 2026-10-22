@@ -1,26 +1,33 @@
-import { type NextRequest, NextResponse } from "next/server"
-import { createAdminClient } from "@/lib/supabase/server"
-import { getMemberSession } from "@/lib/member-auth"
+import { annualFlatLoanQuote } from "@/lib/loan-quote";
+import { type NextRequest, NextResponse } from "next/server";
+import { createAdminClient } from "@/lib/supabase/server";
+import { getMemberSession } from "@/lib/member-auth";
 
-export const dynamic = "force-dynamic"
+export const dynamic = "force-dynamic";
 
 export async function POST(request: NextRequest) {
   try {
     // Get member session
-    let session
+    let session;
     try {
-      session = await getMemberSession()
+      session = await getMemberSession();
     } catch (sessionError) {
-      console.error("Session retrieval error:", sessionError)
-      return NextResponse.json({ error: "Session error. Please log in again." }, { status: 401 })
+      console.error("Session retrieval error:", sessionError);
+      return NextResponse.json(
+        { error: "Session error. Please log in again." },
+        { status: 401 },
+      );
     }
 
     if (!session || !session.memberId) {
-      return NextResponse.json({ error: "Please log in to apply for a loan" }, { status: 401 })
+      return NextResponse.json(
+        { error: "Please log in to apply for a loan" },
+        { status: 401 },
+      );
     }
 
     // Parse request body
-    const body = await request.json()
+    const body = await request.json();
     const {
       loanTypeId,
       amount,
@@ -41,50 +48,76 @@ export async function POST(request: NextRequest) {
       bankAccountName,
       bankCode,
       additionalNotes,
-    } = body
+    } = {
+      ...body,
+      duration: body.duration ?? body.durationMonths,
+      guarantorName: body.guarantorName ?? body.guarantor1Name,
+      guarantorPhone: body.guarantorPhone ?? body.guarantor1Phone,
+      guarantorEmail: body.guarantorEmail ?? body.guarantor1Email,
+      applicantAddress: body.applicantAddress ?? body.address,
+    };
 
     // Validate required fields
-    if (!loanTypeId || !amount || !duration) {
-      return NextResponse.json({ error: "Loan type, amount, and duration are required" }, { status: 400 })
+    if (
+      !loanTypeId ||
+      !Number.isFinite(Number(amount)) ||
+      Number(amount) <= 0 ||
+      !Number.isInteger(Number(duration)) ||
+      Number(duration) < 1
+    ) {
+      return NextResponse.json(
+        { error: "Loan type, amount, and duration are required" },
+        { status: 400 },
+      );
     }
 
     if (!purpose || purpose.trim() === "") {
-      return NextResponse.json({ error: "Please provide the purpose for this loan" }, { status: 400 })
+      return NextResponse.json(
+        { error: "Please provide the purpose for this loan" },
+        { status: 400 },
+      );
     }
 
     if (!applicantAddress) {
-      return NextResponse.json({ error: "Please provide your current address" }, { status: 400 })
+      return NextResponse.json(
+        { error: "Please provide your current address" },
+        { status: 400 },
+      );
     }
 
     if (!employmentStatus) {
-      return NextResponse.json({ error: "Please provide your employment status" }, { status: 400 })
+      return NextResponse.json(
+        { error: "Please provide your employment status" },
+        { status: 400 },
+      );
     }
 
-    if (!guarantorName || !guarantorPhone) {
-      return NextResponse.json({ error: "Guarantor name and phone are required" }, { status: 400 })
-    }
-
-    const supabase = createAdminClient()
+    const supabase = createAdminClient();
 
     // Fetch member details
     const { data: member, error: memberError } = await supabase
       .from("members")
       .select("id, organization_id, full_name, email, phone, status")
       .eq("id", session.memberId)
-      .single()
+      .eq("organization_id", session.organizationId)
+      .single();
 
     if (memberError || !member) {
-      return NextResponse.json({ error: "Member not found", details: memberError?.message }, { status: 404 })
+      return NextResponse.json(
+        { error: "Member not found", details: memberError?.message },
+        { status: 404 },
+      );
     }
 
     // Check member status
     if (member.status !== "approved" && member.status !== "active") {
       return NextResponse.json(
         {
-          error: "Your membership is not yet approved. Please contact your cooperative administrator.",
+          error:
+            "Your membership is not yet approved. Please contact your cooperative administrator.",
         },
         { status: 400 },
-      )
+      );
     }
 
     // Fetch loan type
@@ -92,33 +125,93 @@ export async function POST(request: NextRequest) {
       .from("loan_types")
       .select("*")
       .eq("id", loanTypeId)
+      .eq("status", "active")
       .eq("organization_id", member.organization_id)
-      .single()
+      .single();
 
     if (loanTypeError || !loanType) {
-      return NextResponse.json({ error: "Invalid loan type" }, { status: 400 })
+      return NextResponse.json({ error: "Invalid loan type" }, { status: 400 });
     }
 
+    if (
+      (loanType.requires_guarantor ||
+        Number(loanType.num_guarantors_required) > 0) &&
+      (!guarantorName || !guarantorPhone)
+    )
+      return NextResponse.json(
+        { error: "This product requires guarantor name and phone" },
+        { status: 400 },
+      );
+    if (
+      (loanType.interest_type &&
+        !["flat", "fixed"].includes(loanType.interest_type)) ||
+      loanType.requires_collateral ||
+      Number(loanType.processing_fee_percent) > 0
+    )
+      return NextResponse.json(
+        {
+          error:
+            "This product needs an administrator-assisted quote. Contact your cooperative before applying.",
+        },
+        { status: 409 },
+      );
+    if (
+      Number(loanType.num_guarantors_required) > 1 &&
+      (!body.guarantor2Name || !body.guarantor2Phone)
+    )
+      return NextResponse.json(
+        {
+          error:
+            "This loan requires a second guarantor. Contact your cooperative for the assisted application.",
+        },
+        { status: 400 },
+      );
+    if (Number(loanType.min_savings_percent) > 0) {
+      const { data: totals, error } = await supabase.rpc(
+        "member_dashboard_totals",
+        { p_member: session.memberId, p_org: session.organizationId },
+      );
+      if (error)
+        return NextResponse.json(
+          { error: "Savings eligibility could not be checked" },
+          { status: 503 },
+        );
+      if (
+        Number(totals?.personal_savings || 0) +
+          Number(totals?.programme_savings || 0) <
+        (Number(amount) * Number(loanType.min_savings_percent)) / 100
+      )
+        return NextResponse.json(
+          {
+            error:
+              "Your savings do not meet this product's minimum savings requirement",
+          },
+          { status: 400 },
+        );
+    }
     // Validate loan amount
-    const loanAmount = Number.parseFloat(amount)
+    const loanAmount = Number(amount);
     if (loanAmount < loanType.min_amount || loanAmount > loanType.max_amount) {
       return NextResponse.json(
         {
           error: `Loan amount must be between ₦${loanType.min_amount.toLocaleString()} and ₦${loanType.max_amount.toLocaleString()}`,
         },
         { status: 400 },
-      )
+      );
     }
 
     // Validate duration
-    const durationMonths = Number.parseInt(duration)
-    if (durationMonths < loanType.min_duration_months || durationMonths > loanType.max_duration_months) {
+    const durationMonths = Number(duration);
+    if (
+      durationMonths < loanType.min_duration_months ||
+      durationMonths > loanType.max_duration_months
+    ) {
       return NextResponse.json(
         {
           error: `Duration must be between ${loanType.min_duration_months} and ${loanType.max_duration_months} months`,
         },
         { status: 400 },
-      )
+      );
     }
 
     // Check for existing pending loans
@@ -126,22 +219,41 @@ export async function POST(request: NextRequest) {
       .from("loans")
       .select("id")
       .eq("member_id", member.id)
-      .eq("status", "pending")
+      .eq("status", "pending");
 
-    if (!existingLoansError && existingLoans && existingLoans.length > 0) {
+    if (existingLoansError)
+      return NextResponse.json(
+        { error: "Loan history could not be checked. Retry shortly." },
+        { status: 503 },
+      );
+    if (existingLoans && existingLoans.length > 0) {
       return NextResponse.json(
         {
-          error: "You already have a pending loan application. Please wait for it to be reviewed.",
+          error:
+            "You already have a pending loan application. Please wait for it to be reviewed.",
         },
         { status: 400 },
-      )
+      );
     }
 
     // Calculate loan details
-    const interestRate = loanType.interest_rate / 100
-    const totalInterest = loanAmount * interestRate * (durationMonths / 12)
-    const totalAmount = loanAmount + totalInterest
-    const monthlyPayment = totalAmount / durationMonths
+    let quote;
+    try {
+      quote = annualFlatLoanQuote(
+        loanAmount,
+        Number(loanType.interest_rate),
+        durationMonths,
+      );
+    } catch {
+      return NextResponse.json(
+        {
+          error:
+            "The loan terms could not be quoted. Contact your cooperative.",
+        },
+        { status: 400 },
+      );
+    }
+    const { totalAmount, monthlyPayment } = quote;
 
     // Prepare loan data
     const loanData = {
@@ -173,26 +285,51 @@ export async function POST(request: NextRequest) {
       bank_account_name: bankAccountName,
       bank_code: bankCode,
       additional_notes: additionalNotes || null,
-    }
+      guarantor2_name: body.guarantor2Name || null,
+      guarantor2_phone: body.guarantor2Phone || null,
+    };
 
     // Insert loan application
-    const { data: loan, error: loanError } = await supabase.from("loans").insert(loanData).select().single()
+    const { data: loan, error: loanError } = await supabase
+      .from("loans")
+      .insert(loanData)
+      .select()
+      .single();
 
+    if (loanError?.code === "23505")
+      return NextResponse.json(
+        {
+          error:
+            "You already have a pending loan application. Refresh to see its status.",
+        },
+        { status: 409 },
+      );
     if (loanError || !loan) {
-      console.error("Loan insertion error:", loanError?.message)
-      return NextResponse.json({ error: "Failed to submit application: " + loanError?.message }, { status: 500 })
+      console.error("Loan insertion error:", loanError?.message);
+      return NextResponse.json(
+        { error: "Failed to submit application: " + loanError?.message },
+        { status: 500 },
+      );
     }
 
     return NextResponse.json({
       success: true,
       loan,
-      message: "Loan application submitted successfully. Please wait for admin review.",
-    })
+      message:
+        "Loan application submitted successfully. Please wait for admin review.",
+    });
   } catch (error) {
-    console.error("Loan apply API error:", error instanceof Error ? error.message : String(error))
+    console.error(
+      "Loan apply API error:",
+      error instanceof Error ? error.message : String(error),
+    );
     return NextResponse.json(
-      { error: "Internal server error: " + (error instanceof Error ? error.message : String(error)) },
+      {
+        error:
+          "Internal server error: " +
+          (error instanceof Error ? error.message : String(error)),
+      },
       { status: 500 },
-    )
+    );
   }
 }

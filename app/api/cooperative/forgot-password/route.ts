@@ -1,3 +1,5 @@
+import { allowAuthRequest, tokenHash } from "@/lib/auth-actions"
+import { siteUrl as getSiteUrl, normalizeEmail } from "@/lib/auth-input"
 import { type NextRequest, NextResponse } from "next/server"
 import { createAdminClient } from "@/lib/supabase/server"
 import { sendEmail } from "@/lib/email"
@@ -12,7 +14,8 @@ export async function POST(request: NextRequest) {
     }
 
     const supabase = createAdminClient()
-    const normalizedEmail = email.toLowerCase().trim()
+    const normalizedEmail = normalizeEmail(email)
+    if (!normalizedEmail || !await allowAuthRequest(`admin-recovery:${normalizedEmail}`, 3)) return NextResponse.json({ success: true })
     const normalizedCoopId = cooperativeId.trim().toUpperCase()
 
     // Get organization by cooperative_id and email
@@ -20,7 +23,6 @@ export async function POST(request: NextRequest) {
       .from("organizations")
       .select("id, name, email, cooperative_id")
       .eq("cooperative_id", normalizedCoopId)
-      .eq("email", normalizedEmail)
       .maybeSingle()
 
     if (orgError) {
@@ -59,7 +61,7 @@ export async function POST(request: NextRequest) {
     const { error: updateError } = await supabase
       .from("organization_admins")
       .update({
-        password_reset_token: resetToken,
+        password_reset_token: tokenHash(resetToken),
         password_reset_expires: resetTokenExpiry.toISOString(),
       })
       .eq("id", admin.id)
@@ -70,7 +72,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Send password reset email via Resend
-    const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://trustcoopapp.com"
+    const siteUrl = getSiteUrl()
     const resetLink = `${siteUrl}/auth/reset-password?token=${resetToken}&email=${encodeURIComponent(normalizedEmail)}`
 
     // Use the reset link template
@@ -139,3 +141,4 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "An error occurred" }, { status: 500 })
   }
 }
+

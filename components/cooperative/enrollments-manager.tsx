@@ -1,17 +1,23 @@
-"use client"
+"use client";
 
-import { useState, useEffect } from "react"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
-import { Alert, AlertDescription } from "@/components/ui/alert"
+import { useState, useEffect } from "react";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select"
+} from "@/components/ui/select";
 import {
   Table,
   TableBody,
@@ -19,7 +25,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/ui/table"
+} from "@/components/ui/table";
 import {
   Users,
   TrendingUp,
@@ -27,129 +33,134 @@ import {
   AlertCircle,
   Filter,
   Download,
-} from "lucide-react"
-import { toast } from "sonner"
+} from "lucide-react";
+import { toast } from "sonner";
 
 interface Enrollment {
-  id: string
-  member_id: string
-  savings_program_id: string
-  contribution_amount: number
-  contribution_frequency: string
-  total_contributed: number
-  status: string
-  next_contribution_date: string
-  enrollment_date: string
+  id: string;
+  member_id: string;
+  savings_program_id: string;
+  contribution_amount: number;
+  contribution_frequency: string;
+  total_contributed: number;
+  status: string;
+  next_contribution_date: string;
+  enrollment_date: string;
   members: {
-    id: string
-    member_id: string
-    first_name: string
-    last_name: string
-    full_name: string
-    email: string
-    phone: string
-  }
+    id: string;
+    member_id: string;
+    first_name: string;
+    last_name: string;
+    full_name: string;
+    email: string;
+    phone: string;
+  };
   savings_programs: {
-    id: string
-    name: string
-    description: string
-    target_amount: number
-    status: string
-  }
+    id: string;
+    name: string;
+    description: string;
+    target_amount: number;
+    status: string;
+  };
 }
 
 interface Stats {
-  enrollments: Enrollment[]
+  enrollments: Enrollment[];
   byStatus: {
-    active: Enrollment[]
-    paused: Enrollment[]
-    completed: Enrollment[]
-    cancelled: Enrollment[]
-  }
-  totalEnrollments: number
-  activeEnrollments: number
+    active: Enrollment[];
+    paused: Enrollment[];
+    completed: Enrollment[];
+    cancelled: Enrollment[];
+  };
+  totalEnrollments: number;
+  activeEnrollments: number;
 }
 
 export function EnrollmentsManager() {
-  const [stats, setStats] = useState<Stats | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [statusFilter, setStatusFilter] = useState<string>("all")
-  const [sortBy, setSortBy] = useState<string>("recent")
+  const [stats, setStats] = useState<Stats | null>(null);
+  const [loadError, setLoadError] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [sortBy, setSortBy] = useState<string>("recent");
 
   useEffect(() => {
-    fetchEnrollments()
-  }, [])
+    fetchEnrollments();
+  }, []);
 
   const fetchEnrollments = async () => {
+    setLoading(true);
+    setLoadError("");
     try {
       const res = await fetch("/api/cooperative/savings-programs/enrollments", {
         credentials: "include",
-      })
-      const data = await res.json()
-
-      if (res.ok) {
-        // Ensure data has expected structure even if empty
-        setStats({
-          enrollments: data.enrollments || [],
-          byStatus: data.byStatus || { active: [], paused: [], completed: [], cancelled: [] },
-          totalEnrollments: data.totalEnrollments || 0,
-          activeEnrollments: data.activeEnrollments || 0,
-        })
-      } else {
-        console.error("Enrollments fetch error:", data.error)
-        // Set empty state instead of failing completely
-        setStats({
-          enrollments: [],
-          byStatus: { active: [], paused: [], completed: [], cancelled: [] },
-          totalEnrollments: 0,
-          activeEnrollments: 0,
-        })
-        // Only show toast for actual errors, not empty data
-        if (res.status !== 404) {
-          toast.error(data.error || "Failed to load enrollments")
-        }
-      }
-    } catch (error) {
-      console.error("Error fetching enrollments:", error)
-      // Set empty state to prevent UI crash
+      });
+      const data = await res.json();
+      if (!res.ok)
+        throw Error(
+          data.error || "Enrolments could not be loaded. Please retry.",
+        );
       setStats({
-        enrollments: [],
-        byStatus: { active: [], paused: [], completed: [], cancelled: [] },
-        totalEnrollments: 0,
-        activeEnrollments: 0,
-      })
-      toast.error("Failed to load enrollments")
+        enrollments: data.enrollments || [],
+        byStatus: data.byStatus || {
+          active: [],
+          paused: [],
+          completed: [],
+          cancelled: [],
+        },
+        totalEnrollments: data.totalEnrollments || 0,
+        activeEnrollments: data.activeEnrollments || 0,
+      });
+    } catch (error) {
+      setLoadError(
+        error instanceof Error
+          ? error.message
+          : "Enrolments could not be loaded. Please retry.",
+      );
     } finally {
-      setLoading(false)
+      setLoading(false);
     }
-  }
+  };
 
   const getFilteredEnrollments = () => {
-    if (!stats?.enrollments) return []
+    if (!stats?.enrollments) return [];
 
-    let filtered = stats.enrollments
+    let filtered = stats.enrollments;
 
     // Filter by status
     if (statusFilter !== "all") {
-      filtered = filtered.filter((e) => e.status === statusFilter)
+      filtered = filtered.filter((e) => e.status === statusFilter);
     }
 
     // Sort
     if (sortBy === "recent") {
-      filtered.sort((a, b) => new Date(b.enrollment_date).getTime() - new Date(a.enrollment_date).getTime())
+      filtered.sort(
+        (a, b) =>
+          new Date(b.enrollment_date).getTime() -
+          new Date(a.enrollment_date).getTime(),
+      );
     } else if (sortBy === "contribution") {
-      filtered.sort((a, b) => b.contribution_amount - a.contribution_amount)
+      filtered.sort((a, b) => b.contribution_amount - a.contribution_amount);
     } else if (sortBy === "contributed") {
-      filtered.sort((a, b) => b.total_contributed - a.total_contributed)
+      filtered.sort((a, b) => b.total_contributed - a.total_contributed);
     }
 
-    return filtered
-  }
+    return filtered;
+  };
 
   const exportEnrollments = () => {
-    const enrollments = getFilteredEnrollments()
+    const enrollments = getFilteredEnrollments();
     const csv = [
-      ["Member ID", "Name", "Email", "Program", "Frequency", "Contribution", "Total Contributed", "Status", "Next Date"],
+      [
+        "Member ID",
+        "Name",
+        "Email",
+        "Program",
+        "Frequency",
+        "Contribution",
+        "Total Contributed",
+        "Status",
+        "Next Date",
+      ],
       ...enrollments.map((e) => [
         e.members.member_id,
         e.members.full_name,
@@ -163,26 +174,44 @@ export function EnrollmentsManager() {
       ]),
     ]
       .map((row) => row.map((cell) => `"${cell}"`).join(","))
-      .join("\n")
+      .join("\n");
 
-    const blob = new Blob([csv], { type: "text/csv" })
-    const url = window.URL.createObjectURL(blob)
-    const a = document.createElement("a")
-    a.href = url
-    a.download = `savings-enrollments-${new Date().toISOString().split("T")[0]}.csv`
-    a.click()
-    window.URL.revokeObjectURL(url)
-  }
+    const blob = new Blob([csv], { type: "text/csv" });
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `savings-enrollments-${new Date().toISOString().split("T")[0]}.csv`;
+    a.click();
+    window.URL.revokeObjectURL(url);
+  };
 
-  const enrollments = getFilteredEnrollments()
+  const enrollments = getFilteredEnrollments();
 
   if (loading) {
     return (
       <div className="flex items-center justify-center py-12">
         <Loader2 className="h-8 w-8 animate-spin text-[#000080]" />
       </div>
-    )
+    );
   }
+
+  if (loadError)
+    return (
+      <Alert variant="destructive">
+        <AlertCircle className="h-4 w-4" />
+        <AlertDescription>
+          {loadError}
+          <Button
+            type="button"
+            variant="outline"
+            onClick={fetchEnrollments}
+            className="ml-3"
+          >
+            Retry
+          </Button>
+        </AlertDescription>
+      </Alert>
+    );
 
   return (
     <div className="space-y-6">
@@ -190,37 +219,53 @@ export function EnrollmentsManager() {
       <div className="grid gap-4 md:grid-cols-4">
         <Card>
           <CardHeader className="pb-3">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Total Enrollments</CardTitle>
+            <CardTitle className="text-sm font-medium text-muted-foreground">
+              Total Enrollments
+            </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{stats?.totalEnrollments || 0}</div>
+            <div className="text-2xl font-bold">
+              {stats?.totalEnrollments || 0}
+            </div>
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader className="pb-3">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Active</CardTitle>
+            <CardTitle className="text-sm font-medium text-muted-foreground">
+              Active
+            </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-green-600">{stats?.activeEnrollments || 0}</div>
+            <div className="text-2xl font-bold text-green-600">
+              {stats?.activeEnrollments || 0}
+            </div>
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader className="pb-3">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Paused</CardTitle>
+            <CardTitle className="text-sm font-medium text-muted-foreground">
+              Paused
+            </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-yellow-600">{stats?.byStatus?.paused?.length || 0}</div>
+            <div className="text-2xl font-bold text-yellow-600">
+              {stats?.byStatus?.paused?.length || 0}
+            </div>
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader className="pb-3">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Cancelled</CardTitle>
+            <CardTitle className="text-sm font-medium text-muted-foreground">
+              Cancelled
+            </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-red-600">{stats?.byStatus?.cancelled?.length || 0}</div>
+            <div className="text-2xl font-bold text-red-600">
+              {stats?.byStatus?.cancelled?.length || 0}
+            </div>
           </CardContent>
         </Card>
       </div>
@@ -265,7 +310,9 @@ export function EnrollmentsManager() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="recent">Most Recent</SelectItem>
-                  <SelectItem value="contribution">Highest Contribution</SelectItem>
+                  <SelectItem value="contribution">
+                    Highest Contribution
+                  </SelectItem>
                   <SelectItem value="contributed">Most Contributed</SelectItem>
                 </SelectContent>
               </Select>
@@ -275,7 +322,9 @@ export function EnrollmentsManager() {
           {enrollments.length === 0 ? (
             <Alert>
               <AlertCircle className="h-4 w-4" />
-              <AlertDescription>No enrollments match the selected filters.</AlertDescription>
+              <AlertDescription>
+                No enrollments match the selected filters.
+              </AlertDescription>
             </Alert>
           ) : (
             <div className="overflow-x-auto">
@@ -296,18 +345,30 @@ export function EnrollmentsManager() {
                     <TableRow key={enrollment.id}>
                       <TableCell>
                         <div>
-                          <p className="font-medium">{enrollment.members.full_name}</p>
-                          <p className="text-sm text-muted-foreground">{enrollment.members.email}</p>
+                          <p className="font-medium">
+                            {enrollment.members.full_name}
+                          </p>
+                          <p className="text-sm text-muted-foreground">
+                            {enrollment.members.email}
+                          </p>
                         </div>
                       </TableCell>
                       <TableCell>{enrollment.savings_programs.name}</TableCell>
-                      <TableCell className="capitalize">{enrollment.contribution_frequency}</TableCell>
-                      <TableCell className="text-right">₦{enrollment.contribution_amount.toLocaleString()}</TableCell>
+                      <TableCell className="capitalize">
+                        {enrollment.contribution_frequency}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        ₦{enrollment.contribution_amount.toLocaleString()}
+                      </TableCell>
                       <TableCell className="text-right font-semibold">
                         ₦{enrollment.total_contributed.toLocaleString()}
                       </TableCell>
                       <TableCell>
-                        {new Date(enrollment.next_contribution_date).toLocaleDateString()}
+                        {enrollment.next_contribution_date
+                          ? new Date(
+                              enrollment.next_contribution_date,
+                            ).toLocaleDateString()
+                          : "Not scheduled"}
                       </TableCell>
                       <TableCell>
                         <Badge
@@ -331,5 +392,5 @@ export function EnrollmentsManager() {
         </CardContent>
       </Card>
     </div>
-  )
+  );
 }

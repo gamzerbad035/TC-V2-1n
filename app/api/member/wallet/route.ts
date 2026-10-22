@@ -1,27 +1,29 @@
-import { NextResponse } from "next/server"
-import { createAdminClient } from "@/lib/supabase/server"
-import { getMemberSession } from "@/lib/member-auth"
+import { publicMember } from "@/lib/public-member";
+import { NextResponse } from "next/server";
+import { createAdminClient } from "@/lib/supabase/server";
+import { getMemberSession } from "@/lib/member-auth";
 
 export async function GET() {
   try {
-    const session = await getMemberSession()
+    const session = await getMemberSession();
 
     if (!session) {
-      return NextResponse.json({ error: "Not authenticated" }, { status: 401 })
+      return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
     }
 
-    const supabase = createAdminClient()
-    const organizationId = session.organizationId || session.cooperativeId
+    const supabase = createAdminClient();
+    const organizationId = session.organizationId || session.cooperativeId;
 
     // Get member
     const { data: member, error: memberError } = await supabase
       .from("members")
       .select("*")
       .eq("id", session.memberId)
-      .single()
+      .eq("organization_id", organizationId)
+      .single();
 
     if (memberError || !member) {
-      return NextResponse.json({ error: "Member not found" }, { status: 404 })
+      return NextResponse.json({ error: "Member not found" }, { status: 404 });
     }
 
     // Get organization
@@ -29,65 +31,80 @@ export async function GET() {
       .from("organizations")
       .select("*")
       .eq("id", organizationId)
-      .single()
+      .single();
 
-    // Get or create wallet
-    let { data: wallet } = await supabase.from("member_wallets").select("*").eq("member_id", member.id).maybeSingle()
+    const { data: wallet, error: walletError } = await supabase
+      .from("member_wallets")
+      .select("*")
+      .eq("member_id", member.id)
+      .eq("organization_id", organizationId)
+      .maybeSingle();
+    if (walletError) throw Error("Wallet balance unavailable");
 
-    if (!wallet) {
-      const { data: newWallet } = await supabase
-        .from("member_wallets")
-        .insert({
-          member_id: member.id,
-          organization_id: organizationId,
-          balance: 0,
-          total_deposits: 0,
-          total_withdrawals: 0,
-        })
-        .select()
-        .single()
-      wallet = newWallet
-    }
+    if (!organization) throw Error("Cooperative information unavailable");
 
     // Get general transactions (wallet transactions table may not exist)
-    let transactions = []
+    let transactions = [];
     const { data: generalTransactions, error: txError } = await supabase
       .from("transactions")
       .select("*")
       .eq("member_id", member.id)
+      .eq("organization_id", organizationId)
       .order("created_at", { ascending: false })
-      .limit(20)
+      .limit(20);
 
+    if (txError) throw Error("Wallet activity unavailable");
     if (!txError && generalTransactions) {
-      transactions = generalTransactions
+      transactions = generalTransactions;
     }
 
     // Get pending deposits to show as pending balance
-    const pendingDeposits = transactions.filter(tx => 
-      tx.transaction_type === "deposit" && tx.status === "pending"
-    )
-    const pendingBalance = pendingDeposits.reduce((sum, tx) => sum + Number(tx.amount || 0), 0)
+    const pendingDeposits = transactions.filter(
+      (tx) => tx.transaction_type === "deposit" && tx.status === "pending",
+    );
+    const pendingBalance = pendingDeposits.reduce(
+      (sum, tx) => sum + Number(tx.amount || 0),
+      0,
+    );
 
     // Get savings totals
-    const { data: savingsPlans } = await supabase
+    const { data: savingsPlans, error: savingsError } = await supabase
       .from("savings_plans")
       .select("current_amount, status")
       .eq("member_id", member.id)
-      .eq("status", "active")
+      .eq("organization_id", organizationId)
+      .eq("status", "active");
 
-    const totalSavings = savingsPlans?.reduce((sum, plan) => sum + Number(plan.current_amount || 0), 0) || 0
-
+    if (savingsError) throw Error("Savings totals unavailable");
+    const { data: totals, error: totalsError } = await supabase.rpc("member_dashboard_totals", { p_member: session.memberId, p_org: organizationId });
+    if (totalsError || !totals) throw Error("Savings totals unavailable");
+    const { data: gateway } = await supabase
+      .from("paystack_settings")
+      .select("public_key,is_enabled")
+      .eq("organization_id", organizationId)
+      .maybeSingle();
     return NextResponse.json({
-      member,
-      organization,
+      publicKey: gateway?.is_enabled ? gateway.public_key : null,
+      member: publicMember(member),
+      organization: organization
+        ? {
+            id: organization.id,
+            name: organization.name,
+            cooperative_id: organization.cooperative_id,
+            subscription_plan: organization.subscription_plan,
+          }
+        : null,
       wallet,
       transactions,
-      totalSavings,
+      totalSavings: Number(totals.personal_savings || 0) + Number(totals.programme_savings || 0),
       activeSavingsPlans: savingsPlans?.length || 0,
       pendingBalance,
-    })
+    });
   } catch (error) {
-    console.error("Wallet API error:", error)
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
+    console.error("Wallet API error:", error);
+    return NextResponse.json(
+      { error: "Internal server error" },
+      { status: 500 },
+    );
   }
 }

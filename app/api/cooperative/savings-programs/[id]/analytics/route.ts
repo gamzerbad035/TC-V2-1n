@@ -1,121 +1,72 @@
-import { createClient } from "@/lib/supabase/server"
-import { NextResponse } from "next/server"
-
+import { NextResponse } from "next/server";
+import { cooperativeActor } from "@/lib/console/server";
+import { createAdminClient } from "@/lib/supabase/server";
 export async function GET(
   request: Request,
-  { params }: { params: Promise<{ id: string }> }
+  { params }: { params: Promise<{ id: string }> },
 ) {
-  try {
-    const { id: programId } = await params
-    const supabase = await createClient()
-
-    const {
-      data: { user },
-    } = await supabase.auth.getUser()
-
-    if (!user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-    }
-
-    // Get program and verify admin access
-    const { data: program, error: programError } = await supabase
-      .from("savings_programs")
-      .select("organization_id, program_name")
-      .eq("id", programId)
-      .single()
-
-    if (programError) {
-      console.error("Error fetching program:", programError)
-    }
-
-    if (!program) {
-      return NextResponse.json({ error: "Program not found" }, { status: 404 })
-    }
-
-    // Verify admin
-    const { data: admin } = await supabase
-      .from("organization_admins")
-      .select("*")
-      .eq("organization_id", program.organization_id)
-      .eq("user_id", user.id)
-      .single()
-
-    if (!admin) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 403 })
-    }
-
-    // Fetch comprehensive analytics
-    const { data: analytics } = await supabase
-      .from("savings_program_analytics")
-      .select("*")
-      .eq("program_id", programId)
-      .single()
-
-    // Fetch member enrollments with details — use member_id column (not member_number)
-    const { data: enrollments, error: enrollmentError } = await supabase
-      .from("member_program_enrollments")
-      .select(`
-        *,
-        members:member_id (
-          id,
-          full_name,
-          email,
-          phone,
-          member_id,
-          status
-        )
-      `)
-      .eq("program_id", programId)
-      .order("enrollment_date", { ascending: false })
-
-    if (enrollmentError) {
-      console.error("Enrollments error:", enrollmentError)
-    }
-
-    // Fetch recent contributions — use member_id column
-    const { data: recentContributions, error: contributionsError } = await supabase
-      .from("savings_contributions")
-      .select(`
-        *,
-        members:member_id (
-          full_name,
-          member_id
-        )
-      `)
-      .eq("program_id", programId)
-      .order("contribution_date", { ascending: false })
-      .limit(50)
-
-    if (contributionsError) {
-      console.error("Contributions error:", contributionsError)
-    }
-
-    // Calculate contribution trends (last 12 months)
-    const { data: contributionTrends } = await supabase.rpc(
-      "get_contribution_trends",
-      {
-        p_program_id: programId,
-        p_months: 12,
-      }
-    ).catch((err) => {
-      console.error("Contribution trends error:", err)
-      return { data: [] }
-    })
-
-    return NextResponse.json({
-      analytics,
-      enrollments: enrollments || [],
-      recentContributions: recentContributions || [],
-      contributionTrends: contributionTrends || [],
-    })
-  } catch (error: any) {
-    console.error("Error fetching program analytics:", error)
+  const actor = await cooperativeActor();
+  if (!actor)
     return NextResponse.json(
-      { 
-        error: "Failed to fetch analytics",
-        details: error.message || "Unknown error"
+      { error: "Administrator required" },
+      { status: 403 },
+    );
+  const { id } = await params;
+  const db = createAdminClient();
+  const { data: program, error: pError } = await db
+    .from("savings_programs")
+    .select("*")
+    .eq("id", id)
+    .eq("organization_id", actor.organizationId)
+    .maybeSingle();
+  if (pError || !program)
+    return NextResponse.json({ error: "Programme not found" }, { status: 404 });
+  const [stats, enrollments, contributions] = await Promise.all([
+    db.rpc("cooperative_program_statistics", {
+      p_org: actor.organizationId,
+      p_program: id,
+    }),
+    db
+      .from("member_program_enrollments")
+      .select("*,members(id,full_name,email,phone,member_id,status)")
+      .eq("organization_id", actor.organizationId)
+      .eq("program_id", id)
+      .order("enrollment_date", { ascending: false }),
+    db
+      .from("savings_contributions")
+      .select("*,members(full_name,member_id)")
+      .eq("organization_id", actor.organizationId)
+      .eq("program_id", id)
+      .order("contribution_date", { ascending: false })
+      .limit(50),
+  ]);
+  if ([stats, enrollments, contributions].some((r) => r.error))
+    return NextResponse.json(
+      {
+        error:
+          "Programme details could not be loaded. Retry without changing your data.",
       },
-      { status: 500 }
-    )
-  }
+      { status: 503 },
+    );
+  const s = stats.data;
+  return NextResponse.json({
+    analytics: {
+      ...program,
+      ...s,
+      current_participants: s.active_enrollments,
+      avg_contribution_per_member: s.total_enrollments
+        ? Number(s.total_amount_contributed) / s.total_enrollments
+        : 0,
+      capacity_percentage: program.max_participants
+        ? (100 * s.active_enrollments) / program.max_participants
+        : null,
+      target_achievement_percentage: program.total_contributions_target
+        ? (100 * s.total_amount_contributed) /
+          program.total_contributions_target
+        : null,
+    },
+    enrollments: enrollments.data || [],
+    recentContributions: contributions.data || [],
+    contributionTrends: s.trends || [],
+  });
 }

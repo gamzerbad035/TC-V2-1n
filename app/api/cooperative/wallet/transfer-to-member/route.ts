@@ -1,135 +1,58 @@
-import { NextResponse } from "next/server"
-import { createAdminClient } from "@/lib/supabase/server"
-
+import { NextResponse } from "next/server";
+import { cooperativeActor, recordAdminEvent } from "@/lib/console/server";
+import { createAdminClient } from "@/lib/supabase/server";
+import { operationInput } from "@/lib/cooperative-wallet";
 export async function POST(request: Request) {
+  const actor = await cooperativeActor();
+  if (!actor)
+    return NextResponse.json(
+      { error: "Administrator required" },
+      { status: 403 },
+    );
   try {
-    const { organizationId, memberId, amount, description, adminId, adminName } = await request.json()
-
-    if (!organizationId || !memberId || !amount || amount <= 0) {
-      return NextResponse.json({ error: "Invalid request" }, { status: 400 })
-    }
-
-    const adminClient = createAdminClient()
-
-    // Get cooperative wallet
-    const { data: coopWallet } = await adminClient
-      .from("cooperative_wallets")
-      .select("*")
-      .eq("organization_id", organizationId)
-      .single()
-
-    if (!coopWallet) {
-      return NextResponse.json({ error: "Cooperative wallet not found" }, { status: 404 })
-    }
-
-    if (Number(coopWallet.balance) < amount) {
-      return NextResponse.json({ error: "Insufficient cooperative wallet balance" }, { status: 400 })
-    }
-
-    // Get or create member wallet
-    let { data: memberWallet } = await adminClient
-      .from("member_wallets")
-      .select("*")
-      .eq("member_id", memberId)
-      .eq("organization_id", organizationId)
-      .maybeSingle()
-
-    if (!memberWallet) {
-      const { data: newWallet } = await adminClient
-        .from("member_wallets")
-        .insert({
-          member_id: memberId,
-          organization_id: organizationId,
-          balance: 0,
-          total_deposits: 0,
-          total_withdrawals: 0,
-        })
-        .select()
-        .single()
-
-      memberWallet = newWallet
-    }
-
-    if (!memberWallet) {
-      return NextResponse.json({ error: "Failed to get/create member wallet" }, { status: 500 })
-    }
-
-    // Get member info
-    const { data: member } = await adminClient
-      .from("members")
-      .select("full_name, member_id")
-      .eq("id", memberId)
-      .single()
-
-    const newCoopBalance = Number(coopWallet.balance) - amount
-    const newMemberBalance = Number(memberWallet.balance) + amount
-
-    // Update cooperative wallet
-    await adminClient
-      .from("cooperative_wallets")
-      .update({
-        balance: newCoopBalance,
-        total_loans_disbursed: Number(coopWallet.total_loans_disbursed) + amount,
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", coopWallet.id)
-
-    // Update member wallet
-    await adminClient
-      .from("member_wallets")
-      .update({
-        balance: newMemberBalance,
-        total_deposits: Number(memberWallet.total_deposits) + amount,
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", memberWallet.id)
-
-    // Record transaction for cooperative (debit)
-    await adminClient.from("transactions").insert({
-      organization_id: organizationId,
-      wallet_id: coopWallet.id,
-      member_id: memberId,
-      transaction_type: "loan_disbursement",
-      amount: amount,
-      balance_before: coopWallet.balance,
-      balance_after: newCoopBalance,
-      description: description || `Transfer to ${member?.full_name || "member"}`,
-      status: "completed",
-      metadata: {
-        transfer_type: "cooperative_to_member",
-        recipient_member_id: member?.member_id,
-        recipient_name: member?.full_name,
-        admin_id: adminId,
-        admin_name: adminName,
+    const parsed = operationInput.safeParse(await request.json());
+    if (!parsed.success || !parsed.data.memberId)
+      return NextResponse.json(
+        { error: "Valid request ID, active member and amount required" },
+        { status: 400 },
+      );
+    const b = parsed.data;
+    const { data, error } = await createAdminClient().rpc(
+      "cooperative_wallet_operation",
+      {
+        p_id: b.requestId,
+        p_org: actor.organizationId,
+        p_actor: actor.userId,
+        p_kind: "transfer",
+        p_amount: b.amount,
+        p_member: b.memberId,
+        p_reference: "TCINT-" + b.requestId,
+        p_note: b.description,
       },
-    })
-
-    // Record transaction for member (credit)
-    await adminClient.from("transactions").insert({
-      organization_id: organizationId,
-      wallet_id: memberWallet.id,
-      member_id: memberId,
-      transaction_type: "deposit",
-      amount: amount,
-      balance_before: memberWallet.balance,
-      balance_after: newMemberBalance,
-      description: description || "Cooperative fund transfer",
-      status: "completed",
-      metadata: {
-        transfer_type: "from_cooperative",
-        admin_id: adminId,
-        admin_name: adminName,
-      },
-    })
-
-    return NextResponse.json({
-      success: true,
-      newCoopBalance,
-      newMemberBalance,
-      memberName: member?.full_name,
-    })
-  } catch (error) {
-    console.error("Transfer to member error:", error)
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
+    );
+    if (error)
+      return NextResponse.json(
+        {
+          error:
+            error.code === "P0001"
+              ? error.message
+              : "Transfer unavailable; no changes were saved",
+        },
+        { status: 409 },
+      );
+    if (!data.replayed)
+      await recordAdminEvent(
+        request,
+        actor,
+        "wallet.member_transfer",
+        "success",
+        { memberId: b.memberId, amount: b.amount },
+      );
+    return NextResponse.json(data);
+  } catch {
+    return NextResponse.json(
+      { error: "Unable to transfer funds" },
+      { status: 503 },
+    );
   }
 }

@@ -1,406 +1,441 @@
-"use client"
-
-import { useState } from "react"
-import { useRouter } from "next/navigation"
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
-import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { Alert, AlertDescription } from "@/components/ui/alert"
-import { CheckCircle2, X, AlertCircle, Loader2, TrendingUp, TrendingDown } from "lucide-react"
-import { SUBSCRIPTION_PLANS, type SubscriptionPlan } from "@/lib/utils/subscription"
+"use client";
+import { useEffect, useState } from "react";
+import useSWR from "swr";
+import { useRouter } from "next/navigation";
+import {
+  SUBSCRIPTION_PLANS,
+  type SubscriptionPlan,
+} from "@/lib/utils/subscription";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+} from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog"
-
-interface PlanUpgradeManagerProps {
-  currentPlan: SubscriptionPlan
-  organizationId: string
-  organizationName: string
+  DialogDescription,
+  DialogFooter,
+} from "@/components/ui/dialog";
+const money = (k: number) =>
+  new Intl.NumberFormat("en-NG", {
+    style: "currency",
+    currency: "NGN",
+    maximumFractionDigits: 0,
+  }).format(k / 100);
+async function fetchBilling(url: string) {
+  const r = await fetch(url, { cache: "no-store" });
+  const d = await r.json();
+  if (!r.ok) throw Error(d.error);
+  return d;
 }
-
-export function PlanUpgradeManager({ currentPlan, organizationId, organizationName }: PlanUpgradeManagerProps) {
-  const router = useRouter()
-  const [selectedPlan, setSelectedPlan] = useState<SubscriptionPlan | null>(null)
-  const [isDialogOpen, setIsDialogOpen] = useState(false)
-  const [isProcessing, setIsProcessing] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-
-  const currentPlanDetails = SUBSCRIPTION_PLANS[currentPlan]
-  const currentTier = currentPlanDetails.tier
-
-  const handlePlanSelect = (plan: SubscriptionPlan) => {
-    setSelectedPlan(plan)
-    setIsDialogOpen(true)
-    setError(null)
-  }
-
-  const handleConfirmChange = async () => {
-    if (!selectedPlan) return
-
-    setIsProcessing(true)
-    setError(null)
-
+export function PlanUpgradeManager({
+  currentPlan,
+  organizationId,
+  organizationName,
+}: {
+  currentPlan: SubscriptionPlan;
+  organizationId: string;
+  organizationName: string;
+}) {
+  const router = useRouter(),
+    { data, error, mutate } = useSWR(
+      "/api/cooperative/subscription/billing?organizationId=" + organizationId,
+      fetchBilling,
+    );
+  const [period, setPeriod] = useState<"monthly" | "annual">("monthly"),
+    [quote, setQuote] = useState<any>(null),
+    [busy, setBusy] = useState(false),
+    [message, setMessage] = useState(""),
+    [open, setOpen] = useState(false);
+  const plan =
+    SUBSCRIPTION_PLANS[
+      (data?.organization?.subscription_plan || currentPlan) as SubscriptionPlan
+    ];
+  async function verify(reference: string) {
+    setBusy(true);
+    setMessage("Verifying payment…");
     try {
-      const response = await fetch("/api/cooperative/change-subscription", {
+      const r = await fetch("/api/cooperative/subscription/verify-payment", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reference }),
+      });
+      const d = await r.json();
+      if (!r.ok) throw Error(d.error);
+      setMessage(d.message || "Payment verified");
+      await mutate();
+      router.refresh();
+      if (new URL(location.href).searchParams.has("reference"))
+        history.replaceState(null, "", "/auth/cooperative/subscription");
+    } catch (e) {
+      setMessage(
+        (e instanceof Error ? e.message : "Verification unavailable") +
+          ". Keep the reference and retry; do not pay again.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+  useEffect(() => {
+    const reference = new URL(location.href).searchParams.get("reference");
+    if (reference?.startsWith("TCPLAN-")) verify(reference);
+  }, []);
+  async function select(target: string) {
+    setBusy(true);
+    setMessage("");
+    setQuote(null);
+    setOpen(true);
+    try {
+      const r = await fetch("/api/cooperative/change-subscription", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          action: "quote",
+          newPlan: target,
           organizationId,
-          newPlan: selectedPlan,
         }),
-      })
-
-      const data = await response.json()
-
-      if (!response.ok) {
-        throw new Error(data.error || "Failed to change subscription plan")
-      }
-
-      // Show success and refresh
-      alert("Subscription change request submitted successfully! Please check your email for payment instructions.")
-      setIsDialogOpen(false)
-      router.refresh()
-    } catch (err) {
-      console.error("[v0] Subscription change error:", err)
-      setError(err instanceof Error ? err.message : "An error occurred")
+      });
+      const d = await r.json();
+      if (!r.ok) throw Error(d.error);
+      setQuote(d.quote);
+    } catch (e) {
+      setMessage(e instanceof Error ? e.message : "Quote unavailable");
     } finally {
-      setIsProcessing(false)
+      setBusy(false);
     }
   }
-
-  const isUpgrade = (targetPlan: SubscriptionPlan): boolean => {
-    const tierOrder = { trial: 0, basic: 1, standard: 2, premium: 3 }
-    const targetTier = SUBSCRIPTION_PLANS[targetPlan].tier
-    return tierOrder[targetTier] > tierOrder[currentTier]
+  async function checkout() {
+    if (!quote) return;
+    setBusy(true);
+    setMessage("");
+    try {
+      const r = await fetch("/api/cooperative/change-subscription", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "checkout", invoiceId: quote.id }),
+      });
+      const d = await r.json();
+      if (!r.ok) throw Error(d.error);
+      go(d.authorization_url);
+    } catch (e) {
+      setMessage(e instanceof Error ? e.message : "Checkout unavailable");
+      await mutate();
+      setBusy(false);
+    }
   }
-
-  const isDowngrade = (targetPlan: SubscriptionPlan): boolean => {
-    const tierOrder = { trial: 0, basic: 1, standard: 2, premium: 3 }
-    const targetTier = SUBSCRIPTION_PLANS[targetPlan].tier
-    return tierOrder[targetTier] < tierOrder[currentTier]
+  function go(raw: string) {
+    const u = new URL(raw);
+    if (u.protocol !== "https:" || u.hostname !== "checkout.paystack.com")
+      throw Error("Unexpected checkout destination");
+    window.location.assign(u.href);
   }
-
   return (
     <div className="space-y-6">
-      {/* Current Plan Display */}
-      <Card className="border-primary">
+      <Card>
         <CardHeader>
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <CardTitle>Current Plan</CardTitle>
-              <CardDescription>{currentPlanDetails.name}</CardDescription>
+              <CardTitle>{plan?.name || "Subscription"}</CardTitle>
+              <CardDescription>
+                {organizationName} · Current subscription
+              </CardDescription>
             </div>
-            <Badge variant="default" className="text-lg px-4 py-2">
-              Active
+            <Badge variant="secondary">
+              {data?.organization?.subscription_status || "Loading status…"}
             </Badge>
           </div>
         </CardHeader>
-        <CardContent>
-          <div className="text-3xl font-bold text-primary mb-4">
-            ₦{currentPlanDetails.priceNaira.toLocaleString()}
-            <span className="text-base font-normal text-muted-foreground ml-2">
-              /{currentPlan.includes("monthly") ? "month" : "year"}
-            </span>
-          </div>
-          <ul className="space-y-2">
-            {currentPlanDetails.features.slice(0, 5).map((feature, idx) => (
-              <li key={idx} className="flex items-start gap-2 text-sm">
-                <CheckCircle2 className="h-4 w-4 text-green-600 mt-0.5 shrink-0" />
-                <span>{feature}</span>
-              </li>
-            ))}
-          </ul>
+        <CardContent className="space-y-3">
+          <p className="text-sm text-slate-600">
+            Pay securely through Paystack. Your current access stays unchanged
+            until payment is verified. Subscriptions are separate from
+            cooperative and member wallet funds.
+          </p>
+          {data?.usage && (
+            <p className="text-sm">
+              <strong>{data.usage.total_members}</strong> members ·{" "}
+              {plan?.maxMembers === null
+                ? "Unlimited member capacity"
+                : `${plan?.maxMembers ?? "—"} member limit`}{" "}
+              · {data.usage.admin_count} administrator accounts
+            </p>
+          )}
+          {data?.organization?.scheduled_subscription_plan && (
+            <Alert>
+              <AlertDescription>
+                Paid downgrade to{" "}
+                {
+                  SUBSCRIPTION_PLANS[
+                    data.organization
+                      .scheduled_subscription_plan as SubscriptionPlan
+                  ]?.name
+                }{" "}
+                starts{" "}
+                {new Date(
+                  data.organization.scheduled_subscription_start,
+                ).toLocaleDateString("en-GB")}
+                . Current features remain available until then.
+              </AlertDescription>
+            </Alert>
+          )}
+          {error && (
+            <Alert variant="destructive">
+              <AlertDescription>
+                {error.message}{" "}
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => mutate()}
+                >
+                  Retry
+                </Button>
+              </AlertDescription>
+            </Alert>
+          )}
+          {data && !data.configured && (
+            <Alert>
+              <AlertDescription>
+                Platform payment checkout is not configured. Contact TrustCoop
+                support; no plan will change without verified payment.
+              </AlertDescription>
+            </Alert>
+          )}
+          {message && !open && (
+            <Alert>
+              <AlertDescription role="status">{message}</AlertDescription>
+            </Alert>
+          )}
         </CardContent>
       </Card>
-
-      {/* Upgrade/Change Options */}
-      <div>
-        <h3 className="text-xl font-semibold mb-4">Available Plans</h3>
-        <Tabs defaultValue="annual" className="w-full">
-          <TabsList className="grid w-full grid-cols-2 mb-6">
-            <TabsTrigger value="monthly">Monthly Billing</TabsTrigger>
-            <TabsTrigger value="annual">
-              Annual Billing
-              <Badge variant="secondary" className="ml-2">
-                Save More
-              </Badge>
-            </TabsTrigger>
-          </TabsList>
-
-          <TabsContent value="monthly" className="space-y-4">
-            {/* Basic Monthly */}
-            {currentPlan !== "basic_monthly" && (
-              <Card className={currentTier === "basic" ? "border-muted" : ""}>
-                <CardContent className="flex items-center justify-between p-6">
-                  <div className="flex-1">
-                    <div className="flex items-center gap-2 mb-2">
-                      <h4 className="text-lg font-semibold">Basic - Monthly</h4>
-                      {isDowngrade("basic_monthly") && (
-                        <Badge variant="outline" className="text-orange-600 border-orange-600">
-                          <TrendingDown className="h-3 w-3 mr-1" />
-                          Downgrade
-                        </Badge>
-                      )}
-                    </div>
-                    <p className="text-sm text-muted-foreground mb-2">Up to 100 members</p>
-                    <p className="text-2xl font-bold text-foreground">
-                      ₦{SUBSCRIPTION_PLANS.basic_monthly.priceNaira.toLocaleString()}
-                      <span className="text-sm font-normal text-muted-foreground">/month</span>
-                    </p>
-                  </div>
-                  <Button
-                    onClick={() => handlePlanSelect("basic_monthly")}
-                    variant={isDowngrade("basic_monthly") ? "outline" : "default"}
-                  >
-                    {isDowngrade("basic_monthly") ? "Downgrade" : "Select"}
-                  </Button>
-                </CardContent>
-              </Card>
-            )}
-
-            {/* Standard Monthly */}
-            {currentPlan !== "standard_monthly" && (
-              <Card className={currentTier === "standard" ? "border-primary" : ""}>
-                <CardContent className="flex items-center justify-between p-6">
-                  <div className="flex-1">
-                    <div className="flex items-center gap-2 mb-2">
-                      <h4 className="text-lg font-semibold">Standard - Monthly</h4>
-                      {isUpgrade("standard_monthly") && (
-                        <Badge variant="outline" className="text-green-600 border-green-600">
-                          <TrendingUp className="h-3 w-3 mr-1" />
-                          Upgrade
-                        </Badge>
-                      )}
-                      {isDowngrade("standard_monthly") && (
-                        <Badge variant="outline" className="text-orange-600 border-orange-600">
-                          <TrendingDown className="h-3 w-3 mr-1" />
-                          Downgrade
-                        </Badge>
-                      )}
-                    </div>
-                    <p className="text-sm text-muted-foreground mb-2">Up to 500 members, SMS notifications</p>
-                    <p className="text-2xl font-bold text-foreground">
-                      ₦{SUBSCRIPTION_PLANS.standard_monthly.priceNaira.toLocaleString()}
-                      <span className="text-sm font-normal text-muted-foreground">/month</span>
-                    </p>
-                  </div>
-                  <Button
-                    onClick={() => handlePlanSelect("standard_monthly")}
-                    variant={isUpgrade("standard_monthly") ? "default" : "outline"}
-                  >
-                    {isUpgrade("standard_monthly") ? "Upgrade" : isDowngrade("standard_monthly") ? "Downgrade" : "Select"}
-                  </Button>
-                </CardContent>
-              </Card>
-            )}
-
-            {/* Premium Monthly */}
-            {currentPlan !== "premium_monthly" && (
-              <Card>
-                <CardContent className="flex items-center justify-between p-6">
-                  <div className="flex-1">
-                    <div className="flex items-center gap-2 mb-2">
-                      <h4 className="text-lg font-semibold">Premium - Monthly</h4>
-                      {isUpgrade("premium_monthly") && (
-                        <Badge variant="outline" className="text-green-600 border-green-600">
-                          <TrendingUp className="h-3 w-3 mr-1" />
-                          Upgrade
-                        </Badge>
-                      )}
-                    </div>
-                    <p className="text-sm text-muted-foreground mb-2">Unlimited members, all features</p>
-                    <p className="text-2xl font-bold text-foreground">
-                      ₦{SUBSCRIPTION_PLANS.premium_monthly.priceNaira.toLocaleString()}
-                      <span className="text-sm font-normal text-muted-foreground">/month</span>
-                    </p>
-                  </div>
-                  <Button onClick={() => handlePlanSelect("premium_monthly")}>
-                    {isUpgrade("premium_monthly") ? "Upgrade" : "Select"}
-                  </Button>
-                </CardContent>
-              </Card>
-            )}
-          </TabsContent>
-
-          <TabsContent value="annual" className="space-y-4">
-            {/* Basic Annual */}
-            {currentPlan !== "basic_annual" && (
-              <Card>
-                <CardContent className="flex items-center justify-between p-6">
-                  <div className="flex-1">
-                    <div className="flex items-center gap-2 mb-2">
-                      <h4 className="text-lg font-semibold">Basic - Annual</h4>
-                      {isDowngrade("basic_annual") && (
-                        <Badge variant="outline" className="text-orange-600 border-orange-600">
-                          <TrendingDown className="h-3 w-3 mr-1" />
-                          Downgrade
-                        </Badge>
-                      )}
-                    </div>
-                    <p className="text-sm text-muted-foreground mb-2">Up to 100 members</p>
-                    <p className="text-2xl font-bold text-foreground">
-                      ₦{SUBSCRIPTION_PLANS.basic_annual.priceNaira.toLocaleString()}
-                      <span className="text-sm font-normal text-muted-foreground">/year</span>
-                    </p>
-                  </div>
-                  <Button
-                    onClick={() => handlePlanSelect("basic_annual")}
-                    variant={isDowngrade("basic_annual") ? "outline" : "default"}
-                  >
-                    {isDowngrade("basic_annual") ? "Downgrade" : "Select"}
-                  </Button>
-                </CardContent>
-              </Card>
-            )}
-
-            {/* Standard Annual */}
-            {currentPlan !== "standard_annual" && (
-              <Card className="border-primary">
-                <CardContent className="flex items-center justify-between p-6">
-                  <div className="flex-1">
-                    <div className="flex items-center gap-2 mb-2">
-                      <h4 className="text-lg font-semibold">Standard - Annual</h4>
-                      <Badge className="bg-primary">Most Popular</Badge>
-                      {isUpgrade("standard_annual") && (
-                        <Badge variant="outline" className="text-green-600 border-green-600">
-                          <TrendingUp className="h-3 w-3 mr-1" />
-                          Upgrade
-                        </Badge>
-                      )}
-                      {isDowngrade("standard_annual") && (
-                        <Badge variant="outline" className="text-orange-600 border-orange-600">
-                          <TrendingDown className="h-3 w-3 mr-1" />
-                          Downgrade
-                        </Badge>
-                      )}
-                    </div>
-                    <p className="text-sm text-muted-foreground mb-2">Up to 500 members, SMS notifications</p>
-                    <p className="text-2xl font-bold text-foreground">
-                      ₦{SUBSCRIPTION_PLANS.standard_annual.priceNaira.toLocaleString()}
-                      <span className="text-sm font-normal text-muted-foreground">/year</span>
-                    </p>
-                    <p className="text-xs text-green-600 font-medium mt-1">
-                      Save ₦{SUBSCRIPTION_PLANS.standard_annual.savings?.toLocaleString()}!
-                    </p>
-                  </div>
-                  <Button
-                    onClick={() => handlePlanSelect("standard_annual")}
-                    variant={isUpgrade("standard_annual") ? "default" : "outline"}
-                  >
-                    {isUpgrade("standard_annual") ? "Upgrade" : isDowngrade("standard_annual") ? "Downgrade" : "Select"}
-                  </Button>
-                </CardContent>
-              </Card>
-            )}
-
-            {/* Premium Annual */}
-            {currentPlan !== "premium_annual" && (
-              <Card>
-                <CardContent className="flex items-center justify-between p-6">
-                  <div className="flex-1">
-                    <div className="flex items-center gap-2 mb-2">
-                      <h4 className="text-lg font-semibold">Premium - Annual</h4>
-                      {isUpgrade("premium_annual") && (
-                        <Badge variant="outline" className="text-green-600 border-green-600">
-                          <TrendingUp className="h-3 w-3 mr-1" />
-                          Upgrade
-                        </Badge>
-                      )}
-                    </div>
-                    <p className="text-sm text-muted-foreground mb-2">Unlimited members, all features</p>
-                    <p className="text-2xl font-bold text-foreground">
-                      ₦{SUBSCRIPTION_PLANS.premium_annual.priceNaira.toLocaleString()}
-                      <span className="text-sm font-normal text-muted-foreground">/year</span>
-                    </p>
-                    <p className="text-xs text-green-600 font-medium mt-1">
-                      Save ₦{SUBSCRIPTION_PLANS.premium_annual.savings?.toLocaleString()}!
-                    </p>
-                  </div>
-                  <Button onClick={() => handlePlanSelect("premium_annual")}>
-                    {isUpgrade("premium_annual") ? "Upgrade" : "Select"}
-                  </Button>
-                </CardContent>
-              </Card>
-            )}
-          </TabsContent>
-        </Tabs>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <h2 className="text-xl font-semibold">Choose your next plan</h2>
+        <div className="flex gap-2">
+          {(["monthly", "annual"] as const).map((p) => (
+            <Button
+              type="button"
+              key={p}
+              variant={period === p ? "default" : "outline"}
+              onClick={() => setPeriod(p)}
+            >
+              {p === "monthly" ? "Monthly" : "Annual"}
+            </Button>
+          ))}
+        </div>
       </div>
-
-      {/* Confirmation Dialog */}
-      <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-        <DialogContent>
+      <div className="grid gap-4 lg:grid-cols-3">
+        {(["basic", "standard", "premium"] as const).map((t) => {
+          const code = `${t}_${period}` as SubscriptionPlan,
+            p = SUBSCRIPTION_PLANS[code];
+          return (
+            <Card
+              key={code}
+              className={code === currentPlan ? "border-teal-500" : ""}
+            >
+              <CardHeader>
+                <CardTitle>{p.name}</CardTitle>
+                <CardDescription>
+                  {p.maxMembers === null
+                    ? "Unlimited members"
+                    : `Up to ${p.maxMembers} members`}
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <p className="text-2xl font-semibold">
+                  {money(p.priceKobo)}
+                  <span className="text-sm font-normal text-slate-500">
+                    {" "}
+                    / {p.durationDays} days
+                  </span>
+                </p>
+                <ul className="min-h-24 space-y-2 text-sm text-slate-600">
+                  {p.features.slice(0, 4).map((f) => (
+                    <li key={f}>{f}</li>
+                  ))}
+                </ul>
+                <Button
+                  type="button"
+                  className="w-full"
+                  disabled={
+                    busy ||
+                    !data ||
+                    !!error ||
+                    !data.configured ||
+                    !!data.organization.scheduled_subscription_plan
+                  }
+                  onClick={() => select(code)}
+                >
+                  {code === currentPlan ? "Renew plan" : "Review plan change"}
+                </Button>
+              </CardContent>
+            </Card>
+          );
+        })}
+      </div>
+      <Card>
+        <CardHeader>
+          <CardTitle>Subscription payments</CardTitle>
+          <CardDescription>
+            Verify a payment here if checkout closed before returning. Repeated
+            verification cannot activate the same payment twice.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          {data?.invoices?.length === 0 && (
+            <p className="text-sm text-slate-500">
+              No subscription payments yet.
+            </p>
+          )}
+          {data?.invoices?.map((i: any) => (
+            <div
+              key={i.id}
+              className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-4"
+            >
+              <div className="min-w-0">
+                <p className="font-medium">
+                  {SUBSCRIPTION_PLANS[i.target_plan as SubscriptionPlan]?.name}{" "}
+                  · {money(Number(i.amount_kobo))}
+                </p>
+                <p className="mt-1 break-all font-mono text-xs text-slate-500">
+                  {i.reference}
+                </p>
+                <p className="mt-1 text-xs">
+                  {i.mode} · {i.status.replaceAll("_", " ")}
+                  {i.effective_start
+                    ? " · Effective " +
+                      new Date(i.effective_start).toLocaleDateString("en-GB")
+                    : ""}
+                </p>
+                {i.result?.reviewRequired && (
+                  <p className="mt-2 text-sm text-amber-800">
+                    {i.result.message}
+                  </p>
+                )}
+              </div>
+              {["pending", "review_required"].includes(i.status) && (
+                <div className="flex gap-2">
+                  {i.authorization_url && i.status === "pending" && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={busy}
+                      onClick={() => go(i.authorization_url)}
+                    >
+                      Resume checkout
+                    </Button>
+                  )}
+                  <Button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => verify(i.reference)}
+                  >
+                    Verify payment
+                  </Button>
+                </div>
+              )}
+            </div>
+          ))}
+        </CardContent>
+      </Card>
+      <Dialog
+        open={open}
+        onOpenChange={(v) => {
+          if (!busy) setOpen(v);
+        }}
+      >
+        <DialogContent className="max-h-[90dvh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>
-              {selectedPlan && isUpgrade(selectedPlan) ? "Upgrade" : "Change"} Subscription Plan?
-            </DialogTitle>
+            <DialogTitle>Review subscription change</DialogTitle>
             <DialogDescription>
-              You are about to {selectedPlan && isUpgrade(selectedPlan) ? "upgrade" : "change"} from{" "}
-              <strong>{currentPlanDetails.name}</strong> to{" "}
-              <strong>{selectedPlan && SUBSCRIPTION_PLANS[selectedPlan].name}</strong>.
+              Confirm the price, timing and limits before payment.
             </DialogDescription>
           </DialogHeader>
-
-          {selectedPlan && (
+          {quote ? (
             <div className="space-y-4">
-              <div className="rounded-lg border p-4 bg-muted/50">
-                <div className="flex justify-between mb-2">
-                  <span className="text-sm text-muted-foreground">Current Plan</span>
-                  <span className="font-medium">₦{currentPlanDetails.priceNaira.toLocaleString()}</span>
-                </div>
-                <div className="flex justify-between mb-2">
-                  <span className="text-sm text-muted-foreground">New Plan</span>
-                  <span className="font-medium">₦{SUBSCRIPTION_PLANS[selectedPlan].priceNaira.toLocaleString()}</span>
-                </div>
-                <div className="flex justify-between pt-2 border-t">
-                  <span className="font-semibold">
-                    {isUpgrade(selectedPlan) ? "Additional" : "New"} Amount
-                  </span>
-                  <span className="font-bold text-primary">
-                    ₦{SUBSCRIPTION_PLANS[selectedPlan].priceNaira.toLocaleString()}
-                  </span>
-                </div>
-              </div>
-
-              {error && (
-                <Alert variant="destructive">
-                  <AlertCircle className="h-4 w-4" />
-                  <AlertDescription>{error}</AlertDescription>
+              <p className="font-semibold">
+                {
+                  SUBSCRIPTION_PLANS[quote.target_plan as SubscriptionPlan]
+                    ?.name
+                }{" "}
+                · {money(quote.amount_kobo)}
+              </p>
+              <p className="text-sm">{quote.message}</p>
+              <p className="text-sm">
+                {quote.max_members === null
+                  ? "Unlimited members"
+                  : `${quote.max_members} members`}{" "}
+                ·{" "}
+                {quote.max_admins === null
+                  ? "Unlimited administrators"
+                  : `${quote.max_admins} administrator accounts`}
+              </p>
+              {quote.change_type === "downgrade" && (
+                <Alert>
+                  <AlertDescription>
+                    Lower plans remove features and reduce limits. Existing
+                    member records are preserved. Review the selected plan
+                    features before continuing.
+                  </AlertDescription>
                 </Alert>
               )}
-
-              <Alert>
-                <AlertCircle className="h-4 w-4" />
-                <AlertDescription className="text-sm">
-                  After confirming, you'll receive payment instructions via email. Your plan will be updated once
-                  payment is verified.
-                </AlertDescription>
-              </Alert>
+              {quote.lostFeatures?.length > 0 && (
+                <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm">
+                  <p className="font-medium">
+                    Features removed when the lower plan starts:
+                  </p>
+                  <ul className="mt-2 list-disc pl-5">
+                    {quote.lostFeatures.map((feature: string) => (
+                      <li key={feature}>{feature}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              <ul className="max-h-36 overflow-auto text-sm text-slate-600">
+                {quote.features.map((f: string) => (
+                  <li className="py-1" key={f}>
+                    {f}
+                  </li>
+                ))}
+              </ul>
+              {quote.mode === "test" && (
+                <Alert>
+                  <AlertDescription>
+                    Test checkout: a successful test payment does not change
+                    your real subscription.
+                  </AlertDescription>
+                </Alert>
+              )}
             </div>
+          ) : busy ? (
+            <p>Preparing quote…</p>
+          ) : null}
+          {message && (
+            <p role="alert" className="text-sm text-red-700">
+              {message}
+            </p>
           )}
-
           <DialogFooter>
-            <Button variant="outline" onClick={() => setIsDialogOpen(false)} disabled={isProcessing}>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={busy}
+              onClick={() => setOpen(false)}
+            >
               Cancel
             </Button>
-            <Button onClick={handleConfirmChange} disabled={isProcessing}>
-              {isProcessing ? (
-                <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Processing...
-                </>
-              ) : (
-                "Confirm Change"
-              )}
+            <Button type="button" disabled={busy || !quote} onClick={checkout}>
+              {busy ? "Preparing…" : "Continue to Paystack"}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>
-  )
+  );
 }
