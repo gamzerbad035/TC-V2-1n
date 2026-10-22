@@ -1,5 +1,5 @@
 "use client";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { AuthLayout } from "@/components/auth/auth-layout";
@@ -7,6 +7,20 @@ export default function RegistrationStatus() {
   const [data, setData] = useState<any>(null),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
+  const autoChecks = useRef(0);
+  useEffect(() => {
+    if (
+      busy ||
+      !["checking", "unavailable"].includes(data?.paymentState) ||
+      autoChecks.current >= 6
+    )
+      return;
+    const timer = setTimeout(() => {
+      autoChecks.current++;
+      void refresh();
+    }, 4000);
+    return () => clearTimeout(timer);
+  }, [data?.paymentState, busy]);
   async function refresh() {
     setBusy(true);
     setError("");
@@ -67,7 +81,13 @@ export default function RegistrationStatus() {
             ? "Registration decision"
             : paid
               ? "Payment successful"
-              : "Complete your subscription"
+              : data?.paymentState === "test"
+                ? "Test payment successful"
+                : data?.paymentState === "review_required"
+                  ? "Payment under review"
+                  : ["checking", "unavailable"].includes(data?.paymentState)
+                    ? "Confirming your payment"
+                    : "Complete your subscription"
       }
       subtitle={
         approved
@@ -101,20 +121,26 @@ export default function RegistrationStatus() {
                     : trial
                       ? "Your application has been received. We aim to activate your account within 24–48 hours and will notify you by email."
                       : data.invoice?.mode === "test" && data.invoice?.paid_at
-                        ? "Test payment verified. Test payments do not grant paid access. Contact support before making another payment."
-                        : "Complete your subscription payment to submit your application."}
+                        ? "Your test transaction was successful. No live subscription payment has been collected."
+                        : [
+                              "checking",
+                              "unavailable",
+                              "review_required",
+                            ].includes(data.paymentState)
+                          ? "Your registration is saved. We’re checking the payment status."
+                          : "Complete your subscription payment to submit your application."}
             </p>
             {data.verificationError && (
               <p role="alert" className="text-amber-200">
-                We haven’t confirmed your payment yet. If you’ve paid, check
-                again shortly.
+                {data.verificationError}
               </p>
             )}
             {!paid &&
               !trial &&
               !approved &&
               !rejected &&
-              !data.invoice?.paid_at && (
+              !data.invoice?.paid_at &&
+              data.paymentState === "unpaid" && (
                 <Button onClick={pay} disabled={busy} className="w-full">
                   {busy ? "Preparing checkout…" : "Continue to payment"}
                 </Button>

@@ -14,6 +14,7 @@ const hash = (value: string) =>
 export async function beginCooperativeOnboarding(
   actor: { userId: string; organizationId: string; email: string },
   plan: string,
+  callbackOrigin?: string,
 ) {
   const token = randomBytes(32).toString("hex"),
     db = createAdminClient();
@@ -34,7 +35,7 @@ export async function beginCooperativeOnboarding(
     maxAge: 7 * 86400,
   });
   if (plan === "trial") return { statusUrl: "/auth/registration-status" };
-  return await continueCooperativeOnboarding();
+  return await continueCooperativeOnboarding(callbackOrigin);
 }
 export async function onboardingSession() {
   const token = (await cookies()).get(ONBOARDING_COOKIE)?.value;
@@ -49,7 +50,7 @@ export async function onboardingSession() {
   if (!data || Date.parse(data.expires_at) <= Date.now()) return null;
   return data;
 }
-export async function continueCooperativeOnboarding() {
+export async function continueCooperativeOnboarding(callbackOrigin?: string) {
   const session = await onboardingSession();
   if (!session)
     throw Error(
@@ -117,7 +118,8 @@ export async function continueCooperativeOnboarding() {
     ...(await startSubscriptionCheckout(
       actor,
       invoiceId,
-      siteUrl() + "/auth/registration-status",
+      (callbackOrigin ? new URL(callbackOrigin).origin : siteUrl()) +
+        "/auth/registration-status",
     )),
     statusUrl: "/auth/registration-status",
   };
@@ -138,6 +140,16 @@ export async function readCooperativeOnboarding(reference?: string) {
     invoice = result.data;
   }
   let verificationError: string | undefined;
+  let paymentState =
+    invoice?.status === "completed"
+      ? "verified"
+      : invoice?.status === "test"
+        ? "test"
+        : invoice?.status === "review_required"
+          ? "review_required"
+          : !invoice || invoice?.status === "draft"
+            ? "unpaid"
+            : "checking";
   const requestedReference =
     reference ||
     (invoice?.status === "pending" ? invoice.reference : undefined);
@@ -165,9 +177,34 @@ export async function readCooperativeOnboarding(reference?: string) {
         .single();
       if (result.error) throw result.error;
       invoice = result.data;
-    } catch {
+      paymentState =
+        invoice.status === "test"
+          ? "test"
+          : invoice.status === "review_required"
+            ? "review_required"
+            : "verified";
+    } catch (error) {
+      const code = (error as { code?: string })?.code;
+      paymentState =
+        code === "PAYMENT_UNPAID"
+          ? "unpaid"
+          : code === "PAYMENT_REVIEW_REQUIRED"
+            ? "review_required"
+            : code === "PAYMENT_PROCESSING"
+              ? "checking"
+              : "unavailable";
       verificationError =
-        "Payment has not been confirmed yet. Refresh to check again; do not make another payment if your account was charged.";
+        paymentState === "unpaid"
+          ? "This payment was not completed."
+          : paymentState === "review_required"
+            ? "Your payment needs a review. Contact support with the reference below."
+            : code === "PAYMENT_SAVE_PENDING"
+              ? "Paystack has confirmed your payment. We’re updating your registration; please don’t pay again."
+              : "We’re confirming your payment. Please check again shortly.";
+      console.error("Registration payment verification", {
+        reference: requestedReference,
+        code: code || "VERIFICATION_UNAVAILABLE",
+      });
     }
   }
   const { data: organization, error } = await db
@@ -178,5 +215,5 @@ export async function readCooperativeOnboarding(reference?: string) {
     .eq("id", session.organization_id)
     .single();
   if (error || !organization) throw Error("Registration status unavailable");
-  return { organization, invoice, verificationError };
+  return { organization, invoice, verificationError, paymentState };
 }

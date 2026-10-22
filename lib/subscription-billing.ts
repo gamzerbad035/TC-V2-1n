@@ -227,16 +227,44 @@ export async function verifySubscriptionPayment(
   if (org) q = q.eq("organization_id", org);
   const { data: i, error } = await q.maybeSingle();
   if (error || !i) throw Error("Subscription payment not found");
-  const key = platformBillingKey(),
+  const key = platformBillingKey();
+  let d: any;
+  try {
     d = await provider(
       "transaction/verify/" + encodeURIComponent(reference),
       key,
-    ),
-    mode = key.startsWith("sk_test_") ? "test" : "live";
+    );
+  } catch {
+    throw Object.assign(
+      Error("Payment verification is temporarily unavailable."),
+      { code: "VERIFICATION_UNAVAILABLE" },
+    );
+  }
+  const mode = key.startsWith("sk_test_") ? "test" : "live";
+  if (d.status !== "success") {
+    const unpaid = ["failed", "abandoned", "reversed"].includes(d.status);
+    throw Object.assign(Error("Payment is not confirmed."), {
+      code: unpaid ? "PAYMENT_UNPAID" : "PAYMENT_PROCESSING",
+    });
+  }
+  const principal = Number(i.amount_kobo);
+  // Paystack may add customer-borne fees to amount. Accept that only when
+  // its server response proves the exact original requested amount and fee delta.
+  const exact = Number.isSafeInteger(d.amount) && d.amount === principal;
+  const withFee =
+    Number.isSafeInteger(d.amount) &&
+    Number.isSafeInteger(d.requested_amount) &&
+    Number.isSafeInteger(d.fees) &&
+    d.fees > 0 &&
+    d.requested_amount === principal &&
+    d.amount > principal &&
+    d.amount - principal === d.fees;
   if (
     d.status !== "success" ||
     d.reference !== i.reference ||
-    d.amount !== Number(i.amount_kobo) ||
+    !Number.isSafeInteger(principal) ||
+    principal <= 0 ||
+    !(exact || withFee) ||
     d.currency !== "NGN" ||
     d.domain !== i.mode ||
     d.domain !== mode ||
@@ -246,19 +274,25 @@ export async function verifySubscriptionPayment(
     d.metadata?.invoice_id !== i.id ||
     d.metadata?.plan !== i.target_plan
   )
-    throw Error(
-      "Payment is not confirmed or does not match the saved subscription invoice",
+    throw Object.assign(
+      Error(
+        "Payment is not confirmed or does not match the saved subscription invoice",
+      ),
+      { code: "PAYMENT_REVIEW_REQUIRED" },
     );
   const result = await db.rpc("settle_cooperative_subscription", {
     p_reference: i.reference,
     p_provider: String(d.id),
-    p_amount: d.amount,
+    p_amount: principal,
     p_currency: d.currency,
     p_mode: d.domain,
   });
   if (result.error)
-    throw Error(
-      "Payment verified but subscription could not be saved. Retry this reference; do not pay again.",
+    throw Object.assign(
+      Error(
+        "Payment verified but subscription could not be saved. Retry this reference; do not pay again.",
+      ),
+      { code: "PAYMENT_SAVE_PENDING" },
     );
   return result.data;
 }

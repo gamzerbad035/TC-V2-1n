@@ -245,7 +245,7 @@ test("checkout is bound to an opaque HttpOnly onboarding cookie, resumes one inv
     "next/headers": `export const cookies=async()=>({get:()=>globalThis.__onboardingCheckout.cookie?{value:globalThis.__onboardingCheckout.cookie.value}:undefined,set:(name,value,options)=>{globalThis.__onboardingCheckout.cookie={name,value,options}}})`,
     "@/lib/auth-actions": `export const allowAuthRequest=async()=>true`,
     "@/lib/auth-input": `export const siteUrl=()=>"https://example.invalid"`,
-    "@/lib/subscription-billing": `export async function createSubscriptionQuote(actor,target,purpose){const s=globalThis.__onboardingCheckout;s.quotes.push({actor,target,purpose});s.invoice={status:'draft',reference:'TCPLAN-fixture',mode:'live'};return {id:'invoice-a'}};export async function startSubscriptionCheckout(actor,id,callbackUrl){const s=globalThis.__onboardingCheckout;s.checkouts.push({actor,id,callbackUrl});s.invoice.status='pending';return {authorization_url:'https://checkout.paystack.com/fixture',reference:s.invoice.reference}};export async function verifySubscriptionPayment(reference,org){const s=globalThis.__onboardingCheckout;s.verifies.push({reference,org});s.invoice={...s.invoice,status:'completed',paid_at:new Date().toISOString()}}`,
+    "@/lib/subscription-billing": `export async function createSubscriptionQuote(actor,target,purpose){const s=globalThis.__onboardingCheckout;s.quotes.push({actor,target,purpose});s.invoice={status:'draft',reference:'TCPLAN-fixture',mode:'live'};return {id:'invoice-a'}};export async function startSubscriptionCheckout(actor,id,callbackUrl){const s=globalThis.__onboardingCheckout;s.checkouts.push({actor,id,callbackUrl});s.invoice.status='pending';return {authorization_url:'https://checkout.paystack.com/fixture',reference:s.invoice.reference}};export async function verifySubscriptionPayment(reference,org){const s=globalThis.__onboardingCheckout;s.verifies.push({reference,org});if(s.failure)throw Object.assign(Error("fixture"),{code:s.failure});s.invoice={...s.invoice,status:'completed',paid_at:new Date().toISOString()}}`,
     "@/lib/supabase/server": `export function createAdminClient(){return {from(table){let changes,filters={};const q={select:()=>q,eq:(key,value)=>{filters[key]=value;return q},is:()=>q,insert:async row=>{globalThis.__onboardingCheckout.session={...row,invoice_id:null,expires_at:'2099-01-01'};return {error:null}},update:row=>{changes=row;return q},maybeSingle:async()=>{const s=globalThis.__onboardingCheckout;if(changes){s.session={...s.session,...changes};return {data:{invoice_id:s.session.invoice_id},error:null}}return {data:s.session?.token_hash===filters.token_hash?s.session:null,error:null}},single:async()=>{const s=globalThis.__onboardingCheckout;return {data:table==='organizations'?s.org:table==='organization_admins'?{email:'owner@example.invalid'}:s.invoice,error:null}}};return q}}}`,
   });
   try {
@@ -270,7 +270,11 @@ test("checkout is bound to an opaque HttpOnly onboarding cookie, resumes one inv
       s.checkouts[0].callbackUrl,
       "https://example.invalid/auth/registration-status",
     );
-    await continueCooperativeOnboarding();
+    await continueCooperativeOnboarding("http://127.0.0.1:49199");
+    assert.equal(
+      s.checkouts[1].callbackUrl,
+      "http://127.0.0.1:49199/auth/registration-status",
+    );
     assert.equal(s.quotes.length, 1);
     assert.equal(s.checkouts[1].id, "invoice-a");
     await assert.rejects(
@@ -280,12 +284,27 @@ test("checkout is bound to an opaque HttpOnly onboarding cookie, resumes one inv
     assert.equal(s.verifies.length, 0);
     const data = await readCooperativeOnboarding("TCPLAN-fixture");
     assert.equal(data.invoice.status, "completed");
+    assert.equal(data.paymentState, "verified");
     assert.equal(data.organization.status, "pending");
     assert.equal(data.token_hash, undefined);
     assert.equal(data.user_id, undefined);
     assert.equal(s.verifies[0].org, "org-a");
     await readCooperativeOnboarding("TCPLAN-fixture");
     assert.equal(s.verifies.length, 1);
+    s.invoice.status = "pending";
+    s.invoice.paid_at = null;
+    for (const [code, expected] of [
+      ["PAYMENT_PROCESSING", "checking"],
+      ["PAYMENT_UNPAID", "unpaid"],
+      ["PAYMENT_REVIEW_REQUIRED", "review_required"],
+      ["PAYMENT_SAVE_PENDING", "unavailable"],
+    ]) {
+      s.failure = code;
+      const pending = await readCooperativeOnboarding("TCPLAN-fixture");
+      assert.equal(pending.paymentState, expected);
+      assert.ok(pending.verificationError);
+    }
+    delete s.failure;
     s.session.expires_at = "2000-01-01";
     assert.equal(await onboardingSession(), null);
   } finally {

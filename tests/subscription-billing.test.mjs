@@ -243,6 +243,10 @@ test("subscription verification requires saved provider details and never accept
   for (const patch of [
     { status: "pending" },
     { amount: 1 },
+    { amount: 7000001, requested_amount: 7000000, fees: 200000 },
+    { amount: 7200000, requested_amount: 6000000, fees: 1200000 },
+    { amount: 6999999, requested_amount: 7000000, fees: 1 },
+    { amount: 7200000 },
     { currency: "USD" },
     { domain: "test" },
     { metadata: { ...valid.metadata, organization_id: "other" } },
@@ -258,6 +262,15 @@ test("subscription verification requires saved provider details and never accept
   state.paid = valid;
   await verifySubscriptionPayment(invoice.reference, "org");
   assert.equal(state.calls[0].p_amount, 7000000);
+  state.paid = {
+    ...valid,
+    amount: 7200000,
+    requested_amount: 7000000,
+    fees: 200000,
+  };
+  await verifySubscriptionPayment(invoice.reference, "org");
+  assert.equal(state.calls[1].p_amount, 7000000);
+  assert.equal(state.calls[1].p_provider, "123");
   await assert.rejects(
     verifySubscriptionPayment("unowned-reference"),
     /Unknown/,

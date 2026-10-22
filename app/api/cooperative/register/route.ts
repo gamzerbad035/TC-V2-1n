@@ -345,6 +345,7 @@ export async function POST(request: Request) {
           email: adminEmail,
         },
         selectedPlan,
+        new URL(request.url).origin,
       );
     } catch (error) {
       checkoutError =

@@ -15,3 +15,11 @@ The private registration-status page uses a seven-day HttpOnly cookie scoped to 
 The migration is applied independently rather than pushing unrelated migration history. Historical database RLS and GraphQL exposure advisories remain a separate release blocker; this change does not certify the entire database for production.
 
 Thirteen pre-reset Auth identities with no platform, cooperative, staff, or member role were removed. Linked demo/platform accounts were preserved. Future cooperative deletion only removes native identities after checking all role links, and refuses deletion when live paid subscription evidence exists.
+
+## Paystack fee reconciliation
+
+Verification accepts the exact subscription amount or a fee-inclusive total only when Paystack's authenticated server response reports the exact invoice as requested_amount and the entire excess equals its reported fees. Underpayments, unsupported excess, wrong currency, foreign references, mismatched metadata and test/live mismatches are rejected. Settlement receives the invoice principal, preserving catalog pricing. Both the callback and signed webhook share this verifier; repeated settlement remains idempotent.
+
+Registration callbacks now use the origin that served registration/checkout continuation, preserving the private status cookie across production aliases and random local ports. The status page performs up to six automatic checks and offers checkout only after an authoritative unpaid state. Verification outages and payments awaiting reconciliation do not offer another payment.
+
+The reported registration transaction was verified directly against Paystack: test success, requested 84,000,000 kobo, charged 84,200,000 kobo, fees 200,000 kobo. Reconciled using the existing atomic settlement function as a test payment; the cooperative remains pending and no live paid access was granted. No new charge was initiated.

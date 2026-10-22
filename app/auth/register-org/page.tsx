@@ -457,14 +457,16 @@ export default function RegisterOrgPage() {
                     showTrial={true}
                   />
 
-                  <Alert className="border-blue-200 bg-blue-50">
-                    <AlertCircle className="h-4 w-4 text-blue-600" />
-                    <AlertDescription className="text-sm text-blue-800">
-                      {formData.selectedPlan === "trial"
-                        ? "Start your seven-day trial after account approval. No payment required."
-                        : "Pay securely online. Activation is usually completed within 24–48 hours after payment."}
-                    </AlertDescription>
-                  </Alert>
+                  {formData.selectedPlan === "trial" && (
+                    <Alert className="border-blue-200 bg-blue-50">
+                      <AlertCircle className="h-4 w-4 text-blue-600" />
+                      <AlertDescription className="text-sm text-blue-800">
+                        {formData.selectedPlan === "trial"
+                          ? "Start your seven-day trial after account approval. No payment required."
+                          : ""}
+                      </AlertDescription>
+                    </Alert>
+                  )}
                 </div>
               )}
 
