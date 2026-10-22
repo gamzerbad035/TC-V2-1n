@@ -180,7 +180,7 @@ export function OrganizationsList({
         throw new Error(data.error || "Failed to delete cooperative");
       }
 
-      alert(data.message);
+      alert(data.warning ? `${data.message}\n\n${data.warning}` : data.message);
       setShowDeleteDialog(false);
       setSelectedOrg(null);
       router.refresh();

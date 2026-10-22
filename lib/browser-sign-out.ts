@@ -9,6 +9,7 @@ export async function signOutBrowser() {
   const jar = await cookies();
   for (const name of [
     "member_session",
+    "trustcoop_registration",
     "staff_session",
     "super_admin_session",
     "cooperative_id_login",

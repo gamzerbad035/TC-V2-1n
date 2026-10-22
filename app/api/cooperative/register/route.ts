@@ -1,3 +1,4 @@
+import { beginCooperativeOnboarding } from "@/lib/cooperative-onboarding";
 import { registrationProfile, profileAliases } from "@/lib/cooperative-profile";
 import { validateAge } from "@/lib/utils/validation";
 import { allowAuthRequest } from "@/lib/auth-actions";
@@ -135,7 +136,7 @@ export async function POST(request: Request) {
 
     const supabase = createAdminClient();
 
-    // Determine if this is a trial registration — trials are auto-approved
+    // Every new registration requires background review. Trials have no payment.
     const isTrial = selectedPlan === "trial";
 
     // Generate slug from organization name
@@ -189,8 +190,15 @@ export async function POST(request: Request) {
 
     if (authError) {
       return NextResponse.json(
-        { error: `Failed to create account: ${authError.message}` },
-        { status: 400 },
+        {
+          error: /already.*registered|already.*exists/i.test(authError.message)
+            ? "An account already uses this administrator email. Use another email or contact support with your Cooperative ID to recover an interrupted registration; do not create a duplicate account."
+            : "Account setup could not be completed. Please retry.",
+          code: /already.*registered|already.*exists/i.test(authError.message)
+            ? "ACCOUNT_EXISTS"
+            : "ACCOUNT_SETUP_FAILED",
+        },
+        { status: 409 },
       );
     }
 
@@ -204,16 +212,8 @@ export async function POST(request: Request) {
     // Generate cooperative ID
     const coopId = `COOP${Date.now().toString().slice(-8)}`;
 
-    // Calculate subscription dates based on selected plan
-    const subscriptionStartDate = new Date();
-    const subscriptionEndDate = calculateSubscriptionEndDate(
-      subscriptionStartDate,
-      selectedPlan,
-    );
-
     // Create organization
-    // Self-registration is automatic for every plan.
-    // Paid plans can sign in to billing; no paid access until verified payment.
+    // Registration and payment never grant access before background approval.
     const { data: orgData, error: orgError } = await supabase
       .from("organizations")
       .insert({
@@ -221,19 +221,11 @@ export async function POST(request: Request) {
         slug: orgSlug,
         ...profileAliases(profile.data),
         subscription_plan: selectedPlan,
-        subscription_status: isTrial ? "trial" : "pending_payment",
-        subscription_start_date: isTrial
-          ? subscriptionStartDate.toISOString()
-          : null,
-        subscription_end_date: isTrial
-          ? subscriptionEndDate.toISOString()
-          : null,
+        subscription_status: "pending_payment",
+        subscription_start_date: null,
+        subscription_end_date: null,
         // Access to paid features remains gated by subscription_status.
-        status: "active",
-        ...(isTrial && {
-          approved_at: new Date().toISOString(),
-          approved_by: "system_auto_trial",
-        }),
+        status: "pending",
       })
       .select()
       .single();
@@ -329,15 +321,37 @@ export async function POST(request: Request) {
       const result = await sendEmail({
         to: adminEmail,
         subject: "Verify your TrustCoop administrator email",
-        html: `<p>Confirm your email to finish creating your TrustCoop administrator account.</p><p><a href="${url}">Verify email address</a></p><p>After verification, sign in with the password you chose. Your Cooperative ID is ${coopId}.</p>`,
+        html: `<p>Confirm your email to finish creating your TrustCoop administrator account.</p><p><a href="${url}">Verify email address</a></p><p>Dashboard access requires background approval. After approval and email verification, sign in with your Cooperative ID ${coopId} and the password you chose.</p>`,
       });
       verificationEmailSent = result.success;
     } catch {
       console.error("Administrator verification email could not be delivered");
     }
 
+    let checkout: { authorization_url?: string; statusUrl?: string } = {
+      statusUrl: "/auth/registration-status",
+    };
+    let checkoutError: string | undefined;
+    try {
+      checkout = await beginCooperativeOnboarding(
+        {
+          userId: authData.user.id,
+          organizationId: orgData.id,
+          email: adminEmail,
+        },
+        selectedPlan,
+      );
+    } catch (error) {
+      checkoutError =
+        error instanceof Error
+          ? error.message
+          : "Checkout could not be started. Resume registration; do not register again.";
+    }
     return NextResponse.json({
       success: true,
+      checkoutUrl: checkout.authorization_url,
+      statusUrl: checkout.statusUrl || "/auth/registration-status",
+      checkoutError,
       verificationEmailSent,
       cooperativeId: coopId,
       email: adminEmail,
@@ -345,8 +359,8 @@ export async function POST(request: Request) {
       planName: planDetails.name,
       priceNaira: planDetails.priceNaira,
       isTrial,
-      status: "active",
-      trialEndDate: isTrial ? subscriptionEndDate.toISOString() : undefined,
+      status: "pending",
+      trialEndDate: undefined,
     });
   } catch (error) {
     console.error("[v0] Registration error:", error);

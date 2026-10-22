@@ -86,17 +86,7 @@ export default function RegisterOrgPage() {
   }, []);
 
   const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  const [registrationData, setRegistrationData] = useState<{
-    cooperativeId: string;
-    email: string;
-    isTrial?: boolean;
-    status?: string;
-    trialEndDate?: string;
-    verificationEmailSent?: boolean;
-  } | null>(null);
-
   const handleChange = (field: string, value: string) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
   };
@@ -272,21 +262,28 @@ export default function RegisterOrgPage() {
         throw new Error(errorMessage);
       }
 
-      toast.success("Registration successful!", {
-        description:
-          "Your cooperative has been registered. Please check your email for next steps.",
-        icon: <CheckCircle2 className="h-4 w-4 text-green-500" />,
-      });
-
-      setRegistrationData({
-        cooperativeId: data.cooperativeId,
-        email: formData.adminEmail,
-        isTrial: data.isTrial,
-        status: data.status,
-        trialEndDate: data.trialEndDate,
-        verificationEmailSent: data.verificationEmailSent,
-      });
-      setSuccess(true);
+      try {
+        sessionStorage.setItem("trustcoop-registration-id", data.cooperativeId);
+      } catch {}
+      if (data.checkoutUrl) {
+        const checkout = new URL(data.checkoutUrl);
+        if (
+          checkout.protocol !== "https:" ||
+          checkout.hostname !== "checkout.paystack.com"
+        )
+          throw Error(
+            "Registration saved, but checkout could not be opened. Contact support with your Cooperative ID; do not register again.",
+          );
+        window.location.assign(checkout.href);
+        return;
+      }
+      if (data.statusUrl) {
+        window.location.assign(data.statusUrl);
+        return;
+      }
+      throw Error(
+        `Registration saved. Contact support with Cooperative ID ${data.cooperativeId} to resume checkout; do not register again.`,
+      );
     } catch (error: unknown) {
       const errorMessage =
         error instanceof Error
@@ -305,153 +302,6 @@ export default function RegisterOrgPage() {
 
   // Get selected plan details
   const selectedPlanDetails = SUBSCRIPTION_PLANS[formData.selectedPlan];
-
-  if (success && registrationData) {
-    const isTrial = registrationData.isTrial;
-    const trialEndFormatted = registrationData.trialEndDate
-      ? new Date(registrationData.trialEndDate).toLocaleDateString("en-NG", {
-          day: "numeric",
-          month: "long",
-          year: "numeric",
-        })
-      : null;
-
-    return (
-      <div className="flex min-h-screen w-full items-center justify-center bg-muted/50 p-6">
-        <Card className="w-full max-w-lg">
-          <CardHeader>
-            <div className="flex justify-center mb-4">
-              <CheckCircle2 className="h-16 w-16 text-green-600" />
-            </div>
-            <CardTitle className="text-center text-2xl">
-              Registration Successful!
-            </CardTitle>
-            <CardDescription className="text-center">
-              {isTrial
-                ? "Your trial is active. Verify your email before signing in."
-                : "Your account is ready. Verify your email, then sign in to activate your plan through Paystack."}
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-6">
-            {/* Registration Summary */}
-            <div className="rounded-lg border bg-muted/50 p-4 space-y-3">
-              <h4 className="font-semibold">Registration Details</h4>
-              <div className="flex justify-between text-sm">
-                <span className="text-muted-foreground">Cooperative ID:</span>
-                <span className="font-mono font-bold">
-                  {registrationData.cooperativeId}
-                </span>
-              </div>
-              <div className="flex justify-between text-sm">
-                <span className="text-muted-foreground">Admin Email:</span>
-                <span className="font-medium">{registrationData.email}</span>
-              </div>
-              <div className="flex justify-between text-sm">
-                <span className="text-muted-foreground">Plan:</span>
-                <span className="font-medium">{selectedPlanDetails.name}</span>
-              </div>
-              <div className="flex justify-between text-sm">
-                <span className="text-muted-foreground">Status:</span>
-                <span
-                  className={`font-semibold ${isTrial ? "text-green-600" : "text-amber-600"}`}
-                >
-                  {isTrial ? "Active (Trial)" : "Awaiting payment"}
-                </span>
-              </div>
-              {isTrial && trialEndFormatted && (
-                <div className="flex justify-between text-sm border-t pt-3">
-                  <span className="text-muted-foreground">Trial Expires:</span>
-                  <span className="font-semibold">{trialEndFormatted}</span>
-                </div>
-              )}
-              {!isTrial && (
-                <div className="flex justify-between text-sm border-t pt-3">
-                  <span className="font-semibold">Amount to Pay:</span>
-                  <span className="font-bold text-lg text-primary">
-                    ₦{selectedPlanDetails.priceNaira.toLocaleString()}
-                  </span>
-                </div>
-              )}
-            </div>
-
-            {/* Trial: immediate access notice */}
-            {isTrial && (
-              <Alert className="border-green-200 bg-green-50">
-                <CheckCircle2 className="h-4 w-4 text-green-600" />
-                <AlertDescription className="text-sm text-green-800">
-                  <strong>You&apos;re all set!</strong>
-                  <ol className="list-decimal list-inside mt-2 space-y-1">
-                    <li>
-                      Your 7-day free trial is now active — no payment required
-                    </li>
-                    <li>
-                      Verify your email, then sign in using your Cooperative ID
-                      and password
-                    </li>
-                    <li>
-                      Your email verification link will be sent to{" "}
-                      <strong>{registrationData.email}</strong>
-                    </li>
-                    <li>
-                      Upgrade to a paid plan before the trial ends to keep your
-                      account active
-                    </li>
-                  </ol>
-                </AlertDescription>
-              </Alert>
-            )}
-
-            {!isTrial && (
-              <Alert>
-                <AlertDescription className="text-sm">
-                  <strong>Activate your subscription</strong>
-                  <ol className="mt-2 list-inside list-decimal space-y-2">
-                    <li>Verify your administrator email.</li>
-                    <li>Sign in with your Cooperative ID and password.</li>
-                    <li>
-                      Review your selected plan and pay securely through
-                      Paystack.
-                    </li>
-                    <li>
-                      Your subscription activates automatically after payment is
-                      verified.
-                    </li>
-                  </ol>
-                  <p className="mt-3">
-                    No bank transfer to TrustCoop or proof of payment is
-                    required. If payment is interrupted, return to Subscription
-                    to check its status before trying again.
-                  </p>
-                </AlertDescription>
-              </Alert>
-            )}
-            {registrationData.verificationEmailSent === false && (
-              <Alert variant="destructive">
-                <AlertDescription>
-                  Your account was created, but the verification email could not
-                  be sent. Request a new verification link on the sign-in page;
-                  do not register again.
-                </AlertDescription>
-              </Alert>
-            )}
-            <div className="flex flex-col gap-3">
-              <Button asChild className="w-full">
-                <Link href="/auth/login">
-                  {isTrial ? "Log In Now" : "Go to Login"}
-                </Link>
-              </Button>
-              {!isTrial && (
-                <p className="text-center text-xs text-muted-foreground">
-                  After email verification, sign in to complete your Paystack
-                  payment.
-                </p>
-              )}
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-    );
-  }
 
   return (
     <div className="min-h-screen w-full bg-muted/40">
@@ -524,8 +374,8 @@ export default function RegisterOrgPage() {
                     <AlertCircle className="h-4 w-4 text-blue-600" />
                     <AlertDescription className="text-sm text-blue-800">
                       {formData.selectedPlan === "trial"
-                        ? "The 7-day free trial is activated immediately after registration — no payment or admin approval required. Verify your email before your first login."
-                        : "Register your cooperative, verify your email, then pay securely through Paystack. Your subscription activates automatically after verified payment."}
+                        ? "Submit your trial application for background review. No payment is required. Your 7-day trial starts when TrustCoop approves the account."
+                        : "Complete registration and pay through Paystack. After payment, TrustCoop completes background checks before approving account access. Your paid term starts on approval."}
                     </AlertDescription>
                   </Alert>
                 </div>
@@ -999,8 +849,10 @@ export default function RegisterOrgPage() {
                         <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                         Registering...
                       </>
+                    ) : formData.selectedPlan === "trial" ? (
+                      "Submit for review"
                     ) : (
-                      "Complete Registration"
+                      "Proceed to payment"
                     )}
                   </Button>
                 )}

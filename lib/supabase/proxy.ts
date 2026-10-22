@@ -24,6 +24,7 @@ import { getStaffSession } from "@/lib/staff-auth";
 
 const publicCooperativeApis = new Set([
   "/api/cooperative/register",
+  "/api/cooperative/onboarding",
   "/api/cooperative/logout",
   "/api/cooperative/verify",
   "/api/cooperative/forgot-password",

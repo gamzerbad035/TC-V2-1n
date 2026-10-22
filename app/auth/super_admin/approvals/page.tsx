@@ -15,7 +15,7 @@ export default async function Page() {
   const actor = await requirePlatformActor();
   const { user } = actor;
   const db = createAdminClient();
-  const [pending, processed] = await Promise.all([
+  const [pending, processed, payments] = await Promise.all([
     db
       .from("organizations")
       .select("*")
@@ -27,6 +27,11 @@ export default async function Page() {
       .in("status", ["approved", "active", "rejected"])
       .order("updated_at", { ascending: false })
       .limit(10),
+    db
+      .from("cooperative_subscription_invoices")
+      .select("organization_id,reference,status,mode,paid_at,amount_kobo")
+      .eq("purpose", "registration")
+      .order("created_at", { ascending: false }),
   ]);
   return (
     <div className="min-h-screen">
@@ -37,7 +42,7 @@ export default async function Page() {
           title="Approval queue"
           description="Review registration details and make clear, accountable onboarding decisions."
         />
-        {pending.error || processed.error ? (
+        {pending.error || processed.error || payments.error ? (
           <p
             role="alert"
             className="rounded-xl border border-red-200 bg-red-50 p-6 text-sm text-red-800"
@@ -54,13 +59,15 @@ export default async function Page() {
                 </CardTitle>
                 <CardDescription>
                   Cooperatives must be approved before administrators can access
-                  their workspace.
+                  their workspace. Paid plans also require a verified live
+                  Paystack payment.
                 </CardDescription>
               </CardHeader>
               <CardContent>
                 <ApprovalsTable
                   organizations={pending.data || []}
                   status="pending"
+                  payments={payments.data || []}
                 />
               </CardContent>
             </Card>
@@ -75,6 +82,7 @@ export default async function Page() {
                 <ApprovalsTable
                   organizations={processed.data || []}
                   status="processed"
+                  payments={payments.data || []}
                 />
               </CardContent>
             </Card>

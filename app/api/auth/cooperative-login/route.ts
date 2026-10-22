@@ -100,7 +100,13 @@ export async function POST(request: Request) {
         {
           error: !data.user.email_confirmed_at
             ? "Verify your administrator email before signing in."
-            : "Your cooperative is awaiting approval or is inactive. Contact support.",
+            : "Your cooperative is awaiting background approval or is inactive. Check your registration status or contact support.",
+          ...(org.status === "pending"
+            ? {
+                code: "APPLICATION_PENDING",
+                statusUrl: "/auth/registration-status",
+              }
+            : {}),
         },
         { status: 403 },
       );

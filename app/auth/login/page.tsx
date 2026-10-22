@@ -22,6 +22,7 @@ export default function LoginPage() {
   const [busy, setBusy] = useState(false);
   const [redirecting, setRedirecting] = useState(false);
   const [error, setError] = useState("");
+  const [pendingRegistration, setPendingRegistration] = useState(false);
   async function login(e: FormEvent) {
     e.preventDefault();
     if (busy || redirecting) return;
@@ -35,7 +36,10 @@ export default function LoginPage() {
         body: JSON.stringify({ cooperativeId, password, signInLocation }),
       });
       const d = await r.json();
-      if (!r.ok) throw Error(d.error || "Unable to sign in");
+      if (!r.ok) {
+        setPendingRegistration(d.code === "APPLICATION_PENDING");
+        throw Error(d.error || "Unable to sign in");
+      }
       setPassword("");
       if (
         ![
@@ -115,6 +119,14 @@ export default function LoginPage() {
             </button>
           </div>
         </div>
+        {pendingRegistration && (
+          <Link
+            href="/auth/registration-status"
+            className="block text-sm text-indigo-200 underline"
+          >
+            View registration and payment status
+          </Link>
+        )}
         {redirecting && (
           <p
             role="status"

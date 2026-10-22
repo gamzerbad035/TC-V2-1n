@@ -114,7 +114,7 @@ test("every cooperative profile field is required, preserved and frozen separate
   );
 });
 
-test("paid registration creates billing-only access without manual approval or paid time, while trials activate without payment", async () => {
+test("registration prepares checkout without granting access or starting paid/trial time before background approval", async () => {
   const s = { rows: [], authCalls: 0 };
   globalThis.__profileRegistration = s;
   const { POST } = await bundle(
@@ -122,6 +122,7 @@ test("paid registration creates billing-only access without manual approval or p
     {
       "next/server": `export const NextResponse={json:(data,init)=>Response.json(data,init)}`,
       "@/lib/auth-actions": `export const allowAuthRequest=async()=>true`,
+      "@/lib/cooperative-onboarding": `export async function beginCooperativeOnboarding(actor,plan){return {authorization_url:plan==='trial'?undefined:'https://checkout.paystack.com/fixture',statusUrl:'/auth/registration-status'}}`,
       "@/lib/email": `export const sendEmail=async()=>({success:true});export const emailTemplates={}`,
       "@/lib/supabase/admin": `export function createAdminClient(){return {auth:{admin:{createUser:async()=>{globalThis.__profileRegistration.authCalls++;return {data:{user:{id:'owner-id'}},error:null}},deleteUser:async()=>{},generateLink:async()=>({data:{properties:{hashed_token:'fixture'}},error:null})}},from(table){let row;const q={select:()=>q,eq:()=>q,insert:value=>{row=value;globalThis.__profileRegistration.rows.push({table,row});return q},maybeSingle:async()=>({data:null,error:null}),single:async()=>({data:{id:'org-id',...row},error:null}),then:resolve=>resolve({error:null})};return q}}}`,
     },
@@ -142,10 +143,11 @@ test("paid registration creates billing-only access without manual approval or p
     let response = await POST(request(registration));
     assert.equal(response.status, 200);
     let result = await response.json();
-    assert.equal(result.status, "active");
+    assert.equal(result.status, "pending");
+    assert.equal(result.checkoutUrl, "https://checkout.paystack.com/fixture");
     assert.equal(result.isTrial, false);
     let org = s.rows.find((x) => x.table === "organizations").row;
-    assert.equal(org.status, "active");
+    assert.equal(org.status, "pending");
     assert.equal(org.subscription_status, "pending_payment");
     assert.equal(org.subscription_end_date, null);
     assert.equal(org.subscription_start_date, null);
@@ -158,8 +160,8 @@ test("paid registration creates billing-only access without manual approval or p
     );
     assert.equal(response.status, 200);
     org = s.rows.find((x) => x.table === "organizations").row;
-    assert.equal(org.subscription_status, "trial");
-    assert.ok(Date.parse(org.subscription_end_date) > Date.now());
+    assert.equal(org.subscription_status, "pending_payment");
+    assert.equal(org.subscription_end_date, null);
     assert.equal(
       s.rows.find((x) => x.table === "cooperative_wallets").row.balance,
       0,
