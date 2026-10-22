@@ -1,16 +1,16 @@
+import { signOutBrowser } from "@/lib/browser-sign-out";
 import { NextResponse } from "next/server";
-import { clearSuperAdminSession } from "@/lib/super-admin-auth";
-import { createClient } from "@/lib/supabase/server";
 import { platformActor, recordAdminEvent } from "@/lib/console/server";
 export async function POST(request: Request) {
-  const actor = await platformActor();
-  await recordAdminEvent(request, actor, "logout", "success");
-  await clearSuperAdminSession();
-  const { error } = await (await createClient()).auth.signOut();
-  return error
-    ? NextResponse.json(
-        { error: "Unable to complete sign out" },
-        { status: 503 },
-      )
-    : NextResponse.json({ success: true });
+  const actor = await platformActor().catch(() => null);
+  try {
+    await signOutBrowser();
+    if (actor) await recordAdminEvent(request, actor, "logout", "success");
+    return NextResponse.json({ success: true });
+  } catch {
+    return NextResponse.json(
+      { error: "Unable to complete sign out" },
+      { status: 503 },
+    );
+  }
 }

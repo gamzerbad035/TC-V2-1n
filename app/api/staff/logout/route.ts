@@ -1,12 +1,11 @@
-import { createClient } from "@/lib/supabase/server";
+import { signOutBrowser } from "@/lib/browser-sign-out";
 import { NextResponse } from "next/server";
-import { clearStaffSession, getStaffSession } from "@/lib/staff-auth";
+import { getStaffSession } from "@/lib/staff-auth";
 import { recordAdminEvent } from "@/lib/console/server";
 export async function POST(request: Request) {
   try {
     const session = await getStaffSession().catch(() => null);
-    await clearStaffSession();
-    await (await createClient()).auth.signOut();
+    await signOutBrowser();
     if (session)
       await recordAdminEvent(
         request,

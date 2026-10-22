@@ -147,6 +147,7 @@ test("middleware uses super-admin login for each protected page, preserves refre
     "@/lib/member-auth": `export const getMemberSession=async()=>null`,
     "@/lib/staff-auth": `export const getStaffSession=async()=>null`,
     "./server": `export function createAdminClient(){const q={select:()=>q,eq:()=>q,maybeSingle:async()=>({data:globalThis.__platformProxy.owner,error:globalThis.__platformProxy.roleError})};return {from:()=>q}}`,
+    "@/lib/browser-account": `export const getBrowserAccount=async()=>null`,
     "@supabase/ssr": `export function createServerClient(a,b,options){return {auth:{getUser:async()=>{const s=globalThis.__platformProxy;if(s.refresh)options.cookies.setAll([{name:'refreshed',value:'fresh',options:{path:'/'}}]);return {data:{user:s.user},error:s.error}},mfa:{getAuthenticatorAssuranceLevel:async()=>({data:{currentLevel:globalThis.__platformProxy.aal},error:null})}}}}`,
     "next/server": `export class NextResponse extends Response {constructor(body,opts){super(body,opts);const values=new Map();this.cookies={set:(...a)=>{const c=typeof a[0]==='object'?a[0]:{name:a[0],value:a[1]};values.set(c.name,c)},getAll:()=>[...values.values()]}}static next(){return new NextResponse(null,{status:200})}static redirect(url){return new NextResponse(null,{status:307,headers:{location:String(url)}})}static json(body,opts){return new NextResponse(JSON.stringify(body),opts)}}`,
   };

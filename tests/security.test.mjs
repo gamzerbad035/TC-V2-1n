@@ -100,6 +100,7 @@ before(async () => {
     "next/headers": `export async function cookies(){ const s=globalThis.__trustcoopTest;return {get:n=>s.cookies.has(n)?{value:s.cookies.get(n)}:undefined,set:(n,v)=>s.cookies.set(n,v),delete:n=>s.cookies.delete(n)} }`,
     "@/lib/supabase/server": client,
     "./server": client,
+    "@/lib/browser-account": `export const getBrowserAccount=async()=>null`,
     "@supabase/ssr": client,
     "next/server": `export class NextResponse extends Response { cookies={getAll:()=>[],set:()=>{}};static next(){return new NextResponse(null,{status:200})};static json(body,options={}){return new NextResponse(JSON.stringify(body),{...options,headers:{'content-type':'application/json'}})};static redirect(url){return new NextResponse(null,{status:307,headers:{location:url.toString()}})}}`,
   };

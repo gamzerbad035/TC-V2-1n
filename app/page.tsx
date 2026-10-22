@@ -1,29 +1,36 @@
-import { CtaBanner } from "@/components/landing/cta-banner"
-import { Faq } from "@/components/landing/faq"
-import { Features } from "@/components/landing/features"
-import { FocusStats } from "@/components/landing/focus-stats"
-import { Hero } from "@/components/landing/hero"
-import { HowItWorks } from "@/components/landing/how-it-works"
-import { Pricing } from "@/components/landing/pricing"
-import { SiteFooter } from "@/components/landing/site-footer"
-import { SiteHeader } from "@/components/landing/site-header"
-import { Testimonials } from "@/components/landing/testimonials"
+import { CtaBanner } from "@/components/landing/cta-banner";
+import { Faq } from "@/components/landing/faq";
+import { Features } from "@/components/landing/features";
+import { FocusStats } from "@/components/landing/focus-stats";
+import { Hero } from "@/components/landing/hero";
+import { HowItWorks } from "@/components/landing/how-it-works";
+import { Pricing } from "@/components/landing/pricing";
+import { SiteFooter } from "@/components/landing/site-footer";
+import { SiteHeader } from "@/components/landing/site-header";
+import { Testimonials } from "@/components/landing/testimonials";
+import { getBrowserAccount } from "@/lib/browser-account";
 
-export default function HomePage() {
+export const dynamic = "force-dynamic";
+
+export default async function HomePage() {
+  const account = await getBrowserAccount();
+  const publicAccount = account
+    ? { label: account.label, href: account.href }
+    : null;
   return (
     <div className="min-h-screen bg-background">
-      <SiteHeader />
+      <SiteHeader initialAccount={publicAccount} />
       <main>
-        <Hero />
+        <Hero accountUrl={account?.href} />
         <FocusStats />
         <HowItWorks />
         <Features />
         <Testimonials />
         <Pricing />
         <Faq />
-        <CtaBanner />
+        <CtaBanner accountUrl={account?.href} />
       </main>
       <SiteFooter />
     </div>
-  )
+  );
 }

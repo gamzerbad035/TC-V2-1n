@@ -1,11 +1,17 @@
-"use client"
+"use client";
 
-import { useState } from "react"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Button } from "@/components/ui/button"
-import { Textarea } from "@/components/ui/textarea"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
+import { useState } from "react";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
   MessageSquare,
   Send,
@@ -18,124 +24,155 @@ import {
   Trash2,
   AlertCircle,
   Loader2,
-} from "lucide-react"
-import { useToast } from "@/hooks/use-toast"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { Checkbox } from "@/components/ui/checkbox"
-import { Badge } from "@/components/ui/badge"
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+} from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Badge } from "@/components/ui/badge";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 
 interface Member {
-  id: string
-  full_name: string
-  phone: string
-  email: string
-  member_id: string
+  id: string;
+  full_name: string;
+  phone: string;
+  email: string;
+  member_id: string;
 }
 
 interface SMSHistory {
-  id: string
-  title: string
-  message: string
-  created_at: string
-  status: string
-  sender_name: string
-  target_audience: string
+  id: string;
+  title: string;
+  message: string;
+  created_at: string;
+  status: string;
+  sender_name: string;
+  target_audience: string;
 }
 
 interface SMSManagerProps {
-  organizationId: string
-  organizationName: string
-  members: Member[]
-  smsHistory: SMSHistory[]
-  senderName: string
+  organizationId: string;
+  organizationName: string;
+  members: Member[];
+  smsHistory: SMSHistory[];
+  senderName: string;
+  disabled?: boolean;
 }
 
 function isValidNigerianPhone(phone: string): boolean {
-  if (!phone) return false
-  const cleaned = phone.replace(/\D/g, "")
-  if (cleaned.length === 11 && cleaned.startsWith("0")) return true
-  if (cleaned.length === 13 && cleaned.startsWith("234")) return true
-  if (cleaned.length === 10) return true
-  return false
+  if (!phone) return false;
+  const cleaned = phone.replace(/\D/g, "");
+  if (cleaned.length === 11 && cleaned.startsWith("0")) return true;
+  if (cleaned.length === 13 && cleaned.startsWith("234")) return true;
+  if (cleaned.length === 10) return true;
+  return false;
 }
 
 function formatPhoneDisplay(phone: string): string {
-  const cleaned = phone.replace(/\D/g, "")
+  const cleaned = phone.replace(/\D/g, "");
   if (cleaned.startsWith("234")) {
-    return "+234 " + cleaned.substring(3, 6) + " " + cleaned.substring(6, 9) + " " + cleaned.substring(9)
+    return (
+      "+234 " +
+      cleaned.substring(3, 6) +
+      " " +
+      cleaned.substring(6, 9) +
+      " " +
+      cleaned.substring(9)
+    );
   }
   if (cleaned.startsWith("0")) {
-    return cleaned.substring(0, 4) + " " + cleaned.substring(4, 7) + " " + cleaned.substring(7)
+    return (
+      cleaned.substring(0, 4) +
+      " " +
+      cleaned.substring(4, 7) +
+      " " +
+      cleaned.substring(7)
+    );
   }
-  return phone
+  return phone;
 }
 
-export function SMSManager({ organizationId, organizationName, members, smsHistory, senderName }: SMSManagerProps) {
-  const { toast } = useToast()
-  const [sending, setSending] = useState(false)
-  const [title, setTitle] = useState("")
-  const [message, setMessage] = useState("")
-  const [sendResult, setSendResult] = useState<{ success: boolean; message: string } | null>(null)
+export function SMSManager({
+  organizationId,
+  organizationName,
+  members,
+  smsHistory,
+  senderName,
+  disabled = false,
+}: SMSManagerProps) {
+  const { toast } = useToast();
+  const [sending, setSending] = useState(false);
+  const [title, setTitle] = useState("");
+  const [message, setMessage] = useState("");
+  const [sendResult, setSendResult] = useState<{
+    success: boolean;
+    message: string;
+  } | null>(null);
 
-  const [recipientMode, setRecipientMode] = useState<"all" | "select" | "manual">("manual")
-  const [selectedMembers, setSelectedMembers] = useState<string[]>([])
+  const [recipientMode, setRecipientMode] = useState<
+    "all" | "select" | "manual"
+  >("manual");
+  const [selectedMembers, setSelectedMembers] = useState<string[]>([]);
 
-  const [manualPhone, setManualPhone] = useState("")
-  const [manualPhones, setManualPhones] = useState<string[]>([])
+  const [manualPhone, setManualPhone] = useState("");
+  const [manualPhones, setManualPhones] = useState<string[]>([]);
 
-  const membersWithValidPhone = members.filter((m) => m.phone && isValidNigerianPhone(m.phone))
+  const membersWithValidPhone = members.filter(
+    (m) => m.phone && isValidNigerianPhone(m.phone),
+  );
 
   const handleAddManualPhone = () => {
-    if (!manualPhone.trim()) return
+    if (!manualPhone.trim()) return;
 
     if (!isValidNigerianPhone(manualPhone)) {
       toast({
         title: "Invalid phone number",
-        description: "Please enter a valid Nigerian phone number (e.g., 08012345678 or +2348012345678)",
+        description:
+          "Please enter a valid Nigerian phone number (e.g., 08012345678 or +2348012345678)",
         variant: "destructive",
-      })
-      return
+      });
+      return;
     }
 
-    const cleaned = manualPhone.replace(/\D/g, "")
+    const cleaned = manualPhone.replace(/\D/g, "");
     if (manualPhones.includes(cleaned)) {
       toast({
         title: "Duplicate number",
         description: "This phone number has already been added",
         variant: "destructive",
-      })
-      return
+      });
+      return;
     }
 
-    setManualPhones([...manualPhones, cleaned])
-    setManualPhone("")
-  }
+    setManualPhones([...manualPhones, cleaned]);
+    setManualPhone("");
+  };
 
   const handleRemoveManualPhone = (phone: string) => {
-    setManualPhones(manualPhones.filter((p) => p !== phone))
-  }
+    setManualPhones(manualPhones.filter((p) => p !== phone));
+  };
 
   const handleSendSMS = async () => {
-    setSendResult(null)
+    if (disabled) return;
+    setSendResult(null);
 
     if (!message.trim()) {
       toast({
         title: "Message required",
         description: "Please enter a message to send",
         variant: "destructive",
-      })
-      return
+      });
+      return;
     }
 
     if (recipientMode === "all" && membersWithValidPhone.length === 0) {
       toast({
         title: "No recipients",
-        description: "No members have valid phone numbers. Try entering a phone number manually.",
+        description:
+          "No members have valid phone numbers. Try entering a phone number manually.",
         variant: "destructive",
-      })
-      return
+      });
+      return;
     }
 
     if (recipientMode === "select" && selectedMembers.length === 0) {
@@ -143,8 +180,8 @@ export function SMSManager({ organizationId, organizationName, members, smsHisto
         title: "No recipients",
         description: "Please select at least one member",
         variant: "destructive",
-      })
-      return
+      });
+      return;
     }
 
     if (recipientMode === "manual" && manualPhones.length === 0) {
@@ -152,11 +189,11 @@ export function SMSManager({ organizationId, organizationName, members, smsHisto
         title: "No recipients",
         description: "Please add at least one phone number",
         variant: "destructive",
-      })
-      return
+      });
+      return;
     }
 
-    setSending(true)
+    setSending(true);
 
     try {
       const response = await fetch("/api/cooperative/sms/send", {
@@ -171,69 +208,88 @@ export function SMSManager({ organizationId, organizationName, members, smsHisto
           manualPhones: recipientMode === "manual" ? manualPhones : [],
           senderName,
         }),
-      })
+      });
 
-      const data = await response.json()
+      const data = await response.json();
 
       if (response.ok && data.success) {
-        setSendResult({ success: true, message: data.message || `SMS sent to ${data.recipientCount} recipient(s)` })
+        setSendResult({
+          success: true,
+          message:
+            data.message || `SMS sent to ${data.recipientCount} recipient(s)`,
+        });
         toast({
           title: "SMS Sent Successfully",
-          description: data.message || `Message sent to ${data.recipientCount} recipient(s)`,
-        })
-        setTitle("")
-        setMessage("")
-        setSelectedMembers([])
-        setManualPhones([])
+          description:
+            data.message ||
+            `Message sent to ${data.recipientCount} recipient(s)`,
+        });
+        setTitle("");
+        setMessage("");
+        setSelectedMembers([]);
+        setManualPhones([]);
       } else {
-        const errorMsg = data.error || data.message || "Failed to send SMS"
-        setSendResult({ success: false, message: errorMsg })
+        const errorMsg = data.error || data.message || "Failed to send SMS";
+        setSendResult({ success: false, message: errorMsg });
         toast({
           title: "Failed to send SMS",
           description: errorMsg,
           variant: "destructive",
-        })
+        });
       }
     } catch (error) {
-      const errorMsg = error instanceof Error ? error.message : "Network error. Please try again."
-      setSendResult({ success: false, message: errorMsg })
+      const errorMsg =
+        error instanceof Error
+          ? error.message
+          : "Network error. Please try again.";
+      setSendResult({ success: false, message: errorMsg });
       toast({
         title: "Error",
         description: errorMsg,
         variant: "destructive",
-      })
+      });
     } finally {
-      setSending(false)
+      setSending(false);
     }
-  }
+  };
 
   const toggleMember = (memberId: string) => {
-    setSelectedMembers((prev) => (prev.includes(memberId) ? prev.filter((id) => id !== memberId) : [...prev, memberId]))
-  }
+    setSelectedMembers((prev) =>
+      prev.includes(memberId)
+        ? prev.filter((id) => id !== memberId)
+        : [...prev, memberId],
+    );
+  };
 
-  const characterCount = message.length
-  const smsCount = Math.ceil(characterCount / 160) || 1
+  const characterCount = message.length;
+  const smsCount = Math.ceil(characterCount / 160) || 1;
 
   const getRecipientCount = () => {
-    if (recipientMode === "all") return membersWithValidPhone.length
-    if (recipientMode === "select") return selectedMembers.length
-    if (recipientMode === "manual") return manualPhones.length
-    return 0
-  }
+    if (recipientMode === "all") return membersWithValidPhone.length;
+    if (recipientMode === "select") return selectedMembers.length;
+    if (recipientMode === "manual") return manualPhones.length;
+    return 0;
+  };
 
-  const isButtonDisabled = sending || !message.trim()
+  const isButtonDisabled = sending || !message.trim();
 
   return (
     <div className="space-y-6">
       <div>
         <h1 className="text-3xl font-bold">Send SMS to Members</h1>
-        <p className="text-muted-foreground">Send custom messages to your cooperative members</p>
+        <p className="text-muted-foreground">
+          Send custom messages to your cooperative members
+        </p>
       </div>
 
       {/* Send Result Alert */}
       {sendResult && (
         <Alert variant={sendResult.success ? "default" : "destructive"}>
-          {sendResult.success ? <CheckCircle2 className="h-4 w-4" /> : <AlertCircle className="h-4 w-4" />}
+          {sendResult.success ? (
+            <CheckCircle2 className="h-4 w-4" />
+          ) : (
+            <AlertCircle className="h-4 w-4" />
+          )}
           <AlertTitle>{sendResult.success ? "Success" : "Error"}</AlertTitle>
           <AlertDescription>{sendResult.message}</AlertDescription>
         </Alert>
@@ -255,7 +311,9 @@ export function SMSManager({ organizationId, organizationName, members, smsHisto
           <Card>
             <CardHeader>
               <CardTitle>Compose Message</CardTitle>
-              <CardDescription>Create and send SMS messages to your members</CardDescription>
+              <CardDescription>
+                Create and send SMS messages to your members
+              </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="space-y-2">
@@ -287,15 +345,22 @@ export function SMSManager({ organizationId, organizationName, members, smsHisto
               </div>
 
               <div className="space-y-4 rounded-lg border p-4">
-                <Label className="text-base font-semibold">Select Recipients</Label>
+                <Label className="text-base font-semibold">
+                  Select Recipients
+                </Label>
 
                 <RadioGroup
                   value={recipientMode}
-                  onValueChange={(v) => setRecipientMode(v as "all" | "select" | "manual")}
+                  onValueChange={(v) =>
+                    setRecipientMode(v as "all" | "select" | "manual")
+                  }
                 >
                   <div className="flex items-center space-x-2">
                     <RadioGroupItem value="manual" id="manual" />
-                    <Label htmlFor="manual" className="cursor-pointer flex items-center gap-2">
+                    <Label
+                      htmlFor="manual"
+                      className="cursor-pointer flex items-center gap-2"
+                    >
                       <Phone className="h-4 w-4" />
                       Enter phone numbers manually
                     </Label>
@@ -303,34 +368,53 @@ export function SMSManager({ organizationId, organizationName, members, smsHisto
 
                   <div className="flex items-center space-x-2">
                     <RadioGroupItem value="select" id="select" />
-                    <Label htmlFor="select" className="cursor-pointer flex items-center gap-2">
+                    <Label
+                      htmlFor="select"
+                      className="cursor-pointer flex items-center gap-2"
+                    >
                       <CheckCircle2 className="h-4 w-4" />
-                      Select specific members ({membersWithValidPhone.length} available)
+                      Select specific members ({
+                        membersWithValidPhone.length
+                      }{" "}
+                      available)
                     </Label>
                   </div>
 
                   <div className="flex items-center space-x-2">
                     <RadioGroupItem value="all" id="all" />
-                    <Label htmlFor="all" className="cursor-pointer flex items-center gap-2">
+                    <Label
+                      htmlFor="all"
+                      className="cursor-pointer flex items-center gap-2"
+                    >
                       <Users className="h-4 w-4" />
-                      Send to all members with valid phone ({membersWithValidPhone.length})
+                      Send to all members with valid phone (
+                      {membersWithValidPhone.length})
                     </Label>
                   </div>
                 </RadioGroup>
 
                 {recipientMode === "manual" && (
                   <div className="space-y-3 mt-4 p-3 bg-muted/50 rounded-lg">
-                    <Label className="text-sm font-medium">Enter phone numbers (e.g., 08012345678)</Label>
+                    <Label className="text-sm font-medium">
+                      Enter phone numbers (e.g., 08012345678)
+                    </Label>
 
                     <div className="flex gap-2">
                       <Input
                         placeholder="08012345678"
                         value={manualPhone}
                         onChange={(e) => setManualPhone(e.target.value)}
-                        onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), handleAddManualPhone())}
+                        onKeyDown={(e) =>
+                          e.key === "Enter" &&
+                          (e.preventDefault(), handleAddManualPhone())
+                        }
                         className="flex-1"
                       />
-                      <Button type="button" onClick={handleAddManualPhone} size="default">
+                      <Button
+                        type="button"
+                        onClick={handleAddManualPhone}
+                        size="default"
+                      >
                         <UserPlus className="h-4 w-4 mr-2" />
                         Add
                       </Button>
@@ -339,7 +423,11 @@ export function SMSManager({ organizationId, organizationName, members, smsHisto
                     {manualPhones.length > 0 ? (
                       <div className="flex flex-wrap gap-2 mt-2">
                         {manualPhones.map((phone) => (
-                          <Badge key={phone} variant="secondary" className="flex items-center gap-1 py-1.5 px-3">
+                          <Badge
+                            key={phone}
+                            variant="secondary"
+                            className="flex items-center gap-1 py-1.5 px-3"
+                          >
                             <Phone className="h-3 w-3" />
                             {formatPhoneDisplay(phone)}
                             <button
@@ -356,48 +444,66 @@ export function SMSManager({ organizationId, organizationName, members, smsHisto
                         No phone numbers added yet. Add at least one to send.
                       </p>
                     )}
-                    <p className="text-sm font-medium text-primary">{manualPhones.length} phone number(s) added</p>
+                    <p className="text-sm font-medium text-primary">
+                      {manualPhones.length} phone number(s) added
+                    </p>
                   </div>
                 )}
 
                 {recipientMode === "select" && (
                   <div className="space-y-2 mt-4">
                     <Label className="text-sm text-muted-foreground">
-                      Select Members ({membersWithValidPhone.length} with valid phone)
+                      Select Members ({membersWithValidPhone.length} with valid
+                      phone)
                     </Label>
                     <div className="max-h-64 space-y-2 overflow-y-auto rounded border p-3">
                       {membersWithValidPhone.length === 0 ? (
                         <p className="text-sm text-muted-foreground py-4 text-center">
-                          No members with valid phone numbers. Try entering phone numbers manually.
+                          No members with valid phone numbers. Try entering
+                          phone numbers manually.
                         </p>
                       ) : (
                         membersWithValidPhone.map((member) => (
-                          <div key={member.id} className="flex items-center space-x-2 hover:bg-muted/50 p-1 rounded">
+                          <div
+                            key={member.id}
+                            className="flex items-center space-x-2 hover:bg-muted/50 p-1 rounded"
+                          >
                             <Checkbox
                               id={member.id}
                               checked={selectedMembers.includes(member.id)}
                               onCheckedChange={() => toggleMember(member.id)}
                             />
-                            <Label htmlFor={member.id} className="cursor-pointer flex-1 flex justify-between">
-                              <span className="font-medium">{member.full_name}</span>
-                              <span className="text-sm text-muted-foreground">{formatPhoneDisplay(member.phone)}</span>
+                            <Label
+                              htmlFor={member.id}
+                              className="cursor-pointer flex-1 flex justify-between"
+                            >
+                              <span className="font-medium">
+                                {member.full_name}
+                              </span>
+                              <span className="text-sm text-muted-foreground">
+                                {formatPhoneDisplay(member.phone)}
+                              </span>
                             </Label>
                           </div>
                         ))
                       )}
                     </div>
-                    <p className="text-sm text-muted-foreground">{selectedMembers.length} member(s) selected</p>
+                    <p className="text-sm text-muted-foreground">
+                      {selectedMembers.length} member(s) selected
+                    </p>
                   </div>
                 )}
 
-                {recipientMode === "all" && membersWithValidPhone.length === 0 && (
-                  <Alert className="mt-4" variant="destructive">
-                    <AlertCircle className="h-4 w-4" />
-                    <AlertDescription>
-                      No members have valid phone numbers. Switch to "Enter phone numbers manually" to send SMS.
-                    </AlertDescription>
-                  </Alert>
-                )}
+                {recipientMode === "all" &&
+                  membersWithValidPhone.length === 0 && (
+                    <Alert className="mt-4" variant="destructive">
+                      <AlertCircle className="h-4 w-4" />
+                      <AlertDescription>
+                        No members have valid phone numbers. Switch to "Enter
+                        phone numbers manually" to send SMS.
+                      </AlertDescription>
+                    </Alert>
+                  )}
               </div>
 
               {/* Summary and send button */}
@@ -406,16 +512,21 @@ export function SMSManager({ organizationId, organizationName, members, smsHisto
                   <div className="flex-1">
                     <p className="font-medium">Ready to send</p>
                     <p className="text-sm text-muted-foreground">
-                      {getRecipientCount()} recipient(s) | {smsCount} SMS unit(s)
+                      {getRecipientCount()} recipient(s) | {smsCount} SMS
+                      unit(s)
                     </p>
                     {getRecipientCount() === 0 && (
-                      <p className="text-sm text-destructive mt-1">Add recipients to enable sending</p>
+                      <p className="text-sm text-destructive mt-1">
+                        Add recipients to enable sending
+                      </p>
                     )}
                   </div>
-                  <Button 
-                    onClick={handleSendSMS} 
-                    disabled={isButtonDisabled || getRecipientCount() === 0} 
-                    size="lg" 
+                  <Button
+                    onClick={handleSendSMS}
+                    disabled={
+                      disabled || isButtonDisabled || getRecipientCount() === 0
+                    }
+                    size="lg"
                     className="w-full sm:w-auto sm:min-w-[140px]"
                     type="button"
                   >
@@ -441,7 +552,9 @@ export function SMSManager({ organizationId, organizationName, members, smsHisto
           <Card>
             <CardHeader>
               <CardTitle>SMS History</CardTitle>
-              <CardDescription>View your previously sent messages</CardDescription>
+              <CardDescription>
+                View your previously sent messages
+              </CardDescription>
             </CardHeader>
             <CardContent>
               {smsHistory.length === 0 ? (
@@ -452,13 +565,22 @@ export function SMSManager({ organizationId, organizationName, members, smsHisto
               ) : (
                 <div className="space-y-4">
                   {smsHistory.map((sms) => (
-                    <div key={sms.id} className="rounded-lg border p-4 space-y-2">
+                    <div
+                      key={sms.id}
+                      className="rounded-lg border p-4 space-y-2"
+                    >
                       <div className="flex items-start justify-between">
                         <div>
                           <h4 className="font-semibold">{sms.title}</h4>
-                          <p className="text-sm text-muted-foreground">{new Date(sms.created_at).toLocaleString()}</p>
+                          <p className="text-sm text-muted-foreground">
+                            {new Date(sms.created_at).toLocaleString()}
+                          </p>
                         </div>
-                        <Badge variant={sms.status === "sent" ? "default" : "secondary"}>
+                        <Badge
+                          variant={
+                            sms.status === "sent" ? "default" : "secondary"
+                          }
+                        >
                           {sms.status === "sent" ? (
                             <CheckCircle2 className="mr-1 h-3 w-3" />
                           ) : (
@@ -484,5 +606,5 @@ export function SMSManager({ organizationId, organizationName, members, smsHisto
         </TabsContent>
       </Tabs>
     </div>
-  )
+  );
 }

@@ -1,3 +1,9 @@
+import { getBrowserAccount } from "@/lib/browser-account";
+import {
+  loginPortals,
+  registrationApis,
+  mayContinueSignIn,
+} from "@/lib/browser-account-policy";
 import { hasSameRequestOrigin } from "@/lib/request-origin";
 import {
   verifiedPlatformActor,
@@ -42,6 +48,7 @@ const publicMemberPages = new Set([
 ]);
 export async function updateSession(request: NextRequest) {
   let response = NextResponse.next({ request });
+  response.headers.set("Cache-Control", "private, no-store");
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
@@ -51,6 +58,7 @@ export async function updateSession(request: NextRequest) {
         setAll(items) {
           items.forEach(({ name, value }) => request.cookies.set(name, value));
           response = NextResponse.next({ request });
+          response.headers.set("Cache-Control", "private, no-store");
           items.forEach(({ name, value, options }) =>
             response.cookies.set(name, value, options),
           );
@@ -89,9 +97,90 @@ export async function updateSession(request: NextRequest) {
     if (!hasSameRequestOrigin(request))
       return deny("Invalid request origin", 403);
   }
+  // Refuse a second sign-in before any endpoint replaces native or portal cookies.
+  if (
+    request.method === "POST" &&
+    (Object.hasOwn(loginPortals, path) ||
+      registrationApis.has(path) ||
+      path === "/api/staff/setup")
+  ) {
+    try {
+      const account = await getBrowserAccount();
+      if (account) {
+        const body = await request
+          .clone()
+          .json()
+          .catch(() => ({}));
+        if (
+          !Object.hasOwn(loginPortals, path) ||
+          !mayContinueSignIn(account, loginPortals[path], body)
+        ) {
+          const target = NextResponse.json(
+            {
+              error:
+                "You’re already signed in. Sign out before using another account.",
+              code: "ALREADY_SIGNED_IN",
+              accountUrl: account.href,
+            },
+            { status: 409, headers: { "Cache-Control": "private, no-store" } },
+          );
+          response.cookies.getAll().forEach((c) => target.cookies.set(c));
+          return target;
+        }
+      }
+    } catch {
+      return deny(
+        "Session verification is temporarily unavailable. Please retry.",
+        503,
+      );
+    }
+  }
   const memberArea =
     (path.startsWith("/member/") && !publicMemberPages.has(path)) ||
     (path.startsWith("/api/member/") && !publicMemberApis.has(path));
+  const requestedPortal = memberArea
+    ? "member"
+    : (path.startsWith("/staff/") &&
+          !["/staff/login", "/staff/setup"].includes(path)) ||
+        (path.startsWith("/api/staff/") &&
+          ![
+            "/api/staff/login",
+            "/api/staff/setup",
+            "/api/staff/unified-login",
+            "/api/staff/logout",
+          ].includes(path))
+      ? "staff"
+      : (path.startsWith("/auth/super_admin") &&
+            path !== "/auth/super_admin/login") ||
+          path.startsWith("/api/admin/") ||
+          (path.startsWith("/api/super_admin/") &&
+            ![
+              "/api/super_admin/login",
+              "/api/super_admin/verify-mfa",
+              "/api/super_admin/logout",
+            ].includes(path))
+        ? "platform"
+        : path.startsWith("/auth/cooperative") ||
+            (path.startsWith("/api/cooperative/") &&
+              !publicCooperativeApis.has(path))
+          ? "cooperative"
+          : null;
+  if (requestedPortal && path !== "/api/member/wallet/debit") {
+    try {
+      const account = await getBrowserAccount();
+      if (account?.ready && account.portal !== requestedPortal)
+        return deny(
+          "You’re already signed in to another account. Sign out before switching accounts.",
+          403,
+          "/account",
+        );
+    } catch {
+      return deny(
+        "Session verification is temporarily unavailable. Please retry.",
+        503,
+      );
+    }
+  }
   if (memberArea) {
     const session =
       path === "/api/member/wallet/debit" ? null : await getMemberSession();

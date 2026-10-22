@@ -1,0 +1,18 @@
+import { cookies } from "next/headers";
+import { createClient } from "@/lib/supabase/server";
+export async function signOutBrowser() {
+  const { error } = await (
+    await createClient()
+  ).auth.signOut({ scope: "local" });
+  if (error && error.name !== "AuthSessionMissingError")
+    throw Error("Sign out could not complete. Please retry.");
+  const jar = await cookies();
+  for (const name of [
+    "member_session",
+    "staff_session",
+    "super_admin_session",
+    "cooperative_id_login",
+    "user_session",
+  ])
+    jar.delete(name);
+}
