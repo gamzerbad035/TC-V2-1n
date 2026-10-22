@@ -1,3 +1,4 @@
+import { cooperativeLanding } from "@/lib/cooperative-profile";
 import { signInDetails } from "@/lib/sign-in-location";
 import { NextResponse } from "next/server";
 import { createClient, createAdminClient } from "@/lib/supabase/server";
@@ -33,7 +34,7 @@ export async function POST(request: Request) {
     const db = createAdminClient();
     const { data: org, error: orgError } = await db
       .from("organizations")
-      .select("id,name,status")
+      .select("id,name,status,subscription_status,subscription_end_date")
       .eq("cooperative_id", id)
       .maybeSingle();
     if (orgError) throw orgError;
@@ -123,7 +124,7 @@ export async function POST(request: Request) {
       loginDetails,
     );
     return NextResponse.json({
-      redirectTo: ready ? "/auth/cooperative" : "/auth/mfa",
+      redirectTo: ready ? cooperativeLanding(org) : "/auth/mfa",
     });
   } catch {
     return NextResponse.json(

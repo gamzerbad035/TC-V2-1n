@@ -1,27 +1,11 @@
+import { lockedCooperativeFields } from "@/lib/cooperative-profile";
 import { cooperativeActor, recordAdminEvent } from "@/lib/console/server";
 import { type NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 // Define the allowed fields that can be updated in organizations table
 const ALLOWED_ORGANIZATION_FIELDS = [
-  // Organization Profile
-  "name",
-  "organization_type",
-  "year_established",
-  "primary_sector",
-  "registration_type",
-  "registration_number",
-  "issuing_authority",
-  "date_of_registration",
-  "official_phone",
-  "official_email",
-  "office_street",
-  "office_city",
-  "office_lga",
-  "office_state",
-  "office_country",
   // Contact & Communication
-  "primary_contact_person",
   "secondary_contact_person",
   "notification_email",
   "notification_phone",
@@ -58,6 +42,18 @@ export async function POST(req: NextRequest) {
     )
       return NextResponse.json(
         { error: "Organization mismatch" },
+        { status: 403 },
+      );
+    if (
+      Object.keys(updateData).some((key) =>
+        lockedCooperativeFields.includes(key),
+      )
+    )
+      return NextResponse.json(
+        {
+          error:
+            "Cooperative profile details are locked after registration. Contact TrustCoop support for a correction.",
+        },
         { status: 403 },
       );
     const organizationId = actor.organizationId;

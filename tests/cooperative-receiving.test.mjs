@@ -273,7 +273,13 @@ test("webhook checks authentic signature, NGN, successful transfer, fees, mode, 
 
 test("Cooperative ID login keeps administrator email server-side, rejects wrong owner and inactive organizations, and requires MFA when enrolled", async () => {
   const state = {
-    org: { id: "org", name: "Cooperative", status: "active" },
+    org: {
+      id: "org",
+      name: "Cooperative",
+      status: "active",
+      subscription_status: "active",
+      subscription_end_date: "2099-01-01",
+    },
     owners: [{ user_id: "primary", is_primary: true }],
     authenticated: "primary",
     ready: true,

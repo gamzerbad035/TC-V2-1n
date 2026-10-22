@@ -37,7 +37,13 @@ export default function LoginPage() {
       const d = await r.json();
       if (!r.ok) throw Error(d.error || "Unable to sign in");
       setPassword("");
-      if (!["/auth/mfa", "/auth/cooperative"].includes(d.redirectTo))
+      if (
+        ![
+          "/auth/mfa",
+          "/auth/cooperative",
+          "/auth/cooperative/subscription",
+        ].includes(d.redirectTo)
+      )
         throw Error("Unable to open your account. Please retry.");
       if (d.redirectTo !== "/auth/mfa") {
         clearSignInLocation();

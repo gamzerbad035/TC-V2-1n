@@ -1,0 +1,349 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { build } from "esbuild";
+import { readFileSync, readdirSync, writeFileSync, unlinkSync } from "node:fs";
+import { pathToFileURL } from "node:url";
+import { PGlite } from "@electric-sql/pglite";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+const root = new URL("../", import.meta.url).pathname;
+async function bundle(entry, mocks = {}) {
+  const r = await build({
+    stdin: { contents: entry, resolveDir: root, loader: "ts" },
+    bundle: true,
+    write: false,
+    platform: "node",
+    format: "esm",
+    banner: {
+      js: 'import {createRequire} from "node:module"; const require=createRequire(import.meta.url);',
+    },
+    tsconfig: root + "tsconfig.json",
+    jsx: "automatic",
+    external: ["react", "react-dom/server", "react/jsx-runtime"],
+    plugins: [
+      {
+        name: "staff-mocks",
+        setup(b) {
+          b.onResolve({ filter: /.*/ }, (a) =>
+            a.path in mocks ? { path: a.path, namespace: "mock" } : null,
+          );
+          b.onLoad({ filter: /.*/, namespace: "mock" }, (a) => ({
+            contents: mocks[a.path],
+            resolveDir: root,
+          }));
+        },
+      },
+    ],
+  });
+  const file =
+    root +
+    "node_modules/.cache-browser-" +
+    Math.random().toString(36).slice(2) +
+    ".mjs";
+  writeFileSync(file, r.outputFiles[0].text);
+  try {
+    return await import(pathToFileURL(file).href);
+  } finally {
+    unlinkSync(file);
+  }
+}
+
+const registration = {
+  orgName: "Test Cooperative",
+  orgType: "staff",
+  yearEstablished: "2015",
+  primarySector: "Education",
+  registrationType: "state",
+  registrationNumber: "REG-12345",
+  issuingAuthority: "State Ministry",
+  dateOfRegistration: "2016-01-20",
+  officialEmail: "office@example.invalid",
+  officialPhone: "+2348012345678",
+  street: "12 Test Street",
+  city: "Lagos",
+  lga: "Ikeja",
+  state: "Lagos",
+  country: "Nigeria",
+  adminName: "Test Owner",
+  adminRole: "President",
+  adminPhone: "+2348012345679",
+  adminDateOfBirth: "1980-02-20",
+  adminEmail: "owner@example.invalid",
+  password: "Strong!Password49",
+  subscriptionPlan: "standard_annual",
+};
+
+test("every cooperative profile field is required, preserved and frozen separately from operational preferences", async () => {
+  const {
+    registrationProfile,
+    cooperativeProfileSchema,
+    profileAliases,
+    cooperativeLanding,
+  } = await bundle('export * from "./lib/cooperative-profile";');
+  const p = registrationProfile(registration);
+  assert.equal(p.success, true);
+  assert.equal(p.data.year_established, 2015);
+  assert.equal(
+    profileAliases(p.data).address,
+    "12 Test Street, Lagos, Ikeja, Lagos, Nigeria",
+  );
+  for (const key of Object.keys(p.data))
+    assert.equal(
+      cooperativeProfileSchema.safeParse({ ...p.data, [key]: "" }).success,
+      false,
+      key,
+    );
+  assert.equal(
+    registrationProfile({ ...registration, dateOfRegistration: "2020-02-31" })
+      .success,
+    false,
+  );
+  assert.equal(
+    cooperativeLanding({
+      subscription_status: "pending_payment",
+      subscription_end_date: null,
+    }),
+    "/auth/cooperative/subscription",
+  );
+  assert.equal(
+    cooperativeLanding({
+      subscription_status: "active",
+      subscription_end_date: "2099-01-01",
+    }),
+    "/auth/cooperative",
+  );
+});
+
+test("paid registration creates billing-only access without manual approval or paid time, while trials activate without payment", async () => {
+  const s = { rows: [], authCalls: 0 };
+  globalThis.__profileRegistration = s;
+  const { POST } = await bundle(
+    'export {POST} from "./app/api/cooperative/register/route";',
+    {
+      "next/server": `export const NextResponse={json:(data,init)=>Response.json(data,init)}`,
+      "@/lib/auth-actions": `export const allowAuthRequest=async()=>true`,
+      "@/lib/email": `export const sendEmail=async()=>({success:true});export const emailTemplates={}`,
+      "@/lib/supabase/admin": `export function createAdminClient(){return {auth:{admin:{createUser:async()=>{globalThis.__profileRegistration.authCalls++;return {data:{user:{id:'owner-id'}},error:null}},deleteUser:async()=>{},generateLink:async()=>({data:{properties:{hashed_token:'fixture'}},error:null})}},from(table){let row;const q={select:()=>q,eq:()=>q,insert:value=>{row=value;globalThis.__profileRegistration.rows.push({table,row});return q},maybeSingle:async()=>({data:null,error:null}),single:async()=>({data:{id:'org-id',...row},error:null}),then:resolve=>resolve({error:null})};return q}}}`,
+    },
+  );
+  const prior = process.env.NEXT_PUBLIC_SITE_URL;
+  process.env.NEXT_PUBLIC_SITE_URL = "https://example.invalid";
+  const request = (body) =>
+    new Request("https://example.invalid/api/cooperative/register", {
+      method: "POST",
+      body: JSON.stringify(body),
+    });
+  try {
+    assert.equal(
+      (await POST(request({ ...registration, city: "" }))).status,
+      400,
+    );
+    assert.equal(s.authCalls, 0);
+    let response = await POST(request(registration));
+    assert.equal(response.status, 200);
+    let result = await response.json();
+    assert.equal(result.status, "active");
+    assert.equal(result.isTrial, false);
+    let org = s.rows.find((x) => x.table === "organizations").row;
+    assert.equal(org.status, "active");
+    assert.equal(org.subscription_status, "pending_payment");
+    assert.equal(org.subscription_end_date, null);
+    assert.equal(org.subscription_start_date, null);
+    assert.equal(org.registration_number, "REG-12345");
+    assert.equal(org.office_lga, "Ikeja");
+    assert.equal(org.organization_type, "staff");
+    s.rows = [];
+    response = await POST(
+      request({ ...registration, subscriptionPlan: "trial" }),
+    );
+    assert.equal(response.status, 200);
+    org = s.rows.find((x) => x.table === "organizations").row;
+    assert.equal(org.subscription_status, "trial");
+    assert.ok(Date.parse(org.subscription_end_date) > Date.now());
+    assert.equal(
+      s.rows.find((x) => x.table === "cooperative_wallets").row.balance,
+      0,
+    );
+  } finally {
+    if (prior === undefined) delete process.env.NEXT_PUBLIC_SITE_URL;
+    else process.env.NEXT_PUBLIC_SITE_URL = prior;
+    delete globalThis.__profileRegistration;
+  }
+});
+
+test("profile locking rejects direct authenticated edits while preserving billing writes and authorized server corrections", async () => {
+  const db = new PGlite();
+  try {
+    await db.exec(readFileSync(root + "tests/fixtures/schema.sql", "utf8"));
+    await db.exec(
+      readFileSync(
+        root +
+          "supabase/migrations/" +
+          readdirSync(root + "supabase/migrations").find((name) =>
+            name.endsWith("_locked_cooperative_profiles.sql"),
+          ),
+        "utf8",
+      ),
+    );
+    const id = crypto.randomUUID();
+    await db.query(
+      "insert into organizations(id,name,email,cooperative_id,slug,status,subscription_plan,subscription_status)values($1,'Original','original@example.invalid','COOP-LOCK','lock','active','standard_annual','pending_payment')",
+      [id],
+    );
+    await db.exec(
+      'grant select,update on public.organizations to authenticated,service_role;set role authenticated;set request.jwt.claims=\'{"role":"authenticated"}\'',
+    );
+    await assert.rejects(
+      db.query("update organizations set name='Unauthorized' where id=$1", [
+        id,
+      ]),
+      /profile details are locked/,
+    );
+    await db.query(
+      "update organizations set subscription_status='expired' where id=$1",
+      [id],
+    );
+    await db.exec(
+      'reset role;set role service_role;set request.jwt.claims=\'{"role":"service_role"}\'',
+    );
+    await db.query("update organizations set name='Corrected' where id=$1", [
+      id,
+    ]);
+    await db.exec("reset role");
+    assert.equal(
+      (await db.query("select name from organizations where id=$1", [id]))
+        .rows[0].name,
+      "Corrected",
+    );
+  } finally {
+    await db.close();
+  }
+});
+
+test("cooperative settings reject profile fields even with valid sessions; only a verified platform actor can correct them", async () => {
+  const state = { writes: [], platform: null };
+  globalThis.__profileEdit = state;
+  const mocks = {
+    "next/server": `export const NextResponse={json:(data,init)=>Response.json(data,init)}`,
+    "@/lib/console/server": `export const cooperativeActor=async()=>({organizationId:'org-a'});export const platformActor=async()=>globalThis.__profileEdit.platform;export async function recordAdminEvent(){return true}`,
+    "@/lib/supabase/server": `export function createAdminClient(){return {from(){const q={select:()=>q,eq:()=>q,maybeSingle:async()=>({data:{name:'Old name'},error:null}),update:data=>{globalThis.__profileEdit.writes.push(data);return q},then:resolve=>resolve({error:null})};return q}}}`,
+    "@/lib/supabase/admin": `export function createAdminClient(){throw Error('Profile writes must be rejected before database access')}`,
+  };
+  const request = (body) =>
+    new Request("https://example.invalid", {
+      method: "POST",
+      body: JSON.stringify(body),
+    });
+  // The route obtains its server client before parsing, but must never execute an update.
+  mocks["@/lib/supabase/admin"] = mocks["@/lib/supabase/server"];
+  const settings = await bundle(
+    'export {POST} from "./app/api/cooperative/update-settings/route";',
+    mocks,
+  );
+  assert.equal(
+    (
+      await settings.POST(
+        request({ organizationId: "org-a", name: "New name" }),
+      )
+    ).status,
+    403,
+  );
+  assert.equal(state.writes.length, 0);
+  const admin = await bundle(
+    'export {PATCH} from "./app/api/super_admin/organizations/[id]/profile/route";',
+    mocks,
+  );
+  const context = { params: Promise.resolve({ id: crypto.randomUUID() }) };
+  assert.equal((await admin.PATCH(request({}), context)).status, 403);
+  state.platform = {
+    userId: "platform",
+    kind: "platform",
+    email: "admin@example.invalid",
+    organizationId: null,
+  };
+  const { registrationProfile } = await bundle(
+    'export {registrationProfile} from "./lib/cooperative-profile";',
+  );
+  assert.equal(
+    (
+      await admin.PATCH(
+        request({
+          profile: registrationProfile(registration).data,
+          reason: "Correct verified address",
+        }),
+        context,
+      )
+    ).status,
+    200,
+  );
+  assert.equal(state.writes[0].email, "office@example.invalid");
+  assert.equal(state.writes[0].status, undefined);
+  delete globalThis.__profileEdit;
+});
+
+test("a new unpaid cooperative activates once only after live verified settlement, with no manual approval or paid time before payment", async () => {
+  const db = new PGlite();
+  try {
+    await db.exec(readFileSync(root + "tests/fixtures/schema.sql", "utf8"));
+    for (const file of [
+      "20261018120121_professional_admin_communications.sql",
+      "20261019163155_verified_subscription_checkout.sql",
+      readdirSync(root + "supabase/migrations").find((name) =>
+        name.endsWith("_locked_cooperative_profiles.sql"),
+      ),
+    ])
+      await db.exec(readFileSync(root + "supabase/migrations/" + file, "utf8"));
+    const org = crypto.randomUUID(),
+      user = crypto.randomUUID();
+    await db.query(
+      "insert into auth.users(id,email)values($1,'owner@example.invalid')",
+      [user],
+    );
+    await db.query(
+      "insert into organizations(id,name,email,cooperative_id,slug,status,subscription_plan,subscription_status,subscription_start_date,subscription_end_date)values($1,'New cooperative','new@example.invalid','COOP-NEW','new','active','standard_annual','pending_payment',null,null)",
+      [org],
+    );
+    const reference = "TCPLAN-" + crypto.randomUUID();
+    await db.query(
+      "insert into cooperative_subscription_invoices(id,organization_id,created_by,reference,target_plan,old_plan,old_status,old_end_date,amount_kobo,duration_days,max_members,max_admins,change_type,mode)values(gen_random_uuid(),$1,$2,$3,'standard_annual','standard_annual','pending_payment',null,7000000,365,500,5,'renewal','live')",
+      [org, user, reference],
+    );
+    const get = async () =>
+      (
+        await db.query(
+          "select subscription_status,subscription_end_date from organizations where id=$1",
+          [org],
+        )
+      ).rows[0];
+    assert.equal((await get()).subscription_end_date, null);
+    await assert.rejects(
+      db.query(
+        "select settle_cooperative_subscription($1,'provider-id',1,'NGN','live')",
+        [reference],
+      ),
+      /does not match/,
+    );
+    assert.equal((await get()).subscription_status, "pending_payment");
+    const result = (
+      await db.query(
+        "select settle_cooperative_subscription($1,'provider-id',7000000,'NGN','live') result",
+        [reference],
+      )
+    ).rows[0].result;
+    assert.equal(result.success, true);
+    assert.equal((await get()).subscription_status, "active");
+    const end = String((await get()).subscription_end_date);
+    assert.equal(
+      (
+        await db.query(
+          "select settle_cooperative_subscription($1,'provider-id',7000000,'NGN','live') result",
+          [reference],
+        )
+      ).rows[0].result.replayed,
+      true,
+    );
+    assert.equal(String((await get()).subscription_end_date), end);
+  } finally {
+    await db.close();
+  }
+});
