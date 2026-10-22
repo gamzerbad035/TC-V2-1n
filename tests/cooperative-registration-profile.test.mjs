@@ -122,6 +122,7 @@ test("registration prepares checkout without granting access or starting paid/tr
     {
       "next/server": `export const NextResponse={json:(data,init)=>Response.json(data,init)}`,
       "@/lib/auth-actions": `export const allowAuthRequest=async()=>true`,
+      "@/lib/cooperative-email-code": `export const registrationEmailVerified=async()=>globalThis.__profileRegistration.verified!==false;export const clearRegistrationEmail=async()=>{}`,
       "@/lib/cooperative-onboarding": `export async function beginCooperativeOnboarding(actor,plan){return {authorization_url:plan==='trial'?undefined:'https://checkout.paystack.com/fixture',statusUrl:'/auth/registration-status'}}`,
       "@/lib/email": `export const sendEmail=async()=>({success:true});export const emailTemplates={}`,
       "@/lib/supabase/admin": `export function createAdminClient(){return {auth:{admin:{createUser:async()=>{globalThis.__profileRegistration.authCalls++;return {data:{user:{id:'owner-id'}},error:null}},deleteUser:async()=>{},generateLink:async()=>({data:{properties:{hashed_token:'fixture'}},error:null})}},from(table){let row;const q={select:()=>q,eq:()=>q,insert:value=>{row=value;globalThis.__profileRegistration.rows.push({table,row});return q},maybeSingle:async()=>({data:null,error:null}),single:async()=>({data:{id:'org-id',...row},error:null}),then:resolve=>resolve({error:null})};return q}}}`,
@@ -140,6 +141,10 @@ test("registration prepares checkout without granting access or starting paid/tr
       400,
     );
     assert.equal(s.authCalls, 0);
+    s.verified = false;
+    assert.equal((await POST(request(registration))).status, 403);
+    assert.equal(s.authCalls, 0);
+    s.verified = true;
     let response = await POST(request(registration));
     assert.equal(response.status, 200);
     let result = await response.json();

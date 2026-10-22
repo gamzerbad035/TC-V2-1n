@@ -1,3 +1,4 @@
+import { registrationEmail } from "@/lib/cooperative-registration-email";
 import { NextResponse } from "next/server";
 import { platformActor, requestMetadata } from "@/lib/console/server";
 import { createAdminClient } from "@/lib/supabase/server";
@@ -73,7 +74,10 @@ export async function reviewRegistration(request: Request, approve: boolean) {
           subject: approve
             ? "TrustCoop registration approved"
             : "TrustCoop registration decision",
-          html: `<p>${escape(org.name)}</p><p>${approve ? "Your background review is complete and your cooperative has been approved. Your subscription term begins now. Verify your email before signing in." : "Your cooperative application was not approved."}</p><p>Cooperative ID: ${escape(org.cooperative_id)}</p>${approve ? `<p><a href="${siteUrl()}/auth/login">Sign in with your Cooperative ID and password</a></p>` : `<p>${escape(notes)}</p>${data.refundReviewRequired ? "<p>Your verified payment requires a separate refund review. No automatic refund has been issued. Contact support@trustcoopapp.com with your payment reference.</p>" : ""}`}`,
+          html: registrationEmail(
+            approve ? "Your account is ready" : "Application update",
+            `<p>${escape(org.name)}</p><p>${approve ? "Your background review is complete and your cooperative has been approved. Your subscription term begins now." : "Your cooperative application was not approved."}</p><p>Cooperative ID: ${escape(org.cooperative_id)}</p>${approve ? `<p><a href="${siteUrl()}/auth/login">Sign in with your Cooperative ID and password</a></p>` : `<p>${escape(notes)}</p>${data.refundReviewRequired ? "<p>Your verified payment requires a separate refund review. No automatic refund has been issued. Contact support@trustcoopapp.com with your payment reference.</p>" : ""}`}`,
+          ),
         });
         emailSent = delivery.success;
       }

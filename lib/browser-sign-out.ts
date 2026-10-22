@@ -10,6 +10,7 @@ export async function signOutBrowser() {
   for (const name of [
     "member_session",
     "trustcoop_registration",
+    "trustcoop_registration_email",
     "staff_session",
     "super_admin_session",
     "cooperative_id_login",

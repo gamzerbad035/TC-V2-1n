@@ -67,9 +67,15 @@ export default function RegistrationStatus() {
             ? "Registration decision"
             : paid
               ? "Payment successful"
-              : "Complete your registration"
+              : "Complete your subscription"
       }
-      subtitle="Payment and background approval are separate steps."
+      subtitle={
+        approved
+          ? "Welcome to your cooperative workspace."
+          : paid || trial
+            ? "Thank you for choosing TrustCoop."
+            : "One final step to get started."
+      }
     >
       <div className="space-y-5 text-sm text-slate-200">
         {data && (
@@ -87,20 +93,21 @@ export default function RegistrationStatus() {
             </div>
             <p role="status" className="leading-6">
               {approved
-                ? "Your cooperative has passed review. Verify your email, then sign in with your Cooperative ID and password."
+                ? "Your account is ready. Sign in with your Cooperative ID and password."
                 : rejected
                   ? `Your application was not approved. ${data.organization.rejection_reason || "Contact support for details."} ${paid ? "Your payment requires review by support; no automatic refund has been issued." : ""}`
                   : paid
-                    ? "Your payment is verified. TrustCoop will complete background checks before approving dashboard access. Your paid term starts on approval."
+                    ? "Payment received. Your application is under review. We aim to activate your account within 24–48 hours and will notify you by email."
                     : trial
-                      ? "Your trial application is awaiting background checks. Access and the trial term begin after approval."
+                      ? "Your application has been received. We aim to activate your account within 24–48 hours and will notify you by email."
                       : data.invoice?.mode === "test" && data.invoice?.paid_at
                         ? "Test payment verified. Test payments do not grant paid access. Contact support before making another payment."
-                        : "Complete your Paystack payment. Dashboard access remains unavailable until payment is verified and background checks are approved."}
+                        : "Complete your subscription payment to submit your application."}
             </p>
             {data.verificationError && (
               <p role="alert" className="text-amber-200">
-                {data.verificationError}
+                We haven’t confirmed your payment yet. If you’ve paid, check
+                again shortly.
               </p>
             )}
             {!paid &&
@@ -109,7 +116,7 @@ export default function RegistrationStatus() {
               !rejected &&
               !data.invoice?.paid_at && (
                 <Button onClick={pay} disabled={busy} className="w-full">
-                  {busy ? "Preparing checkout…" : "Continue to Paystack"}
+                  {busy ? "Preparing checkout…" : "Continue to payment"}
                 </Button>
               )}
             {approved && (
@@ -130,11 +137,14 @@ export default function RegistrationStatus() {
           onClick={refresh}
           disabled={busy}
         >
-          {busy ? "Checking status…" : "Refresh status"}
+          {busy ? "Checking status…" : "Check status"}
         </Button>
         <p className="text-xs leading-5 text-slate-400">
-          Keep your Cooperative ID and payment reference. Do not register again
-          if checkout was interrupted. For help, email support@trustcoopapp.com.
+          Need assistance?{" "}
+          <a href="mailto:support@trustcoopapp.com" className="underline">
+            Contact support
+          </a>
+          .
         </p>
       </div>
     </AuthLayout>

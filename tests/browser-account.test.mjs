@@ -323,6 +323,7 @@ test("sign out clears every portal grant after local native revocation, and pres
   assert.deepEqual(s.names, [
     "member_session",
     "trustcoop_registration",
+    "trustcoop_registration_email",
     "staff_session",
     "super_admin_session",
     "cooperative_id_login",

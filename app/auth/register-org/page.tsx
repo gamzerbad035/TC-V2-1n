@@ -41,6 +41,9 @@ import { validatePassword, validateAge } from "@/lib/utils/validation";
 import { toast } from "sonner";
 
 export default function RegisterOrgPage() {
+  const [codeSentTo, setCodeSentTo] = useState("");
+  const [emailCode, setEmailCode] = useState("");
+  const [verifiedEmail, setVerifiedEmail] = useState("");
   const [currentStep, setCurrentStep] = useState(1);
   const [formData, setFormData] = useState({
     // Step 1: Subscription Plan Selection
@@ -75,6 +78,10 @@ export default function RegisterOrgPage() {
     password: "",
     confirmPassword: "",
   });
+
+  useEffect(() => {
+    if (codeSentTo) document.getElementById("registration-code")?.focus();
+  }, [codeSentTo]);
 
   useEffect(() => {
     const plan = new URL(window.location.href).searchParams.get("plan");
@@ -217,6 +224,24 @@ export default function RegisterOrgPage() {
     setError(null);
 
     try {
+      const email = formData.adminEmail.trim().toLowerCase();
+      if (verifiedEmail !== email) {
+        const action = codeSentTo === email ? "verify" : "send";
+        const result = await fetch("/api/cooperative/registration-email", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action, email, code: emailCode }),
+        });
+        const value = await result.json();
+        if (!result.ok)
+          throw Error(value.error || "Email verification failed.");
+        if (action === "send") {
+          setCodeSentTo(email);
+          setEmailCode("");
+          return;
+        }
+        setVerifiedEmail(email);
+      }
       // Build full address
       const fullAddress = [
         formData.street,
@@ -251,6 +276,11 @@ export default function RegisterOrgPage() {
         // Handle specific error codes with user-friendly messages
         let errorMessage = data.error || "Registration failed";
 
+        if (data.code === "EMAIL_VERIFICATION_REQUIRED") {
+          setVerifiedEmail("");
+          setCodeSentTo("");
+          setEmailCode("");
+        }
         if (data.code === "INVALID_PLAN") {
           errorMessage = `Invalid subscription plan selected. ${data.suggestions ? data.suggestions.join(" ") : "Please select a valid plan."}`;
         } else if (data.code === "VALIDATION_ERROR" && data.errors) {
@@ -351,6 +381,63 @@ export default function RegisterOrgPage() {
           </CardHeader>
           <CardContent>
             <form onSubmit={handleSubmit}>
+              {currentStep === 4 &&
+                codeSentTo === formData.adminEmail.trim().toLowerCase() &&
+                verifiedEmail !== codeSentTo && (
+                  <div className="mb-6 rounded-xl border border-emerald-200 bg-emerald-50 p-5 space-y-3">
+                    <h3 className="font-semibold">Check your email</h3>
+                    <p className="text-sm text-muted-foreground">
+                      Enter the six-digit code sent to {codeSentTo}.
+                    </p>
+                    <Label htmlFor="registration-code">Verification code</Label>
+                    <Input
+                      id="registration-code"
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
+                      maxLength={6}
+                      value={emailCode}
+                      onChange={(event) =>
+                        setEmailCode(event.target.value.replace(/\D/g, ""))
+                      }
+                      className="text-lg tracking-widest"
+                    />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      disabled={isLoading}
+                      onClick={async () => {
+                        setIsLoading(true);
+                        setError(null);
+                        try {
+                          const r = await fetch(
+                            "/api/cooperative/registration-email",
+                            {
+                              method: "POST",
+                              headers: { "Content-Type": "application/json" },
+                              body: JSON.stringify({
+                                action: "send",
+                                email: codeSentTo,
+                              }),
+                            },
+                          );
+                          const d = await r.json();
+                          if (!r.ok) throw Error(d.error);
+                          setEmailCode("");
+                          toast.success("A new code has been sent.");
+                        } catch (e) {
+                          setError(
+                            e instanceof Error ? e.message : "Please retry.",
+                          );
+                        } finally {
+                          setIsLoading(false);
+                        }
+                      }}
+                    >
+                      Resend code
+                    </Button>
+                  </div>
+                )}
+
               {/* Step 1: Subscription Plan Selection */}
               {currentStep === 1 && (
                 <div className="space-y-6">
@@ -374,8 +461,8 @@ export default function RegisterOrgPage() {
                     <AlertCircle className="h-4 w-4 text-blue-600" />
                     <AlertDescription className="text-sm text-blue-800">
                       {formData.selectedPlan === "trial"
-                        ? "Submit your trial application for background review. No payment is required. Your 7-day trial starts when TrustCoop approves the account."
-                        : "Complete registration and pay through Paystack. After payment, TrustCoop completes background checks before approving account access. Your paid term starts on approval."}
+                        ? "Start your seven-day trial after account approval. No payment required."
+                        : "Pay securely online. Activation is usually completed within 24–48 hours after payment."}
                     </AlertDescription>
                   </Alert>
                 </div>
@@ -847,8 +934,17 @@ export default function RegisterOrgPage() {
                     {isLoading ? (
                       <>
                         <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                        Registering...
+                        Please wait…
                       </>
+                    ) : verifiedEmail !==
+                        formData.adminEmail.trim().toLowerCase() &&
+                      codeSentTo !==
+                        formData.adminEmail.trim().toLowerCase() ? (
+                      "Verify email"
+                    ) : codeSentTo ===
+                        formData.adminEmail.trim().toLowerCase() &&
+                      verifiedEmail !== codeSentTo ? (
+                      "Confirm code & continue"
                     ) : formData.selectedPlan === "trial" ? (
                       "Submit for review"
                     ) : (
