@@ -221,13 +221,15 @@ export default function RegisterOrgPage() {
     return true;
   }
   const handleNext = async () => {
-    if (isLoading || !validateStep(currentStep)) return;
+    if (isLoading || !bot.ready || !validateStep(currentStep)) return;
     setError(null);
     if (currentStep < 4) {
+      bot.reset();
       setCurrentStep((prev) => prev + 1);
       return;
     }
     if (verifiedEmail === formData.adminEmail.trim().toLowerCase()) {
+      bot.reset();
       setCurrentStep(5);
       return;
     }
@@ -242,6 +244,7 @@ export default function RegisterOrgPage() {
   };
 
   const handlePrevious = () => {
+    bot.reset();
     setError(null);
     setCurrentStep((prev) => Math.max(prev - 1, 1));
   };
@@ -986,7 +989,7 @@ export default function RegisterOrgPage() {
                 </Alert>
               )}
 
-              {currentStep >= 4 && bot.field}
+              {bot.field}
               {/* Navigation Buttons */}
               <div className="mt-6 flex justify-between">
                 {currentStep > 1 ? (
@@ -1005,7 +1008,7 @@ export default function RegisterOrgPage() {
                 {currentStep < 5 ? (
                   <Button
                     type="button"
-                    disabled={isLoading || (currentStep === 4 && !bot.ready)}
+                    disabled={isLoading || !bot.ready}
                     onClick={handleNext}
                   >
                     {isLoading
