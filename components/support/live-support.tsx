@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
+import { SUPPORT_QUESTIONS } from "@/lib/support-policy";
 import type { SupportPortal } from "@/lib/support-policy";
 type Conversation = {
   id: string;
@@ -281,7 +282,7 @@ export function LiveSupport({
                   <option value="">All conversations</option>
                   <option value="waiting">Waiting for an agent</option>
                   <option value="active">With an agent</option>
-                  <option value="assistant">AI assistant</option>
+                  <option value="assistant">Quick help</option>
                   <option value="resolved">Resolved</option>
                 </select>
               </>
@@ -328,7 +329,7 @@ export function LiveSupport({
                       </span>
                     )}
                     <span className="mt-1 block text-xs capitalize text-slate-600">
-                      {c.status === "assistant" ? "AI assistant" : c.status} ·{" "}
+                      {c.status === "assistant" ? "Quick help" : c.status} ·{" "}
                       {c.assigned_name || "Support team"}
                     </span>
                     <span className="mt-2 block text-[11px] text-slate-400">
@@ -393,7 +394,7 @@ export function LiveSupport({
                     {conversation?.status === "active"
                       ? `Connected with ${conversation.assigned_name}`
                       : conversation?.status === "assistant"
-                        ? "AI assistant · You can request an agent"
+                        ? "Quick help · You can request an agent"
                         : conversation?.status === "resolved"
                           ? "Resolved"
                           : "Waiting for an agent · Replies are saved here"}
@@ -490,7 +491,9 @@ export function LiveSupport({
                       >
                         <p className="mb-1 text-[11px] font-semibold opacity-75">
                           {m.sender_name}
-                          {m.sender_role === "assistant" ? " · AI" : ""}
+                          {m.sender_role === "assistant"
+                            ? " · Automated reply"
+                            : ""}
                         </p>
                         <p className="whitespace-pre-wrap break-words text-sm">
                           {m.body}
@@ -507,6 +510,28 @@ export function LiveSupport({
                 )}
                 <div ref={end} />
               </div>
+              {!agent && conversation?.status === "assistant" && (
+                <div
+                  className="flex flex-wrap gap-2 border-t bg-white px-4 py-3"
+                  aria-label="Common support questions"
+                >
+                  {SUPPORT_QUESTIONS.map((item) => (
+                    <button
+                      key={item.question}
+                      disabled={busy}
+                      className="rounded-full border border-emerald-200 px-3 py-2 text-left text-xs text-emerald-800 hover:bg-emerald-50 disabled:opacity-50"
+                      onClick={() =>
+                        void action("message", {
+                          body: item.question,
+                          clientId: crypto.randomUUID(),
+                        })
+                      }
+                    >
+                      {item.question}
+                    </button>
+                  ))}
+                </div>
+              )}
               {conversation?.status === "resolved" ? (
                 <div className="p-4 text-center text-sm text-slate-500">
                   This conversation is resolved.{" "}

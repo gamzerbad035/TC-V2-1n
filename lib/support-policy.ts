@@ -30,7 +30,43 @@ export function canReadSupport(
     (s.agent || c.requester_id === actor.id)
   );
 }
-export const SUPPORT_KNOWLEDGE = `TrustCoop is a cooperative management platform. Cooperative administrators sign in with their Cooperative ID and password. They can enable authenticator two-factor authentication in Settings. Member accounts belong to a cooperative. Cooperative owners manage members, staff, programmes, applications and contributions. Operations administrators handle member support; other staff roles do not. Wallet deposits use the cooperative's configured Paystack gateway and the current key mode. A payment must be verified before a wallet credit; do not repeat a charged payment. Subscription upgrades use Paystack; registration activation also requires platform background approval. Feature availability depends on the current subscription. Never promise a loan approval, rate, refund, payment outcome, account balance or activation time. Account-specific questions, missing funds, disputed payments, security incidents, password recovery and policy exceptions require a human. You cannot inspect accounts, change data or perform payments. Never ask for passwords, OTPs, card details or API keys.`;
+export const SUPPORT_QUESTIONS = [
+  {
+    question: "How do I add a member?",
+    answer:
+      "Open Members in your cooperative dashboard and select Add member. Complete the required details and follow the account invitation steps.",
+  },
+  {
+    question: "How do I fund my cooperative wallet?",
+    answer:
+      "Open Wallet and select Deposit. Complete the Paystack checkout. Your wallet is credited after the payment is verified. If you were charged but cannot see the credit, speak to an agent before paying again.",
+  },
+  {
+    question: "How do I change my subscription?",
+    answer:
+      "Open your subscription page to review available plans and the change summary. Complete an upgrade through Paystack. Check the effective date and feature changes before confirming a downgrade.",
+  },
+  {
+    question: "How do I enable two-factor authentication?",
+    answer:
+      "Open Settings and follow the two-factor authentication setup. Add the account to your authenticator app and enter the current code to confirm.",
+  },
+  {
+    question: "How does registration approval work?",
+    answer:
+      "Verify your email and complete the registration payment. TrustCoop reviews your cooperative before activating dashboard access. A support agent can help with an account-specific update.",
+  },
+  {
+    question: "How do staff help members?",
+    answer:
+      "The cooperative owner and Operations administrators can handle member conversations in Live support. Owners can assign a conversation to an eligible Operations administrator by name.",
+  },
+  {
+    question: "Why is a feature locked?",
+    answer:
+      "Some features depend on your subscription. Open the feature to review the upgrade information, or compare plans on your subscription page.",
+  },
+] as const;
 export function needsHuman(text: string) {
   return /\b(agent|human|person|representative|missing|charged|fraud|refund|dispute|password|otp|secret|hacked)\b/i.test(
     text,

@@ -2,7 +2,7 @@
 
 ## Workspaces
 
-- Cooperative → TrustCoop: floating **Live help** button on cooperative pages. A greeting opens the conversation. General questions go to the clearly labelled AI assistant; **Speak to an agent**, sensitive questions, unanswered questions or AI outages place it in the waiting queue.
+- Cooperative → TrustCoop: floating **Live help** button on cooperative pages. A greeting opens the conversation. General questions go to the preset Quick help replies; **Speak to an agent**, sensitive questions, unanswered questions or requests for an agent place it in the waiting queue.
 - Platform: `/auth/super_admin/live-support` with waiting/active/assistant/resolved filters, named assignment, join, replies and resolution. The dashboard launcher shows waiting count and a new-waiting toast while the browser is open.
 - Member → cooperative: floating **Live help** button and `/member/live-support`. The conversation goes directly to their cooperative team.
 - Cooperative inbox: `/auth/cooperative/live-support`. Owners can join, assign active eligible Operations administrators or another owner, reply and resolve.
@@ -10,11 +10,11 @@
 
 Only the assigned agent sends agent replies. A second agent cannot claim someone else's assigned conversation; an owner or platform administrator can explicitly reassign it. System messages preserve assignment and resolution events. Requesters can start a new conversation after resolution; previous transcripts remain available.
 
-## AI configuration
+## Preset questions and answers
 
-Add server-only `OPENAI_API_KEY` and `SUPPORT_AI_MODEL` to the environments that should answer general cooperative questions, then redeploy. Set these locally as well when testing locally. The model value must be a Responses API text model available to your OpenAI account. Neither variable is public or delivered to the browser. No AI credentials were present in the inspected Vercel configuration; without both variables the chat works with human handover.
+No OpenAI key, model configuration or external AI service is required. `SUPPORT_QUESTIONS` in `lib/support-policy.ts` defines the questions shown as buttons and the approved answers. `supportAnswer` matches those questions, including case/punctuation variations. Unrecognized messages and requests for an agent enter the human queue. Replies are labelled automated, not AI. Preset help applies to cooperative → TrustCoop chats; member chats still go directly to their cooperative team.
 
-The assistant uses approved help content in `lib/support-policy.ts`. It is not connected to payment tools, private account records or external search. Only the current support question and approved instructions are submitted; response storage is disabled. It must defer account-specific outcomes and unsupported questions. Do not send secrets through chat. Responses are labelled AI; greetings/fallbacks are system messages, not a pretend human agent. AI answers should be reviewed for accuracy as the product evolves.
+Super administrators use `/auth/super_admin/live-support` to view the waiting queue, select an active platform agent by name, join, reply and resolve. Their dashboard launcher shows waiting notices. They do not need any AI configuration to operate support.
 
 ## Delivery and retention
 
@@ -28,4 +28,4 @@ Latest 100 conversations per status view; status filters keep waiting conversati
 
 The locked RPC serializes assignment, preserves idempotent message retries and suppresses delayed AI responses after takeover or later messages. Assignment/resolution history is persisted as system events in the transcript. Schema is additive; no existing account or financial data is changed.
 
-Run `node --test tests/live-support.test.mjs`, full `node --test tests/*.test.mjs`, TypeScript and the production build. Tests cover tenant/channel boundaries, private database grants, retry safety, double claims, reassignment restrictions, closed conversations, AI failures and stale assistant responses. Signed-in multi-browser acceptance and a real model response require configured deployment credentials.
+Run `node --test tests/live-support.test.mjs`, full `node --test tests/*.test.mjs`, TypeScript and the production build. Tests cover tenant/channel boundaries, private database grants, retry safety, double claims, reassignment restrictions, closed conversations, preset answers and stale assistant responses. Signed-in multi-browser acceptance requires deployment/account testing.
