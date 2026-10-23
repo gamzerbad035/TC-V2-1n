@@ -67,3 +67,13 @@ export async function findPaystackCustomer(email: string, key: string) {
     );
   return result.data;
 }
+
+export async function walletMode(org: string) {
+  const { data, error } = await createAdminClient()
+    .from("paystack_settings")
+    .select("secret_key")
+    .eq("organization_id", org)
+    .maybeSingle();
+  if (error) throw Error("Wallet configuration is unavailable.");
+  return data?.secret_key?.startsWith("sk_test_") ? "test" : "live";
+}

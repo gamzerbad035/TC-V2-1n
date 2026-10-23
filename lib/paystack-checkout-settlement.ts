@@ -50,7 +50,7 @@ export async function settleVerifiedCheckout(
       throw Error(
         "Test wallet credit could not be saved. Retry verification; do not pay again.",
       );
-    return result.data;
+    return { ...result.data, message: "Payment verified and wallet credited." };
   }
   if (member) {
     const result = await db.rpc("record_paystack_receipt", {

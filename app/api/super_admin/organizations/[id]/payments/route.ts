@@ -69,11 +69,11 @@ export async function POST(
       if (old?.secret_key && old.secret_key !== secret) {
         const { data: account, error } = await db
           .from("cooperative_receiving_accounts")
-          .select("id")
+          .select("id,mode")
           .eq("organization_id", id)
           .maybeSingle();
         if (error) throw error;
-        if (account)
+        if (account && (!account.mode || account.mode === secret.split("_")[1]))
           return NextResponse.json(
             {
               error:

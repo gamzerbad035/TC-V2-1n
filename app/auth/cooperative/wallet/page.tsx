@@ -1,4 +1,4 @@
-import { TestWallet } from "@/components/shared/test-wallet";
+import { walletMode } from "@/lib/cooperative-wallet";
 import { CooperativeReceivingAccount } from "@/components/cooperative/receiving-account";
 import { BankTransferReceipts } from "@/components/cooperative/bank-receipts";
 import { redirect } from "next/navigation";
@@ -75,7 +75,7 @@ export default async function CooperativeWalletPage() {
     throw new Error(
       "Wallet balances could not be loaded. Refresh before continuing.",
     );
-  const [{ data: funds, error: fundsError }, { data: operations }] =
+  const [{ data: liveFunds, error: fundsError }, { data: liveOperations }] =
     await Promise.all([
       adminClient.rpc("cooperative_funds_summary", { p_org: organization.id }),
       adminClient
@@ -93,7 +93,7 @@ export default async function CooperativeWalletPage() {
     .order("created_at", { ascending: false })
     .limit(5);
   // Get recent transactions
-  const { data: transactions } = await adminClient
+  let { data: transactions } = await adminClient
     .from("transactions")
     .select("*, members(full_name, member_id)")
     .eq("organization_id", organization.id)
@@ -124,6 +124,44 @@ export default async function CooperativeWalletPage() {
           )
           .map((intent) => intent.reference)
       : [];
+  const mode = await walletMode(organization.id);
+  let operations = liveOperations;
+  let funds = liveFunds;
+  if (mode === "test") {
+    if (testError)
+      throw Error("Wallet balance is unavailable. Please refresh.");
+    wallet = {
+      ...wallet,
+      ...testWallet,
+      total_loans_disbursed: 0,
+      total_repayments_received: 0,
+    };
+    funds = {
+      member_wallet_funds: testWallet.member_wallet_funds,
+      pending_payouts: testWallet.pending_payouts,
+      personal_savings: 0,
+      programme_savings: 0,
+    };
+    transactions = (testWallet.transactions || []).map((entry: any) => ({
+      ...entry,
+      reference_number: entry.reference,
+      metadata: { direction: entry.direction },
+      description:
+        entry.transaction_type === "deposit"
+          ? "Paystack deposit"
+          : entry.transaction_type === "transfer"
+            ? "Transfer to member"
+            : "Bank withdrawal",
+    }));
+    const testOps = await adminClient
+      .from("test_wallet_operations")
+      .select("id,reference,kind,status,amount")
+      .eq("organization_id", organization.id)
+      .order("created_at", { ascending: false })
+      .limit(25);
+    if (testOps.error) throw Error("Wallet activity is unavailable.");
+    operations = testOps.data;
+  }
   const formatCurrency = (amount: number) => {
     return new Intl.NumberFormat("en-NG", {
       style: "currency",
@@ -166,7 +204,7 @@ export default async function CooperativeWalletPage() {
               <CardContent className="pt-5">
                 <p className="text-xs text-slate-500">{item.label}</p>
                 <p className="mt-2 text-xl font-semibold">
-                  {fundsError
+                  {fundsError && mode !== "test"
                     ? "Unavailable"
                     : formatCurrency(Number(item.value || 0))}
                 </p>
@@ -179,7 +217,6 @@ export default async function CooperativeWalletPage() {
           separate from the cooperative’s available operating balance and are
           not added to it.
         </p>
-        <TestWallet data={testWallet} unavailable={!!testError} />
         {/* Wallet Balance Card */}
         <Card className="mb-8 bg-gradient-to-br from-emerald-600 to-emerald-700 text-white">
           <CardHeader>

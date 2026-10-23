@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { cooperativeActor, recordAdminEvent } from "@/lib/console/server";
 import { createAdminClient } from "@/lib/supabase/server";
-import { operationInput } from "@/lib/cooperative-wallet";
+import { operationInput, walletMode } from "@/lib/cooperative-wallet";
 export async function POST(request: Request) {
   const actor = await cooperativeActor();
   if (!actor)
@@ -17,8 +17,11 @@ export async function POST(request: Request) {
         { status: 400 },
       );
     const b = parsed.data;
+    const mode = await walletMode(actor.organizationId);
     const { data, error } = await createAdminClient().rpc(
-      "cooperative_wallet_operation",
+      mode === "test"
+        ? "test_cooperative_operation"
+        : "cooperative_wallet_operation",
       {
         p_id: b.requestId,
         p_org: actor.organizationId,

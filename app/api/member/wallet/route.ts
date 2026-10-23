@@ -1,3 +1,4 @@
+import { walletMode } from "@/lib/cooperative-wallet";
 import { publicMember } from "@/lib/public-member";
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/server";
@@ -89,6 +90,8 @@ export async function GET() {
       "test_wallet_summary",
       { p_org: organizationId, p_member: session.memberId },
     );
+    const mode = await walletMode(organizationId);
+    if (mode === "test" && testError) throw Error("Wallet balance unavailable");
     return NextResponse.json({
       testWallet,
       testWalletUnavailable: !!testError,
@@ -106,8 +109,19 @@ export async function GET() {
             subscription_plan: organization.subscription_plan,
           }
         : null,
-      wallet,
-      transactions,
+      wallet:
+        mode === "test"
+          ? { ...wallet, balance: testWallet?.balance || 0 }
+          : wallet,
+      transactions:
+        mode === "test"
+          ? (testWallet?.transactions || []).map((entry: any) => ({
+              ...entry,
+              reference_number: entry.reference,
+              metadata: { direction: entry.direction },
+              description: entry.transaction_type,
+            }))
+          : transactions,
       totalSavings:
         Number(totals.personal_savings || 0) +
         Number(totals.programme_savings || 0),

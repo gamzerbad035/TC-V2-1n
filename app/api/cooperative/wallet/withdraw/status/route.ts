@@ -11,9 +11,15 @@ export async function POST(request: Request) {
     );
   try {
     const { id } = await request.json();
+    const settings = await paymentSettings(actor.organizationId);
+    const mode = settings.secret_key.startsWith("sk_test_") ? "test" : "live";
     const db = createAdminClient();
     const { data: op } = await db
-      .from("cooperative_wallet_operations")
+      .from(
+        mode === "test"
+          ? "test_wallet_operations"
+          : "cooperative_wallet_operations",
+      )
       .select("id,reference,status,amount")
       .eq("id", id)
       .eq("organization_id", actor.organizationId)
@@ -23,12 +29,12 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Payout not found" }, { status: 404 });
     if (op.status !== "pending")
       return NextResponse.json({ status: op.status });
-    const settings = await paymentSettings(actor.organizationId),
-      result = await provider(
-        "transfer/verify/" + encodeURIComponent(op.reference),
-        settings.secret_key,
-      );
+    const result = await provider(
+      "transfer/verify/" + encodeURIComponent(op.reference),
+      settings.secret_key,
+    );
     if (
+      (result.domain && result.domain !== mode) ||
       result.reference !== op.reference ||
       result.currency !== "NGN" ||
       result.amount !== Math.round(Number(op.amount) * 100)
@@ -40,11 +46,16 @@ export async function POST(request: Request) {
     let status = "pending";
     if (["success", "failed", "reversed"].includes(result.status)) {
       status = result.status === "success" ? "completed" : "failed";
-      const { error } = await db.rpc("settle_cooperative_payout", {
-        p_id: op.id,
-        p_org: actor.organizationId,
-        p_status: status,
-      });
+      const { error } = await db.rpc(
+        mode === "test"
+          ? "settle_test_cooperative_payout"
+          : "settle_cooperative_payout",
+        {
+          p_id: op.id,
+          p_org: actor.organizationId,
+          p_status: status,
+        },
+      );
       if (error) throw error;
       await recordAdminEvent(
         request,

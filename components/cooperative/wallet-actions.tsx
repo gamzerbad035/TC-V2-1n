@@ -85,7 +85,7 @@ export function CooperativeWalletActions({
           }
         }
         if (alive && updated) {
-          toast.success("Verified test deposits added to your test wallet.");
+          toast.success("Deposit verified. Wallet balance updated.");
           router.refresh();
         }
       })();
@@ -365,7 +365,7 @@ export function CooperativeWalletActions({
             </DialogTitle>
             <DialogDescription>
               {action === "deposit"
-                ? "You’ll continue to Paystack to authorize payment. Your credit is the amount received less Paystack’s reported fee. Test payments credit your separate test wallet."
+                ? "You’ll continue to Paystack to authorize payment. Your credit is the amount received less Paystack’s reported fee. "
                 : `Available cooperative balance: NGN ${Number(walletBalance).toLocaleString()}`}
             </DialogDescription>
           </DialogHeader>

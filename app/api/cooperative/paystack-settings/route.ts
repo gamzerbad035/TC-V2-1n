@@ -89,7 +89,7 @@ export async function POST(request: Request) {
   ) {
     const { data: account, error } = await admin
       .from("cooperative_receiving_accounts")
-      .select("id")
+      .select("id,mode")
       .eq("organization_id", session.organizationId)
       .maybeSingle();
     if (error)
@@ -97,7 +97,10 @@ export async function POST(request: Request) {
         { error: "Could not verify existing receiving account" },
         { status: 503 },
       );
-    if (account)
+    if (
+      account &&
+      (!account.mode || account.mode === effectiveSecret?.split("_")[1])
+    )
       return NextResponse.json(
         {
           error:

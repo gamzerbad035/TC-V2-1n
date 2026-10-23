@@ -63,6 +63,12 @@ test("verified test deposits credit a separate net balance once, reject forged o
     await db.exec(
       readFileSync(root + "supabase/migrations/" + migration, "utf8"),
     );
+    const modeMigration = readdirSync(root + "supabase/migrations").find((f) =>
+      f.endsWith("_active_mode_wallet_operations.sql"),
+    );
+    await db.exec(
+      readFileSync(root + "supabase/migrations/" + modeMigration, "utf8"),
+    );
     const org = crypto.randomUUID(),
       other = crypto.randomUUID(),
       member = crypto.randomUUID(),
@@ -149,6 +155,82 @@ test("verified test deposits credit a separate net balance once, reject forged o
       (await db.query("select count(*) from test_wallet_entries")).rows[0]
         .count,
       2,
+    );
+    const op = crypto.randomUUID();
+    const transfer = () =>
+      db.query(
+        "select test_cooperative_operation($1,$2,$3,'transfer',40,$4,'MOVE-1','Member transfer') result",
+        [op, org, actor, member],
+      );
+    await transfer();
+    assert.equal((await transfer()).rows[0].result.replayed, true);
+    assert.equal(
+      (await db.query("select test_wallet_summary($1,null) result", [org]))
+        .rows[0].result.balance,
+      58,
+    );
+    assert.equal(
+      (
+        await db.query("select test_wallet_summary($1,$2) result", [
+          org,
+          member,
+        ])
+      ).rows[0].result.balance,
+      237,
+    );
+    await assert.rejects(
+      db.query(
+        "select test_cooperative_operation($1,$2,$3,'transfer',99,$4,'MOVE-2','Too much')",
+        [crypto.randomUUID(), org, actor, member],
+      ),
+      /Insufficient/,
+    );
+    const payout = crypto.randomUUID();
+    await db.query(
+      "select test_cooperative_operation($1,$2,$3,'payout',10,null,'PAYOUT-1','Withdrawal')",
+      [payout, org, actor],
+    );
+    assert.equal(
+      (await db.query("select test_wallet_summary($1,null) result", [org]))
+        .rows[0].result.balance,
+      48,
+    );
+    await db.query("select settle_test_cooperative_payout($1,$2,'failed')", [
+      payout,
+      org,
+    ]);
+    await db.query("select settle_test_cooperative_payout($1,$2,'failed')", [
+      payout,
+      org,
+    ]);
+    assert.equal(
+      (await db.query("select test_wallet_summary($1,null) result", [org]))
+        .rows[0].result.balance,
+      58,
+    );
+    const paid = crypto.randomUUID();
+    await db.query(
+      "select test_cooperative_operation($1,$2,$3,'payout',5,null,'PAYOUT-2','Withdrawal')",
+      [paid, org, actor],
+    );
+    await db.query("select settle_test_cooperative_payout($1,$2,'completed')", [
+      paid,
+      org,
+    ]);
+    const summary = (
+      await db.query("select test_wallet_summary($1,null) result", [org])
+    ).rows[0].result;
+    assert.equal(summary.balance, 53);
+    assert.equal(summary.total_withdrawals, 5);
+    assert.equal(summary.member_wallet_funds, 237);
+    assert.equal(
+      (
+        await db.query(
+          "select balance from cooperative_wallets where organization_id=$1",
+          [org],
+        )
+      ).rows[0].balance,
+      "20.00",
     );
     await db.exec("set role authenticated");
     await assert.rejects(
