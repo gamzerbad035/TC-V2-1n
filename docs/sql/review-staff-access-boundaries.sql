@@ -1,5 +1,5 @@
--- REVIEW ONLY: automatic approval blocked live execution. Do not apply without explicit approval and rollout checks.
-
+-- Approved by the user on 2026-10-23. Applied through the canonical migration below; do not run twice.
+-- See supabase/migrations/20261023173435_approved_staff_access_boundaries.sql
 -- The server verifies staff session, role, MFA, licence and seat on every staff API.
 -- Browser credentials must never bypass that boundary through table or view writes.
 create schema if not exists private;

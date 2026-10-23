@@ -33,19 +33,13 @@ async function bundle(entry, mocks = {}) {
   );
 }
 
-test("proposed database restrictions isolate native roles and tenants; applied assessment flow is atomic and replay-safe", async () => {
+test("database restrictions isolate native roles and tenants; assessment flow is atomic and replay-safe", async () => {
   const db = new PGlite();
   try {
     await db.exec(readFileSync(root + "tests/fixtures/schema.sql", "utf8"));
     await db.exec(readFileSync(root + "tests/fixtures/triggers.sql", "utf8"));
     for (const f of readdirSync(root + "supabase/migrations").sort())
       await db.exec(readFileSync(root + "supabase/migrations/" + f, "utf8"));
-    await db.exec(
-      readFileSync(
-        root + "docs/sql/review-staff-access-boundaries.sql",
-        "utf8",
-      ),
-    );
     const org = crypto.randomUUID(),
       other = crypto.randomUUID(),
       owner = crypto.randomUUID(),

@@ -1,6 +1,6 @@
 # Cooperative staff system
 
-**Open security issue:** legacy direct database access can bypass application role checks. The proposed permission restrictions are tested but NOT applied; automatic approval review requires explicit approval for the production-wide rollout. The separate private loan-assessment migration is applied.
+**Approved security rollout applied:** the user approved the database restrictions on 2026-10-23. Migration `20261023173435_approved_staff_access_boundaries.sql` is applied. Live checks confirmed staff isolation, owner tenant reads, the platform MFA boundary and no direct browser table writes. A pre-change rollback script is saved at `docs/sql/rollback-staff-access-20261023.sql`.
 
 The owner manages access under Staff & responsibilities. Each staff member signs in at /staff/login with the Cooperative ID, their own email, password and authenticator code when enabled. Staff permissions are enforced by server pages and APIs. A staff administrator is an operations administrator, not the cooperative owner.
 
@@ -34,7 +34,7 @@ A staff grant expires after eight hours and is bound to a verified native user a
 
 Staff reads use explicit columns and the current tenant, canonical loans/transactions/admin_access_events, pagination and plan retention. No member credential fields, provider keys, private setup links or arbitrary balance-writing actions are exposed. The payment desk is limited to completed member deposits. CSV compatibility endpoints export a clearly named current page and neutralize spreadsheet formulas. Financial views include both ledger sides for permitted finance roles; linked transfers must not be summed as revenue.
 
-Read-only live checks confirmed all five role constraints, available cooperative_users fields and the existing activity schema. The October audit below supersedes the earlier application-only permission review and identifies the legacy database bypass; its proposed database rollout is pending explicit approval.
+Read-only live checks confirmed all five role constraints, available cooperative_users fields and the existing activity schema. The October audit below supersedes the earlier application-only permission review and identifies the legacy database bypass; its database rollout was subsequently approved and applied.
 
 Validation includes the full automated suite, dedicated staff permission/session/tenant/capacity/setup/owner-mutation tests, TypeScript and production builds with inert build credentials. Browser verification remains incomplete: a local Chromium binary was unavailable, its download failed, and the cloud browser could not reach the isolated localhost fixture. No desktop/mobile visual or signed-in end-to-end pass is claimed.
 
@@ -42,7 +42,7 @@ Before launch, use test identities to verify one account per role, setup email r
 
 ## October 2026 audit update
 
-The database audit found that legacy public tables had RLS disabled and allowed native browser writes. The staff API checks alone could therefore be bypassed. The review-only script `docs/sql/review-staff-access-boundaries.sql` proposes enabling RLS on legacy/exposed tables, replacing their permissive policies with tenant-scoped owner/platform reads, revoking browser writes across public tables and closing browser access to definer views. Existing private tables remain server-only. Owner reads require current membership and MFA where enabled; platform-wide reads require active platform membership and AAL2. Staff continue through their scoped server APIs. No member funds or account rows would be deleted by the permission script. Automatic approval review blocked applying it because of the production-wide permission changes; it has NOT been applied and is deliberately outside the migration directory. The direct database permission gap remains until an approved rollout.
+The database audit found that legacy public tables had RLS disabled and allowed native browser writes. The staff API checks alone could therefore be bypassed. The approved migration enables RLS on legacy/exposed tables, replaces their permissive policies with tenant-scoped owner/platform reads, revokes browser writes across public tables and closes browser access to definer views. Existing private tables remain server-only. Owner reads require current membership and MFA where enabled; platform-wide reads require active platform membership and AAL2. Staff continue through their scoped server APIs. The user explicitly approved this rollout after the initial automatic approval block. It is now applied and verified. No member funds or account rows were changed. The earlier review script points to the canonical migration; do not run both.
 
 The remaining browser organization-status and legacy loan-decision writes now call verified server endpoints. Organization status uses a compare-and-set update and cannot activate pending registrations through the status toggle.
 
