@@ -12,6 +12,7 @@ import {
   type SupportIdentity,
   type SupportPortal,
 } from "@/lib/support-policy";
+import { staffSeatUsage } from "@/lib/staff-seats";
 import { staffSubscriptionActive } from "@/lib/staff-permissions";
 import { supportAnswer } from "@/lib/support-ai";
 export async function supportIdentity(
@@ -82,7 +83,7 @@ async function agents(actor: SupportIdentity, inbox: boolean) {
       .eq("status", "active"),
     db
       .from("cooperative_users")
-      .select("id,full_name")
+      .select("id,full_name,permissions,is_primary_admin")
       .eq("organization_id", scope.org)
       .eq("status", "active")
       .eq("role", "admin"),
@@ -96,17 +97,27 @@ async function agents(actor: SupportIdentity, inbox: boolean) {
   ]);
   if (owners.error || staff.error || organization.error)
     throw Error("Agents unavailable");
+  const allocated: { allowedIds: string[] } = staffSubscriptionActive(
+    organization.data,
+  )
+    ? await staffSeatUsage(scope.org!, organization.data.subscription_plan)
+    : { allowedIds: [] };
   return [
     ...(owners.data || []).map((x) => ({
       id: x.user_id,
       name: x.full_name || "Cooperative administrator",
     })),
-    ...(staffSubscriptionActive(organization.data) ? staff.data || [] : []).map(
-      (x) => ({
+    ...(staff.data || [])
+      .filter(
+        (x) =>
+          allocated.allowedIds.includes(x.id) &&
+          !x.permissions?.retired &&
+          !x.is_primary_admin,
+      )
+      .map((x) => ({
         id: x.id,
         name: x.full_name || "Operations administrator",
-      }),
-    ),
+      })),
   ];
 }
 const input = z.object({

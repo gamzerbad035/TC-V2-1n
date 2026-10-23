@@ -3,7 +3,7 @@ export const STAFF_ROLES = {
   admin: {
     label: "Operations administrator",
     description:
-      "Member operations, loan recommendations, financial records and audit review.",
+      "Member directory, live member support, loan recommendations, financial records and audit review.",
   },
   loan_officer: {
     label: "Loan officer",

@@ -1,3 +1,4 @@
+import { staffCan } from "@/lib/staff-permissions";
 import { NextResponse } from "next/server";
 import { staffAccess } from "@/lib/staff-access";
 import { staffWorkspace, type StaffSection } from "@/lib/staff-workspace";
@@ -11,6 +12,11 @@ export async function staffLegacyRead(
   try {
     const { session, denied } = await staffAccess(section);
     if (denied) return denied;
+    if (csv && !staffCan(session!.role, "reports"))
+      return NextResponse.json(
+        { error: "Your role does not include record exports." },
+        { status: 403 },
+      );
     const params = new URL(request.url).searchParams;
     const org = params.get("orgId") || params.get("org_id");
     if (org && org !== session!.organizationId)
@@ -22,6 +28,14 @@ export async function staffLegacyRead(
     if (!Number.isInteger(page) || page < 1 || page > 10000)
       return NextResponse.json({ error: "Invalid page." }, { status: 400 });
     const result = await staffWorkspace(session!, section, page);
+    if (csv && !result.canExport)
+      return NextResponse.json(
+        {
+          error: "Upgrade to export this activity history.",
+          upgradeRequired: true,
+        },
+        { status: 403 },
+      );
     if (csv) {
       const rows = result.rows as Record<string, unknown>[];
       const headers =

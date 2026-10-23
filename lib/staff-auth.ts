@@ -146,9 +146,3 @@ export async function clearStaffSession(): Promise<void> {
   const cookieStore = await cookies();
   cookieStore.delete("staff_session");
 }
-
-export function hasPermission(role: string, requiredRoles: string[]): boolean {
-  // Admin has full access
-  if (role === "admin") return true;
-  return requiredRoles.includes(role);
-}

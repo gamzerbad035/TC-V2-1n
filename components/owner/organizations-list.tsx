@@ -20,7 +20,6 @@ import {
   Trash2,
   AlertTriangle,
 } from "lucide-react";
-import { createClient } from "@/lib/supabase/client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -96,18 +95,22 @@ export function OrganizationsList({
     }
 
     setLoading(orgId);
-    const supabase = createClient();
 
     try {
       const newStatus = currentStatus === "paused" ? "active" : "paused";
-      const { error } = await supabase
-        .from("organizations")
-        .update({
-          status: newStatus,
-        })
-        .eq("id", orgId);
-
-      if (error) throw error;
+      const response = await fetch(
+        `/api/super_admin/organizations/${orgId}/status`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            status: newStatus,
+            previousStatus: currentStatus,
+          }),
+        },
+      );
+      const data = await response.json();
+      if (!response.ok) throw Error(data.error);
 
       router.refresh();
     } catch (error) {
@@ -132,18 +135,22 @@ export function OrganizationsList({
     }
 
     setLoading(orgId);
-    const supabase = createClient();
 
     try {
       const newStatus = currentStatus === "suspended" ? "active" : "suspended";
-      const { error } = await supabase
-        .from("organizations")
-        .update({
-          status: newStatus,
-        })
-        .eq("id", orgId);
-
-      if (error) throw error;
+      const response = await fetch(
+        `/api/super_admin/organizations/${orgId}/status`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            status: newStatus,
+            previousStatus: currentStatus,
+          }),
+        },
+      );
+      const data = await response.json();
+      if (!response.ok) throw Error(data.error);
 
       router.refresh();
     } catch (error) {

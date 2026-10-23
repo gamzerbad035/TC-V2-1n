@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { LoanAssessments } from "@/components/staff/loan-assessments";
 import { LoanReviewTerms } from "@/components/cooperative/loan-review-terms";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -415,6 +416,9 @@ export function ApplicationsManager({
     if (itemType !== "loan" || reviewAction === "reject")
       return (
         <div className="space-y-3">
+          {itemType === "loan" && (
+            <LoanAssessments loanId={selectedItem.id} owner />
+          )}
           <Label htmlFor="review-notes">
             {reviewAction === "reject"
               ? "Reason for rejection"
@@ -438,6 +442,7 @@ export function ApplicationsManager({
     const steps = ["Applicant", "Loan terms", "Confirm decision"];
     return (
       <div className="space-y-6">
+        <LoanAssessments loanId={loan.id} owner />
         <ol className="grid grid-cols-3 gap-2" aria-label="Loan approval steps">
           {steps.map((label, index) => (
             <li

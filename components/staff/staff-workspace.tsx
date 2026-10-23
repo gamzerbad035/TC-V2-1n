@@ -1,4 +1,8 @@
 "use client";
+import {
+  LoanAssessments,
+  LoanAssessmentHistory,
+} from "@/components/staff/loan-assessments";
 import { ClientDevice } from "@/components/console/client-device";
 import { SignInLocation } from "@/components/console/sign-in-location";
 import { isSignInEvent } from "@/lib/sign-in-location";
@@ -126,16 +130,25 @@ export function StaffWorkspace({
   useEffect(() => {
     if (loadError?.status === 401) router.replace("/staff/login");
   }, [loadError, router]);
+  const assessmentRetry = useRef<{ key: string; id: string } | null>(null);
   const submit = async () => {
     if (busy.current || !loan) return;
     busy.current = true;
     setPending(true);
     setError("");
     try {
+      const key = JSON.stringify([loan.id, recommendation, notes]);
+      if (assessmentRetry.current?.key !== key)
+        assessmentRetry.current = { key, id: crypto.randomUUID() };
       const response = await fetch("/api/staff/recommendations", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ loanId: loan.id, recommendation, notes }),
+        body: JSON.stringify({
+          requestId: assessmentRetry.current.id,
+          loanId: loan.id,
+          recommendation,
+          notes,
+        }),
       });
       const result = await response.json();
       if (!response.ok) throw Error(result.error);
@@ -232,6 +245,12 @@ export function StaffWorkspace({
                     {(
                       [
                         {
+                          section: "support",
+                          href: "/staff/live-support",
+                          label: "Member support queue",
+                          icon: Users,
+                        },
+                        {
                           section: "members",
                           href: "/staff/members",
                           label: "Member directory",
@@ -305,6 +324,14 @@ export function StaffWorkspace({
                     · 25 per page
                   </p>
                 </div>
+                {data.canExport && !ownerView && (
+                  <a
+                    className="text-xs font-medium text-teal-800 underline"
+                    href={`/api/staff/export/${section === "audit" ? "system-logs" : "transactions"}?page=${page}`}
+                  >
+                    Export this page (CSV)
+                  </a>
+                )}
                 <Input
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
@@ -406,6 +433,9 @@ export function StaffWorkspace({
                                 <span className="text-xs text-slate-400">
                                   Read only
                                 </span>
+                              )}
+                              {staffCan(role, "recommend") && (
+                                <LoanAssessmentHistory loanId={row.id} />
                               )}
                             </td>
                           </>
@@ -525,6 +555,7 @@ export function StaffWorkspace({
             <p className="text-sm">
               {loan?.members?.full_name} · {memberMoney(loan?.loan_amount)}
             </p>
+            {loan && <LoanAssessments loanId={loan.id} />}
             <div className="space-y-2">
               <Label htmlFor="staff-recommend">Recommendation</Label>
               <select
