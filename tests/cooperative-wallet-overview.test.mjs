@@ -57,11 +57,11 @@ test("cooperative wallet snapshots use current server mode, preserve amounts and
     reads: [],
   };
   globalThis.__walletSnapshot = state;
-  const { cooperativeWalletSnapshot } = await bundle(
-    'export {cooperativeWalletSnapshot} from "./lib/cooperative-wallet-snapshot"',
+  const { cooperativeWalletSnapshot, memberWalletSnapshot } = await bundle(
+    'export {cooperativeWalletSnapshot,memberWalletSnapshot} from "./lib/cooperative-wallet-snapshot"',
     {
       "@/lib/cooperative-wallet": `export async function walletMode(){return globalThis.__walletSnapshot.mode}`,
-      "@/lib/supabase/server": `export function createAdminClient(){const s=globalThis.__walletSnapshot;return {rpc:async(name,args)=>{s.reads.push({name,args});return {data:s.missing?null:{balance:s.balance,total_deposits:100,entries:[]},error:s.error}},from(table){s.reads.push({table});const q={select:()=>q,eq:(k,v)=>{s.reads.push({k,v});return q},maybeSingle:async()=>({data:s.missing?null:{id:'wallet',balance:s.balance},error:s.error})};return q}}}`,
+      "@/lib/supabase/server": `export function createAdminClient(){const s=globalThis.__walletSnapshot;return {rpc:async(name,args)=>{s.reads.push({name,args});return {data:s.missing?null:{balance:s.balance,total_deposits:100,member_wallet_funds:999999,entries:[]},error:s.error}},from(table){s.reads.push({table});const q={select:()=>q,eq:(k,v)=>{s.reads.push({k,v});return q},maybeSingle:async()=>({data:s.missing?null:{id:'wallet',balance:s.balance},error:s.error})};return q}}}`,
     },
   );
   try {
@@ -76,6 +76,10 @@ test("cooperative wallet snapshots use current server mode, preserve amounts and
       state.reads.some((x) => x.table),
       false,
     );
+    const memberSnapshot = await memberWalletSnapshot("org-a", "member-a");
+    assert.equal(memberSnapshot.wallet.balance, 78901450.35);
+    assert.equal(memberSnapshot.wallet.member_wallet_funds, undefined);
+    assert.equal(state.reads.at(-1).args.p_member, "member-a");
     state.mode = "live";
     state.balance = "200.50";
     state.reads = [];

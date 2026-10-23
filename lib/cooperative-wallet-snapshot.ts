@@ -26,11 +26,18 @@ async function walletSnapshot(
   }
   if (result.error || (!result.data && mode === "test"))
     throw Error("Wallet balance is unavailable. Please refresh.");
-  const wallet: Record<string, any> = result.data || {
+  let wallet: Record<string, any> = result.data || {
     balance: 0,
     total_deposits: 0,
     total_withdrawals: 0,
   };
+  if (memberId && mode === "test")
+    wallet = {
+      balance: wallet.balance,
+      member_id: memberId,
+      organization_id: organizationId,
+      transactions: wallet.transactions || [],
+    };
   const raw = wallet.balance;
   if (
     !(
