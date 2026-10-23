@@ -221,26 +221,9 @@ export default function RegisterOrgPage() {
     return true;
   }
   const handleNext = async () => {
-    if (isLoading || !bot.ready || !validateStep(currentStep)) return;
+    if (isLoading || !validateStep(currentStep)) return;
     setError(null);
-    if (currentStep < 4) {
-      bot.reset();
-      setCurrentStep((prev) => prev + 1);
-      return;
-    }
-    if (verifiedEmail === formData.adminEmail.trim().toLowerCase()) {
-      bot.reset();
-      setCurrentStep(5);
-      return;
-    }
-    setIsLoading(true);
-    try {
-      if (await sendCode()) setCurrentStep(5);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Please retry.");
-    } finally {
-      setIsLoading(false);
-    }
+    setCurrentStep((prev) => Math.min(prev + 1, 5));
   };
 
   const handlePrevious = () => {
@@ -275,8 +258,8 @@ export default function RegisterOrgPage() {
       if (currentStep !== 5) return;
       if (verifiedEmail !== email) {
         if (codeSentTo !== email) {
-          setCurrentStep(4);
-          throw Error("Verify your current email address to continue.");
+          await sendCode();
+          return;
         }
         if (!/^\d{6}$/.test(emailCode))
           throw Error("Enter the six-digit verification code.");
@@ -450,57 +433,67 @@ export default function RegisterOrgPage() {
                       {verifiedEmail ===
                       formData.adminEmail.trim().toLowerCase()
                         ? "Your email is confirmed. You’re ready to complete registration."
-                        : `We sent a six-digit code to ${codeSentTo}.`}
+                        : codeSentTo ===
+                            formData.adminEmail.trim().toLowerCase()
+                          ? `We sent a six-digit code to ${codeSentTo}.`
+                          : `Complete the security check, then request a verification code for ${formData.adminEmail}.`}
                     </p>
                   </div>
                   {verifiedEmail !==
                   formData.adminEmail.trim().toLowerCase() ? (
                     <div className="mx-auto max-w-sm space-y-4">
-                      <Label htmlFor="registration-code">
-                        Verification code
-                      </Label>
-                      <Input
-                        id="registration-code"
-                        inputMode="numeric"
-                        autoComplete="one-time-code"
-                        maxLength={6}
-                        value={emailCode}
-                        onChange={(e) =>
-                          setEmailCode(e.target.value.replace(/\D/g, ""))
-                        }
-                        className="h-14 text-center text-2xl tracking-[0.4em]"
-                      />
-                      <p className="text-center text-xs text-muted-foreground">
-                        The code is valid for 10 minutes.
-                      </p>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        className="w-full"
-                        disabled={isLoading}
-                        onClick={async () => {
-                          if (Date.now() < resendAt) {
-                            setError(
-                              "Please wait a minute before requesting another code.",
-                            );
-                            return;
-                          }
-                          setIsLoading(true);
-                          setError(null);
-                          try {
-                            if (await sendCode())
-                              toast.success("A new code has been sent.");
-                          } catch (e) {
-                            setError(
-                              e instanceof Error ? e.message : "Please retry.",
-                            );
-                          } finally {
-                            setIsLoading(false);
-                          }
-                        }}
-                      >
-                        Resend code
-                      </Button>
+                      {codeSentTo ===
+                        formData.adminEmail.trim().toLowerCase() && (
+                        <>
+                          <Label htmlFor="registration-code">
+                            Verification code
+                          </Label>
+                          <Input
+                            id="registration-code"
+                            inputMode="numeric"
+                            autoComplete="one-time-code"
+                            maxLength={6}
+                            value={emailCode}
+                            onChange={(e) =>
+                              setEmailCode(e.target.value.replace(/\D/g, ""))
+                            }
+                            className="h-14 text-center text-2xl tracking-[0.4em]"
+                          />
+                          <p className="text-center text-xs text-muted-foreground">
+                            The code is valid for 10 minutes.
+                          </p>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            className="w-full"
+                            disabled={isLoading}
+                            onClick={async () => {
+                              if (Date.now() < resendAt) {
+                                setError(
+                                  "Please wait a minute before requesting another code.",
+                                );
+                                return;
+                              }
+                              setIsLoading(true);
+                              setError(null);
+                              try {
+                                if (await sendCode())
+                                  toast.success("A new code has been sent.");
+                              } catch (e) {
+                                setError(
+                                  e instanceof Error
+                                    ? e.message
+                                    : "Please retry.",
+                                );
+                              } finally {
+                                setIsLoading(false);
+                              }
+                            }}
+                          >
+                            Resend code
+                          </Button>
+                        </>
+                      )}
                     </div>
                   ) : (
                     <div className="rounded-xl border bg-muted/40 p-5">
@@ -989,7 +982,7 @@ export default function RegisterOrgPage() {
                 </Alert>
               )}
 
-              {bot.field}
+              {currentStep === 5 && bot.field}
               {/* Navigation Buttons */}
               <div className="mt-6 flex justify-between">
                 {currentStep > 1 ? (
@@ -1008,14 +1001,10 @@ export default function RegisterOrgPage() {
                 {currentStep < 5 ? (
                   <Button
                     type="button"
-                    disabled={isLoading || !bot.ready}
+                    disabled={isLoading}
                     onClick={handleNext}
                   >
-                    {isLoading
-                      ? "Sending code…"
-                      : currentStep === 4
-                        ? "Send verification code"
-                        : "Next"}
+                    Next
                     <ChevronRight className="ml-2 h-4 w-4" />
                   </Button>
                 ) : (
@@ -1023,8 +1012,10 @@ export default function RegisterOrgPage() {
                     type="submit"
                     disabled={
                       isLoading ||
-                      (verifiedEmail ===
-                        formData.adminEmail.trim().toLowerCase() &&
+                      ((codeSentTo !==
+                        formData.adminEmail.trim().toLowerCase() ||
+                        verifiedEmail ===
+                          formData.adminEmail.trim().toLowerCase()) &&
                         !bot.ready)
                     }
                   >
@@ -1033,6 +1024,9 @@ export default function RegisterOrgPage() {
                         <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                         Please wait…
                       </>
+                    ) : codeSentTo !==
+                      formData.adminEmail.trim().toLowerCase() ? (
+                      "Send verification code"
                     ) : verifiedEmail !==
                       formData.adminEmail.trim().toLowerCase() ? (
                       "Verify email"
