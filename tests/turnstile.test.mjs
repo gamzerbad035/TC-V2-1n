@@ -8,6 +8,8 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 const root = new URL("../", import.meta.url).pathname;
 async function bundle(entry, mocks = {}) {
+  // Next.js enforces this marker during application builds; unit bundles run on Node.
+  mocks = { "server-only": "", ...mocks };
   const r = await build({
     stdin: { contents: entry, resolveDir: root, loader: "ts" },
     bundle: true,
