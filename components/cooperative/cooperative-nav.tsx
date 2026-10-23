@@ -35,6 +35,12 @@ import {
 import { toast } from "sonner";
 const links = [
   { path: "", label: "Overview", icon: LayoutDashboard, group: "Workspace" },
+  {
+    path: "/support",
+    label: "Account support",
+    icon: Users,
+    group: "Workspace",
+  },
   { path: "/members", label: "Members", icon: Users, group: "Workspace" },
   {
     path: "/applications",

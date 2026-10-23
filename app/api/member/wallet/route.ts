@@ -76,15 +76,22 @@ export async function GET() {
       .eq("status", "active");
 
     if (savingsError) throw Error("Savings totals unavailable");
-    const { data: totals, error: totalsError } = await supabase.rpc("member_dashboard_totals", { p_member: session.memberId, p_org: organizationId });
+    const { data: totals, error: totalsError } = await supabase.rpc(
+      "member_dashboard_totals",
+      { p_member: session.memberId, p_org: organizationId },
+    );
     if (totalsError || !totals) throw Error("Savings totals unavailable");
     const { data: gateway } = await supabase
       .from("paystack_settings")
-      .select("public_key,is_enabled")
+      .select("public_key,is_enabled,managed_by_platform")
       .eq("organization_id", organizationId)
       .maybeSingle();
     return NextResponse.json({
-      publicKey: gateway?.is_enabled ? gateway.public_key : null,
+      paymentsEnabled: !!gateway?.is_enabled,
+      publicKey:
+        gateway?.is_enabled && !gateway.managed_by_platform
+          ? gateway.public_key
+          : null,
       member: publicMember(member),
       organization: organization
         ? {
@@ -96,7 +103,9 @@ export async function GET() {
         : null,
       wallet,
       transactions,
-      totalSavings: Number(totals.personal_savings || 0) + Number(totals.programme_savings || 0),
+      totalSavings:
+        Number(totals.personal_savings || 0) +
+        Number(totals.programme_savings || 0),
       activeSavingsPlans: savingsPlans?.length || 0,
       pendingBalance,
     });

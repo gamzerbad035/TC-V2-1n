@@ -1,3 +1,4 @@
+import { ensureCooperativeAccount } from "@/lib/cooperative-account-setup";
 import { NextResponse } from "next/server";
 import { cooperativeActor, recordAdminEvent } from "@/lib/console/server";
 import { createAdminClient } from "@/lib/supabase/server";
@@ -20,14 +21,49 @@ export async function GET() {
       { error: "Receiving account could not be loaded" },
       { status: 503 },
     );
-  return NextResponse.json({ account: publicAccount(data) });
+  const { data: setup, error: setupError } = await createAdminClient()
+    .from("cooperative_receiving_setup")
+    .select("status")
+    .eq("organization_id", actor.organizationId)
+    .maybeSingle();
+  if (setupError)
+    return NextResponse.json(
+      { error: "Account setup status unavailable" },
+      { status: 503 },
+    );
+  return NextResponse.json({
+    account: publicAccount(data),
+    setup: setup?.status || "not_started",
+  });
 }
 export async function POST(request: Request) {
   const actor = await cooperativeActor();
   if (!actor)
     return NextResponse.json({ error: "Sign in required" }, { status: 401 });
   try {
-    const input = accountProfile.safeParse(await request.json());
+    const body = await request.json();
+    if (body.useRegisteredDetails === true) {
+      if (body.consent !== true)
+        return NextResponse.json(
+          { error: "Authorize receiving-account setup to continue." },
+          { status: 400 },
+        );
+      const saved = await createAdminClient()
+        .from("organizations")
+        .update({ receiving_account_consent: true })
+        .eq("id", actor.organizationId);
+      if (saved.error) throw Error("Authorization could not be saved");
+      const setup = await ensureCooperativeAccount(actor.organizationId);
+      await recordAdminEvent(
+        request,
+        actor,
+        "wallet.receiving_account_setup",
+        "info",
+        { status: setup.status },
+      );
+      return NextResponse.json(setup);
+    }
+    const input = accountProfile.safeParse(body);
     if (!input.success)
       return NextResponse.json(
         {
@@ -36,6 +72,11 @@ export async function POST(request: Request) {
         },
         { status: 400 },
       );
+    const consent = await createAdminClient()
+      .from("organizations")
+      .update({ receiving_account_consent: true })
+      .eq("id", actor.organizationId);
+    if (consent.error) throw Error("Account authorization could not be saved");
     const account = await generateReceivingAccount(
       actor.organizationId,
       input.data,

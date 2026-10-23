@@ -80,6 +80,7 @@ export default function RegisterOrgPage() {
     adminDateOfBirth: "",
     password: "",
     confirmPassword: "",
+    receivingAccountConsent: false,
   });
 
   useEffect(() => {
@@ -275,6 +276,8 @@ export default function RegisterOrgPage() {
         setEmailCode("");
         return;
       }
+      if (!formData.receivingAccountConsent)
+        throw Error("Authorize receiving-account setup to continue.");
       if (!bot.ready) throw Error("Complete the security check to continue.");
       // Build full address
       const fullAddress = [
@@ -982,6 +985,23 @@ export default function RegisterOrgPage() {
                 </Alert>
               )}
 
+              {currentStep === 5 && (
+                <label className="mt-5 flex items-start gap-3 text-sm">
+                  <input
+                    type="checkbox"
+                    className="mt-1"
+                    checked={formData.receivingAccountConsent}
+                    onChange={(e) =>
+                      setFormData((prev) => ({
+                        ...prev,
+                        receivingAccountConsent: e.target.checked,
+                      }))
+                    }
+                  />
+                  I authorize TrustCoop to use the registered cooperative and
+                  contact details to set up its payment receiving account.
+                </label>
+              )}
               {currentStep === 5 && bot.field}
               {/* Navigation Buttons */}
               <div className="mt-6 flex justify-between">

@@ -92,14 +92,15 @@ test("platform access retains native MFA, confirmed identity and active role; ou
   );
   assert.equal(temporary({ name: "AuthRetryableFetchError", status: 0 }), true);
 });
-test("all nine super-admin pages use the shared guard; redirect remains outside subscriptions catch", async () => {
+test("all super-admin pages use the shared guard; redirect remains outside subscriptions catch", async () => {
   const paths = [
     "page.tsx",
     ...readdirSync(root + "app/auth/super_admin", { withFileTypes: true })
       .filter((d) => d.isDirectory() && d.name !== "login")
       .map((d) => d.name + "/page.tsx"),
   ];
-  assert.equal(paths.length, 9);
+  assert.ok(paths.length >= 9);
+  paths.push("organizations/[id]/page.tsx");
   for (const p of paths) {
     const source = readFileSync(root + "app/auth/super_admin/" + p, "utf8");
     assert.match(source, /await requirePlatformActor\(\)/, p);

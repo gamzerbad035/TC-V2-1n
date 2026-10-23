@@ -40,7 +40,7 @@ import { toast } from "sonner";
 
 export default function MemberWalletPage() {
   const router = useRouter();
-  const [loadError, setLoadError] = useState("")
+  const [loadError, setLoadError] = useState("");
   const [loading, setLoading] = useState(true);
   const [member, setMember] = useState<any>(null);
   const [organization, setOrganization] = useState<any>(null);
@@ -54,14 +54,14 @@ export default function MemberWalletPage() {
   const [depositAmount, setDepositAmount] = useState("");
   const [depositDialogOpen, setDepositDialogOpen] = useState(false);
   const [depositError, setDepositError] = useState("");
-  const [paystackKey, setPaystackKey] = useState<string | null>(null);
+  const [paymentsEnabled, setPaymentsEnabled] = useState(false);
 
   useEffect(() => {
     fetchWalletData();
   }, []);
 
   const fetchWalletData = async () => {
-    setLoadError("")
+    setLoadError("");
     try {
       const res = await fetch("/api/member/wallet", { credentials: "include" });
 
@@ -72,7 +72,8 @@ export default function MemberWalletPage() {
 
       const data = await res.json();
       if (!res.ok) throw Error(data.error || "Wallet could not be loaded");
-      if (!data.member || !data.organization || !data.wallet) throw Error("Wallet unavailable");
+      if (!data.member || !data.organization || !data.wallet)
+        throw Error("Wallet unavailable");
       setMember(data.member);
       setOrganization(data.organization);
       setWallet(data.wallet);
@@ -81,10 +82,12 @@ export default function MemberWalletPage() {
       setActiveSavingsPlans(data.activeSavingsPlans || 0);
       setPendingBalance(data.pendingBalance || 0);
 
-      setPaystackKey(data.publicKey || null);
+      setPaymentsEnabled(!!data.paymentsEnabled);
     } catch (error) {
       console.error("Error fetching wallet:", error);
-      setLoadError("Your wallet could not be loaded. Please retry before making a payment.");
+      setLoadError(
+        "Your wallet could not be loaded. Please retry before making a payment.",
+      );
     } finally {
       setLoading(false);
     }
@@ -200,7 +203,16 @@ export default function MemberWalletPage() {
     );
   }
 
-  if (!member || loadError) return <main role="alert" className="mx-auto max-w-md p-8"><h1 className="text-xl font-semibold">Wallet could not be loaded</h1><p className="mt-3">{loadError}</p><Button className="mt-4" onClick={fetchWalletData}>Try again</Button></main>;
+  if (!member || loadError)
+    return (
+      <main role="alert" className="mx-auto max-w-md p-8">
+        <h1 className="text-xl font-semibold">Wallet could not be loaded</h1>
+        <p className="mt-3">{loadError}</p>
+        <Button className="mt-4" onClick={fetchWalletData}>
+          Try again
+        </Button>
+      </main>
+    );
 
   return (
     <div className="min-h-screen bg-background">
@@ -216,7 +228,7 @@ export default function MemberWalletPage() {
           </p>
         </div>
 
-        {paystackKey && (
+        {paymentsEnabled && (
           <Alert className="mb-6 bg-blue-50 border-blue-200">
             <AlertCircle className="h-4 w-4 text-blue-600" />
             <AlertDescription className="text-sm text-blue-800">
@@ -265,7 +277,7 @@ export default function MemberWalletPage() {
                     </DialogDescription>
                   </DialogHeader>
                   <div className="space-y-4 pt-4">
-                    {!paystackKey && (
+                    {!paymentsEnabled && (
                       <Alert variant="destructive">
                         <AlertCircle className="h-4 w-4" />
                         <AlertDescription>
@@ -293,7 +305,7 @@ export default function MemberWalletPage() {
                         <AlertDescription>{depositError}</AlertDescription>
                       </Alert>
                     )}
-                    {paystackKey && member && isValidDeposit ? (
+                    {paymentsEnabled && member && isValidDeposit ? (
                       <Button
                         type="button"
                         disabled={startingPayment}
@@ -309,7 +321,7 @@ export default function MemberWalletPage() {
                         disabled
                         className="w-full bg-[#000080] hover:bg-[#000060]"
                       >
-                        {!paystackKey
+                        {!paymentsEnabled
                           ? "Payment not configured"
                           : !isValidDeposit
                             ? "Enter amount (min ₦100)"

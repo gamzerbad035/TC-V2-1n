@@ -1,3 +1,4 @@
+import { ensureCooperativeAccount } from "@/lib/cooperative-account-setup";
 import { recordAdminEvent } from "@/lib/console/server";
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/server";
@@ -6,7 +7,7 @@ export async function GET() {
   const session = await getAdminSession();
   const { data, error } = await createAdminClient()
     .from("paystack_settings")
-    .select("public_key, secret_key, is_enabled")
+    .select("public_key, secret_key, is_enabled, managed_by_platform")
     .eq("organization_id", session.organizationId)
     .maybeSingle();
   if (error)
@@ -17,7 +18,8 @@ export async function GET() {
   return NextResponse.json({
     settings: data
       ? {
-          public_key: data.public_key,
+          public_key: data.managed_by_platform ? "" : data.public_key,
+          managed_by_platform: data.managed_by_platform,
           is_enabled: data.is_enabled,
           has_secret_key: !!data.secret_key,
         }
@@ -26,7 +28,8 @@ export async function GET() {
 }
 export async function POST(request: Request) {
   const session = await getAdminSession();
-  const { public_key, secret_key, is_enabled } = await request.json();
+  const { public_key, secret_key, is_enabled, managed_by_platform } =
+    await request.json();
   if (
     typeof public_key !== "string" ||
     !/^pk_(test|live)_[a-zA-Z0-9]+$/.test(public_key) ||
@@ -47,9 +50,17 @@ export async function POST(request: Request) {
   const admin = createAdminClient();
   const { data: existing } = await admin
     .from("paystack_settings")
-    .select("id, secret_key")
+    .select("id, secret_key, managed_by_platform")
     .eq("organization_id", session.organizationId)
     .maybeSingle();
+  if (existing?.managed_by_platform)
+    return NextResponse.json(
+      {
+        error:
+          "This payment connection is managed by TrustCoop. Contact support for changes.",
+      },
+      { status: 403 },
+    );
   if (is_enabled && !secret_key && !existing?.secret_key)
     return NextResponse.json(
       { error: "Add a secret key before enabling payments" },
@@ -124,5 +135,11 @@ export async function POST(request: Request) {
     "success",
     { enabled: is_enabled, mode: public_key.split("_")[1] },
   );
-  return NextResponse.json({ success: true });
+  let setup;
+  try {
+    setup = await ensureCooperativeAccount(session.organizationId);
+  } catch {
+    setup = { status: "needs_review" };
+  }
+  return NextResponse.json({ success: true, setup });
 }

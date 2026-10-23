@@ -103,7 +103,8 @@ export default async function MembersPage() {
           <div>
             <h1 className="text-3xl font-bold text-foreground">Members</h1>
             <p className="text-muted-foreground">
-              Manage your cooperative members
+              Manage your cooperative members. Search below by Member ID, name,
+              email or phone.
             </p>
           </div>
           <Link href="/auth/cooperative/members/new">

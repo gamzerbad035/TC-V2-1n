@@ -120,7 +120,7 @@ test("registration prepares checkout without granting access or starting paid/tr
   const { POST } = await bundle(
     'export {POST} from "./app/api/cooperative/register/route";',
     {
-      "next/server": `export const NextResponse={json:(data,init)=>Response.json(data,init)}`,
+      "next/server": `export const after=()=>{};export const NextResponse={json:(data,init)=>Response.json(data,init)}`,
       "@/lib/auth-actions": `export const allowAuthRequest=async()=>true`,
       "@/lib/cooperative-email-code": `export const registrationEmailVerified=async()=>globalThis.__profileRegistration.verified!==false;export const clearRegistrationEmail=async()=>{}`,
       "@/lib/cooperative-onboarding": `export async function beginCooperativeOnboarding(actor,plan){return {authorization_url:plan==='trial'?undefined:'https://checkout.paystack.com/fixture',statusUrl:'/auth/registration-status'}}`,
@@ -231,7 +231,7 @@ test("cooperative settings reject profile fields even with valid sessions; only 
   const state = { writes: [], platform: null };
   globalThis.__profileEdit = state;
   const mocks = {
-    "next/server": `export const NextResponse={json:(data,init)=>Response.json(data,init)}`,
+    "next/server": `export const after=()=>{};export const NextResponse={json:(data,init)=>Response.json(data,init)}`,
     "@/lib/console/server": `export const cooperativeActor=async()=>({organizationId:'org-a'});export const platformActor=async()=>globalThis.__profileEdit.platform;export async function recordAdminEvent(){return true}`,
     "@/lib/supabase/server": `export function createAdminClient(){return {from(){const q={select:()=>q,eq:()=>q,maybeSingle:async()=>({data:{name:'Old name'},error:null}),update:data=>{globalThis.__profileEdit.writes.push(data);return q},then:resolve=>resolve({error:null})};return q}}}`,
     "@/lib/supabase/admin": `export function createAdminClient(){throw Error('Profile writes must be rejected before database access')}`,

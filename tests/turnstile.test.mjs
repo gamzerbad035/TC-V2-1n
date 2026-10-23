@@ -61,7 +61,7 @@ test("Turnstile verifies action/hostname, rejects missing/expired/replayed token
     const { guardTurnstile } = await bundle(
       'export {guardTurnstile} from "./lib/turnstile";',
       {
-        "next/server": `export const NextResponse={json:(data,init)=>Response.json(data,init)}`,
+        "next/server": `export const after=()=>{};export const NextResponse={json:(data,init)=>Response.json(data,init)}`,
       },
     );
     const request = new Request("https://trustcoop.example/api/login");
@@ -142,7 +142,7 @@ test("cooperative registration rejects an unverified bot token before account cr
     const { POST } = await bundle(
       'export {POST} from "./app/api/cooperative/register/route";',
       {
-        "next/server": `export const NextResponse={json:(data,init)=>Response.json(data,init)}`,
+        "next/server": `export const after=()=>{};export const NextResponse={json:(data,init)=>Response.json(data,init)}`,
         "@/lib/supabase/admin": `export function createAdminClient(){throw Error('Account creation must never run')}`,
         "@/lib/cooperative-email-code": `export async function registrationEmailVerified(){return true}export async function clearRegistrationEmail(){}`,
         "@/lib/cooperative-onboarding": `export async function beginCooperativeOnboarding(){throw Error('Checkout must not run')}`,

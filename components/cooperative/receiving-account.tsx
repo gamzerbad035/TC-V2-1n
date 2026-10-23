@@ -34,6 +34,7 @@ export function CooperativeReceivingAccount({
     phone: "",
     consent: false,
   });
+  const [setup, setSetup] = useState("");
   const [webhook, setWebhook] = useState("");
   useEffect(() => {
     setWebhook(
@@ -46,6 +47,7 @@ export function CooperativeReceivingAccount({
         if (!r.ok) throw Error(d.error);
         if (live) {
           setAccount(d.account);
+          setSetup(d.setup || "");
           setLoaded(true);
         }
       })
@@ -66,11 +68,23 @@ export function CooperativeReceivingAccount({
       const r = await fetch("/api/cooperative/wallet/receiving-account", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(profile),
+        body: JSON.stringify({
+          useRegisteredDetails: true,
+          consent: profile.consent,
+        }),
       });
       const d = await r.json();
       if (!r.ok) throw Error([d.error, d.help].filter(Boolean).join(" "));
-      setAccount(d.account);
+      setAccount(d.account || null);
+      setSetup(d.status || "");
+      if (!d.account)
+        setMessage(
+          d.status === "waiting_gateway"
+            ? "Payment connection is not configured yet. Contact TrustCoop support."
+            : d.status === "profile_required"
+              ? "The registered contact details need a correction. Contact support."
+              : "Account setup is awaiting review. Please contact support.",
+        );
       setProfile({
         first_name: "",
         last_name: "",
@@ -138,40 +152,14 @@ export function CooperativeReceivingAccount({
         ) : (
           <div className="space-y-4 rounded-xl border p-4">
             <p className="text-sm text-slate-600">
-              Save and enable your cooperative’s Paystack keys first. Enter the
-              authorized account contact’s real details. Paystack controls
-              approval and the final account name; financial services may need
-              additional identity verification.
+              {setup === "waiting_gateway"
+                ? "Your receiving account is waiting for payment configuration. Contact TrustCoop support to complete setup."
+                : setup === "needs_review"
+                  ? "Paystack account setup needs a review. Contact support or retry using the authorized contact details."
+                  : setup === "pending"
+                    ? "Receiving-account setup is in progress. Refresh to check its status."
+                    : "Your registered details are used for receiving-account setup. You can also generate or recover an account below using the authorized contact details."}
             </p>
-            <div className="grid gap-3 sm:grid-cols-2">
-              {(
-                [
-                  ["first_name", "Contact first name"],
-                  ["last_name", "Contact last name"],
-                  ["email", "Dedicated cooperative email"],
-                  ["phone", "Contact phone"],
-                ] as const
-              ).map(([key, label]) => (
-                <div key={key} className="space-y-2">
-                  <Label htmlFor={`receiving-${key}`}>{label}</Label>
-                  <Input
-                    id={`receiving-${key}`}
-                    type={
-                      key === "email"
-                        ? "email"
-                        : key === "phone"
-                          ? "tel"
-                          : "text"
-                    }
-                    value={profile[key]}
-                    onChange={(e) =>
-                      setProfile({ ...profile, [key]: e.target.value })
-                    }
-                    maxLength={key === "email" ? 254 : 80}
-                  />
-                </div>
-              ))}
-            </div>
             <label className="flex items-start gap-2 text-sm">
               <input
                 type="checkbox"
@@ -182,8 +170,9 @@ export function CooperativeReceivingAccount({
                 }
               />
               <span>
-                I am authorized to provide these contact details to Paystack and
-                consent to generating this cooperative’s receiving account.
+                I authorize using the cooperative’s registered contact details
+                with Paystack and consent to generating this cooperative’s
+                receiving account.
               </span>
             </label>
             <Button

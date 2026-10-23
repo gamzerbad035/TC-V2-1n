@@ -1,3 +1,4 @@
+import { ensureCooperativeAccount } from "@/lib/cooperative-account-setup";
 import { guardTurnstile } from "@/lib/turnstile";
 import {
   registrationEmailVerified,
@@ -9,7 +10,7 @@ import { registrationProfile, profileAliases } from "@/lib/cooperative-profile";
 import { validateAge } from "@/lib/utils/validation";
 import { allowAuthRequest } from "@/lib/auth-actions";
 import { normalizeEmail, validPassword } from "@/lib/auth-input";
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sendEmail } from "@/lib/email";
 import {
@@ -238,6 +239,7 @@ export async function POST(request: Request) {
       .from("organizations")
       .insert({
         cooperative_id: coopId,
+        receiving_account_consent: body.receivingAccountConsent === true,
         slug: orgSlug,
         ...profileAliases(profile.data),
         subscription_plan: selectedPlan,
@@ -328,6 +330,13 @@ export async function POST(request: Request) {
       }
     }
 
+    after(async () => {
+      try {
+        await ensureCooperativeAccount(orgData.id);
+      } catch {
+        console.error("Cooperative receiving account setup requires retry");
+      }
+    });
     await clearRegistrationEmail();
     let confirmationEmailSent = false;
     try {
