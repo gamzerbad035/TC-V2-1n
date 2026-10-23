@@ -25,6 +25,12 @@ import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 const items = [
   {
+    href: "/auth/super_admin/live-support",
+    label: "Live support",
+    icon: MessageSquare,
+    group: "Operations",
+  },
+  {
     href: "/auth/super_admin/support",
     label: "Members & support",
     icon: ShieldCheck,

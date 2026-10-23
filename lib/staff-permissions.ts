@@ -27,6 +27,7 @@ export const STAFF_ROLES = {
 } as const;
 export type StaffRole = keyof typeof STAFF_ROLES;
 export type StaffPermission =
+  | "support"
   | "overview"
   | "members"
   | "loans"
@@ -36,6 +37,7 @@ export type StaffPermission =
   | "reports";
 const grants: Record<StaffRole, readonly StaffPermission[]> = {
   admin: [
+    "support",
     "overview",
     "members",
     "loans",

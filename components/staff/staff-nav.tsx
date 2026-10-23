@@ -38,6 +38,12 @@ const items: {
   icon: typeof Users;
 }[] = [
   {
+    href: "/staff/live-support",
+    label: "Member support",
+    permission: "support",
+    icon: Users,
+  },
+  {
     href: "/staff/dashboard",
     label: "Overview",
     permission: "overview",

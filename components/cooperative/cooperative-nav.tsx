@@ -34,6 +34,12 @@ import {
 } from "@/lib/utils/subscription";
 import { toast } from "sonner";
 const links = [
+  {
+    path: "/live-support",
+    label: "Live support",
+    icon: MessageSquare,
+    group: "Workspace",
+  },
   { path: "", label: "Overview", icon: LayoutDashboard, group: "Workspace" },
   {
     path: "/support",

@@ -1,3 +1,4 @@
+import { SupportLauncher } from "@/components/support/live-support";
 import { AuthFeedback } from "@/components/auth/auth-feedback";
 import type React from "react";
 import type { Metadata, Viewport } from "next";
@@ -45,6 +46,7 @@ export default function RootLayout({
       <body className={`font-sans antialiased`}>
         <Toaster position="top-right" richColors closeButton />
         <AuthFeedback />
+        <SupportLauncher />
         {children}
         <PWAInstallPrompt />
         <Analytics />
