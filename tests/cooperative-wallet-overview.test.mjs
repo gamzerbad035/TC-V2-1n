@@ -1,0 +1,223 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { build } from "esbuild";
+import { readFileSync, readdirSync, writeFileSync, unlinkSync } from "node:fs";
+import { pathToFileURL } from "node:url";
+import { PGlite } from "@electric-sql/pglite";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+const root = new URL("../", import.meta.url).pathname;
+async function bundle(entry, mocks = {}) {
+  const r = await build({
+    stdin: { contents: entry, resolveDir: root, loader: "ts" },
+    bundle: true,
+    write: false,
+    platform: "node",
+    format: "esm",
+    banner: {
+      js: 'import {createRequire} from "node:module"; const require=createRequire(import.meta.url);',
+    },
+    tsconfig: root + "tsconfig.json",
+    jsx: "automatic",
+    external: ["react", "react-dom/server", "react/jsx-runtime"],
+    plugins: [
+      {
+        name: "staff-mocks",
+        setup(b) {
+          b.onResolve({ filter: /.*/ }, (a) =>
+            a.path in mocks ? { path: a.path, namespace: "mock" } : null,
+          );
+          b.onLoad({ filter: /.*/, namespace: "mock" }, (a) => ({
+            contents: mocks[a.path],
+            resolveDir: root,
+          }));
+        },
+      },
+    ],
+  });
+  const file =
+    root +
+    "node_modules/.cache-browser-" +
+    Math.random().toString(36).slice(2) +
+    ".mjs";
+  writeFileSync(file, r.outputFiles[0].text);
+  try {
+    return await import(pathToFileURL(file).href);
+  } finally {
+    unlinkSync(file);
+  }
+}
+
+test("cooperative wallet snapshots use current server mode, preserve amounts and never mask read failures as zero", async () => {
+  const state = {
+    mode: "test",
+    balance: "78901450.35",
+    error: null,
+    missing: false,
+    reads: [],
+  };
+  globalThis.__walletSnapshot = state;
+  const { cooperativeWalletSnapshot } = await bundle(
+    'export {cooperativeWalletSnapshot} from "./lib/cooperative-wallet-snapshot"',
+    {
+      "@/lib/cooperative-wallet": `export async function walletMode(){return globalThis.__walletSnapshot.mode}`,
+      "@/lib/supabase/server": `export function createAdminClient(){const s=globalThis.__walletSnapshot;return {rpc:async(name,args)=>{s.reads.push({name,args});return {data:s.missing?null:{balance:s.balance,total_deposits:100,entries:[]},error:s.error}},from(table){s.reads.push({table});const q={select:()=>q,eq:(k,v)=>{s.reads.push({k,v});return q},maybeSingle:async()=>({data:s.missing?null:{id:'wallet',balance:s.balance},error:s.error})};return q}}}`,
+    },
+  );
+  try {
+    let r = await cooperativeWalletSnapshot("org-a");
+    assert.equal(r.wallet.balance, 78901450.35);
+    assert.equal(r.mode, "test");
+    assert.deepEqual(state.reads[0], {
+      name: "test_wallet_summary",
+      args: { p_org: "org-a", p_member: null },
+    });
+    assert.equal(
+      state.reads.some((x) => x.table),
+      false,
+    );
+    state.mode = "live";
+    state.balance = "200.50";
+    state.reads = [];
+    r = await cooperativeWalletSnapshot("org-a");
+    assert.equal(r.wallet.balance, 200.5);
+    assert.equal(r.wallet.id, "wallet");
+    assert.ok(
+      state.reads.some((x) => x.k === "organization_id" && x.v === "org-a"),
+    );
+    assert.equal(
+      state.reads.some((x) => x.name),
+      false,
+    );
+    state.mode = "test";
+    state.balance = 100;
+    r = await cooperativeWalletSnapshot("org-a");
+    assert.equal(r.wallet.balance, 100);
+    state.error = { code: "PGRST000" };
+    await assert.rejects(cooperativeWalletSnapshot("org-a"), /unavailable/);
+    state.error = null;
+    for (const bad of [null, undefined, "", NaN, Infinity, "invalid"]) {
+      state.balance = bad;
+      await assert.rejects(cooperativeWalletSnapshot("org-a"), /unavailable/);
+    }
+    state.missing = true;
+    await assert.rejects(cooperativeWalletSnapshot("org-a"), /unavailable/);
+    state.mode = "live";
+    assert.equal((await cooperativeWalletSnapshot("org-a")).wallet.balance, 0);
+  } finally {
+    delete globalThis.__walletSnapshot;
+  }
+});
+
+test("overview displays the current wallet amount and marks failed financial reads unavailable", async () => {
+  const { CooperativeOverview } = await bundle(
+    'export {CooperativeOverview} from "./components/dashboard/overview"',
+    {
+      "next/link": `import React from 'react';export default function Link(p){return React.createElement('a',{href:p.href},p.children)}`,
+    },
+  );
+  const props = {
+    organization: {
+      name: "Example cooperative",
+      cooperative_id: "COOP-A",
+      subscription_status: "active",
+    },
+    stats: {
+      totalMembers: 3,
+      activeLoans: 1,
+      totalSavings: 10,
+      pendingApplications: 0,
+      pendingMembers: 0,
+      walletBalance: 78901450.35,
+    },
+    recentMembers: [],
+  };
+  let html = renderToStaticMarkup(
+    React.createElement(CooperativeOverview, props),
+  );
+  assert.match(html, /78,901,450\.35/);
+  html = renderToStaticMarkup(
+    React.createElement(CooperativeOverview, {
+      ...props,
+      error: true,
+      stats: { ...props.stats, walletBalance: null, totalSavings: null },
+    }),
+  );
+  assert.equal((html.match(/Unavailable/g) || []).length, 2);
+  assert.match(html, /Some data could not be loaded/);
+});
+
+test("overview page passes the shared balance through and preserves wallet failure instead of manufacturing zero", async () => {
+  const s = { amount: 78901450.35, failed: false, props: null, tables: [] };
+  globalThis.__overviewBalance = s;
+  try {
+    const { default: Page } = await bundle(
+      'export {default} from "./app/auth/cooperative/page"',
+      {
+        "@/lib/cooperative-wallet-snapshot": `export async function cooperativeWalletSnapshot(id){if(id!=='org-a')throw Error('Wrong tenant');if(globalThis.__overviewBalance.failed)throw Error('Database unavailable');return {wallet:{balance:globalThis.__overviewBalance.amount}}}`,
+        "@/lib/admin-auth": `export async function getAdminSession(){return {organizationId:'org-a'}}`,
+        "@/lib/supabase/server": `export async function createClient(){return {auth:{getUser:async()=>({data:{user:{id:'owner'}}})}}}export function createAdminClient(){return {from(table){globalThis.__overviewBalance.tables.push(table);const q={select:()=>q,eq:()=>q,in:()=>q,order:()=>q,limit:()=>q,maybeSingle:async()=>({data:{id:'org-a',name:'Cooperative'},error:null}),then:resolve=>resolve({data:[],count:3,error:null})};return q}}}`,
+        "@/lib/cooperative-notices": `export async function loadCooperativeNotices(){return {announcements:[],failed:false}}`,
+        "@/components/cooperative/service-notices": `export function ServiceNotices(){return null}`,
+        "@/components/cooperative/registration-link-display": `export function RegistrationLinkDisplay(){return null}`,
+        "@/components/cooperative/cooperative-nav": `export function CooperativeNav(){return null}`,
+        "@/components/dashboard/overview": `export function CooperativeOverview(props){globalThis.__overviewBalance.props=props;return null}`,
+        "next/navigation": `export function redirect(){throw Error('Unexpected redirect')}`,
+      },
+    );
+    renderToStaticMarkup(await Page());
+    assert.equal(s.props.stats.walletBalance, 78901450.35);
+    assert.equal(s.props.error, false);
+    assert.equal(s.tables.includes("cooperative_wallets"), false);
+    s.failed = true;
+    renderToStaticMarkup(await Page());
+    assert.equal(s.props.stats.walletBalance, null);
+    assert.equal(s.props.error, true);
+  } finally {
+    delete globalThis.__overviewBalance;
+  }
+});
+
+test("member dashboard and wallet API use the same scoped balance and selected transaction history", async () => {
+  const s = { mode: "test", balance: 567.89, failed: false, scope: [] };
+  globalThis.__memberSnapshot = s;
+  const mocks = {
+    "@/lib/cooperative-wallet-snapshot": `export async function memberWalletSnapshot(org,member){const s=globalThis.__memberSnapshot;s.scope.push([org,member]);if(s.failed)throw Error('Unavailable');return {mode:s.mode,wallet:{id:'wallet',balance:s.balance,transactions:[{id:'entry',reference:'selected-ref',amount:5,transaction_type:'deposit',status:'completed',direction:'credit'}]}}}export const snapshotTransactions=w=>w.transactions.map(x=>({...x,reference_number:x.reference,metadata:{direction:x.direction}}));`,
+    "@/lib/member-auth": `export async function getMemberSession(){return {memberId:'member-a',organizationId:'org-a'}}`,
+    "@/lib/console/server": `export async function visibleAnnouncements(){return []}`,
+    "@/lib/supabase/server": `export function createAdminClient(){return {rpc:async()=>({data:{personal_savings:0,programme_savings:0},error:null}),from(table){const data=table==='members'?{id:'member-a',organization_id:'org-a',full_name:'Member'}:table==='organizations'?{id:'org-a',name:'Cooperative'}:table==='paystack_settings'?{is_enabled:true,managed_by_platform:true}:[];const q={select:()=>q,eq:()=>q,order:()=>q,limit:()=>q,single:async()=>({data,error:null}),maybeSingle:async()=>({data,error:null}),then:resolve=>resolve({data,error:null})};return q}}}`,
+    "next/server": `export const NextResponse={json:(b,o)=>Response.json(b,o)}`,
+  };
+  try {
+    const dashboard = await bundle(
+        'export {GET} from "./app/api/member/dashboard/route"',
+        mocks,
+      ),
+      wallet = await bundle(
+        'export {GET} from "./app/api/member/wallet/route"',
+        mocks,
+      );
+    let d = await (await dashboard.GET()).json(),
+      w = await (await wallet.GET()).json();
+    assert.equal(d.wallet.balance, 567.89);
+    assert.equal(w.wallet.balance, d.wallet.balance);
+    assert.equal(d.transactions[0].reference_number, "selected-ref");
+    assert.equal(w.transactions[0].reference_number, "selected-ref");
+    assert.equal(w.publicKey, null);
+    for (const scope of s.scope) assert.deepEqual(scope, ["org-a", "member-a"]);
+    s.mode = "live";
+    s.balance = 10;
+    d = await (await dashboard.GET()).json();
+    w = await (await wallet.GET()).json();
+    assert.equal(d.wallet.balance, 10);
+    assert.equal(w.wallet.balance, 10);
+    s.failed = true;
+    d = await (await dashboard.GET()).json();
+    assert.equal(d.wallet, null);
+    assert.equal(d.sections.wallet, false);
+    assert.equal(d.partialError, true);
+    assert.equal((await wallet.GET()).status, 500);
+  } finally {
+    delete globalThis.__memberSnapshot;
+  }
+});

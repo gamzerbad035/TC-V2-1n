@@ -1,3 +1,4 @@
+import { cooperativeWalletSnapshot } from "@/lib/cooperative-wallet-snapshot";
 import { loadCooperativeNotices } from "@/lib/cooperative-notices";
 import { ServiceNotices } from "@/components/cooperative/service-notices";
 import { RegistrationLinkDisplay } from "@/components/cooperative/registration-link-display";
@@ -46,11 +47,9 @@ export default async function CooperativeDashboardPage() {
         .select("id", { count: "exact", head: true })
         .eq("organization_id", org.id)
         .eq("status", "pending"),
-      admin
-        .from("cooperative_wallets")
-        .select("balance")
-        .eq("organization_id", org.id)
-        .maybeSingle(),
+      cooperativeWalletSnapshot(org.id)
+        .then(({ wallet }) => ({ data: wallet, error: null }))
+        .catch(() => ({ data: null, error: true })),
       admin
         .from("members")
         .select("id, full_name, member_id, status")
@@ -75,14 +74,15 @@ export default async function CooperativeDashboardPage() {
         stats={{
           totalMembers: members.count || 0,
           activeLoans: loans.count || 0,
-          totalSavings:
-            contributions.data?.reduce(
-              (sum, row) => sum + Number(row.amount || 0),
-              0,
-            ) || 0,
+          totalSavings: contributions.error
+            ? null
+            : contributions.data?.reduce(
+                (sum, row) => sum + Number(row.amount || 0),
+                0,
+              ) || 0,
           pendingApplications: applications.count || 0,
           pendingMembers: pending.count || 0,
-          walletBalance: Number(wallet.data?.balance || 0),
+          walletBalance: wallet.error ? null : wallet.data!.balance,
         }}
         recentMembers={recent.data || []}
         error={[

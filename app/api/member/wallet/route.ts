@@ -1,4 +1,7 @@
-import { walletMode } from "@/lib/cooperative-wallet";
+import {
+  memberWalletSnapshot,
+  snapshotTransactions,
+} from "@/lib/cooperative-wallet-snapshot";
 import { publicMember } from "@/lib/public-member";
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/server";
@@ -33,14 +36,9 @@ export async function GET() {
       .eq("id", organizationId)
       .single();
 
-    const { data: wallet, error: walletError } = await supabase
-      .from("member_wallets")
-      .select("*")
-      .eq("member_id", member.id)
-      .eq("organization_id", organizationId)
-      .maybeSingle();
-    if (walletError) throw Error("Wallet balance unavailable");
-
+    const snapshot = await memberWalletSnapshot(organizationId, member.id);
+    const wallet = snapshot.wallet,
+      mode = snapshot.mode;
     if (!organization) throw Error("Cooperative information unavailable");
 
     // Get general transactions (wallet transactions table may not exist)
@@ -86,15 +84,10 @@ export async function GET() {
       .select("public_key,is_enabled,managed_by_platform")
       .eq("organization_id", organizationId)
       .maybeSingle();
-    const { data: testWallet, error: testError } = await supabase.rpc(
-      "test_wallet_summary",
-      { p_org: organizationId, p_member: session.memberId },
-    );
-    const mode = await walletMode(organizationId);
-    if (mode === "test" && testError) throw Error("Wallet balance unavailable");
+    const testWallet = mode === "test" ? wallet : null;
     return NextResponse.json({
       testWallet,
-      testWalletUnavailable: !!testError,
+      testWalletUnavailable: false,
       paymentsEnabled: !!gateway?.is_enabled,
       publicKey:
         gateway?.is_enabled && !gateway.managed_by_platform
@@ -109,24 +102,14 @@ export async function GET() {
             subscription_plan: organization.subscription_plan,
           }
         : null,
-      wallet:
-        mode === "test"
-          ? { ...wallet, balance: testWallet?.balance || 0 }
-          : wallet,
+      wallet,
       transactions:
-        mode === "test"
-          ? (testWallet?.transactions || []).map((entry: any) => ({
-              ...entry,
-              reference_number: entry.reference,
-              metadata: { direction: entry.direction },
-              description: entry.transaction_type,
-            }))
-          : transactions,
+        mode === "test" ? snapshotTransactions(wallet) : transactions,
       totalSavings:
         Number(totals.personal_savings || 0) +
         Number(totals.programme_savings || 0),
       activeSavingsPlans: savingsPlans?.length || 0,
-      pendingBalance,
+      pendingBalance: mode === "test" ? 0 : pendingBalance,
     });
   } catch (error) {
     console.error("Wallet API error:", error);

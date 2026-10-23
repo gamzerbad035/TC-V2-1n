@@ -1,4 +1,4 @@
-import { walletMode } from "@/lib/cooperative-wallet";
+import { cooperativeWalletSnapshot } from "@/lib/cooperative-wallet-snapshot";
 import { CooperativeReceivingAccount } from "@/components/cooperative/receiving-account";
 import { BankTransferReceipts } from "@/components/cooperative/bank-receipts";
 import { redirect } from "next/navigation";
@@ -64,17 +64,9 @@ export default async function CooperativeWalletPage() {
 
   if (!organization) redirect("/auth/login");
 
-  // Get or create cooperative wallet
-  let { data: wallet, error: walletError } = await adminClient
-    .from("cooperative_wallets")
-    .select("*")
-    .eq("organization_id", organization.id)
-    .maybeSingle();
-
-  if (walletError)
-    throw new Error(
-      "Wallet balances could not be loaded. Refresh before continuing.",
-    );
+  const snapshot = await cooperativeWalletSnapshot(organization.id);
+  const mode = snapshot.mode;
+  let wallet: Record<string, any> = snapshot.wallet;
   const [{ data: liveFunds, error: fundsError }, { data: liveOperations }] =
     await Promise.all([
       adminClient.rpc("cooperative_funds_summary", { p_org: organization.id }),
@@ -101,17 +93,14 @@ export default async function CooperativeWalletPage() {
     .order("created_at", { ascending: false })
     .limit(20);
 
-  const { data: testWallet, error: testError } = await adminClient.rpc(
-    "test_wallet_summary",
-    { p_org: organization.id, p_member: null },
-  );
+  const testWallet = mode === "test" ? snapshot.wallet : null;
   const { data: gateway } = await adminClient
     .from("paystack_settings")
     .select("public_key,is_enabled")
     .eq("organization_id", organization.id)
     .maybeSingle();
   const unverifiedTestReferences =
-    !testError &&
+    mode === "test" &&
     gateway?.is_enabled &&
     gateway.public_key?.startsWith("pk_test_")
       ? (intents || [])
@@ -124,12 +113,9 @@ export default async function CooperativeWalletPage() {
           )
           .map((intent) => intent.reference)
       : [];
-  const mode = await walletMode(organization.id);
   let operations = liveOperations;
   let funds = liveFunds;
   if (mode === "test") {
-    if (testError)
-      throw Error("Wallet balance is unavailable. Please refresh.");
     wallet = {
       ...wallet,
       ...testWallet,
@@ -137,12 +123,12 @@ export default async function CooperativeWalletPage() {
       total_repayments_received: 0,
     };
     funds = {
-      member_wallet_funds: testWallet.member_wallet_funds,
-      pending_payouts: testWallet.pending_payouts,
+      member_wallet_funds: snapshot.wallet.member_wallet_funds,
+      pending_payouts: snapshot.wallet.pending_payouts,
       personal_savings: 0,
       programme_savings: 0,
     };
-    transactions = (testWallet.transactions || []).map((entry: any) => ({
+    transactions = (snapshot.wallet.transactions || []).map((entry: any) => ({
       ...entry,
       reference_number: entry.reference,
       metadata: { direction: entry.direction },

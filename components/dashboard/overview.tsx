@@ -13,12 +13,14 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import type { ReactNode } from "react";
-const money = (value: number) =>
-  new Intl.NumberFormat("en-NG", {
-    style: "currency",
-    currency: "NGN",
-    maximumFractionDigits: 0,
-  }).format(value);
+const money = (value: number | null) =>
+  value === null
+    ? "Unavailable"
+    : new Intl.NumberFormat("en-NG", {
+        style: "currency",
+        currency: "NGN",
+        maximumFractionDigits: 2,
+      }).format(value);
 const number = (value: number) => new Intl.NumberFormat("en-NG").format(value);
 const date = (value?: string | null) =>
   value
@@ -360,10 +362,10 @@ export interface CooperativeOverviewProps {
   stats: {
     totalMembers: number;
     activeLoans: number;
-    totalSavings: number;
+    totalSavings: number | null;
     pendingApplications: number;
     pendingMembers: number;
-    walletBalance: number;
+    walletBalance: number | null;
   };
   recentMembers: {
     id: string;
