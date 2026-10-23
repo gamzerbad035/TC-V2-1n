@@ -25,7 +25,9 @@ export function CooperativeWalletActions({
   walletBalance,
   operations = [],
   intents = [],
+  unverifiedTestReferences = [],
 }: {
+  unverifiedTestReferences?: string[];
   organizationId: string;
   walletBalance: number;
   operations?: Op[];
@@ -46,6 +48,54 @@ export function CooperativeWalletActions({
     [error, setError] = useState(""),
     [ready, setReady] = useState<boolean | null>(null);
   const requestId = useRef("");
+  const recoveredReferences = useRef(new Set<string>());
+  const recoveryKey = unverifiedTestReferences.join(",");
+  useEffect(() => {
+    let alive = true;
+    const timer = setTimeout(() => {
+      void (async () => {
+        let updated = false;
+        const callbackReference = new URL(location.href).searchParams.get(
+          "reference",
+        );
+        for (const reference of recoveryKey
+          .split(",")
+          .filter(Boolean)
+          .slice(0, 5)) {
+          if (!alive) break;
+          if (
+            reference === callbackReference ||
+            recoveredReferences.current.has(reference)
+          )
+            continue;
+          recoveredReferences.current.add(reference);
+          try {
+            const response = await fetch(
+              "/api/cooperative/wallet/verify-deposit",
+              {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ reference }),
+              },
+            );
+            const value = await response.json();
+            if (response.ok && value.test && !value.replayed) updated = true;
+          } catch {
+            /* A saved checkout can still be unpaid; manual verification remains available. */
+          }
+        }
+        if (alive && updated) {
+          toast.success("Verified test deposits added to your test wallet.");
+          router.refresh();
+        }
+      })();
+    }, 100);
+    return () => {
+      alive = false;
+      clearTimeout(timer);
+    };
+  }, [recoveryKey, router]);
+
   useEffect(() => {
     const abort = new AbortController();
     fetch("/api/cooperative/paystack-settings", { signal: abort.signal })
@@ -315,7 +365,7 @@ export function CooperativeWalletActions({
             </DialogTitle>
             <DialogDescription>
               {action === "deposit"
-                ? "You’ll continue to Paystack to authorize payment. Your credit is the amount received less Paystack’s reported fee. Test payments do not change real balances."
+                ? "You’ll continue to Paystack to authorize payment. Your credit is the amount received less Paystack’s reported fee. Test payments credit your separate test wallet."
                 : `Available cooperative balance: NGN ${Number(walletBalance).toLocaleString()}`}
             </DialogDescription>
           </DialogHeader>

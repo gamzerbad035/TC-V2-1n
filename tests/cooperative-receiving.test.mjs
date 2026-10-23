@@ -405,7 +405,7 @@ test("receiving-account generation requests real provider details, uses test-ban
   delete globalThis.__dva;
 });
 
-test("member checkout settlement requires the saved owner, amount, currency and mode and never credits test payments", async () => {
+test("member checkout settlement requires the saved owner, amount, currency and mode and isolates test credits from live payments", async () => {
   const state = {
     intent: {
       id: "intent",
@@ -451,10 +451,11 @@ test("member checkout settlement requires the saved owner, amount, currency and 
     );
   assert.equal(state.calls.length, 0);
   await settleVerifiedCheckout({ ...valid, domain: "test" }, "org", "test");
-  assert.equal(state.calls.length, 0);
+  assert.equal(state.calls.length, 1);
+  assert.equal(state.calls[0].p_intent, "intent");
   await settleVerifiedCheckout(valid, "org", "live");
-  assert.equal(state.calls[0].p_member, "member-a");
-  assert.equal(state.calls[0].p_amount, 100);
-  assert.equal(state.calls[0].p_fee, 1);
+  assert.equal(state.calls[1].p_member, "member-a");
+  assert.equal(state.calls[1].p_amount, 100);
+  assert.equal(state.calls[1].p_fee, 1);
   delete globalThis.__checkout;
 });

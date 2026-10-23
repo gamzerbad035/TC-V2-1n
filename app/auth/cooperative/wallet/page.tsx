@@ -1,3 +1,4 @@
+import { TestWallet } from "@/components/shared/test-wallet";
 import { CooperativeReceivingAccount } from "@/components/cooperative/receiving-account";
 import { BankTransferReceipts } from "@/components/cooperative/bank-receipts";
 import { redirect } from "next/navigation";
@@ -100,6 +101,29 @@ export default async function CooperativeWalletPage() {
     .order("created_at", { ascending: false })
     .limit(20);
 
+  const { data: testWallet, error: testError } = await adminClient.rpc(
+    "test_wallet_summary",
+    { p_org: organization.id, p_member: null },
+  );
+  const { data: gateway } = await adminClient
+    .from("paystack_settings")
+    .select("public_key,is_enabled")
+    .eq("organization_id", organization.id)
+    .maybeSingle();
+  const unverifiedTestReferences =
+    !testError &&
+    gateway?.is_enabled &&
+    gateway.public_key?.startsWith("pk_test_")
+      ? (intents || [])
+          .filter(
+            (intent) =>
+              !(testWallet?.entries || []).some(
+                (entry: { reference: string }) =>
+                  entry.reference === intent.reference,
+              ),
+          )
+          .map((intent) => intent.reference)
+      : [];
   const formatCurrency = (amount: number) => {
     return new Intl.NumberFormat("en-NG", {
       style: "currency",
@@ -155,6 +179,7 @@ export default async function CooperativeWalletPage() {
           separate from the cooperative’s available operating balance and are
           not added to it.
         </p>
+        <TestWallet data={testWallet} unavailable={!!testError} />
         {/* Wallet Balance Card */}
         <Card className="mb-8 bg-gradient-to-br from-emerald-600 to-emerald-700 text-white">
           <CardHeader>
@@ -207,6 +232,7 @@ export default async function CooperativeWalletPage() {
           <CooperativeWalletActions
             organizationId={organization.id}
             walletBalance={Number(wallet?.balance || 0)}
+            unverifiedTestReferences={unverifiedTestReferences}
             operations={operations || []}
             intents={(intents || []).filter(
               (i) =>

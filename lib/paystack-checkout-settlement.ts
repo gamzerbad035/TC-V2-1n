@@ -36,12 +36,22 @@ export async function settleVerifiedCheckout(
     (member && intent.member_id !== d.metadata.member_id)
   )
     throw Error("Saved payment intent mismatch");
-  if (mode === "test")
-    return {
-      success: true,
-      test: true,
-      message: "Test payment verified. Real wallet balance was not changed.",
-    };
+  if (mode === "test") {
+    const result = await db.rpc("record_test_checkout", {
+      p_org: org,
+      p_intent: intent.id,
+      p_member: member ? intent.member_id : null,
+      p_reference: d.reference,
+      p_provider: String(d.id),
+      p_amount: d.amount / 100,
+      p_fee: d.fees / 100,
+    });
+    if (result.error)
+      throw Error(
+        "Test wallet credit could not be saved. Retry verification; do not pay again.",
+      );
+    return result.data;
+  }
   if (member) {
     const result = await db.rpc("record_paystack_receipt", {
       p_org: org,

@@ -1,4 +1,5 @@
 "use client";
+import { TestWallet } from "@/components/shared/test-wallet";
 
 import { useEffect, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
@@ -54,6 +55,8 @@ export default function MemberWalletPage() {
   const [depositAmount, setDepositAmount] = useState("");
   const [depositDialogOpen, setDepositDialogOpen] = useState(false);
   const [depositError, setDepositError] = useState("");
+  const [testWallet, setTestWallet] = useState<any>(null);
+  const [testWalletUnavailable, setTestWalletUnavailable] = useState(false);
   const [paymentsEnabled, setPaymentsEnabled] = useState(false);
 
   useEffect(() => {
@@ -82,6 +85,8 @@ export default function MemberWalletPage() {
       setActiveSavingsPlans(data.activeSavingsPlans || 0);
       setPendingBalance(data.pendingBalance || 0);
 
+      setTestWallet(data.testWallet);
+      setTestWalletUnavailable(!!data.testWalletUnavailable);
       setPaymentsEnabled(!!data.paymentsEnabled);
     } catch (error) {
       console.error("Error fetching wallet:", error);
@@ -228,6 +233,7 @@ export default function MemberWalletPage() {
           </p>
         </div>
 
+        <TestWallet data={testWallet} unavailable={testWalletUnavailable} />
         {paymentsEnabled && (
           <Alert className="mb-6 bg-blue-50 border-blue-200">
             <AlertCircle className="h-4 w-4 text-blue-600" />

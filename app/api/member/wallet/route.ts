@@ -7,9 +7,8 @@ export async function GET() {
   try {
     const session = await getMemberSession();
 
-    if (!session) {
+    if (!session)
       return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
-    }
 
     const supabase = createAdminClient();
     const organizationId = session.organizationId || session.cooperativeId;
@@ -86,7 +85,13 @@ export async function GET() {
       .select("public_key,is_enabled,managed_by_platform")
       .eq("organization_id", organizationId)
       .maybeSingle();
+    const { data: testWallet, error: testError } = await supabase.rpc(
+      "test_wallet_summary",
+      { p_org: organizationId, p_member: session.memberId },
+    );
     return NextResponse.json({
+      testWallet,
+      testWalletUnavailable: !!testError,
       paymentsEnabled: !!gateway?.is_enabled,
       publicKey:
         gateway?.is_enabled && !gateway.managed_by_platform
