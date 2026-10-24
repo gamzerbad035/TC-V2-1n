@@ -33,9 +33,24 @@ export async function paymentSettings(org: string) {
     throw Error("Enable Paystack and save both keys in Payment settings");
   return data;
 }
-export async function provider(path: string, key: string, body?: unknown) {
+export class PaymentProviderError extends Error {
+  constructor(
+    public readonly stage: string,
+    public readonly status: number,
+    message: string,
+  ) {
+    super(message);
+    this.name = "PaymentProviderError";
+  }
+}
+export async function provider(
+  path: string,
+  key: string,
+  body?: unknown,
+  method?: "PUT",
+) {
   const r = await fetch("https://api.paystack.co/" + path, {
-    method: body ? "POST" : "GET",
+    method: method || (body ? "POST" : "GET"),
     headers: {
       Authorization: `Bearer ${key}`,
       "Content-Type": "application/json",
@@ -45,7 +60,15 @@ export async function provider(path: string, key: string, body?: unknown) {
   });
   const data = await r.json();
   if (!r.ok || !data.status)
-    throw Error("Paystack could not complete this request");
+    throw new PaymentProviderError(
+      path.split(/[/?]/)[0],
+      r.status,
+      r.status === 401 || r.status === 403
+        ? "The payment connection needs administrator review. Contact TrustCoop support."
+        : path.startsWith("dedicated_account")
+          ? "The payment provider could not issue a receiving account. Platform support must check account eligibility and identity requirements."
+          : "The payment provider could not complete this request. Retry or contact platform support.",
+    );
   return data.data;
 }
 
@@ -59,11 +82,27 @@ export async function findPaystackCustomer(email: string, key: string) {
       signal: AbortSignal.timeout(20000),
     },
   );
-  if (r.status === 404) return null;
   const result = await r.json();
+  // Treat only an explicit missing-customer response as absent. Never turn
+  // authentication, validation, throttling or network failures into creation.
+  const missing =
+    result.status === false &&
+    (result.code === "not_found" ||
+      /^(?:customer(?: specified)? (?:was )?not found|no customer found)[.!]?$/i.test(
+        String(result.message || "").trim(),
+      ));
+  if ([400, 404].includes(r.status) && missing) return null;
   if (!r.ok || !result.status)
-    throw Error(
-      "Paystack customer lookup failed. Retry before creating an account.",
+    throw new PaymentProviderError(
+      "customer_lookup",
+      r.status,
+      "Payment customer lookup is unavailable. Retry before creating a receiving account.",
+    );
+  if (!result.data?.id || !result.data.customer_code)
+    throw new PaymentProviderError(
+      "customer_lookup",
+      r.status,
+      "The payment provider returned incomplete customer details. Retry account setup.",
     );
   return result.data;
 }

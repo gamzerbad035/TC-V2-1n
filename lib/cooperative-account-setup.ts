@@ -1,3 +1,4 @@
+import { PaymentProviderError } from "@/lib/cooperative-wallet";
 import { createAdminClient } from "@/lib/supabase/server";
 import {
   accountProfile,
@@ -14,16 +15,14 @@ export async function ensureCooperativeAccount(orgId: string) {
     .single();
   if (error || !org) throw Error("Cooperative profile is unavailable.");
   const save = async (status: string) => {
-    const r = await db
-      .from("cooperative_receiving_setup")
-      .upsert(
-        {
-          organization_id: orgId,
-          status,
-          updated_at: new Date().toISOString(),
-        },
-        { onConflict: "organization_id" },
-      );
+    const r = await db.from("cooperative_receiving_setup").upsert(
+      {
+        organization_id: orgId,
+        status,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: "organization_id" },
+    );
     if (r.error) throw Error("Account setup status could not be saved.");
     return { status };
   };
@@ -59,8 +58,25 @@ export async function ensureCooperativeAccount(orgId: string) {
     const account = await generateReceivingAccount(orgId, profile.data);
     await save("active");
     return { status: "active", account };
-  } catch {
+  } catch (error) {
     await save("needs_review");
-    return { status: "needs_review" };
+    const known =
+      error instanceof Error && error.name === "ReceivingAccountError";
+    const provider = error instanceof PaymentProviderError;
+    console.error("Receiving account setup failed", {
+      stage: provider
+        ? error.stage
+        : known
+          ? "account_ownership"
+          : "account_generation",
+      status: provider ? error.status : undefined,
+    });
+    return {
+      status: "needs_review",
+      message:
+        provider || known
+          ? error.message
+          : "Receiving-account setup could not be completed. Retry or contact platform support.",
+    };
   }
 }

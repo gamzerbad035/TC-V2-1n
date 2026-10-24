@@ -55,11 +55,13 @@ export function CooperativePaymentEditor({
       if (!r.ok) throw Error(d.error);
       setSecret("");
       setStatus(d.setup.status);
+      setFailed(d.setup.status === "needs_review");
       if (d.setup.account) setAccount(d.setup.account);
       setMessage(
-        action === "retry"
-          ? "Account setup checked."
-          : "Payment configuration saved.",
+        d.setup.message ||
+          (action === "retry"
+            ? "Account setup checked."
+            : "Payment configuration saved."),
       );
     } catch (e) {
       setFailed(true);

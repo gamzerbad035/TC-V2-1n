@@ -79,11 +79,12 @@ export function CooperativeReceivingAccount({
       setSetup(d.status || "");
       if (!d.account)
         setMessage(
-          d.status === "waiting_gateway"
-            ? "Payment connection is not configured yet. Contact TrustCoop support."
-            : d.status === "profile_required"
-              ? "The registered contact details need a correction. Contact support."
-              : "Account setup is awaiting review. Please contact support.",
+          d.message ||
+            (d.status === "waiting_gateway"
+              ? "Payment connection is not configured yet. Contact TrustCoop support."
+              : d.status === "profile_required"
+                ? "The registered contact details need a correction. Contact support."
+                : "Account setup is awaiting review. Please contact support."),
         );
       setProfile({
         first_name: "",
@@ -155,7 +156,7 @@ export function CooperativeReceivingAccount({
               {setup === "waiting_gateway"
                 ? "Your receiving account is waiting for payment configuration. Contact TrustCoop support to complete setup."
                 : setup === "needs_review"
-                  ? "Paystack account setup needs a review. Contact support or retry using the authorized contact details."
+                  ? "Receiving-account setup needs a review. Retry to check the latest status, or contact support."
                   : setup === "pending"
                     ? "Receiving-account setup is in progress. Refresh to check its status."
                     : "Your registered details are used for receiving-account setup. You can also generate or recover an account below using the authorized contact details."}
