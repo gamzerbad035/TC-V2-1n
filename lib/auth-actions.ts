@@ -29,6 +29,7 @@ export async function sendMemberAction(
   const content = setup
     ? {
         subject: "Set up your TrustCoop member account",
+        text: `${setup.cooperativeName} has created your TrustCoop account. Your membership is approved. Member ID: ${setup.memberId}. Choose your password and confirm your email: ${link} . This link expires in one hour and can be used once. If you did not expect this invitation, contact your cooperative.`,
         html: `<div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;padding:32px;color:#172033"><h1 style="color:#000080;font-size:24px">Welcome to TrustCoop</h1><p>${escapeEmail(setup.cooperativeName)} has created your member account. Your membership is approved.</p><p><strong>Member ID:</strong> ${escapeEmail(setup.memberId)}</p><p>Choose your password to confirm your email and finish setting up your account.</p><p style="margin:28px 0"><a style="background:#000080;color:white;padding:14px 22px;border-radius:8px;text-decoration:none" href="${link}">Set up my account</a></p><p>This secure link expires in one hour and can be used once. If it expires, request a new verification email from the member sign-in page.</p><p>If you were not expecting this invitation, contact your cooperative. Never share your password or verification links.</p></div>`,
       }
     : purpose === "reset"
@@ -49,6 +50,7 @@ export async function sendMemberAction(
       .eq("token_hash", tokenHash(token));
     throw new Error("Email delivery failed. Please request another link.");
   }
+  return { messageId: result.messageId };
 }
 export async function allowAuthRequest(key: string, limit = 5) {
   const { data, error } = await createAdminClient().rpc(

@@ -22,6 +22,7 @@ export function AccountSupport({ platform }: { platform: boolean }) {
       id: string;
       kind: string;
       name: string;
+      action?: "password_reset" | "resend_account";
     } | null>(null),
     [reason, setReason] = useState("");
   const base = platform
@@ -59,7 +60,12 @@ export function AccountSupport({ platform }: { platform: boolean }) {
       const r = await fetch(base, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: target.id, kind: target.kind, reason }),
+        body: JSON.stringify({
+          id: target.id,
+          kind: target.kind,
+          reason,
+          action: target.action || "password_reset",
+        }),
       });
       const d = await r.json();
       if (!r.ok) throw Error(d.error);
@@ -172,15 +178,38 @@ export function AccountSupport({ platform }: { platform: boolean }) {
                     {m.locked_until ? " · Login lock recorded" : ""}
                   </p>
                 </div>
-                <Button
-                  variant="outline"
-                  onClick={() => {
-                    setReason("");
-                    setTarget({ id: m.id, kind: "member", name: m.full_name });
-                  }}
-                >
-                  Send password reset
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                  {!m.email_verified && (
+                    <Button
+                      variant="outline"
+                      onClick={() => {
+                        setReason("");
+                        setTarget({
+                          id: m.id,
+                          kind: "member",
+                          name: m.full_name,
+                          action: "resend_account",
+                        });
+                      }}
+                    >
+                      Resend setup / verification email
+                    </Button>
+                  )}
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      setReason("");
+                      setTarget({
+                        id: m.id,
+                        kind: "member",
+                        name: m.full_name,
+                        action: "password_reset",
+                      });
+                    }}
+                  >
+                    Send password reset
+                  </Button>
+                </div>
               </article>
             ))}
             {!result.members.length && (
@@ -229,9 +258,13 @@ export function AccountSupport({ platform }: { platform: boolean }) {
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Send password-reset instructions</DialogTitle>
+            <DialogTitle>
+              {target?.action === "resend_account"
+                ? "Resend account email"
+                : "Send password-reset instructions"}
+            </DialogTitle>
             <DialogDescription>
-              Send a secure recovery email to {target?.name} at their registered
+              Send a secure account email to {target?.name} at their registered
               address. No password will be changed by this action.
             </DialogDescription>
           </DialogHeader>
@@ -245,7 +278,7 @@ export function AccountSupport({ platform }: { platform: boolean }) {
             maxLength={1000}
           />
           <Button disabled={busy || reason.trim().length < 10} onClick={reset}>
-            {busy ? "Sending…" : "Send recovery email"}
+            {busy ? "Sending…" : "Send email"}
           </Button>
         </DialogContent>
       </Dialog>

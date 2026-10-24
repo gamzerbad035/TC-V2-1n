@@ -174,12 +174,14 @@ export async function POST(request: NextRequest) {
         { status: 400 },
       );
     let verificationEmailSent = false;
+    let emailMessageId: string | null = null;
     try {
-      await sendMemberAction(member, "reset", {
+      const delivery = await sendMemberAction(member, "reset", {
         cooperativeName: org.name,
         memberId: member.member_id,
       });
       verificationEmailSent = true;
+      emailMessageId = delivery?.messageId || null;
     } catch {
       console.error("Member verification email could not be delivered");
     }
@@ -205,6 +207,7 @@ export async function POST(request: NextRequest) {
     await recordAdminEvent(request, actor, "member.created", "success", {
       member_id: member.id,
       verification_email_sent: verificationEmailSent,
+      email_message_id: emailMessageId,
       wallet_ready: !walletError,
     });
     return NextResponse.json({

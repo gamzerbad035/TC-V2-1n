@@ -1,50 +1,52 @@
-import { Resend } from "resend"
-import * as React from "react"
+import { Resend } from "resend";
+import * as React from "react";
 
-const resend = new Resend(process.env.RESEND_API_KEY)
+const resend = new Resend(process.env.RESEND_API_KEY);
 
-const BRAND_COLOR = "#000080" // Navy blue
-const BRAND_NAME = "TrustCoop"
-const BRAND_DOMAIN = "trustcoopapp.com"
+const BRAND_COLOR = "#000080"; // Navy blue
+const BRAND_NAME = "TrustCoop";
+const BRAND_DOMAIN = "trustcoopapp.com";
 
 interface SendEmailParams {
-  to: string
-  subject: string
-  html: string
-  threadId?: string
-  replyTo?: string
-  tags?: { name: string; value: string }[]
+  to: string;
+  subject: string;
+  html: string;
+  text?: string;
+  threadId?: string;
+  replyTo?: string;
+  tags?: { name: string; value: string }[];
 }
 
 function generateMessageId(prefix = "msg"): string {
-  const timestamp = Date.now()
-  const random = Math.random().toString(36).substring(2, 15)
-  return `<${prefix}-${timestamp}-${random}@${BRAND_DOMAIN}>`
+  const timestamp = Date.now();
+  const random = Math.random().toString(36).substring(2, 15);
+  return `<${prefix}-${timestamp}-${random}@${BRAND_DOMAIN}>`;
 }
 
 export async function sendEmail({
   to,
   subject,
   html,
+  text,
   threadId,
   replyTo,
   tags,
 }: SendEmailParams): Promise<{ success: boolean; messageId?: string }> {
   try {
     if (!process.env.RESEND_API_KEY) {
-      console.error("RESEND_API_KEY is not set")
-      return { success: false }
+      console.error("RESEND_API_KEY is not set");
+      return { success: false };
     }
 
-    const messageId = generateMessageId()
+    const messageId = generateMessageId();
 
     const headers: Record<string, string> = {
       "X-Entity-Ref-ID": messageId,
-    }
+    };
 
     if (threadId) {
-      headers["In-Reply-To"] = threadId
-      headers["References"] = threadId
+      headers["In-Reply-To"] = threadId;
+      headers["References"] = threadId;
     }
 
     const { data, error } = await resend.emails.send({
@@ -52,24 +54,29 @@ export async function sendEmail({
       to: [to],
       subject,
       html,
+      ...(text ? { text } : {}),
       replyTo: replyTo || `support@${BRAND_DOMAIN}`,
       headers,
       tags: tags || [{ name: "brand", value: BRAND_NAME.toLowerCase() }],
-    })
+    });
 
-    if (error) {
-      console.error("Email send error:", error)
-      return { success: false }
+    if (error || !data?.id) {
+      console.error("Email send error:", error);
+      return { success: false };
     }
 
-    return { success: true, messageId: data?.id }
+    return { success: true, messageId: data?.id };
   } catch (error) {
-    console.error("Email error:", error)
-    return { success: false }
+    console.error("Email error:", error);
+    return { success: false };
   }
 }
 
-function emailWrapper(content: string, title: string, subtitle?: string): string {
+function emailWrapper(
+  content: string,
+  title: string,
+  subtitle?: string,
+): string {
   return `
     <!DOCTYPE html>
     <html>
@@ -99,16 +106,16 @@ function emailWrapper(content: string, title: string, subtitle?: string): string
       </div>
     </body>
     </html>
-  `
+  `;
 }
 
 export const emailTemplates = {
   // Member registration confirmation (sent to the member)
   memberRegistrationConfirmation: (data: {
-    memberName: string
-    cooperativeName: string
-    memberId: string
-    email: string
+    memberName: string;
+    cooperativeName: string;
+    memberId: string;
+    email: string;
   }) => ({
     subject: `[${BRAND_NAME}] Registration Received - ${data.cooperativeName}`,
     html: emailWrapper(
@@ -144,11 +151,11 @@ export const emailTemplates = {
 
   // Cooperative registration confirmation (sent to the cooperative applicant)
   cooperativeRegistrationConfirmation: (data: {
-    cooperativeName: string
-    adminName: string
-    cooperativeId: string
-    email: string
-    planName: string
+    cooperativeName: string;
+    adminName: string;
+    cooperativeId: string;
+    email: string;
+    planName: string;
   }) => ({
     subject: `[${BRAND_NAME}] Your Cooperative Registration - ${data.cooperativeName}`,
     html: emailWrapper(
@@ -191,11 +198,11 @@ export const emailTemplates = {
 
   // New member registration notification to admin
   newMemberRegistration: (data: {
-    cooperativeName: string
-    memberName: string
-    memberEmail: string
-    memberId: string
-    memberPhone: string
+    cooperativeName: string;
+    memberName: string;
+    memberEmail: string;
+    memberId: string;
+    memberPhone: string;
   }) => ({
     subject: `[${BRAND_NAME}] New Member Registration - ${data.memberName}`,
     html: emailWrapper(
@@ -233,10 +240,10 @@ export const emailTemplates = {
 
   // Member approved notification
   memberApproved: (data: {
-    memberName: string
-    cooperativeName: string
-    memberId: string
-    loginUrl: string
+    memberName: string;
+    cooperativeName: string;
+    memberId: string;
+    loginUrl: string;
   }) => ({
     subject: `[${BRAND_NAME}] Welcome to ${data.cooperativeName} - Membership Approved!`,
     html: emailWrapper(
@@ -269,9 +276,9 @@ export const emailTemplates = {
 
   // Member rejected notification
   memberRejected: (data: {
-    memberName: string
-    cooperativeName: string
-    reason?: string
+    memberName: string;
+    cooperativeName: string;
+    reason?: string;
   }) => ({
     subject: `[${BRAND_NAME}] Membership Application Update - ${data.cooperativeName}`,
     html: emailWrapper(
@@ -301,12 +308,12 @@ export const emailTemplates = {
 
   // Loan application notification to admin/loan officer
   newLoanApplication: (data: {
-    cooperativeName: string
-    memberName: string
-    memberId: string
-    loanAmount: number
-    loanType: string
-    duration: number
+    cooperativeName: string;
+    memberName: string;
+    memberId: string;
+    loanAmount: number;
+    loanType: string;
+    duration: number;
   }) => ({
     subject: `[${BRAND_NAME}] New Loan Application - ${data.memberName}`,
     html: emailWrapper(
@@ -348,12 +355,12 @@ export const emailTemplates = {
 
   // Loan approved notification to member
   loanApproved: (data: {
-    memberName: string
-    cooperativeName: string
-    loanAmount: number
-    totalAmount: number
-    monthlyPayment: number
-    duration: number
+    memberName: string;
+    cooperativeName: string;
+    loanAmount: number;
+    totalAmount: number;
+    monthlyPayment: number;
+    duration: number;
   }) => ({
     subject: `[${BRAND_NAME}] Your Loan Has Been Approved!`,
     html: emailWrapper(
@@ -397,10 +404,10 @@ export const emailTemplates = {
 
   // Loan disbursed notification
   loanDisbursed: (data: {
-    memberName: string
-    cooperativeName: string
-    loanAmount: number
-    disbursementDate: string
+    memberName: string;
+    cooperativeName: string;
+    loanAmount: number;
+    disbursementDate: string;
   }) => ({
     subject: `[${BRAND_NAME}] Loan Disbursement Complete`,
     html: emailWrapper(
@@ -427,10 +434,10 @@ export const emailTemplates = {
 
   // Loan rejected notification
   loanRejected: (data: {
-    memberName: string
-    cooperativeName: string
-    loanAmount: number
-    reason?: string
+    memberName: string;
+    cooperativeName: string;
+    loanAmount: number;
+    reason?: string;
   }) => ({
     subject: `[${BRAND_NAME}] Loan Application Update`,
     html: emailWrapper(
@@ -458,14 +465,13 @@ export const emailTemplates = {
 
   // Password reset (temporary password)
 
-
   // Deposit confirmation
   depositConfirmation: (data: {
-    memberName: string
-    cooperativeName: string
-    amount: number
-    newBalance: number
-    transactionRef: string
+    memberName: string;
+    cooperativeName: string;
+    amount: number;
+    newBalance: number;
+    transactionRef: string;
   }) => ({
     subject: `[${BRAND_NAME}] Deposit Confirmed - ₦${data.amount.toLocaleString()}`,
     html: emailWrapper(
@@ -502,12 +508,12 @@ export const emailTemplates = {
 
   // Cooperative registration credentials
   cooperativeCredentials: (data: {
-    adminName: string
-    cooperativeName: string
-    cooperativeId: string
-    email: string
-    temporaryPassword: string
-    loginUrl: string
+    adminName: string;
+    cooperativeName: string;
+    cooperativeId: string;
+    email: string;
+    temporaryPassword: string;
+    loginUrl: string;
   }) => ({
     subject: `[${BRAND_NAME}] Welcome! Your Cooperative Has Been Approved`,
     html: emailWrapper(
@@ -558,9 +564,9 @@ export const emailTemplates = {
 
   // Cooperative application rejected
   cooperativeRejected: (data: {
-    cooperativeName: string
-    reason: string
-    contactEmail: string
+    cooperativeName: string;
+    reason: string;
+    contactEmail: string;
   }) => ({
     subject: `[${BRAND_NAME}] Cooperative Application Update`,
     html: emailWrapper(
@@ -591,9 +597,9 @@ export const emailTemplates = {
 
   // Password reset
   passwordReset: (data: {
-    name: string
-    resetLink: string
-    expiresIn: string
+    name: string;
+    resetLink: string;
+    expiresIn: string;
   }) => ({
     subject: `[${BRAND_NAME}] Password Reset Request`,
     html: emailWrapper(
@@ -619,10 +625,10 @@ export const emailTemplates = {
 
   // Member login notification
   memberLoginNotification: (data: {
-    name: string
-    loginTime: string
-    ipAddress?: string
-    location?: string
+    name: string;
+    loginTime: string;
+    ipAddress?: string;
+    location?: string;
   }) => ({
     subject: `[${BRAND_NAME}] New Login to Your Account`,
     html: emailWrapper(
@@ -648,12 +654,12 @@ export const emailTemplates = {
 
   // Loan approval notification
   loanApprovalNotification: (data: {
-    name: string
-    loanAmount: string
-    loanType: string
-    approvalDate: string
-    duration: string
-    interestRate: string
+    name: string;
+    loanAmount: string;
+    loanType: string;
+    approvalDate: string;
+    duration: string;
+    interestRate: string;
   }) => ({
     subject: `[${BRAND_NAME}] Your Loan Application Has Been Approved!`,
     html: emailWrapper(
@@ -698,12 +704,12 @@ export const emailTemplates = {
 
   // Loan disbursement notification
   loanDisbursementNotification: (data: {
-    name: string
-    loanAmount: string
-    accountNumber?: string
-    bankName?: string
-    disbursementDate: string
-    loanType: string
+    name: string;
+    loanAmount: string;
+    accountNumber?: string;
+    bankName?: string;
+    disbursementDate: string;
+    loanType: string;
   }) => ({
     subject: `[${BRAND_NAME}] Your Loan Has Been Disbursed!`,
     html: emailWrapper(
@@ -758,12 +764,12 @@ export const emailTemplates = {
 
   // Repayment reminder
   repaymentReminderNotification: (data: {
-    name: string
-    loanAmount: string
-    dueDate: string
-    amountDue: string
-    remainingBalance: string
-    daysUntilDue: number
+    name: string;
+    loanAmount: string;
+    dueDate: string;
+    amountDue: string;
+    remainingBalance: string;
+    daysUntilDue: number;
   }) => ({
     subject: `[${BRAND_NAME}] ${data.daysUntilDue <= 0 ? "URGENT: " : ""}Loan Repayment ${data.daysUntilDue <= 0 ? "Overdue" : "Reminder"}`,
     html: emailWrapper(
@@ -814,11 +820,11 @@ export const emailTemplates = {
 
   // Repayment processed notification
   repaymentProcessedNotification: (data: {
-    name: string
-    amountPaid: string
-    paymentDate: string
-    remainingBalance: string
-    nextDueDate?: string
+    name: string;
+    amountPaid: string;
+    paymentDate: string;
+    remainingBalance: string;
+    nextDueDate?: string;
   }) => ({
     subject: `[${BRAND_NAME}] Repayment Processed Successfully`,
     html: emailWrapper(
@@ -864,11 +870,11 @@ export const emailTemplates = {
 
   // Savings deposit notification
   savingsDepositNotification: (data: {
-    name: string
-    amount: string
-    planName: string
-    currentBalance: string
-    transactionDate: string
+    name: string;
+    amount: string;
+    planName: string;
+    currentBalance: string;
+    transactionDate: string;
   }) => ({
     subject: `[${BRAND_NAME}] Savings Deposit Confirmed`,
     html: emailWrapper(
@@ -907,11 +913,11 @@ export const emailTemplates = {
 
   // Withdrawal request notification
   withdrawalRequestNotification: (data: {
-    name: string
-    amount: string
-    planName: string
-    reason: string
-    requestDate: string
+    name: string;
+    amount: string;
+    planName: string;
+    reason: string;
+    requestDate: string;
   }) => ({
     subject: `[${BRAND_NAME}] Withdrawal Request Received`,
     html: emailWrapper(
@@ -949,23 +955,23 @@ export const emailTemplates = {
       "Your request is pending review",
     ),
   }),
-}
+};
 
 // React Email Components for Repayment Notifications
 export interface RepaymentSuccessEmailProps {
-  memberName: string
-  paymentAmount: number
-  remainingBalance: number
-  paidDate: string
-  nextPaymentDate?: string
+  memberName: string;
+  paymentAmount: number;
+  remainingBalance: number;
+  paidDate: string;
+  nextPaymentDate?: string;
 }
 
 export interface RepaymentFailedEmailProps {
-  memberName: string
-  loanAmount: number
-  paymentAmount: number
-  walletBalance: number
-  requiredAmount: number
+  memberName: string;
+  loanAmount: number;
+  paymentAmount: number;
+  walletBalance: number;
+  requiredAmount: number;
 }
 
 export function RepaymentSuccessEmail({
@@ -979,7 +985,10 @@ export function RepaymentSuccessEmail({
     <div>
       <h2>Repayment Successful</h2>
       <p>Dear {memberName},</p>
-      <p>Your loan repayment of ₦{paymentAmount.toLocaleString()} has been processed successfully.</p>
+      <p>
+        Your loan repayment of ₦{paymentAmount.toLocaleString()} has been
+        processed successfully.
+      </p>
       <p>
         <strong>Payment Amount:</strong> ₦{paymentAmount.toLocaleString()}
       </p>
@@ -996,7 +1005,7 @@ export function RepaymentSuccessEmail({
       )}
       <p>Thank you for your timely payment.</p>
     </div>
-  )
+  );
 }
 
 export function RepaymentFailedEmail({
@@ -1010,7 +1019,10 @@ export function RepaymentFailedEmail({
     <div>
       <h2>Repayment Failed - Insufficient Funds</h2>
       <p>Dear {memberName},</p>
-      <p>We attempted to process your loan repayment but there were insufficient funds in your wallet.</p>
+      <p>
+        We attempted to process your loan repayment but there were insufficient
+        funds in your wallet.
+      </p>
       <p>
         <strong>Loan Amount:</strong> ₦{loanAmount.toLocaleString()}
       </p>
@@ -1018,13 +1030,14 @@ export function RepaymentFailedEmail({
         <strong>Payment Required:</strong> ₦{paymentAmount.toLocaleString()}
       </p>
       <p>
-        <strong>Current Wallet Balance:</strong> ₦{walletBalance.toLocaleString()}
+        <strong>Current Wallet Balance:</strong> ₦
+        {walletBalance.toLocaleString()}
       </p>
       <p>
-        <strong>Additional Amount Needed:</strong> ₦{requiredAmount.toLocaleString()}
+        <strong>Additional Amount Needed:</strong> ₦
+        {requiredAmount.toLocaleString()}
       </p>
       <p>Please top up your wallet to complete the repayment.</p>
     </div>
-  )
+  );
 }
-

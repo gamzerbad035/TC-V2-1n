@@ -140,7 +140,9 @@ export async function supportReset(request: Request, platform: boolean) {
         { status: 403 },
       );
     const body = await request.json();
+    const action = body.action || "password_reset";
     if (
+      !["password_reset", "resend_account"].includes(action) ||
       !/^[a-f0-9-]{36}$/i.test(body.id || "") ||
       !["member", "cooperative"].includes(body.kind) ||
       typeof body.reason !== "string" ||
@@ -159,12 +161,19 @@ export async function supportReset(request: Request, platform: boolean) {
         { error: "Only member support is available here." },
         { status: 403 },
       );
+    if (action === "resend_account" && body.kind !== "member")
+      return NextResponse.json(
+        { error: "Account invitations are available for members only." },
+        { status: 400 },
+      );
     const db = createAdminClient();
     let targetQuery =
       body.kind === "member"
         ? db
             .from("members")
-            .select("id,organization_id,email,full_name,auth_version")
+            .select(
+              "id,organization_id,email,full_name,auth_version,member_id,email_verified,password_changed,status",
+            )
             .eq("id", body.id)
         : db
             .from("organization_admins")
@@ -173,13 +182,37 @@ export async function supportReset(request: Request, platform: boolean) {
             .eq("is_primary", true);
     if (!platform)
       targetQuery = targetQuery.eq("organization_id", actor.organizationId);
-    const { data: target, error } = await targetQuery.maybeSingle();
+    const { data: targetData, error } = await targetQuery.maybeSingle();
+    const target = targetData as unknown as {
+      id: string;
+      organization_id: string;
+      email: string;
+      user_id?: string;
+      full_name?: string;
+      auth_version?: number;
+      member_id?: string;
+      email_verified?: boolean;
+      password_changed?: boolean;
+      status?: string;
+    } | null;
     if (error) throw error;
     if (!target)
       return NextResponse.json(
         { error: "Account not found in your access scope." },
         { status: 404 },
       );
+    if (action === "resend_account" && target.email_verified)
+      return NextResponse.json(
+        {
+          error:
+            "This email is already verified. Use Send password reset to help the member regain access.",
+        },
+        { status: 409 },
+      );
+    const event =
+      action === "resend_account"
+        ? "support.account_email"
+        : "support.password_reset";
     if (
       !(await allowAuthRequest("support-reset:" + body.kind + ":" + body.id, 3))
     )
@@ -193,7 +226,7 @@ export async function supportReset(request: Request, platform: boolean) {
     const recorded = await recordAdminEvent(
       request,
       { ...actor, organizationId: target.organization_id },
-      "support.password_reset_requested",
+      event + "_requested",
       "success",
       {
         target_kind: body.kind,
@@ -202,8 +235,37 @@ export async function supportReset(request: Request, platform: boolean) {
       },
     );
     if (!recorded) throw Error("Audit unavailable");
-    if (body.kind === "member") await sendMemberAction(target, "reset");
-    else {
+    let delivery: { messageId?: string } | undefined;
+    if (body.kind === "member") {
+      if (
+        action === "resend_account" &&
+        !(
+          target.password_changed === false &&
+          ["active", "approved"].includes(target.status || "")
+        )
+      ) {
+        delivery = await sendMemberAction(target, "verify");
+      } else {
+        let setup;
+        if (
+          !target.email_verified &&
+          target.password_changed === false &&
+          ["active", "approved"].includes(target.status || "")
+        ) {
+          const { data: org, error: orgError } = await db
+            .from("organizations")
+            .select("name")
+            .eq("id", target.organization_id)
+            .single();
+          if (orgError || !org) throw Error("Cooperative details unavailable");
+          setup = {
+            cooperativeName: org.name,
+            memberId: target.member_id || "",
+          };
+        }
+        delivery = await sendMemberAction(target, "reset", setup);
+      }
+    } else {
       if (!target.user_id) throw Error("Native account unavailable");
       const { data: user, error: userError } = await db.auth.admin.getUserById(
         target.user_id,
@@ -235,20 +297,26 @@ export async function supportReset(request: Request, platform: boolean) {
     await recordAdminEvent(
       request,
       { ...actor, organizationId: target.organization_id },
-      "support.password_reset_sent",
+      event + "_sent",
       "success",
-      { target_kind: body.kind, target_id: body.id },
+      {
+        target_kind: body.kind,
+        target_id: body.id,
+        email_message_id: delivery?.messageId || null,
+      },
     );
     return NextResponse.json({
       success: true,
       message:
-        "Password-reset instructions sent to the registered email address.",
+        action === "resend_account"
+          ? "Account email accepted by the email service. Ask the member to check their inbox and spam folder."
+          : "Password-reset email accepted by the email service. Ask the member to check their inbox and spam folder.",
     });
   } catch {
     return NextResponse.json(
       {
         error:
-          "Reset instructions could not be delivered. No password was changed.",
+          "The email could not be sent. Please try again or contact platform support. No password was changed.",
       },
       { status: 503 },
     );
