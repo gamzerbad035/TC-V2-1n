@@ -3,7 +3,10 @@
 import { ServiceApplicationDetails } from "@/components/member/service-application-details";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { LoanAssessments } from "@/components/staff/loan-assessments";
+import {
+  LoanAssessments,
+  LoanAssessmentHistory,
+} from "@/components/staff/loan-assessments";
 import { LoanReviewTerms } from "@/components/cooperative/loan-review-terms";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -323,6 +326,9 @@ export function ApplicationsManager({
           </div>
         )}
 
+        {loan.status !== "pending" && (
+          <LoanAssessmentHistory loanId={loan.id} owner />
+        )}
         {loan.status === "approved" && (
           <p className="rounded-lg border bg-muted/40 p-3 text-sm text-muted-foreground">
             Approved — awaiting separate funding review. Approval has not moved

@@ -6,15 +6,15 @@ The owner manages access under Staff & responsibilities. Each staff member signs
 
 ## Responsibilities
 
-| Role                     | Workspace                                    | Mutations                               |
-| ------------------------ | -------------------------------------------- | --------------------------------------- |
-| Operations administrator | Members, live support, loans, ledger, reports, activity | Member support and documented loan assessments |
-| Loan officer             | Members, loan assessment and tracking        | Submit a documented loan recommendation |
-| Auditor                  | Members, loans, ledger, reports, activity    | Read only                               |
-| Accounts officer         | Members, ledger, reports                     | Read only                               |
-| Payment desk             | Member identities, completed member deposits | Read only                               |
+| Role                     | Workspace                                               | Mutations                                                               |
+| ------------------------ | ------------------------------------------------------- | ----------------------------------------------------------------------- |
+| Operations administrator | Members, live support, loans, ledger, reports, activity | Member support, documented loan assessments and loan approval/rejection |
+| Loan officer             | Members, loan assessment and tracking                   | Assess, approve or reject pending loan requests                         |
+| Auditor                  | Members, loans, ledger, reports, activity               | Read only                                                               |
+| Accounts officer         | Members, ledger, reports                                | Read only                                                               |
+| Payment desk             | Member identities, completed member deposits            | Read only                                                               |
 
-Owners retain staff management, payment keys, subscriptions and final loan decisions. Recommendations record the staff identity and notes in the cooperative activity feed without changing a loan status or balance. The owner can open Applications to review the request. Legacy owner approval/rejection aliases call decide_cooperative_loan; approval does not fund a loan. Unsafe legacy disbursement, staff wallet deductions and SMS-reminder shortcuts return an explicit rejection. Verified loan funding and member bank payouts remain separate release work; no new payout implementation is claimed.
+Owners retain staff management, payment keys, subscriptions and funding control. Loan officers and Operations administrators can now approve or reject pending loan requests through the verified staff decision workflow. Recommendations record the staff identity and notes in the cooperative activity feed without changing a loan status or balance. The owner can open Applications to review the request. Legacy owner approval/rejection aliases call decide_cooperative_loan; approval does not fund a loan. Unsafe legacy disbursement, staff wallet deductions and SMS-reminder shortcuts return an explicit rejection. Verified loan funding and member bank payouts remain separate release work; no new payout implementation is claimed.
 
 ## Account lifecycle
 
@@ -53,3 +53,15 @@ Operations administrators also handle member live support and have a support-que
 Financial records and wallet summaries follow the cooperative's current payment-key mode. Payment desk sees completed member deposits only. Reporting roles can export the displayed financial-record page; activity export additionally requires the Premium audit export entitlement. The earlier report-count overview remains an operational overview, not a financial statement or revenue report.
 
 Validation includes native database role tests for anonymous access, staff escalation, cross-tenant reads, owner MFA, platform AAL2, browser financial writes, atomic assessments, stale staff versions, repeated requests, non-pending loans and audit-write rollback. The full suite and production build remain required. Signed-in browser and invitation-delivery acceptance are separate from these automated checks.
+
+## Delegated loan decisions — 24 October 2026
+
+Loan officers and Operations administrators now have an explicit `decide_loans` permission. The Loan requests workspace defaults to Pending review and provides status filters, including Approved · awaiting funding. The review dialog loads the recorded applicant and guarantor details, principal, annual interest, duration and repayment terms. It requires review notes and explicit confirmation; if the stored loan changes, the API requires a fresh review. Existing assessment notes remain a separate option.
+
+The private `decide_staff_loan` operation locks the cooperative, staff identity and loan; rechecks role, status, access version, subscription and Standard seat allocation; and permits decisions only on pending loans belonging to that cooperative and an active member. It stores the staff decision, attributed loan status history, activity event and next-stage notifications atomically. Stable request IDs prevent duplicate retries and mismatched reuse. Audit or notification failure rolls back the status change. No wallet balance, disbursement date or payment entry changes during approval.
+
+Approved loans are handed to the owner's Applications page for funding review. Rejected loans carry a member-visible reason. Both the owner and the reviewer can inspect the staff decision history after review. The existing owner funding/payout release boundary remains in place; this change does not implement a new disbursement mechanism.
+
+Auditor, Accounts officer and Payment desk permissions remain read-only. Auditor includes loan/financial/activity inspection; Accounts officer has financial records/reports; Payment desk has member identities and completed member deposits only. Unsupported export links have been removed from member/loan lists; financial and activity exports retain their existing role and plan checks. Native session, MFA, active subscription, seat allocation and tenant checks remain required for every staff request.
+
+Migration: `20261024150107_staff_loan_decisions.sql`. Existing account roles, member funds and loan statuses are not backfilled or altered by deployment. Regression coverage includes all role grants, forbidden decisions, stale reviews, role/session changes, Standard allocation limits, replay/conflicts, attributed history, rollback on audit failure, notifications and unchanged wallet balances. Signed-in browser acceptance remains a deployment check.

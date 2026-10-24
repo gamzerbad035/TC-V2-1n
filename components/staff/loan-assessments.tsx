@@ -42,7 +42,9 @@ export function LoanAssessments({
           {data.assessments.map((x: any) => (
             <article key={x.id} className="rounded-lg border bg-white p-3">
               <p className="text-xs font-semibold">
-                {x.staff_name} · {x.recommendation?.replaceAll("_", " ")}
+                {x.staff_name} ·{" "}
+                {x.kind === "decision" ? "Decision: " : "Assessment: "}
+                {x.recommendation?.replaceAll("_", " ")}
               </p>
               <p className="mt-2 whitespace-pre-wrap text-sm text-slate-600">
                 {x.notes}
@@ -60,7 +62,13 @@ export function LoanAssessments({
   );
 }
 
-export function LoanAssessmentHistory({ loanId }: { loanId: string }) {
+export function LoanAssessmentHistory({
+  loanId,
+  owner = false,
+}: {
+  loanId: string;
+  owner?: boolean;
+}) {
   const [open, setOpen] = useState(false);
   return (
     <details
@@ -70,7 +78,7 @@ export function LoanAssessmentHistory({ loanId }: { loanId: string }) {
       <summary className="cursor-pointer text-xs text-teal-800">
         Assessment history
       </summary>
-      {open && <LoanAssessments loanId={loanId} />}
+      {open && <LoanAssessments loanId={loanId} owner={owner} />}
     </details>
   );
 }

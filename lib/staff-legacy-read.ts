@@ -27,7 +27,24 @@ export async function staffLegacyRead(
     const page = Number(params.get("page") || 1);
     if (!Number.isInteger(page) || page < 1 || page > 10000)
       return NextResponse.json({ error: "Invalid page." }, { status: 400 });
-    const result = await staffWorkspace(session!, section, page);
+    const status = params.get("loanStatus") || "all";
+    if (
+      ![
+        "all",
+        "pending",
+        "approved",
+        "rejected",
+        "active",
+        "disbursed",
+        "defaulted",
+        "completed",
+      ].includes(status)
+    )
+      return NextResponse.json(
+        { error: "Invalid loan status." },
+        { status: 400 },
+      );
+    const result = await staffWorkspace(session!, section, page, false, status);
     if (csv && !result.canExport)
       return NextResponse.json(
         {

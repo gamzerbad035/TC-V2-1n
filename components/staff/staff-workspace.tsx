@@ -46,8 +46,7 @@ const views = {
   },
   loans: {
     title: "Loan workspace",
-    subtitle:
-      "Assess requests, document recommendations and track funded loans.",
+    subtitle: "Review applications, record decisions and track the next stage.",
   },
   transactions: {
     title: "Financial records",
@@ -115,6 +114,21 @@ export function StaffWorkspace({
     [notes, setNotes] = useState(""),
     [pending, setPending] = useState(false),
     [error, setError] = useState("");
+  const [loanStatus, setLoanStatus] = useState("pending");
+  const [confirmed, setConfirmed] = useState(false);
+  const canDecide = staffCan(role, "decide_loans");
+  const {
+    data: review,
+    error: reviewError,
+    mutate: reloadReview,
+  } = useSWR(
+    loan ? `/api/staff/loan-decisions?loanId=${loan.id}` : null,
+    fetcher,
+    { shouldRetryOnError: false },
+  );
+  useEffect(() => {
+    setConfirmed(false);
+  }, [loan?.id, review?.loan?.updated_at]);
   const busy = useRef(false);
   const {
     data,
@@ -122,34 +136,55 @@ export function StaffWorkspace({
     isLoading,
     isValidating,
     mutate,
-  } = useSWR(`${endpoint}?section=${section}&page=${page}`, fetcher, {
-    revalidateOnFocus: true,
-    shouldRetryOnError: false,
-    refreshInterval: 60000,
-  });
+  } = useSWR(
+    `${endpoint}?section=${section}&page=${page}${section === "loans" ? "&loanStatus=" + loanStatus : ""}`,
+    fetcher,
+    {
+      revalidateOnFocus: true,
+      shouldRetryOnError: false,
+      refreshInterval: 60000,
+    },
+  );
   useEffect(() => {
     if (loadError?.status === 401) router.replace("/staff/login");
   }, [loadError, router]);
   const assessmentRetry = useRef<{ key: string; id: string } | null>(null);
   const submit = async () => {
     if (busy.current || !loan) return;
+    const deciding = canDecide && recommendation !== "more_information";
+    if (deciding && (!review?.loan || reviewError || !confirmed)) {
+      setError("Load and confirm the loan details before deciding.");
+      return;
+    }
     busy.current = true;
     setPending(true);
     setError("");
     try {
-      const key = JSON.stringify([loan.id, recommendation, notes]);
+      const key = JSON.stringify([
+        loan.id,
+        recommendation,
+        notes,
+        review?.loan?.updated_at,
+      ]);
       if (assessmentRetry.current?.key !== key)
         assessmentRetry.current = { key, id: crypto.randomUUID() };
-      const response = await fetch("/api/staff/recommendations", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          requestId: assessmentRetry.current.id,
-          loanId: loan.id,
-          recommendation,
-          notes,
-        }),
-      });
+      const response = await fetch(
+        deciding ? "/api/staff/loan-decisions" : "/api/staff/recommendations",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            requestId: assessmentRetry.current.id,
+            loanId: loan.id,
+            recommendation,
+            action: recommendation,
+            expectedUpdatedAt:
+              review?.loan?.updated_at || review?.loan?.created_at,
+            confirmed,
+            notes,
+          }),
+        },
+      );
       const result = await response.json();
       if (!response.ok) throw Error(result.error);
       toast.success(result.message);
@@ -259,7 +294,7 @@ export function StaffWorkspace({
                         {
                           section: "loans",
                           href: "/staff/loan-control",
-                          label: "Loan assessments",
+                          label: "Loan requests",
                           icon: Landmark,
                         },
                         {
@@ -324,13 +359,37 @@ export function StaffWorkspace({
                     · 25 per page
                   </p>
                 </div>
-                {data.canExport && !ownerView && (
-                  <a
-                    className="text-xs font-medium text-teal-800 underline"
-                    href={`/api/staff/export/${section === "audit" ? "system-logs" : "transactions"}?page=${page}`}
+                {data.canExport &&
+                  !ownerView &&
+                  ["audit", "transactions"].includes(section) && (
+                    <a
+                      className="text-xs font-medium text-teal-800 underline"
+                      href={`/api/staff/export/${section === "audit" ? "system-logs" : "transactions"}?page=${page}`}
+                    >
+                      Export this page (CSV)
+                    </a>
+                  )}
+                {section === "loans" && (
+                  <select
+                    aria-label="Loan status"
+                    value={loanStatus}
+                    onChange={(event) => {
+                      setLoanStatus(event.target.value);
+                      setPage(1);
+                    }}
+                    className="rounded-md border bg-white p-2 text-sm"
                   >
-                    Export this page (CSV)
-                  </a>
+                    <option value="pending">Pending review</option>
+                    <option value="approved">
+                      Approved · awaiting funding
+                    </option>
+                    <option value="active">Active loans</option>
+                    <option value="disbursed">Disbursed</option>
+                    <option value="defaulted">Overdue / defaulted</option>
+                    <option value="rejected">Rejected</option>
+                    <option value="completed">Completed</option>
+                    <option value="all">All loans</option>
+                  </select>
                 )}
                 <Input
                   value={search}
@@ -425,13 +484,18 @@ export function StaffWorkspace({
                                     setError("");
                                     setNotes("");
                                     setRecommendation("more_information");
+                                    setConfirmed(false);
                                   }}
                                 >
-                                  Assess request
+                                  {canDecide
+                                    ? "Review & decide"
+                                    : "Assess request"}
                                 </Button>
                               ) : (
                                 <span className="text-xs text-slate-400">
-                                  Read only
+                                  {row.status === "approved"
+                                    ? "Next: owner funding review"
+                                    : "Read only"}
                                 </span>
                               )}
                               {staffCan(role, "recommend") && (
@@ -545,10 +609,13 @@ export function StaffWorkspace({
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Loan assessment</DialogTitle>
+            <DialogTitle>
+              {canDecide ? "Review loan request" : "Loan assessment"}
+            </DialogTitle>
             <DialogDescription>
-              Document your recommendation for the cooperative owner. This does
-              not approve, fund or debit the loan.
+              {canDecide
+                ? "Approve or reject the request after reviewing its recorded terms. Approved loans proceed to cooperative owner funding review. No funds move at this step."
+                : "Document your recommendation for the cooperative owner."}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
@@ -556,8 +623,75 @@ export function StaffWorkspace({
               {loan?.members?.full_name} · {memberMoney(loan?.loan_amount)}
             </p>
             {loan && <LoanAssessments loanId={loan.id} />}
+            {reviewError ? (
+              <p role="alert" className="text-sm text-red-700">
+                Loan details could not be loaded.{" "}
+                <button
+                  className="underline"
+                  onClick={() => void reloadReview()}
+                >
+                  Retry
+                </button>
+              </p>
+            ) : !review ? (
+              <p className="text-sm text-slate-500">
+                Loading application details…
+              </p>
+            ) : (
+              <section className="rounded-lg border bg-slate-50 p-4 text-sm space-y-2">
+                <h3 className="font-semibold">Recorded application</h3>
+                <p>
+                  {review.member.full_name} · {review.member.member_id} ·{" "}
+                  {review.member.status}
+                </p>
+                <p>
+                  {review.member.email} · {review.member.phone}
+                </p>
+                <p>{review.loan.applicant_address || review.member.address}</p>
+                <p>Occupation: {review.member.occupation || "Not provided"}</p>
+                <p>
+                  Declared monthly income:{" "}
+                  {review.loan.monthly_income == null &&
+                  review.member.monthly_income == null
+                    ? "Not provided"
+                    : memberMoney(
+                        review.loan.monthly_income ??
+                          review.member.monthly_income,
+                      )}
+                </p>
+                <p>
+                  Principal: {memberMoney(review.loan.loan_amount)} · Interest:{" "}
+                  {review.loan.interest_rate}% · Duration:{" "}
+                  {review.loan.duration_months} months
+                </p>
+                <p>
+                  Total repayment: {memberMoney(review.loan.total_amount)} ·
+                  Monthly instalment: {memberMoney(review.loan.monthly_payment)}
+                </p>
+                <p className="whitespace-pre-wrap">
+                  Purpose: {review.loan.purpose}
+                </p>
+                {review.loan.guarantor_name && (
+                  <p>
+                    Guarantor: {review.loan.guarantor_name} ·{" "}
+                    {review.loan.guarantor_phone}
+                  </p>
+                )}
+                {review.loan.guarantor2_name && (
+                  <p>
+                    Second guarantor: {review.loan.guarantor2_name} ·{" "}
+                    {review.loan.guarantor2_phone}
+                  </p>
+                )}
+                {review.loan.additional_notes && (
+                  <p className="whitespace-pre-wrap">
+                    Applicant notes: {review.loan.additional_notes}
+                  </p>
+                )}
+              </section>
+            )}
             <div className="space-y-2">
-              <Label htmlFor="staff-recommend">Recommendation</Label>
+              <Label htmlFor="staff-recommend">Review outcome</Label>
               <select
                 id="staff-recommend"
                 value={recommendation}
@@ -566,10 +700,16 @@ export function StaffWorkspace({
                 className="w-full rounded-md border p-2"
               >
                 <option value="more_information">
-                  Request more information
+                  Record follow-up assessment
                 </option>
-                <option value="approve">Recommend approval</option>
-                <option value="reject">Recommend rejection</option>
+                <option value="approve">
+                  {canDecide
+                    ? "Approve · send for funding review"
+                    : "Recommend approval"}
+                </option>
+                <option value="reject">
+                  {canDecide ? "Reject application" : "Recommend rejection"}
+                </option>
               </select>
             </div>
             <div className="space-y-2">
@@ -584,6 +724,20 @@ export function StaffWorkspace({
                 placeholder="Explain eligibility, affordability and any concerns."
               />
             </div>
+            {canDecide && recommendation !== "more_information" && (
+              <label className="flex items-start gap-3 text-sm">
+                <input
+                  type="checkbox"
+                  checked={confirmed}
+                  onChange={(event) => setConfirmed(event.target.checked)}
+                  disabled={pending || !review || !!reviewError}
+                />
+                <span>
+                  I have reviewed the application and recorded terms. Rejection
+                  notes will be visible to the member.
+                </span>
+              </label>
+            )}
             {error && (
               <p role="alert" className="text-sm text-red-700">
                 {error}
@@ -599,10 +753,20 @@ export function StaffWorkspace({
               Cancel
             </Button>
             <Button
-              disabled={pending || notes.trim().length < 10}
+              disabled={
+                pending ||
+                notes.trim().length < 10 ||
+                (canDecide &&
+                  recommendation !== "more_information" &&
+                  (!confirmed || !review || !!reviewError))
+              }
               onClick={submit}
             >
-              {pending ? "Submitting…" : "Submit recommendation"}
+              {pending
+                ? "Submitting…"
+                : canDecide && recommendation !== "more_information"
+                  ? "Confirm decision"
+                  : "Save assessment"}
             </Button>
           </DialogFooter>
         </DialogContent>

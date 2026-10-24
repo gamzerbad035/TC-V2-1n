@@ -22,6 +22,21 @@ export async function staffAssessments(
   if (staff) q = q.eq("staff_id", staff);
   const r = await q;
   if (r.error) throw Error("Assessments unavailable");
+  let decisions = db
+    .from("staff_loan_decisions")
+    .select("id,staff_id,staff_name,staff_role,action,notes,created_at")
+    .eq("organization_id", org)
+    .eq("loan_id", loan)
+    .order("created_at", { ascending: false })
+    .limit(25);
+  if (staff) decisions = decisions.eq("staff_id", staff);
+  const decided = await decisions;
+  if (decided.error) throw Error("Loan decision history unavailable");
+  const decisionHistory = (decided.data || []).map((row) => ({
+    ...row,
+    recommendation: row.action,
+    kind: "decision",
+  }));
   // Preserve assessments recorded by the previous audit-only workflow.
   let legacy = db
     .from("admin_access_events")
@@ -45,7 +60,7 @@ export async function staffAssessments(
       notes: x.details?.notes,
       created_at: x.created_at,
     }));
-  return [...(r.data || []), ...history]
+  return [...decisionHistory, ...(r.data || []), ...history]
     .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))
     .slice(0, 25);
 }

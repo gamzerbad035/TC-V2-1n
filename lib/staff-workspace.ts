@@ -18,6 +18,7 @@ export async function staffWorkspace(
   section: StaffSection,
   page = 1,
   staffOnly = false,
+  loanStatus = "all",
 ) {
   if (!staffCan(session.role, section)) throw Error("Forbidden");
   const db = createAdminClient();
@@ -146,6 +147,21 @@ export async function staffWorkspace(
       )
       .eq("organization_id", org)
       .order("application_date", { ascending: false });
+  if (section === "loans" && loanStatus !== "all") {
+    if (
+      ![
+        "pending",
+        "approved",
+        "rejected",
+        "active",
+        "disbursed",
+        "defaulted",
+        "completed",
+      ].includes(loanStatus)
+    )
+      throw Error("Invalid loan status");
+    query = query!.eq("status", loanStatus);
+  }
   if (section === "transactions") {
     query = db
       .from("transactions")
