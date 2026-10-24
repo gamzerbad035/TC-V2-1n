@@ -60,6 +60,6 @@ export function snapshotTransactions(wallet: Record<string, any>) {
     ...entry,
     reference_number: entry.reference,
     metadata: { direction: entry.direction },
-    description: entry.transaction_type,
+    description: entry.description || entry.transaction_type,
   }));
 }

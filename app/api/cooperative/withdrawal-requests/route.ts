@@ -1,3 +1,5 @@
+import { walletMode } from "@/lib/cooperative-wallet";
+import { savingsRequestBalances } from "@/lib/member-savings-snapshot";
 import { cooperativeActor } from "@/lib/console/server";
 import { type NextRequest, NextResponse } from "next/server";
 import { createClient, createAdminClient } from "@/lib/supabase/server";
@@ -41,6 +43,7 @@ export async function GET() {
       `,
       )
       .eq("organization_id", actor.organizationId)
+      .eq("financial_mode", await walletMode(actor.organizationId))
       .order("created_at", { ascending: false });
 
     if (error) {
@@ -51,7 +54,12 @@ export async function GET() {
       );
     }
 
-    return NextResponse.json({ requests: requests || [] });
+    return NextResponse.json({
+      requests: await savingsRequestBalances(
+        actor.organizationId,
+        requests || [],
+      ),
+    });
   } catch (error) {
     console.error("Withdrawal requests API error:", error);
     return NextResponse.json(

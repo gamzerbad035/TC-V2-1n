@@ -85,6 +85,12 @@ const links = [
     group: "Finance",
   },
   {
+    path: "/member-savings",
+    label: "Member savings",
+    icon: PiggyBank,
+    group: "Finance",
+  },
+  {
     path: "/savings-programs",
     label: "Savings programmes",
     icon: PiggyBank,

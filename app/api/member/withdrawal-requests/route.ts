@@ -1,3 +1,5 @@
+import { walletMode } from "@/lib/cooperative-wallet";
+import { savingsRequestBalances } from "@/lib/member-savings-snapshot";
 import { type NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/server";
 import { getMemberSession } from "@/lib/member-auth";
@@ -43,6 +45,7 @@ export async function GET() {
       )
       .eq("member_id", session.memberId)
       .eq("organization_id", session.organizationId)
+      .eq("financial_mode", await walletMode(session.organizationId))
       .order("created_at", { ascending: false });
 
     if (error) {
@@ -53,7 +56,12 @@ export async function GET() {
       );
     }
 
-    return NextResponse.json({ requests: requests || [] });
+    return NextResponse.json({
+      requests: await savingsRequestBalances(
+        session.organizationId,
+        requests || [],
+      ),
+    });
   } catch (error) {
     console.error("[v0] Withdrawal requests API error:", error);
     return NextResponse.json(

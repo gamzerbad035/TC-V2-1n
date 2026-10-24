@@ -108,7 +108,8 @@ export async function GET() {
       totalSavings:
         Number(totals.personal_savings || 0) +
         Number(totals.programme_savings || 0),
-      activeSavingsPlans: savingsPlans?.length || 0,
+      activeSavingsPlans:
+        totals.active_personal_savings ?? savingsPlans?.length ?? 0,
       pendingBalance: mode === "test" ? 0 : pendingBalance,
     });
   } catch (error) {
