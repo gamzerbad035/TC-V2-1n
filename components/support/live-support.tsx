@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
+import { PublicHelp } from "./public-help";
 import { SUPPORT_QUESTIONS } from "@/lib/support-policy";
 import type { SupportPortal } from "@/lib/support-policy";
 type Conversation = {
@@ -656,6 +657,13 @@ export function SupportLauncher() {
       clearInterval(timer);
     };
   }, [portal, hidden]);
+  // Public help has no dependency on authenticated support endpoints.
+  if (
+    !portal ||
+    (/login|signup|register|password|account-action|verify|mfa/.test(path) &&
+      !path.includes("live-support"))
+  )
+    return <PublicHelp key={path} />;
   if (!access || hidden) return null;
   return (
     <div className="fixed bottom-5 right-5 z-50 flex flex-col items-end gap-3">

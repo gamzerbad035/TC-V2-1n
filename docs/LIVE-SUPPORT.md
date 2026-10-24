@@ -29,3 +29,7 @@ Latest 100 conversations per status view; status filters keep waiting conversati
 The locked RPC serializes assignment, preserves idempotent message retries and suppresses delayed AI responses after takeover or later messages. Assignment/resolution history is persisted as system events in the transcript. Schema is additive; no existing account or financial data is changed.
 
 Run `node --test tests/live-support.test.mjs`, full `node --test tests/*.test.mjs`, TypeScript and the production build. Tests cover tenant/channel boundaries, private database grants, retry safety, double claims, reassignment restrictions, closed conversations, preset answers and stale assistant responses. Signed-in multi-browser acceptance requires deployment/account testing.
+
+## Visitor help
+
+Public, login and registration pages show a Live help button with preset answers. The accessible popover supports Escape, keyboard focus and collapsible questions, with a Contact link for further help. Visitor help does not fetch private conversations or create anonymous support sessions. Authenticated portal conversations retain their existing access controls. No AI provider key is needed.
