@@ -39,7 +39,7 @@ const plans: Plan[] = [
     features: [
       "Everything in Basic, plus:",
       "Unlimited savings & loan products",
-      "SMS notifications (500/month)",
+      "SMS broadcasts (500/month)",
       "Advanced reporting & analytics",
       "Up to 5 admin users",
       "Priority email & phone support",
@@ -55,7 +55,7 @@ const plans: Plan[] = [
     members: "Unlimited members",
     features: [
       "Everything in Standard, plus:",
-      "Unlimited SMS notifications",
+      "Unlimited SMS broadcasts",
       "Unlimited admin users",
       "Multi-branch management",
       "Custom branding & API access",
@@ -77,7 +77,7 @@ const comparison: { feature: string; values: [Cell, Cell, Cell] }[] = [
   { feature: "Member management", values: [true, true, true] },
   { feature: "Savings tracking", values: ["Basic", "Full", "Full"] },
   { feature: "Loan management", values: ["Basic", "Full", "Full"] },
-  { feature: "SMS notifications", values: [false, "500/month", "Unlimited"] },
+  { feature: "SMS broadcasts", values: [false, "500/month", "Unlimited"] },
   { feature: "Reporting", values: ["Basic", "Advanced", "Custom"] },
   { feature: "Role-based access", values: [false, true, true] },
   { feature: "Audit trail", values: [false, true, "Advanced"] },
@@ -113,7 +113,7 @@ function ComparisonCell({ value }: { value: Cell }) {
   return <>{value}</>;
 }
 
-export function Pricing() {
+export function Pricing({ accountUrl }: { accountUrl?: string } = {}) {
   return (
     <section id="pricing" className="scroll-mt-24 py-20 lg:py-24">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
@@ -123,12 +123,24 @@ export function Pricing() {
           description="No hidden fees. No surprises. Just powerful tools at prices that make sense for your members."
         />
 
+        <div className="mt-8 rounded-xl border bg-accent/40 p-5 text-center">
+          <p className="font-semibold">Start with a 7-day free trial</p>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Up to 10 members · One administrator · Core member, savings and loan
+            tracking
+          </p>
+          <Button asChild variant="outline" className="mt-4">
+            <Link href={accountUrl || "/auth/register-org?plan=trial"}>
+              {accountUrl ? "Open account" : "Choose free trial"}
+            </Link>
+          </Button>
+        </div>
         <div className="mt-14 grid items-stretch gap-6 lg:grid-cols-3">
           {plans.map((plan) => (
             <div
               key={plan.name}
               className={cn(
-                "relative flex flex-col rounded-2xl border p-8",
+                "relative flex flex-col rounded-2xl border p-5 sm:p-8",
                 plan.featured
                   ? "border-primary bg-primary text-primary-foreground shadow-2xl lg:-my-4 lg:py-12"
                   : "border-border bg-background shadow-sm",
@@ -141,8 +153,8 @@ export function Pricing() {
               ) : null}
 
               <h3 className="text-xl font-semibold">{plan.name}</h3>
-              <p className="mt-4 flex items-baseline gap-1">
-                <span className="text-4xl font-semibold tracking-tight">
+              <p className="mt-4 flex flex-wrap items-baseline gap-1">
+                <span className="text-3xl sm:text-4xl font-semibold tracking-tight">
                   {plan.price}
                 </span>
                 <span
@@ -192,7 +204,9 @@ export function Pricing() {
                     "bg-brand-gold text-brand-gold-foreground hover:bg-brand-gold/90",
                 )}
               >
-                <Link href={plan.href}>{plan.cta}</Link>
+                <Link href={accountUrl || plan.href}>
+                  {accountUrl ? "Open account" : plan.cta}
+                </Link>
               </Button>
               <p
                 className={cn(
@@ -226,7 +240,7 @@ export function Pricing() {
           <h3 className="text-center text-2xl font-semibold tracking-tight text-foreground">
             Detailed plan comparison
           </h3>
-          <div className="mt-8 overflow-x-auto rounded-2xl border border-border">
+          <div className="mt-8 w-full min-w-0 overflow-x-auto rounded-2xl border border-border">
             <table className="w-full min-w-[640px] border-collapse text-sm">
               <caption className="sr-only">
                 Comparison of Basic, Standard and Premium plans

@@ -12,7 +12,7 @@ const faqs = [
   {
     question: "Can I start for free?",
     answer:
-      "Yes! There is a free trial. Reach out to us for a demo, start today and upgrade when you're ready.",
+      "Yes. Register online and choose the 7-day free trial. No payment or demo booking is required. Your trial starts after account approval and includes up to 10 members and one administrator. Choose a paid plan whenever you are ready.",
   },
   {
     question: "What payment methods do you accept?",
@@ -22,7 +22,7 @@ const faqs = [
   {
     question: "Can I cancel anytime?",
     answer:
-      "Absolutely. There are no long-term contracts. Cancel anytime and your data remains accessible for 30 days.",
+      "You can choose not to renew. Paid access continues until the end of your current subscription term.",
   },
   {
     question: "Is my cooperative's data safe?",

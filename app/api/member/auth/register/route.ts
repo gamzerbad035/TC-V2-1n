@@ -126,8 +126,9 @@ export async function POST(request: NextRequest) {
     if (
       org.member_registration_id !== registrationId.trim().toUpperCase() ||
       !["active", "trial"].includes(org.subscription_status) ||
-      (org.subscription_end_date &&
-        new Date(org.subscription_end_date) <= new Date())
+      !org.subscription_end_date ||
+      !Number.isFinite(Date.parse(org.subscription_end_date)) ||
+      Date.parse(org.subscription_end_date) <= Date.now()
     )
       return NextResponse.json(
         { error: "Invalid registration link or inactive subscription" },
@@ -174,6 +175,14 @@ export async function POST(request: NextRequest) {
       .select()
       .single();
 
+    if (
+      memberError?.code === "P0001" &&
+      memberError.message?.includes("free trial includes")
+    )
+      return NextResponse.json(
+        { error: memberError.message, upgradeRequired: true },
+        { status: 403 },
+      );
     if (memberError) {
       return NextResponse.json(
         { error: "Failed to create account. Please try again." },

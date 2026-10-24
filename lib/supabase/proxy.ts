@@ -192,6 +192,41 @@ export async function updateSession(request: NextRequest) {
         return deny("Staff permission required", 403, "/staff/login");
     } else {
       if (!session) return deny("Member login required", 401, "/member/login");
+      const accountRoutes = [
+        "/member/cooperative-paused",
+        "/member/profile",
+        "/member/change-password",
+        "/api/member/profile",
+        "/api/member/session",
+        "/api/member/logout",
+        "/api/member/change-password",
+        "/api/member/auth/change-password",
+      ];
+      if (!accountRoutes.includes(path)) {
+        const { data: subscription, error: subscriptionError } =
+          await createAdminClient()
+            .from("organizations")
+            .select("subscription_status,subscription_end_date")
+            .eq("id", session.organizationId)
+            .maybeSingle();
+        if (subscriptionError || !subscription)
+          return deny(
+            "Cooperative subscription verification unavailable. Please retry.",
+            503,
+          );
+        if (
+          !["trial", "active"].includes(subscription.subscription_status) ||
+          !Number.isFinite(
+            Date.parse(subscription.subscription_end_date || ""),
+          ) ||
+          Date.parse(subscription.subscription_end_date) <= Date.now()
+        )
+          return deny(
+            "Your cooperative's subscription needs renewal. Contact your cooperative administrator.",
+            403,
+            "/member/cooperative-paused",
+          );
+      }
       if (
         session.requirePasswordChange &&
         ![

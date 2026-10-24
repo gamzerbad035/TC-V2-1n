@@ -22,7 +22,7 @@ export default async function HomePage() {
     ? { label: account.label, href: account.href }
     : null;
   return (
-    <div className="min-h-screen bg-background">
+    <div className="landing-page min-h-screen w-full min-w-0 bg-background">
       <SiteHeader initialAccount={publicAccount} />
       <main>
         <Hero accountUrl={account?.href} />
@@ -30,7 +30,7 @@ export default async function HomePage() {
         <HowItWorks />
         <Features />
         <Testimonials />
-        <Pricing />
+        <Pricing accountUrl={account?.href} />
         <Faq />
         <CtaBanner accountUrl={account?.href} />
       </main>

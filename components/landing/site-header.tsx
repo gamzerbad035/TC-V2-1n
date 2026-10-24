@@ -102,13 +102,13 @@ export function SiteHeader({
   return (
     <>
       <div className="bg-primary text-primary-foreground">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-center gap-x-3 gap-y-1 px-4 py-2 text-xs sm:text-sm">
-          <span>1-week free trial. No payment required.</span>
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-center text-center gap-x-3 gap-y-1 px-4 py-2 text-xs sm:text-sm">
+          <span>Try TrustCoop free for 7 days. No payment required.</span>
           <Link
-            href="/contact"
+            href={account?.href || "/auth/register-org?plan=trial"}
             className="inline-flex items-center gap-1 font-medium text-brand-gold hover:underline"
           >
-            Request a demo
+            {account ? "Open account" : "Start free trial"}
             <ArrowRight className="size-3.5" aria-hidden="true" />
           </Link>
         </div>
@@ -122,14 +122,14 @@ export function SiteHeader({
             : "border-transparent bg-background",
         )}
       >
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-6 px-4 sm:px-6 lg:px-8">
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
           <Link href="/" aria-label="TrustCoop home" className="shrink-0">
             <Logo />
           </Link>
 
           <nav
             aria-label="Primary"
-            className="hidden items-center gap-1 lg:flex"
+            className="hidden items-center gap-1 xl:flex"
           >
             {navLinks.map((link) => (
               <Link
@@ -143,7 +143,7 @@ export function SiteHeader({
           </nav>
 
           <div className="flex items-center gap-2">
-            <div className="hidden items-center gap-2 lg:flex">
+            <div className="hidden items-center gap-2 xl:flex">
               {!account && (
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
@@ -199,7 +199,7 @@ export function SiteHeader({
             <Button
               asChild
               size="sm"
-              className="hidden sm:inline-flex lg:hidden"
+              className="hidden sm:inline-flex xl:hidden"
             >
               <Link href={account?.href || "/auth/register-org"}>
                 {account ? "Account" : "Get Started"}
@@ -211,7 +211,7 @@ export function SiteHeader({
                 <Button
                   variant="outline"
                   size="icon"
-                  className="lg:hidden"
+                  className="xl:hidden"
                   aria-label="Open menu"
                 >
                   <Menu className="size-5" aria-hidden="true" />

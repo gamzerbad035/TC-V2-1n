@@ -1,14 +1,21 @@
 // Subscription plan types - must match database constraint
-export type SubscriptionPlan = "trial" | "basic_monthly" | "basic_annual" | "standard_monthly" | "standard_annual" | "premium_monthly" | "premium_annual"
+export type SubscriptionPlan =
+  | "trial"
+  | "basic_monthly"
+  | "basic_annual"
+  | "standard_monthly"
+  | "standard_annual"
+  | "premium_monthly"
+  | "premium_annual";
 
-export type SubscriptionStatus = 
-  | "trial" 
-  | "active" 
-  | "expired" 
-  | "paused" 
-  | "suspended" 
-  | "pending_payment" 
-  | "cancelled"
+export type SubscriptionStatus =
+  | "trial"
+  | "active"
+  | "expired"
+  | "paused"
+  | "suspended"
+  | "pending_payment"
+  | "cancelled";
 
 // Subscription pricing in Kobo (Nigerian currency)
 export const SUBSCRIPTION_PLANS = {
@@ -22,7 +29,14 @@ export const SUBSCRIPTION_PLANS = {
     durationMonths: 0,
     maxMembers: 10,
     maxAdmins: 1,
-    features: ["Basic member management", "Basic savings tracking", "Email support"],
+    features: [
+      "Up to 10 members",
+      "One administrator",
+      "Basic member management",
+      "Basic savings tracking",
+      "Basic loan tracking",
+      "Email support",
+    ],
   },
   basic_monthly: {
     code: "basic_monthly",
@@ -174,83 +188,88 @@ export const SUBSCRIPTION_PLANS = {
       "Annual data backup to USB/drive",
     ],
   },
-} as const
+} as const;
 
 // Primary subscription plan for the system
-export const PRIMARY_SUBSCRIPTION = SUBSCRIPTION_PLANS.standard_annual
+export const PRIMARY_SUBSCRIPTION = SUBSCRIPTION_PLANS.standard_annual;
 
 export function getSubscriptionDuration(plan: SubscriptionPlan): number {
-  const planConfig = SUBSCRIPTION_PLANS[plan]
-  return planConfig?.durationMonths || 12
+  const planConfig = SUBSCRIPTION_PLANS[plan];
+  return planConfig?.durationMonths || 12;
 }
 
 export function getSubscriptionDurationDays(plan: SubscriptionPlan): number {
-  const planConfig = SUBSCRIPTION_PLANS[plan]
-  if (plan === "trial") return 7
-  return planConfig?.durationDays || 365
+  const planConfig = SUBSCRIPTION_PLANS[plan];
+  if (plan === "trial") return 7;
+  return planConfig?.durationDays || 365;
 }
 
-export function calculateSubscriptionEndDate(startDate: Date, plan: SubscriptionPlan): Date {
-  const endDate = new Date(startDate)
-  
+export function calculateSubscriptionEndDate(
+  startDate: Date,
+  plan: SubscriptionPlan,
+): Date {
+  const endDate = new Date(startDate);
+
   if (plan === "trial") {
-    endDate.setDate(endDate.getDate() + 7)
-    return endDate
+    endDate.setDate(endDate.getDate() + 7);
+    return endDate;
   }
-  
-  const months = getSubscriptionDuration(plan)
-  endDate.setMonth(endDate.getMonth() + months)
-  return endDate
+
+  const months = getSubscriptionDuration(plan);
+  endDate.setMonth(endDate.getMonth() + months);
+  return endDate;
 }
 
 export function isSubscriptionActive(endDate: string | Date): boolean {
-  const end = typeof endDate === "string" ? new Date(endDate) : endDate
-  return end > new Date()
+  const end = typeof endDate === "string" ? new Date(endDate) : endDate;
+  return end > new Date();
 }
 
-export function isSubscriptionExpiringSoon(endDate: string | Date, daysThreshold: number = 30): boolean {
-  const end = typeof endDate === "string" ? new Date(endDate) : endDate
-  const thresholdDate = new Date()
-  thresholdDate.setDate(thresholdDate.getDate() + daysThreshold)
-  return end <= thresholdDate && end > new Date()
+export function isSubscriptionExpiringSoon(
+  endDate: string | Date,
+  daysThreshold: number = 30,
+): boolean {
+  const end = typeof endDate === "string" ? new Date(endDate) : endDate;
+  const thresholdDate = new Date();
+  thresholdDate.setDate(thresholdDate.getDate() + daysThreshold);
+  return end <= thresholdDate && end > new Date();
 }
 
 export function getSubscriptionPlanLabel(plan: SubscriptionPlan): string {
-  return SUBSCRIPTION_PLANS[plan]?.name || "Unknown Plan"
+  return SUBSCRIPTION_PLANS[plan]?.name || "Unknown Plan";
 }
 
 export function getSubscriptionPlanPrice(plan: SubscriptionPlan): number {
-  return SUBSCRIPTION_PLANS[plan]?.priceNaira || 0
+  return SUBSCRIPTION_PLANS[plan]?.priceNaira || 0;
 }
 
 export function formatSubscriptionPrice(plan: SubscriptionPlan): string {
-  const price = getSubscriptionPlanPrice(plan)
+  const price = getSubscriptionPlanPrice(plan);
   return new Intl.NumberFormat("en-NG", {
     style: "currency",
     currency: "NGN",
     minimumFractionDigits: 0,
-  }).format(price)
+  }).format(price);
 }
 
 export function getDaysUntilExpiry(endDate: string | Date): number {
-  const end = typeof endDate === "string" ? new Date(endDate) : endDate
-  const now = new Date()
-  const diffTime = end.getTime() - now.getTime()
-  return Math.ceil(diffTime / (1000 * 60 * 60 * 24))
+  const end = typeof endDate === "string" ? new Date(endDate) : endDate;
+  const now = new Date();
+  const diffTime = end.getTime() - now.getTime();
+  return Math.ceil(diffTime / (1000 * 60 * 60 * 24));
 }
 
 export function getStatusColor(status: string): string {
   switch (status) {
     case "active":
-      return "text-green-600 bg-green-50"
+      return "text-green-600 bg-green-50";
     case "expired":
-      return "text-red-600 bg-red-50"
+      return "text-red-600 bg-red-50";
     case "suspended":
-      return "text-orange-600 bg-orange-50"
+      return "text-orange-600 bg-orange-50";
     case "inactive":
-      return "text-gray-600 bg-gray-50"
+      return "text-gray-600 bg-gray-50";
     default:
-      return "text-gray-600 bg-gray-50"
+      return "text-gray-600 bg-gray-50";
   }
 }
-
