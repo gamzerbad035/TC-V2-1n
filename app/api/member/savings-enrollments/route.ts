@@ -1,3 +1,4 @@
+import { sendActivitySMS } from "@/lib/activity-sms";
 import { createAdminClient } from "@/lib/supabase/server";
 import { getMemberSession } from "@/lib/member-auth";
 import { NextResponse } from "next/server";
@@ -94,6 +95,14 @@ export async function POST(request: Request) {
         p_target: target,
       },
     );
+    if (!error && data?.success)
+      await sendActivitySMS({
+        org: session.organizationId,
+        member: session.memberId,
+        event: "savings.enrolled",
+        reference: data.enrollment?.id || body.program_id,
+        amount,
+      });
     return error
       ? NextResponse.json(
           {

@@ -1,3 +1,4 @@
+import { sendActivitySMS } from "@/lib/activity-sms";
 import { annualFlatLoanQuote } from "@/lib/loan-quote";
 import { type NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/server";
@@ -312,6 +313,13 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    await sendActivitySMS({
+      org: member.organization_id,
+      member: member.id,
+      event: "loan.applied",
+      reference: loan.id,
+      amount: Number(loan.amount),
+    });
     return NextResponse.json({
       success: true,
       loan,

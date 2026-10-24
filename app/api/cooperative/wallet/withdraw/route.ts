@@ -1,3 +1,4 @@
+import { sendActivitySMS } from "@/lib/activity-sms";
 import { NextResponse } from "next/server";
 import { cooperativeActor, recordAdminEvent } from "@/lib/console/server";
 import { createAdminClient } from "@/lib/supabase/server";
@@ -90,6 +91,18 @@ export async function POST(request: Request) {
       if (settleError)
         throw Error("Payout sent; refresh its status before retrying");
     }
+    await sendActivitySMS({
+      org: actor.organizationId,
+      event:
+        payout.status === "success"
+          ? "wallet.withdrawal_completed"
+          : ["failed", "reversed"].includes(payout.status)
+            ? "wallet.withdrawal_failed"
+            : "wallet.withdrawal_pending",
+      reference: "TCOUT-" + id,
+      amount: b.amount,
+      mode,
+    });
     if (["failed", "reversed"].includes(payout.status))
       return NextResponse.json(
         {

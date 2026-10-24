@@ -6,7 +6,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Switch } from "@/components/ui/switch";
 import {
   ArrowLeft,
   ArrowRight,
@@ -14,13 +13,9 @@ import {
   ShieldCheck,
   Mail,
   CheckCircle2,
-  Eye,
-  EyeOff,
   Copy,
   Loader2,
 } from "lucide-react";
-import { generateMemberPassword } from "@/lib/member-onboarding";
-import { validPassword } from "@/lib/auth-input";
 import { toast } from "sonner";
 
 type Details = {
@@ -33,7 +28,6 @@ type Details = {
 type Created = {
   memberId: string;
   email: string;
-  password: string;
   verificationEmailSent: boolean;
   walletReady: boolean;
 };
@@ -46,9 +40,6 @@ export function NewMemberForm({ organizationId }: { organizationId: string }) {
     address: "",
   });
   const [step, setStep] = useState<1 | 2>(1);
-  const [custom, setCustom] = useState(false);
-  const [password, setPassword] = useState("");
-  const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [created, setCreated] = useState<Created | null>(null);
@@ -63,12 +54,6 @@ export function NewMemberForm({ organizationId }: { organizationId: string }) {
     event.preventDefault();
     if (submitting.current || created) return;
     setError("");
-    if (custom && !validPassword(password)) {
-      setError(
-        "Use a strong password with at least 8 characters, including uppercase, lowercase, a number and a symbol.",
-      );
-      return;
-    }
     if (step === 1) {
       if (!details.firstName.trim() || !details.lastName.trim()) {
         setError("Enter the member’s first and last name.");
@@ -80,7 +65,6 @@ export function NewMemberForm({ organizationId }: { organizationId: string }) {
     submitting.current = true;
     setBusy(true);
     try {
-      const initialPassword = custom ? password : generateMemberPassword();
       const response = await fetch("/api/cooperative/members/create", {
         method: "POST",
         credentials: "include",
@@ -89,7 +73,6 @@ export function NewMemberForm({ organizationId }: { organizationId: string }) {
           organizationId,
           ...details,
           email: details.email.trim().toLowerCase(),
-          password: initialPassword,
         }),
       });
       const result = await response.json();
@@ -100,15 +83,11 @@ export function NewMemberForm({ organizationId }: { organizationId: string }) {
       setCreated({
         memberId: result.memberId,
         email: details.email.trim().toLowerCase(),
-        password: initialPassword,
         verificationEmailSent: result.verificationEmailSent === true,
         walletReady: result.walletReady !== false,
       });
-      setPassword("");
-      setShow(false);
       toast.success("Member created", {
-        description:
-          "Email verification and membership approval are still required.",
+        description: "An account setup invitation will be sent to the member.",
       });
       requestAnimationFrame(() => heading.current?.focus());
     } catch (error) {
@@ -126,7 +105,7 @@ export function NewMemberForm({ organizationId }: { organizationId: string }) {
     if (!created) return;
     try {
       await navigator.clipboard.writeText(
-        `Member ID: ${created.memberId}\nEmail: ${created.email}\nInitial password: ${created.password}`,
+        `Member ID: ${created.memberId}\nEmail: ${created.email}`,
       );
       toast.success("Access details copied", {
         description: "Share them privately with the member.",
@@ -164,9 +143,9 @@ export function NewMemberForm({ organizationId }: { organizationId: string }) {
             </h2>
             <p className="mt-1 text-sm text-muted-foreground">
               {created
-                ? "Save the access details before leaving this page."
+                ? "The member can finish setup from their email."
                 : step === 1
-                  ? "Enter their contact information and choose how to set up access."
+                  ? "Enter their contact information to send an account invitation."
                   : "Check the details before creating the account."}
             </p>
           </div>
@@ -179,9 +158,8 @@ export function NewMemberForm({ organizationId }: { organizationId: string }) {
             >
               <CheckCircle2 className="size-5 shrink-0" />
               <p>
-                The member has been added with <strong>pending</strong>{" "}
-                membership. Approve their membership when your checks are
-                complete.
+                The membership is approved. The member can set their password
+                and confirm their email using the setup invitation.
               </p>
             </div>
             <dl className="grid gap-5 rounded-xl border bg-muted/30 p-5 sm:grid-cols-2">
@@ -195,41 +173,14 @@ export function NewMemberForm({ organizationId }: { organizationId: string }) {
                 <dt className="text-xs text-muted-foreground">Email</dt>
                 <dd className="mt-1 break-all text-sm">{created.email}</dd>
               </div>
-              <div className="sm:col-span-2">
-                <dt className="text-xs text-muted-foreground">
-                  Initial password
-                </dt>
-                <dd className="mt-2 flex items-center gap-3">
-                  <Input
-                    aria-label="Initial password"
-                    readOnly
-                    type={show ? "text" : "password"}
-                    value={created.password}
-                    className="font-mono"
-                  />
-                  <Button
-                    type="button"
-                    size="icon"
-                    variant="outline"
-                    aria-label={show ? "Hide password" : "Show password"}
-                    onClick={() => setShow(!show)}
-                  >
-                    {show ? (
-                      <EyeOff className="size-4" />
-                    ) : (
-                      <Eye className="size-4" />
-                    )}
-                  </Button>
-                </dd>
-              </div>
             </dl>
             <div
               role={created.verificationEmailSent ? "status" : "alert"}
               className={`rounded-xl border p-4 text-sm leading-6 ${created.verificationEmailSent ? "bg-muted/30" : "border-amber-200 bg-amber-50 text-amber-900"}`}
             >
               {created.verificationEmailSent
-                ? "A verification email has been sent. The member must verify their email and have an approved membership before signing in."
-                : "The account was created, but the verification email could not be sent. Do not create the member again. They can request a new verification link on the member sign-in page."}
+                ? "The setup invitation has been sent. The member can choose their password and start using their account."
+                : "The account was created, but the setup email could not be sent. Do not create the member again. They can request a new verification link on the member sign-in page."}
             </div>
             {!created.walletReady && (
               <p
@@ -242,8 +193,8 @@ export function NewMemberForm({ organizationId }: { organizationId: string }) {
               </p>
             )}
             <p className="text-xs leading-5 text-muted-foreground">
-              Share the access details privately. The password will not be
-              displayed again after you leave this page.
+              The member sets their own password. No password is shared with
+              administrators.
             </p>
             <div className="flex flex-wrap gap-3">
               <Button type="button" variant="outline" onClick={copyCredentials}>
@@ -303,7 +254,7 @@ export function NewMemberForm({ organizationId }: { organizationId: string }) {
                     {...field("email")}
                   />
                   <p className="text-xs text-muted-foreground">
-                    Their verification link will be sent here.
+                    Their secure setup invitation will be sent here.
                   </p>
                 </div>
                 <div className="space-y-2">
@@ -337,72 +288,11 @@ export function NewMemberForm({ organizationId }: { organizationId: string }) {
                   {...field("address")}
                 />
               </div>
-              <section className="space-y-4 rounded-xl border bg-muted/20 p-5">
-                <div className="flex items-center justify-between gap-4">
-                  <div>
-                    <h3 className="text-sm font-semibold">Account access</h3>
-                    <p className="mt-1 text-xs leading-5 text-muted-foreground">
-                      Generate a secure initial password, or set one yourself.
-                    </p>
-                  </div>
-                  <Switch
-                    id="custom-password-toggle"
-                    aria-label="Set a password manually"
-                    checked={custom}
-                    onCheckedChange={(value) => {
-                      setCustom(value);
-                      setPassword("");
-                      setShow(false);
-                    }}
-                  />
-                </div>
-                <Label
-                  htmlFor="custom-password-toggle"
-                  className="block text-xs text-muted-foreground"
-                >
-                  Set a password manually
-                </Label>
-                {custom ? (
-                  <div className="space-y-2">
-                    <Label htmlFor="member-password">Initial password</Label>
-                    <div className="relative">
-                      <Input
-                        id="member-password"
-                        autoComplete="new-password"
-                        type={show ? "text" : "password"}
-                        required
-                        minLength={8}
-                        maxLength={72}
-                        value={password}
-                        onChange={(event) => setPassword(event.target.value)}
-                        className="pr-12"
-                      />
-                      <button
-                        type="button"
-                        className="absolute right-3 top-3 text-muted-foreground"
-                        aria-label={show ? "Hide password" : "Show password"}
-                        onClick={() => setShow(!show)}
-                      >
-                        {show ? (
-                          <EyeOff className="size-4" />
-                        ) : (
-                          <Eye className="size-4" />
-                        )}
-                      </button>
-                    </div>
-                    <p className="text-xs text-muted-foreground">
-                      8–72 bytes, including uppercase, lowercase, a number and a
-                      symbol.
-                    </p>
-                  </div>
-                ) : (
-                  <p className="flex gap-2 text-xs leading-5 text-muted-foreground">
-                    <ShieldCheck className="size-4 shrink-0 text-indigo-600" />
-                    Secure access details will appear after the member is
-                    created.
-                  </p>
-                )}
-              </section>
+              <div className="flex gap-3 rounded-xl border bg-muted/20 p-5 text-sm text-muted-foreground">
+                <Mail className="size-5 shrink-0" />
+                An email invitation lets the member choose their own password.
+                Membership is approved when you create the account.
+              </div>
             </fieldset>
             {step === 2 && (
               <div className="space-y-6">
@@ -412,8 +302,8 @@ export function NewMemberForm({ organizationId }: { organizationId: string }) {
                     ["Email", details.email],
                     ["Phone", details.phone],
                     ["Address", details.address || "Not provided"],
-                    ["Password", custom ? "Set manually" : "Generate securely"],
-                    ["Membership status", "Pending approval"],
+                    ["Account access", "Email setup invitation"],
+                    ["Membership status", "Approved"],
                   ].map(([label, value]) => (
                     <div key={label}>
                       <dt className="text-xs text-muted-foreground">{label}</dt>
@@ -425,8 +315,8 @@ export function NewMemberForm({ organizationId }: { organizationId: string }) {
                 </dl>
                 <p className="flex gap-3 rounded-xl border p-4 text-sm leading-6 text-muted-foreground">
                   <Mail className="mt-1 size-5 shrink-0 text-indigo-600" />
-                  Creating this account sends an email verification link.
-                  Membership approval is a separate step; no funds are added.
+                  Creating this account approves membership and sends a secure
+                  account setup invitation.
                 </p>
               </div>
             )}
@@ -491,8 +381,8 @@ export function NewMemberForm({ organizationId }: { organizationId: string }) {
           <ol className="mt-6 space-y-5">
             {[
               "Add member details",
-              "Verify their email",
-              "Review and approve membership",
+              "Send the setup invitation",
+              "Member chooses a password and signs in",
             ].map((label, index) => (
               <li key={label} className="flex gap-3 text-sm leading-6">
                 <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-white/10 text-xs">
@@ -509,8 +399,8 @@ export function NewMemberForm({ organizationId }: { organizationId: string }) {
             Handle access details with care
           </h3>
           <p className="mt-2 text-xs leading-6 text-muted-foreground">
-            Use the member’s own email and phone number. Share their password
-            privately and ask them to update it after signing in.
+            Use the member’s own email and phone number. They will set their
+            password using the secure email invitation.
           </p>
         </section>
       </aside>

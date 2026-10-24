@@ -1,3 +1,4 @@
+import { sendActivitySMS } from "@/lib/activity-sms";
 import { NextResponse } from "next/server";
 import { staffOwner } from "@/lib/staff-owner";
 import { createAdminClient } from "@/lib/supabase/server";
@@ -85,6 +86,24 @@ export async function ownerLoanDecision(
       await recordAdminEvent(request, actor, "loan." + decision, "success", {
         loanId: id,
       });
+    try {
+      const { data: loan } = await createAdminClient()
+        .from("loans")
+        .select("member_id,amount")
+        .eq("id", id)
+        .eq("organization_id", actor.organizationId)
+        .maybeSingle();
+      if (loan)
+        await sendActivitySMS({
+          org: actor.organizationId,
+          member: loan.member_id,
+          event: decision === "approve" ? "loan.approved" : "loan.rejected",
+          reference: id,
+          amount: Number(loan.amount),
+        });
+    } catch {
+      console.error("Loan decision SMS unavailable");
+    }
     return NextResponse.json({
       ...data,
       message:

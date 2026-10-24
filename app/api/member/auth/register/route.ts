@@ -4,7 +4,7 @@ import { normalizeEmail, validPassword } from "@/lib/auth-input";
 import { type NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/server";
 import bcrypt from "bcryptjs";
-import { sendSMS } from "@/lib/sms";
+import { sendActivitySMS } from "@/lib/activity-sms";
 import { sendEmail, emailTemplates } from "@/lib/email";
 
 // Generate a unique member ID with format: MEM + 6 alphanumeric characters
@@ -211,20 +211,17 @@ export async function POST(request: NextRequest) {
       console.error("Member verification email could not be delivered");
     }
 
-    // Notify cooperative via SMS if enabled
-    if (org.sms_alerts_enabled !== false) {
-      const notifyPhone = org.notification_phone || org.phone;
-      if (notifyPhone) {
-        try {
-          await sendSMS({
-            to: notifyPhone,
-            message: `TrustCoop: New member registration!\n\nName: ${memberFullName}\nMember ID: ${memberId}\n\nPlease login to review and approve.`,
-          });
-        } catch {
-          // Non-fatal
-        }
-      }
-    }
+    await sendActivitySMS({
+      org: organizationId,
+      member: member.id,
+      event: "member.registered",
+      reference: memberId,
+    });
+    await sendActivitySMS({
+      org: organizationId,
+      event: "member.registration_review",
+      reference: memberId,
+    });
 
     // Notify cooperative via email if enabled
     if (org.email_alerts_enabled !== false) {
@@ -257,16 +254,6 @@ export async function POST(request: NextRequest) {
 
     if (admins && admins.length > 0) {
       for (const admin of admins) {
-        if (admin.phone && org.sms_alerts_enabled !== false) {
-          try {
-            await sendSMS({
-              to: admin.phone,
-              message: `TrustCoop: New member ${memberFullName} (${memberId}) registered for ${org.name}. Login to approve.`,
-            });
-          } catch {
-            // Non-fatal
-          }
-        }
         if (admin.email && org.email_alerts_enabled !== false) {
           try {
             const emailContent = emailTemplates.newMemberRegistration({

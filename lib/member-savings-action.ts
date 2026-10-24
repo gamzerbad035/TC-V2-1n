@@ -1,3 +1,4 @@
+import { sendActivitySMS } from "@/lib/activity-sms";
 import { NextResponse } from "next/server";
 import { getMemberSession } from "@/lib/member-auth";
 import { createAdminClient } from "@/lib/supabase/server";
@@ -45,6 +46,14 @@ export async function memberSavingsAction(
     p_action: action,
     p_key: key,
   });
+  if (!error && data?.success)
+    await sendActivitySMS({
+      org: session.organizationId,
+      member: session.memberId,
+      event: action === "deposit" ? "savings.deposit" : "savings.withdraw",
+      reference: key,
+      amount,
+    });
   return error
     ? NextResponse.json(
         {

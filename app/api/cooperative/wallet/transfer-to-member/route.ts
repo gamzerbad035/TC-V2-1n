@@ -1,3 +1,4 @@
+import { sendActivitySMS } from "@/lib/activity-sms";
 import { NextResponse } from "next/server";
 import { cooperativeActor, recordAdminEvent } from "@/lib/console/server";
 import { createAdminClient } from "@/lib/supabase/server";
@@ -51,6 +52,14 @@ export async function POST(request: Request) {
         "success",
         { memberId: b.memberId, amount: b.amount },
       );
+    await sendActivitySMS({
+      org: actor.organizationId,
+      member: b.memberId,
+      event: "wallet.transfer",
+      reference: "TCINT-" + b.requestId,
+      amount: b.amount,
+      mode,
+    });
     return NextResponse.json(data);
   } catch {
     return NextResponse.json(

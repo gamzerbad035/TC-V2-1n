@@ -8,6 +8,7 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 const root = new URL("../", import.meta.url).pathname;
 async function bundle(entry, mocks = {}) {
+  mocks = { "server-only": "", ...mocks };
   const r = await build({
     stdin: { contents: entry, resolveDir: root, loader: "ts" },
     bundle: true,

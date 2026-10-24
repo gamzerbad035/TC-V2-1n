@@ -1,3 +1,4 @@
+import { sendActivitySMS } from "@/lib/activity-sms";
 import { NextResponse } from "next/server";
 import { cooperativeActor, recordAdminEvent } from "@/lib/console/server";
 import { createAdminClient } from "@/lib/supabase/server";
@@ -57,6 +58,16 @@ export async function POST(request: Request) {
         },
       );
       if (error) throw error;
+      await sendActivitySMS({
+        org: actor.organizationId,
+        event:
+          status === "completed"
+            ? "wallet.withdrawal_completed"
+            : "wallet.withdrawal_failed",
+        reference: op.reference,
+        amount: Number(op.amount),
+        mode,
+      });
       await recordAdminEvent(
         request,
         actor,

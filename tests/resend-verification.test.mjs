@@ -65,8 +65,8 @@ for (const portal of ["member", "cooperative"]) {
         : "app/api/auth/resend-verification/route";
     const { POST } = await bundle(`export {POST} from "./${route}"`, {
       "next/server": `export const NextResponse={json:(body,init)=>Response.json(body,init)}`,
-      "@/lib/supabase/server": `export function createAdminClient(){const s=globalThis.__resend;const chain={select(){return this},eq(k,v){if(k==='member_id' && v!=='MEM123')s.eligible=false;return this},async maybeSingle(){return {data:s.eligible?{id:'member',user_id:'user',email:'a@example.com',email_verified:s.confirmed}:null,error:s.lookupFailure?{}:null}}};return {from(){return chain},auth:{admin:{async getUserById(){return {data:{user:{email_confirmed_at:s.confirmed?'now':null}},error:s.lookupFailure?{}:null}},async generateLink(){return {data:{properties:{hashed_token:'safe-token'}},error:s.linkFailure?{}:null}}}}}}`,
-      "@/lib/auth-actions": `export async function allowAuthRequest(){return !globalThis.__resend.limited}export async function sendMemberAction(){const s=globalThis.__resend;if(s.mailFailure)throw Error('mail down');s.sent++}`,
+      "@/lib/supabase/server": `export function createAdminClient(){const s=globalThis.__resend;const chain={async single(){return {data:{name:'Coop'},error:null}},select(){return this},eq(k,v){if(k==='member_id' && v!=='MEM123')s.eligible=false;return this},async maybeSingle(){return {data:s.eligible?{id:'member',user_id:'user',email:'a@example.com',email_verified:s.confirmed,password_changed:!s.manual,status:'active',organization_id:'org'}:null,error:s.lookupFailure?{}:null}}};return {from(){return chain},auth:{admin:{async getUserById(){return {data:{user:{email_confirmed_at:s.confirmed?'now':null}},error:s.lookupFailure?{}:null}},async generateLink(){return {data:{properties:{hashed_token:'safe-token'}},error:s.linkFailure?{}:null}}}}}}`,
+      "@/lib/auth-actions": `export async function allowAuthRequest(){return !globalThis.__resend.limited}export async function sendMemberAction(member,purpose,setup){const s=globalThis.__resend;s.invitation={purpose,setup};if(s.mailFailure)throw Error('mail down');s.sent++}`,
       "@/lib/email": `export async function sendEmail(input){const s=globalThis.__resend;if(!s.mailFailure)s.sent++;return {success:!s.mailFailure}}`,
     });
     process.env.NEXT_PUBLIC_SITE_URL = "https://trustcoop.example";
@@ -114,6 +114,12 @@ for (const portal of ["member", "cooperative"]) {
         (await request({ email: "a@example.com", memberId: " " })).status,
         400,
       );
+    }
+    if (portal === "member") {
+      state.manual = true;
+      assert.equal((await request()).status, 200);
+      assert.equal(state.invitation.purpose, "reset");
+      assert.equal(state.invitation.setup.memberId, "MEM123");
     }
     delete globalThis.__resend;
   });

@@ -1,3 +1,4 @@
+import { sendActivitySMS } from "@/lib/activity-sms";
 import { createAdminClient } from "@/lib/supabase/server";
 // The caller verifies the provider response using this organization's merchant key.
 export async function settleVerifiedCheckout(
@@ -36,6 +37,15 @@ export async function settleVerifiedCheckout(
     (member && intent.member_id !== d.metadata.member_id)
   )
     throw Error("Saved payment intent mismatch");
+  const notify = () =>
+    sendActivitySMS({
+      org,
+      member: member ? intent.member_id : null,
+      event: "wallet.deposit",
+      reference: d.reference,
+      amount: (d.amount - d.fees) / 100,
+      mode,
+    });
   if (mode === "test") {
     const result = await db.rpc("record_test_checkout", {
       p_org: org,
@@ -50,6 +60,7 @@ export async function settleVerifiedCheckout(
       throw Error(
         "Test wallet credit could not be saved. Retry verification; do not pay again.",
       );
+    await notify();
     return { ...result.data, message: "Payment verified and wallet credited." };
   }
   if (member) {
@@ -65,6 +76,7 @@ export async function settleVerifiedCheckout(
     });
     if (result.error)
       throw Error("Wallet credit could not be saved; retry verification");
+    await notify();
     return {
       success: true,
       message: "Payment verified and wallet credited after the provider fee.",
@@ -83,6 +95,7 @@ export async function settleVerifiedCheckout(
       existing.kind !== "deposit"
     )
       throw Error("Payment operation mismatch");
+    await notify();
     return { success: true, replayed: true };
   }
   const result = await db.rpc("cooperative_wallet_operation", {
@@ -97,5 +110,6 @@ export async function settleVerifiedCheckout(
   });
   if (result.error)
     throw Error("Wallet credit could not be saved; retry verification");
+  await notify();
   return result.data;
 }
