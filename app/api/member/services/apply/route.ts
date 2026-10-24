@@ -1,3 +1,7 @@
+import {
+  serviceProfileGaps,
+  serviceApplicationDetails,
+} from "@/lib/service-application";
 import { type NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/server";
 import { getMemberSession } from "@/lib/member-auth";
@@ -15,21 +19,54 @@ export async function POST(request: NextRequest) {
     const { serviceId, notes, requestedAmount, purpose, additionalNotes } =
       body;
 
-    if (!serviceId) {
+    if (typeof serviceId !== "string" || !/^[0-9a-f-]{36}$/i.test(serviceId)) {
       return NextResponse.json(
         { error: "Service ID required" },
         { status: 400 },
       );
     }
 
+    if (
+      typeof body.requestId !== "string" ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+        body.requestId,
+      )
+    )
+      return NextResponse.json(
+        { error: "Refresh the application before submitting." },
+        { status: 400 },
+      );
     const supabase = await createAdminClient();
+    const prior = await supabase
+      .from("service_applications")
+      .select("*")
+      .eq("organization_id", session.organizationId)
+      .eq("member_id", session.memberId)
+      .eq("request_id", body.requestId)
+      .maybeSingle();
+    if (prior.error)
+      return NextResponse.json(
+        { error: "Application history unavailable. Please retry." },
+        { status: 503 },
+      );
+    if (prior.data) {
+      if (prior.data.service_id !== serviceId)
+        return NextResponse.json(
+          { error: "Refresh before applying to a different service." },
+          { status: 409 },
+        );
+      return NextResponse.json({
+        success: true,
+        application: prior.data,
+        message:
+          "Your application has already been received. View your applications for its status.",
+      });
+    }
 
     // Verify member exists and has completed profile
     const { data: member, error: memberError } = await supabase
       .from("members")
-      .select(
-        "id, full_name, status, phone, address, occupation, date_of_birth, bank_account_number, bank_account_name, bank_code",
-      )
+      .select("id, member_id, full_name, status, phone, address")
       .eq("id", session.memberId)
       .eq("organization_id", session.organizationId)
       .single();
@@ -39,38 +76,16 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Member not found" }, { status: 404 });
     }
 
-    // Check if member profile is complete
-    if (
-      !member.phone ||
-      !member.address ||
-      !member.occupation ||
-      !member.date_of_birth
-    ) {
+    const missingFields = serviceProfileGaps(member);
+    if (missingFields.length)
       return NextResponse.json(
         {
-          error:
-            "Please complete your profile before applying. Required: phone, address, occupation, date of birth.",
+          error: `Update your ${missingFields.join(" and ")} in your profile before applying.`,
           profileIncomplete: true,
+          missingFields,
         },
         { status: 400 },
       );
-    }
-
-    // Check if member has bank details
-    if (
-      !member.bank_account_number ||
-      !member.bank_account_name ||
-      !member.bank_code
-    ) {
-      return NextResponse.json(
-        {
-          error:
-            "Please add your bank account details in your profile before applying.",
-          bankDetailsRequired: true,
-        },
-        { status: 400 },
-      );
-    }
 
     // Check member status
     if (member.status !== "approved" && member.status !== "active") {
@@ -100,6 +115,21 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    let details;
+    try {
+      details = serviceApplicationDetails(body, service, member);
+    } catch (error) {
+      return NextResponse.json(
+        {
+          error:
+            error instanceof Error
+              ? error.message
+              : "Complete the application form.",
+        },
+        { status: 400 },
+      );
+    }
+
     // Validate requested amount if provided
     const hasAmount =
       requestedAmount !== null &&
@@ -109,7 +139,8 @@ export async function POST(request: NextRequest) {
       (hasAmount &&
         (!Number.isFinite(Number(requestedAmount)) ||
           Number(requestedAmount) <= 0)) ||
-      (!hasAmount && Number(service.min_amount) > 0)
+      (!hasAmount &&
+        (Number(service.min_amount) > 0 || Number(service.max_amount) > 0))
     )
       return NextResponse.json(
         { error: "A valid positive requested amount is required" },
@@ -140,6 +171,7 @@ export async function POST(request: NextRequest) {
       .from("service_applications")
       .select("id, status")
       .eq("member_id", session.memberId)
+      .eq("organization_id", session.organizationId)
       .eq("service_id", serviceId)
       .eq("status", "pending")
       .maybeSingle();
@@ -185,14 +217,16 @@ export async function POST(request: NextRequest) {
       additional_notes: string | null;
       status: string;
       application_date: string;
+      request_id: string;
       documents: string[];
+      application_details: typeof details.application_details;
     } = {
+      request_id: body.requestId,
       member_id: session.memberId,
       organization_id: session.organizationId,
       service_id: serviceId,
       requested_amount: requestedAmount ? Number(requestedAmount) : null,
-      purpose: purpose || null,
-      additional_notes: additionalNotes || notes || null,
+      ...details,
       status: initialStatus,
       application_date: new Date().toISOString(),
       documents: [],
@@ -210,7 +244,21 @@ export async function POST(request: NextRequest) {
       .select()
       .single();
 
-    if (error?.code === "23505")
+    if (error?.code === "23505") {
+      const replay = await supabase
+        .from("service_applications")
+        .select("*")
+        .eq("organization_id", session.organizationId)
+        .eq("member_id", session.memberId)
+        .eq("request_id", body.requestId)
+        .eq("service_id", serviceId)
+        .maybeSingle();
+      if (replay.data && !replay.error)
+        return NextResponse.json({
+          success: true,
+          application: replay.data,
+          message: "Your application has already been received.",
+        });
       return NextResponse.json(
         {
           error:
@@ -218,6 +266,7 @@ export async function POST(request: NextRequest) {
         },
         { status: 409 },
       );
+    }
     if (error) {
       console.error("Application creation error:", error);
       return NextResponse.json(
@@ -226,25 +275,16 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Create notification for cooperative admins
-    const { data: admins } = await supabase
-      .from("organization_admins")
-      .select("user_id")
-      .eq("organization_id", session.organizationId);
-
-    if (admins && admins.length > 0) {
-      const notifications = admins.map((admin) => ({
-        user_id: admin.user_id,
-        organization_id: session.organizationId,
-        type: "application",
-        title: "New Service Application",
-        message: `${member.full_name} applied for ${service.service_name}`,
-        link: `/auth/cooperative/applications`,
-        is_read: false,
-      }));
-
-      await supabase.from("notifications").insert(notifications);
-    }
+    // The application is committed; notification delivery must not encourage resubmission.
+    await supabase.from("notifications").insert({
+      organization_id: session.organizationId,
+      notification_type: "service_application",
+      title: "New service application",
+      message: `${member.full_name} applied for ${service.service_name}`,
+      related_entity_type: "service_application",
+      related_entity_id: application.id,
+      is_read: false,
+    });
 
     return NextResponse.json({
       success: true,

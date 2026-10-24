@@ -1,61 +1,60 @@
-import { createAdminClient } from "@/lib/supabase/server"
-import { NextResponse } from "next/server"
-
-export async function PUT(request: Request, { params }: { params: Promise<{ id: string }> }) {
+import { createAdminClient } from "@/lib/supabase/server";
+import { staffOwner } from "@/lib/staff-owner";
+import { PUT as saveService } from "../route";
+import { NextResponse } from "next/server";
+export async function PUT(
+  request: Request,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  const { id } = await params;
+  let body;
   try {
-    const { id } = await params
-    const adminClient = await createAdminClient()
-
-    const body = await request.json()
-    const { images, organizationId, ...updateData } = body
-
-    console.log("[v0] Updating service:", id, updateData)
-
-    // Use first image for image_url if provided
-    const dataToUpdate = {
-      ...updateData,
-      image_url: images && images.length > 0 ? images[0] : updateData.image_url,
-      updated_at: new Date().toISOString(),
-    }
-
-    const { data, error } = await adminClient
-      .from("cooperative_services")
-      .update(dataToUpdate)
-      .eq("id", id)
-      .select()
-      .single()
-
-    if (error) {
-      console.error("[v0] Error updating service:", error)
-      return NextResponse.json({ error: error.message }, { status: 400 })
-    }
-
-    console.log("[v0] Service updated:", data)
-    return NextResponse.json({ service: data })
-  } catch (error: any) {
-    console.error("[v0] PUT service error:", error)
-    return NextResponse.json({ error: error.message }, { status: 500 })
+    body = await request.json();
+  } catch {
+    return NextResponse.json(
+      { error: "Enter valid service details." },
+      { status: 400 },
+    );
   }
+  return saveService(
+    new Request(request.url, {
+      method: "PUT",
+      headers: request.headers,
+      body: JSON.stringify({ ...body, serviceId: id }),
+    }),
+  );
 }
-
-export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
+export async function DELETE(
+  request: Request,
+  { params }: { params: Promise<{ id: string }> },
+) {
   try {
-    const { id } = await params
-    const adminClient = await createAdminClient()
-
-    console.log("[v0] Deleting service:", id)
-
-    const { error } = await adminClient.from("cooperative_services").delete().eq("id", id)
-
-    if (error) {
-      console.error("[v0] Error deleting service:", error)
-      return NextResponse.json({ error: error.message }, { status: 400 })
-    }
-
-    console.log("[v0] Service deleted:", id)
-    return NextResponse.json({ success: true })
-  } catch (error: any) {
-    console.error("[v0] DELETE service error:", error)
-    return NextResponse.json({ error: error.message }, { status: 500 })
+    const actor = await staffOwner();
+    if (!actor)
+      return NextResponse.json(
+        { error: "Cooperative owner required" },
+        { status: 403 },
+      );
+    const { id } = await params;
+    // Archive offers so existing applications and their history remain available.
+    const { data, error } = await createAdminClient()
+      .from("cooperative_services")
+      .update({ status: "inactive", updated_at: new Date().toISOString() })
+      .eq("id", id)
+      .eq("organization_id", actor.organizationId)
+      .select("id")
+      .maybeSingle();
+    if (error) throw error;
+    if (!data)
+      return NextResponse.json(
+        { error: "Service not found." },
+        { status: 404 },
+      );
+    return NextResponse.json({ success: true });
+  } catch {
+    return NextResponse.json(
+      { error: "Service could not be archived. Please retry." },
+      { status: 503 },
+    );
   }
 }
