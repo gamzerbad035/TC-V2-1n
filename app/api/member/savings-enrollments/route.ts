@@ -1,3 +1,4 @@
+import { confirmMemberActionPassword } from "@/lib/member-action-password";
 import { programmeMode } from "@/lib/programme-mode";
 import { sendActivitySMS } from "@/lib/activity-sms";
 import { createAdminClient } from "@/lib/supabase/server";
@@ -87,6 +88,8 @@ export async function POST(request: Request) {
         { error: "Target must be at least your initial contribution" },
         { status: 400 },
       );
+    const denied = await confirmMemberActionPassword(session, body.password);
+    if (denied) return denied;
     const { data, error } = await createAdminClient().rpc(
       "enroll_cooperative_program",
       {

@@ -1,4 +1,5 @@
 "use client";
+import { useActionPassword } from "./use-action-password";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -29,6 +30,7 @@ export function AutomaticSavings({
   name: string;
   onUpdate?: () => void;
 }) {
+  const { requestPassword, passwordDialog } = useActionPassword();
   const [open, setOpen] = useState(false),
     [busy, setBusy] = useState(false),
     [schedule, setSchedule] = useState<any>(null),
@@ -72,6 +74,10 @@ export function AutomaticSavings({
     setError("");
     setNotice("");
     try {
+      const password = pause
+        ? null
+        : await requestPassword("Authorize this automatic savings schedule.");
+      if (!pause && !password) return;
       const r = await fetch("/api/member/savings-schedules", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -79,6 +85,7 @@ export function AutomaticSavings({
           pause
             ? { action: "pause", id: schedule.id }
             : {
+                password,
                 kind,
                 target,
                 amount: Number(amount),
@@ -106,6 +113,7 @@ export function AutomaticSavings({
   }
   return (
     <>
+      {passwordDialog}
       <Button
         size="sm"
         variant="outline"

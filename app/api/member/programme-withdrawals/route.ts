@@ -1,3 +1,4 @@
+import { confirmMemberActionPassword } from "@/lib/member-action-password";
 import { NextResponse } from "next/server";
 import { getMemberSession } from "@/lib/member-auth";
 import { createAdminClient } from "@/lib/supabase/server";
@@ -24,6 +25,8 @@ export async function POST(request: Request) {
         { error: "Valid enrolment, amount and reason required" },
         { status: 400 },
       );
+    const denied = await confirmMemberActionPassword(s, b.password);
+    if (denied) return denied;
     const { data, error } = await createAdminClient().rpc(
       "request_programme_release",
       {

@@ -38,3 +38,7 @@ Private journal, schedule, attempt and consent-event tables have RLS and no brow
 # Verification
 
 Tests cover funded test-mode enrolment/contribution/release, unchanged live funds, replay/altered retry, cross-tenant ownership, explicit consent, schedule pause, insufficient-funds skips, target clamping, mode changes, daily/weekly/monthly dates, leap-year/month-end anchors, rollback after notification failure, cron authorization, and date-window validation. A real member's programme transfer was also verified inside a rolled-back test-mode transaction; no persistent transfer or authorization was created by that check.
+
+## Password authorization and email notices
+
+Members now confirm their current password when authorizing or changing an automatic savings schedule. Scheduled deductions continue under that recorded authorization; pausing a schedule does not require a password. Committed contribution notices use email rather than SMS. See [Notifications and member confirmation](NOTIFICATIONS-AND-MEMBER-CONFIRMATION.md).

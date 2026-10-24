@@ -94,18 +94,12 @@ test("setup invitations contain a single-use reset link and escaped cooperative 
   delete globalThis.__setup;
 });
 
-test("activity SMS uses action-specific wording and a persistent claim, and cannot fail the committed action", async () => {
-  const s = (globalThis.__sms = {
-    claims: new Set(),
-    sent: [],
-    writes: [],
-    down: false,
-  });
-  const { sendActivitySMS, activitySMSText } = await bundle(
-    'export * from "./lib/activity-sms";',
+test("activity wording describes committed actions without implying loan disbursement or payout completion", async () => {
+  const { activitySMSText } = await bundle(
+    'export {activitySMSText} from "./lib/activity-sms"',
     {
-      "@/lib/supabase/server": `export function createAdminClient(){const s=globalThis.__sms;return {from(table){const q={select(){return q},eq(){return q},async single(){return {data:{name:'Coop'},error:null}},update(row){s.writes.push(row);return q},then(resolve){resolve({error:null})}};return q},async rpc(name,args){if(s.down)throw Error('fixture outage');if(s.claims.has(args.p_key))return {data:null};s.claims.add(args.p_key);return {data:{phone:'+2348012345678'}}}}}`,
-      "@/lib/sms": `export async function sendSMS(input){globalThis.__sms.sent.push(input);return {success:true}}`,
+      "@/lib/supabase/server": `export function createAdminClient(){throw Error('No database read expected')}`,
+      "@/lib/notification-email": `export async function sendTrackedNotification(){throw Error('No delivery expected')}`,
     },
   );
   assert.match(
@@ -120,38 +114,6 @@ test("activity SMS uses action-specific wording and a persistent claim, and cann
     activitySMSText("wallet.deposit", "Coop", "REF", 1200.35),
     /NGN 1,200.35/,
   );
-  await sendActivitySMS({
-    org: "org",
-    member: "member",
-    event: "wallet.deposit",
-    reference: "REF",
-    amount: 100,
-  });
-  await sendActivitySMS({
-    org: "org",
-    member: "member",
-    event: "wallet.deposit",
-    reference: "REF",
-    amount: 100,
-  });
-  assert.equal(s.sent.length, 1);
-  assert.equal(s.writes[0].status, "sent");
-  await sendActivitySMS({
-    org: "other",
-    member: "member",
-    event: "wallet.deposit",
-    reference: "REF",
-    amount: 100,
-  });
-  assert.equal(s.sent.length, 2);
-  s.down = true;
-  await sendActivitySMS({
-    org: "org",
-    event: "member.created",
-    reference: "NEXT",
-  });
-  assert.equal(s.sent.length, 2);
-  delete globalThis.__sms;
 });
 
 test("SMS delivery claims are private, tenant-bound, deduplicated, preference-aware and quota-limited", async () => {

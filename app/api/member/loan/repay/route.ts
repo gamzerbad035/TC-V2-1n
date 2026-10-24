@@ -1,3 +1,4 @@
+import { confirmMemberActionPassword } from "@/lib/member-action-password";
 import { sendActivitySMS } from "@/lib/activity-sms";
 import { NextResponse } from "next/server";
 import { getMemberSession } from "@/lib/member-auth";
@@ -7,7 +8,7 @@ export async function POST(request: Request) {
     const session = await getMemberSession();
     if (!session)
       return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
-    const { loanId, amount, requestId } = await request.json();
+    const { loanId, amount, requestId, password } = await request.json();
     const uuid =
       /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
     if (
@@ -27,6 +28,8 @@ export async function POST(request: Request) {
         },
         { status: 400 },
       );
+    const denied = await confirmMemberActionPassword(session, password);
+    if (denied) return denied;
     const { data, error } = await createAdminClient().rpc("repay_member_loan", {
       p_member_id: session.memberId,
       p_organization_id: session.organizationId,

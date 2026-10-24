@@ -1,3 +1,4 @@
+import { confirmMemberActionPassword } from "@/lib/member-action-password";
 import { sendActivitySMS } from "@/lib/activity-sms";
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/server";
@@ -34,6 +35,8 @@ export async function POST(request: Request) {
         { error: "Valid wallet contribution and request reference required" },
         { status: 400 },
       );
+    const denied = await confirmMemberActionPassword(session, body.password);
+    if (denied) return denied;
     const { data, error } = await createAdminClient().rpc(
       "contribute_member_program",
       {

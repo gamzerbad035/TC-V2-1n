@@ -1,4 +1,5 @@
 "use client";
+import { useActionPassword } from "./use-action-password";
 import { ProgrammeWithdrawal } from "./programme-withdrawal";
 import { AutomaticSavings } from "./automatic-savings";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -57,6 +58,7 @@ export function MemberSavingsDashboard({
   walletAvailable = true,
   onWalletUpdate,
 }: Props) {
+  const { requestPassword, passwordDialog } = useActionPassword();
   const router = useRouter();
   const [tab, setTab] = useState("available");
   const [enrollments, setEnrollments] = useState<Enrollment[] | null>(null);
@@ -131,6 +133,10 @@ export function MemberSavingsDashboard({
     setPending(true);
     setError("");
     try {
+      const password = await requestPassword(
+        "Confirm this savings programme contribution.",
+      );
+      if (!password) return;
       const response = await fetch("/api/member/savings-contributions", {
         method: "POST",
         credentials: "include",
@@ -142,6 +148,7 @@ export function MemberSavingsDashboard({
           }),
         },
         body: JSON.stringify({
+          password,
           enrollment_id: selected.id,
           member_id: memberId,
           program_id: selected.program_id,
@@ -170,6 +177,7 @@ export function MemberSavingsDashboard({
   };
   return (
     <div className="space-y-5">
+      {passwordDialog}
       <div className="rounded-xl border bg-muted/20 p-4">
         <h2 className="font-semibold">Cooperative savings programmes</h2>
         <p className="mt-1 text-sm text-muted-foreground">

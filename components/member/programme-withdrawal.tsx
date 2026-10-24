@@ -1,4 +1,5 @@
 "use client";
+import { useActionPassword } from "./use-action-password";
 import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -20,6 +21,7 @@ export function ProgrammeWithdrawal({
   onClose: () => void;
   onCompleted: () => void;
 }) {
+  const { requestPassword, passwordDialog } = useActionPassword();
   const [amount, setAmount] = useState(""),
     [reason, setReason] = useState(""),
     [busy, setBusy] = useState(false),
@@ -33,10 +35,15 @@ export function ProgrammeWithdrawal({
     if (retry.current?.signature !== signature)
       retry.current = { signature, id: crypto.randomUUID() };
     try {
+      const password = await requestPassword(
+        "Request release of your programme savings.",
+      );
+      if (!password) return;
       const r = await fetch("/api/member/programme-withdrawals", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          password,
           enrollmentId: enrollment.id,
           amount: Number(amount),
           reason,
@@ -63,6 +70,7 @@ export function ProgrammeWithdrawal({
         if (!v && !busy) onClose();
       }}
     >
+      {passwordDialog}
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Request programme withdrawal</DialogTitle>

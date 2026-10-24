@@ -1,4 +1,5 @@
 "use client";
+import { useActionPassword } from "./use-action-password";
 import { AutomaticSavings } from "./automatic-savings";
 import { savingsDay, savingsReleaseTerms } from "@/lib/savings-goal";
 import { SavingsGoalCreate } from "@/components/member/savings-goal-create";
@@ -127,6 +128,7 @@ export function MemberSavings({
   memberBankDetails,
 }: MemberSavingsProps) {
   const requestKey = useMemberRequestKey();
+  const { requestPassword, passwordDialog } = useActionPassword();
   const [savingsPlans, setSavingsPlans] = useState<SavingsPlan[]>([]);
   const [loading, setLoading] = useState(true);
   const [totalSavings, setTotalSavings] = useState(0);
@@ -214,6 +216,10 @@ export function MemberSavings({
 
     setProcessing(true);
     try {
+      const password = await requestPassword(
+        "Move funds from your wallet into savings.",
+      );
+      if (!password) return;
       const res = await fetch(
         `/api/member/savings/${selectedPlan.id}/deposit`,
         {
@@ -227,7 +233,7 @@ export function MemberSavings({
             }),
           },
           credentials: "include",
-          body: JSON.stringify({ amount }),
+          body: JSON.stringify({ amount, password }),
         },
       );
 
@@ -282,6 +288,10 @@ export function MemberSavings({
 
     setProcessing(true);
     try {
+      const password = await requestPassword(
+        "Withdraw savings to your wallet.",
+      );
+      if (!password) return;
       const res = await fetch(
         `/api/member/savings/${selectedPlan.id}/withdraw`,
         {
@@ -295,7 +305,7 @@ export function MemberSavings({
             }),
           },
           credentials: "include",
-          body: JSON.stringify({ amount }),
+          body: JSON.stringify({ amount, password }),
         },
       );
 
@@ -372,6 +382,7 @@ export function MemberSavings({
 
   return (
     <div className="space-y-6">
+      {passwordDialog}
       {loadError && (
         <Alert variant="destructive">
           <AlertDescription>

@@ -1,4 +1,5 @@
 "use client";
+import { useActionPassword } from "./use-action-password";
 import { useMemberRequestKey } from "@/lib/member-request-key";
 
 import { useEffect, useState } from "react";
@@ -71,6 +72,7 @@ type WithdrawalRequest = {
 
 export function CustomSavingsManager() {
   const requestKey = useMemberRequestKey();
+  const { requestPassword, passwordDialog } = useActionPassword();
   const [savingsPlans, setSavingsPlans] = useState<SavingsPlan[]>([]);
   const [withdrawalRequests, setWithdrawalRequests] = useState<
     WithdrawalRequest[]
@@ -208,6 +210,10 @@ export function CustomSavingsManager() {
 
     setLoading(true);
     try {
+      const password = await requestPassword(
+        "Move funds from your wallet into savings.",
+      );
+      if (!password) return;
       const response = await fetch(
         `/api/member/savings/${selectedPlan.id}/deposit`,
         {
@@ -221,7 +227,7 @@ export function CustomSavingsManager() {
             }),
           },
           credentials: "include",
-          body: JSON.stringify({ amount }),
+          body: JSON.stringify({ amount, password }),
         },
       );
 
@@ -281,6 +287,10 @@ export function CustomSavingsManager() {
 
     setLoading(true);
     try {
+      const password = await requestPassword(
+        "Withdraw savings to your wallet.",
+      );
+      if (!password) return;
       const response = await fetch(
         `/api/member/savings/${selectedPlan.id}/withdraw`,
         {
@@ -294,7 +304,7 @@ export function CustomSavingsManager() {
             }),
           },
           credentials: "include",
-          body: JSON.stringify({ amount }),
+          body: JSON.stringify({ amount, password }),
         },
       );
 
@@ -348,11 +358,16 @@ export function CustomSavingsManager() {
 
     setLoading(true);
     try {
+      const password = await requestPassword(
+        "Request release of your savings funds.",
+      );
+      if (!password) return;
       const response = await fetch("/api/member/withdrawal-requests", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
         body: JSON.stringify({
+          password,
           savings_plan_id: selectedPlan.id,
           amount,
           reason: withdrawalReason,
@@ -413,6 +428,7 @@ export function CustomSavingsManager() {
 
   return (
     <div className="space-y-6">
+      {passwordDialog}
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>

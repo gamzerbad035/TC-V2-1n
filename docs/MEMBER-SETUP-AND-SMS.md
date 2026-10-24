@@ -27,3 +27,7 @@ Cooperatives can open Members, use the member’s action menu and select Resend 
 New invitations and support emails save the provider message ID in the existing private audit log. The resend dialog can check delivery through a server endpoint, which reads the ID from tenant-scoped history rather than trusting a client-supplied provider ID. It returns only status and safe instructions, never the email content, setup token or provider credential. Provider-reported delivery means the receiving mail server accepted the email, not proof of inbox placement. Tracking requires the configured Resend key to permit email retrieval; a send-only key can send successfully while tracking remains unavailable. Older sends without IDs cannot be checked this way; resend to record a new attempt.
 
 Setup emails include both HTML and plain text. The send success message says accepted by the email service; bounced, delayed or rejected mail must not be described as inbox delivery.
+
+## Current notification policy
+
+Automatic activity alerts now use email; the earlier automatic SMS delivery policy above is historical. Manual cooperative SMS broadcasts remain available. See [Notifications and member confirmation](NOTIFICATIONS-AND-MEMBER-CONFIRMATION.md) for delivery tracking, login security emails and password confirmation rules.

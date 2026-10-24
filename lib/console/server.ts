@@ -1,3 +1,4 @@
+import { sendLoginEmail } from "@/lib/notification-email";
 import {
   verifiedPlatformActor,
   isTemporaryAuthError,
@@ -149,6 +150,14 @@ export async function recordAdminEvent(
       });
     if (error)
       console.error("Admin activity write failed", { code: error.code, event });
+    if (
+      actor &&
+      outcome === "success" &&
+      ["login.success", "member.login_success", "staff.login_success"].includes(
+        event,
+      )
+    )
+      await sendLoginEmail(request, actor, event);
     return !error;
   } catch {
     console.error("Admin activity write failed", { event });

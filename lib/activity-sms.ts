@@ -1,5 +1,5 @@
 import { createAdminClient } from "@/lib/supabase/server";
-import { sendSMS } from "@/lib/sms";
+import { sendTrackedNotification } from "@/lib/notification-email";
 
 export type ActivitySMS =
   | "member.registration_review"
@@ -60,9 +60,9 @@ export function activitySMSText(
       : "";
   return `${name}: ${labels[event]}${money}. Ref: ${ref}. Open your TrustCoop account for details.`;
 }
-// Call only after the matching action commits. A delivery problem must never undo it.
-// A persistent claim prevents parallel/replayed requests from sending the same alert.
-export async function sendActivitySMS(input: {
+// Compatibility name retained for existing action handlers. Automatic activity alerts
+// now use email only; explicit cooperative SMS broadcasts keep their separate flow.
+export async function sendActivityNotification(input: {
   org: string;
   member?: string | null;
   event: ActivitySMS;
@@ -74,35 +74,48 @@ export async function sendActivitySMS(input: {
     const db = createAdminClient();
     const { data: org, error } = await db
       .from("organizations")
-      .select("name")
+      .select("name,status,email,notification_email,email_alerts_enabled")
       .eq("id", input.org)
       .single();
-    if (error || !org) return;
-    const message = activitySMSText(
-      input.event,
-      org.name,
-      input.reference,
-      input.amount,
-    );
+    if (
+      error ||
+      !org ||
+      org.email_alerts_enabled === false ||
+      !["active", "approved"].includes(org.status)
+    )
+      return;
+    let email = org.notification_email || org.email;
+    if (input.member) {
+      const member = await db
+        .from("members")
+        .select("email,status")
+        .eq("id", input.member)
+        .eq("organization_id", input.org)
+        .maybeSingle();
+      if (
+        member.error ||
+        !member.data ||
+        !["active", "approved", "pending"].includes(member.data.status)
+      )
+        return;
+      email = member.data.email;
+    }
+    if (typeof email !== "string" || !email.includes("@")) return;
     const key = `${input.org}:${input.mode || "live"}:${input.event}:${input.reference}:${input.member || "cooperative"}`;
-    const claim = await db.rpc("claim_activity_sms", {
-      p_org: input.org,
-      p_member: input.member || null,
-      p_key: key,
-      p_event: input.event,
-      p_message: message,
+    await sendTrackedNotification({
+      key,
+      event: input.event,
+      email,
+      org: input.org,
+      member: input.member,
+      title: `TrustCoop · ${labels[input.event].split(".")[0]}`,
+      paragraphs: [
+        org.name,
+        activitySMSText(input.event, org.name, input.reference, input.amount),
+      ],
     });
-    if (claim.error || !claim.data?.phone) return;
-    const result = await sendSMS({ to: claim.data.phone, message });
-    await db
-      .from("activity_sms_deliveries")
-      .update({
-        status: result.success ? "sent" : "failed",
-        finished_at: new Date().toISOString(),
-      })
-      .eq("organization_id", input.org)
-      .eq("event_key", key);
   } catch {
-    console.error("Activity SMS unavailable", { event: input.event });
+    console.error("Activity email unavailable", { event: input.event });
   }
 }
+export const sendActivitySMS = sendActivityNotification;

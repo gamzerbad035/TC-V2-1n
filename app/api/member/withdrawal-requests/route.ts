@@ -1,3 +1,4 @@
+import { confirmMemberActionPassword } from "@/lib/member-action-password";
 import { walletMode } from "@/lib/cooperative-wallet";
 import { savingsRequestBalances } from "@/lib/member-savings-snapshot";
 import { type NextRequest, NextResponse } from "next/server";
@@ -91,6 +92,8 @@ export async function POST(request: NextRequest) {
         { error: "Valid savings plan, amount and reason required" },
         { status: 400 },
       );
+    const denied = await confirmMemberActionPassword(session, body.password);
+    if (denied) return denied;
     const { data, error } = await createAdminClient().rpc(
       "request_member_savings_release",
       {

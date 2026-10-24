@@ -8,6 +8,10 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 const root = new URL("../", import.meta.url).pathname;
 async function bundle(entry, mocks = {}) {
+  mocks = {
+    "@/lib/member-action-password": `export async function confirmMemberActionPassword(){return null}`,
+    ...mocks,
+  };
   const r = await build({
     stdin: { contents: entry, resolveDir: root, loader: "ts" },
     bundle: true,

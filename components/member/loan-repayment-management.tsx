@@ -1,12 +1,19 @@
-"use client"
+"use client";
+import { useActionPassword } from "./use-action-password";
 
-import { useRef, useState, useEffect } from "react"
-import { useRouter } from "next/navigation"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
+import { useRef, useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
   Dialog,
   DialogContent,
@@ -14,7 +21,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog"
+} from "@/components/ui/dialog";
 import {
   Table,
   TableBody,
@@ -22,8 +29,8 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/ui/table"
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+} from "@/components/ui/table";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
   CreditCard,
   Loader2,
@@ -34,169 +41,196 @@ import {
   TrendingUp,
   Download,
   AlertTriangle,
-} from "lucide-react"
-import { format } from "date-fns"
-import { Progress } from "@/components/ui/progress"
+} from "lucide-react";
+import { format } from "date-fns";
+import { Progress } from "@/components/ui/progress";
 
 interface RepaymentScheduleItem {
-  id: string
-  installment_number: number
-  due_date: string
-  principal_amount: number
-  interest_amount: number
-  total_amount: number
-  amount_paid: number
-  balance: number
-  status: string
-  paid_date?: string
-  days_overdue: number
+  id: string;
+  installment_number: number;
+  due_date: string;
+  principal_amount: number;
+  interest_amount: number;
+  total_amount: number;
+  amount_paid: number;
+  balance: number;
+  status: string;
+  paid_date?: string;
+  days_overdue: number;
 }
 
 interface Repayment {
-  id: string
-  amount: number
-  payment_date: string
-  payment_method: string
-  reference_number: string
+  id: string;
+  amount: number;
+  payment_date: string;
+  payment_method: string;
+  reference_number: string;
 }
 
 interface Loan {
-  id: string
-  loan_amount: number
-  total_amount: number
-  balance: number
-  amount_paid: number
-  monthly_payment: number
-  interest_rate: number
-  duration_months: number
+  id: string;
+  loan_amount: number;
+  total_amount: number;
+  balance: number;
+  amount_paid: number;
+  monthly_payment: number;
+  interest_rate: number;
+  duration_months: number;
   loan_types: {
-    name: string
-  }
+    name: string;
+  };
 }
 
 interface LoanRepaymentManagementProps {
-  loanId: string
-  walletBalance: number
+  loanId: string;
+  walletBalance: number;
 }
 
-export function LoanRepaymentManagement({ loanId, walletBalance }: LoanRepaymentManagementProps) {
-  const router = useRouter()
-  const repaymentRequest = useRef<string | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [loan, setLoan] = useState<Loan | null>(null)
-  const [schedule, setSchedule] = useState<RepaymentScheduleItem[]>([])
-  const [repayments, setRepayments] = useState<Repayment[]>([])
-  const [paymentDialogOpen, setPaymentDialogOpen] = useState(false)
-  const [paymentAmount, setPaymentAmount] = useState("")
-  const [paymentType, setPaymentType] = useState<"monthly" | "custom" | "full">("monthly")
-  const [processing, setProcessing] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+export function LoanRepaymentManagement({
+  loanId,
+  walletBalance,
+}: LoanRepaymentManagementProps) {
+  const { requestPassword, passwordDialog } = useActionPassword();
+  const router = useRouter();
+  const repaymentRequest = useRef<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [loan, setLoan] = useState<Loan | null>(null);
+  const [schedule, setSchedule] = useState<RepaymentScheduleItem[]>([]);
+  const [repayments, setRepayments] = useState<Repayment[]>([]);
+  const [paymentDialogOpen, setPaymentDialogOpen] = useState(false);
+  const [paymentAmount, setPaymentAmount] = useState("");
+  const [paymentType, setPaymentType] = useState<"monthly" | "custom" | "full">(
+    "monthly",
+  );
+  const [processing, setProcessing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    fetchData()
-  }, [loanId])
+    fetchData();
+  }, [loanId]);
 
   const fetchData = async () => {
-    setLoading(true)
+    setLoading(true);
     try {
-      const res = await fetch(`/api/member/loans/repayment-schedule?loanId=${loanId}`, {
-        credentials: "include",
-      })
+      const res = await fetch(
+        `/api/member/loans/repayment-schedule?loanId=${loanId}`,
+        {
+          credentials: "include",
+        },
+      );
 
       if (!res.ok) {
-        throw new Error("Failed to fetch repayment schedule")
+        throw new Error("Failed to fetch repayment schedule");
       }
 
-      const data = await res.json()
-      setLoan(data.loan)
-      setSchedule(data.schedule)
-      setRepayments(data.repayments)
+      const data = await res.json();
+      setLoan(data.loan);
+      setSchedule(data.schedule);
+      setRepayments(data.repayments);
 
       // Set default payment amount to monthly payment
       if (data.loan?.monthly_payment) {
-        setPaymentAmount(data.loan.monthly_payment.toString())
+        setPaymentAmount(data.loan.monthly_payment.toString());
       }
     } catch (error) {
-      console.error("Fetch error:", error)
-      setError(error instanceof Error ? error.message : "Failed to load data")
+      console.error("Fetch error:", error);
+      setError(error instanceof Error ? error.message : "Failed to load data");
     } finally {
-      setLoading(false)
+      setLoading(false);
     }
-  }
+  };
 
   const handlePaymentTypeChange = (type: "monthly" | "custom" | "full") => {
-    setPaymentType(type)
+    setPaymentType(type);
     if (type === "monthly" && loan) {
-      setPaymentAmount(loan.monthly_payment.toString())
+      setPaymentAmount(loan.monthly_payment.toString());
     } else if (type === "full" && loan) {
-      setPaymentAmount(loan.balance.toString())
+      setPaymentAmount(loan.balance.toString());
     } else {
-      setPaymentAmount("")
+      setPaymentAmount("");
     }
-  }
+  };
 
   const calculateEarlyPaymentSavings = (amount: number): number => {
-    if (!loan || amount <= 0) return 0
-    
-    // Simple calculation: if paying more than monthly, calculate interest savings
-    const remainingMonths = schedule.filter((s) => s.status === "pending").length
-    if (remainingMonths === 0) return 0
+    if (!loan || amount <= 0) return 0;
 
-    const regularInterest = (loan.balance - loan.loan_amount) * (remainingMonths / loan.duration_months)
-    const newInterest = Math.max(0, regularInterest - (amount - loan.monthly_payment) * 0.05)
-    
-    return Math.max(0, regularInterest - newInterest)
-  }
+    // Simple calculation: if paying more than monthly, calculate interest savings
+    const remainingMonths = schedule.filter(
+      (s) => s.status === "pending",
+    ).length;
+    if (remainingMonths === 0) return 0;
+
+    const regularInterest =
+      (loan.balance - loan.loan_amount) *
+      (remainingMonths / loan.duration_months);
+    const newInterest = Math.max(
+      0,
+      regularInterest - (amount - loan.monthly_payment) * 0.05,
+    );
+
+    return Math.max(0, regularInterest - newInterest);
+  };
 
   const handleMakePayment = async () => {
-    const amount = Number(paymentAmount)
+    const amount = Number(paymentAmount);
 
     if (!amount || amount <= 0) {
-      setError("Please enter a valid amount")
-      return
+      setError("Please enter a valid amount");
+      return;
     }
 
     if (amount > walletBalance) {
-      setError(`Insufficient wallet balance. You have ₦${walletBalance.toLocaleString()}`)
-      return
+      setError(
+        `Insufficient wallet balance. You have ₦${walletBalance.toLocaleString()}`,
+      );
+      return;
     }
 
     if (loan && amount > loan.balance) {
-      setError(`Amount exceeds remaining balance of ₦${loan.balance.toLocaleString()}`)
-      return
+      setError(
+        `Amount exceeds remaining balance of ₦${loan.balance.toLocaleString()}`,
+      );
+      return;
     }
 
-    setProcessing(true)
-    setError(null)
+    setProcessing(true);
+    setError(null);
 
     try {
+      const password = await requestPassword(
+        "Repay this loan from your wallet.",
+      );
+      if (!password) return;
       const res = await fetch("/api/member/loan/repay", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
         body: JSON.stringify({
-          requestId: repaymentRequest.current ||= crypto.randomUUID(),
+          password,
+          requestId: (repaymentRequest.current ||= crypto.randomUUID()),
           loanId,
           amount,
         }),
-      })
+      });
 
-      const data = await res.json()
+      const data = await res.json();
 
       if (!res.ok) {
-        throw new Error(data.error || "Failed to process repayment")
+        throw new Error(data.error || "Failed to process repayment");
       }
 
-      repaymentRequest.current = null
-      setPaymentDialogOpen(false)
-      fetchData()
-      router.refresh()
+      repaymentRequest.current = null;
+      setPaymentDialogOpen(false);
+      fetchData();
+      router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to process repayment")
+      setError(
+        err instanceof Error ? err.message : "Failed to process repayment",
+      );
     } finally {
-      setProcessing(false)
+      setProcessing(false);
     }
-  }
+  };
 
   const getStatusBadge = (status: string, daysOverdue: number) => {
     if (status === "paid") {
@@ -205,28 +239,28 @@ export function LoanRepaymentManagement({ loanId, walletBalance }: LoanRepayment
           <CheckCircle className="h-3 w-3 mr-1" />
           Paid
         </Badge>
-      )
+      );
     } else if (status === "overdue" || daysOverdue > 0) {
       return (
         <Badge className="bg-red-100 text-red-700 border-red-200">
           <AlertTriangle className="h-3 w-3 mr-1" />
           Overdue
         </Badge>
-      )
+      );
     } else if (status === "partial") {
       return (
         <Badge className="bg-orange-100 text-orange-700 border-orange-200">
           Partial
         </Badge>
-      )
+      );
     } else {
       return (
         <Badge className="bg-gray-100 text-gray-700 border-gray-200">
           Pending
         </Badge>
-      )
+      );
     }
-  }
+  };
 
   const formatCurrency = (amount: number) => {
     return new Intl.NumberFormat("en-NG", {
@@ -234,19 +268,25 @@ export function LoanRepaymentManagement({ loanId, walletBalance }: LoanRepayment
       currency: "NGN",
       minimumFractionDigits: 0,
       maximumFractionDigits: 0,
-    }).format(amount)
-  }
+    }).format(amount);
+  };
 
-  const repaymentPercentage = loan ? Math.round((loan.amount_paid / loan.total_amount) * 100) : 0
-  const nextDueInstallment = schedule.find((s) => s.status === "pending" || s.status === "partial")
-  const overdueInstallments = schedule.filter((s) => s.status === "overdue" || s.days_overdue > 0)
+  const repaymentPercentage = loan
+    ? Math.round((loan.amount_paid / loan.total_amount) * 100)
+    : 0;
+  const nextDueInstallment = schedule.find(
+    (s) => s.status === "pending" || s.status === "partial",
+  );
+  const overdueInstallments = schedule.filter(
+    (s) => s.status === "overdue" || s.days_overdue > 0,
+  );
 
   if (loading) {
     return (
       <div className="flex items-center justify-center p-12">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
       </div>
-    )
+    );
   }
 
   if (!loan) {
@@ -255,11 +295,12 @@ export function LoanRepaymentManagement({ loanId, walletBalance }: LoanRepayment
         <AlertCircle className="h-4 w-4" />
         <AlertDescription>Failed to load loan details</AlertDescription>
       </Alert>
-    )
+    );
   }
 
   return (
     <div className="space-y-6">
+      {passwordDialog}
       {/* Loan Summary */}
       <Card>
         <CardHeader>
@@ -281,8 +322,9 @@ export function LoanRepaymentManagement({ loanId, walletBalance }: LoanRepayment
               <AlertTriangle className="h-4 w-4" />
               <AlertTitle>Payment Overdue</AlertTitle>
               <AlertDescription>
-                You have {overdueInstallments.length} overdue installment{overdueInstallments.length > 1 ? "s" : ""}.
-                Please make a payment as soon as possible.
+                You have {overdueInstallments.length} overdue installment
+                {overdueInstallments.length > 1 ? "s" : ""}. Please make a
+                payment as soon as possible.
               </AlertDescription>
             </Alert>
           )}
@@ -303,28 +345,36 @@ export function LoanRepaymentManagement({ loanId, walletBalance }: LoanRepayment
                 <DollarSign className="h-4 w-4" />
                 <span>Total Loan</span>
               </div>
-              <p className="text-xl font-bold">{formatCurrency(loan.total_amount)}</p>
+              <p className="text-xl font-bold">
+                {formatCurrency(loan.total_amount)}
+              </p>
             </div>
             <div className="p-4 rounded-lg border bg-green-50">
               <div className="flex items-center gap-2 text-sm text-muted-foreground mb-1">
                 <CheckCircle className="h-4 w-4" />
                 <span>Amount Paid</span>
               </div>
-              <p className="text-xl font-bold text-green-600">{formatCurrency(loan.amount_paid)}</p>
+              <p className="text-xl font-bold text-green-600">
+                {formatCurrency(loan.amount_paid)}
+              </p>
             </div>
             <div className="p-4 rounded-lg border bg-orange-50">
               <div className="flex items-center gap-2 text-sm text-muted-foreground mb-1">
                 <TrendingUp className="h-4 w-4" />
                 <span>Balance</span>
               </div>
-              <p className="text-xl font-bold text-orange-600">{formatCurrency(loan.balance)}</p>
+              <p className="text-xl font-bold text-orange-600">
+                {formatCurrency(loan.balance)}
+              </p>
             </div>
             <div className="p-4 rounded-lg border bg-card">
               <div className="flex items-center gap-2 text-sm text-muted-foreground mb-1">
                 <Calendar className="h-4 w-4" />
                 <span>Monthly Payment</span>
               </div>
-              <p className="text-xl font-bold">{formatCurrency(loan.monthly_payment)}</p>
+              <p className="text-xl font-bold">
+                {formatCurrency(loan.monthly_payment)}
+              </p>
             </div>
           </div>
 
@@ -333,12 +383,21 @@ export function LoanRepaymentManagement({ loanId, walletBalance }: LoanRepayment
             <div className="p-4 rounded-lg border bg-primary/5 border-primary/20">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-sm text-muted-foreground">Next Payment Due</p>
-                  <p className="text-lg font-bold">{format(new Date(nextDueInstallment.due_date), "dd MMM yyyy")}</p>
+                  <p className="text-sm text-muted-foreground">
+                    Next Payment Due
+                  </p>
+                  <p className="text-lg font-bold">
+                    {format(
+                      new Date(nextDueInstallment.due_date),
+                      "dd MMM yyyy",
+                    )}
+                  </p>
                 </div>
                 <div className="text-right">
                   <p className="text-sm text-muted-foreground">Amount Due</p>
-                  <p className="text-lg font-bold">{formatCurrency(nextDueInstallment.total_amount)}</p>
+                  <p className="text-lg font-bold">
+                    {formatCurrency(nextDueInstallment.total_amount)}
+                  </p>
                 </div>
               </div>
             </div>
@@ -352,7 +411,9 @@ export function LoanRepaymentManagement({ loanId, walletBalance }: LoanRepayment
           <div className="flex items-center justify-between">
             <div>
               <CardTitle>Repayment Schedule</CardTitle>
-              <CardDescription>Complete breakdown of your installments</CardDescription>
+              <CardDescription>
+                Complete breakdown of your installments
+              </CardDescription>
             </div>
           </div>
         </CardHeader>
@@ -374,20 +435,31 @@ export function LoanRepaymentManagement({ loanId, walletBalance }: LoanRepayment
                 </TableHeader>
                 <TableBody>
                   {schedule.map((item) => {
-                    const isOverdue = item.status === "overdue" || item.days_overdue > 0
-                    const isPaid = item.status === "paid"
+                    const isOverdue =
+                      item.status === "overdue" || item.days_overdue > 0;
+                    const isPaid = item.status === "paid";
 
                     return (
-                      <TableRow key={item.id} className={isOverdue ? "bg-red-50" : isPaid ? "bg-green-50" : ""}>
+                      <TableRow
+                        key={item.id}
+                        className={
+                          isOverdue ? "bg-red-50" : isPaid ? "bg-green-50" : ""
+                        }
+                      >
                         <TableCell className="font-medium">
-                          <Badge variant="outline">{item.installment_number}</Badge>
+                          <Badge variant="outline">
+                            {item.installment_number}
+                          </Badge>
                         </TableCell>
                         <TableCell>
                           <div>
-                            <p>{format(new Date(item.due_date), "dd MMM yyyy")}</p>
+                            <p>
+                              {format(new Date(item.due_date), "dd MMM yyyy")}
+                            </p>
                             {isOverdue && !isPaid && (
                               <p className="text-xs text-red-600 font-medium">
-                                {item.days_overdue} day{item.days_overdue > 1 ? "s" : ""} overdue
+                                {item.days_overdue} day
+                                {item.days_overdue > 1 ? "s" : ""} overdue
                               </p>
                             )}
                           </div>
@@ -407,9 +479,11 @@ export function LoanRepaymentManagement({ loanId, walletBalance }: LoanRepayment
                         <TableCell className="text-right font-mono text-sm">
                           {formatCurrency(item.balance)}
                         </TableCell>
-                        <TableCell>{getStatusBadge(item.status, item.days_overdue)}</TableCell>
+                        <TableCell>
+                          {getStatusBadge(item.status, item.days_overdue)}
+                        </TableCell>
                       </TableRow>
-                    )
+                    );
                   })}
                 </TableBody>
               </Table>
@@ -438,9 +512,18 @@ export function LoanRepaymentManagement({ loanId, walletBalance }: LoanRepayment
               <TableBody>
                 {repayments.map((payment) => (
                   <TableRow key={payment.id}>
-                    <TableCell>{format(new Date(payment.payment_date), "dd MMM yyyy, h:mm a")}</TableCell>
-                    <TableCell className="font-semibold">{formatCurrency(payment.amount)}</TableCell>
-                    <TableCell className="capitalize">{payment.payment_method}</TableCell>
+                    <TableCell>
+                      {format(
+                        new Date(payment.payment_date),
+                        "dd MMM yyyy, h:mm a",
+                      )}
+                    </TableCell>
+                    <TableCell className="font-semibold">
+                      {formatCurrency(payment.amount)}
+                    </TableCell>
+                    <TableCell className="capitalize">
+                      {payment.payment_method}
+                    </TableCell>
                     <TableCell className="font-mono text-sm text-muted-foreground">
                       {payment.reference_number}
                     </TableCell>
@@ -457,7 +540,9 @@ export function LoanRepaymentManagement({ loanId, walletBalance }: LoanRepayment
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Make Loan Payment</DialogTitle>
-            <DialogDescription>Choose payment amount and confirm payment from your wallet</DialogDescription>
+            <DialogDescription>
+              Choose payment amount and confirm payment from your wallet
+            </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-4">
@@ -469,8 +554,12 @@ export function LoanRepaymentManagement({ loanId, walletBalance }: LoanRepayment
             )}
 
             <div className="p-3 rounded-lg bg-muted">
-              <p className="text-sm text-muted-foreground">Available Wallet Balance</p>
-              <p className="text-xl font-bold">{formatCurrency(walletBalance)}</p>
+              <p className="text-sm text-muted-foreground">
+                Available Wallet Balance
+              </p>
+              <p className="text-xl font-bold">
+                {formatCurrency(walletBalance)}
+              </p>
             </div>
 
             <div className="space-y-2">
@@ -491,7 +580,10 @@ export function LoanRepaymentManagement({ loanId, walletBalance }: LoanRepayment
                   Full Payment - {formatCurrency(loan.balance)}
                   {calculateEarlyPaymentSavings(loan.balance) > 0 && (
                     <Badge variant="secondary" className="ml-2">
-                      Save {formatCurrency(calculateEarlyPaymentSavings(loan.balance))}
+                      Save{" "}
+                      {formatCurrency(
+                        calculateEarlyPaymentSavings(loan.balance),
+                      )}
                     </Badge>
                   )}
                 </Button>
@@ -519,7 +611,10 @@ export function LoanRepaymentManagement({ loanId, walletBalance }: LoanRepayment
                 />
                 {Number(paymentAmount) > loan.monthly_payment && (
                   <p className="text-sm text-green-600">
-                    Early payment savings: {formatCurrency(calculateEarlyPaymentSavings(Number(paymentAmount)))}
+                    Early payment savings:{" "}
+                    {formatCurrency(
+                      calculateEarlyPaymentSavings(Number(paymentAmount)),
+                    )}
                   </p>
                 )}
               </div>
@@ -528,16 +623,25 @@ export function LoanRepaymentManagement({ loanId, walletBalance }: LoanRepayment
             {paymentType !== "custom" && (
               <div className="space-y-2">
                 <Label>Payment Amount</Label>
-                <div className="text-2xl font-bold">{formatCurrency(Number(paymentAmount))}</div>
+                <div className="text-2xl font-bold">
+                  {formatCurrency(Number(paymentAmount))}
+                </div>
               </div>
             )}
           </div>
 
           <DialogFooter>
-            <Button variant="outline" onClick={() => setPaymentDialogOpen(false)} disabled={processing}>
+            <Button
+              variant="outline"
+              onClick={() => setPaymentDialogOpen(false)}
+              disabled={processing}
+            >
               Cancel
             </Button>
-            <Button onClick={handleMakePayment} disabled={processing || !paymentAmount}>
+            <Button
+              onClick={handleMakePayment}
+              disabled={processing || !paymentAmount}
+            >
               {processing ? (
                 <>
                   <Loader2 className="h-4 w-4 mr-2 animate-spin" />
@@ -554,6 +658,5 @@ export function LoanRepaymentManagement({ loanId, walletBalance }: LoanRepayment
         </DialogContent>
       </Dialog>
     </div>
-  )
+  );
 }
-
