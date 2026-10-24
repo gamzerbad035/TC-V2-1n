@@ -3,6 +3,10 @@ import assert from "node:assert/strict";
 import { build } from "esbuild";
 const root = new URL("../", import.meta.url).pathname;
 async function source(entry, mocks = {}) {
+  mocks = {
+    "@/lib/programme-mode": `export async function programmeMode(){return "live"}export async function programmeMetrics(db,org,rows){return rows}`,
+    ...mocks,
+  };
   const r = await build({
     stdin: { contents: entry, loader: "ts", resolveDir: root },
     bundle: true,
@@ -45,7 +49,9 @@ function database(tables, fail) {
           return q;
         },
         eq(k, v) {
-          filters.push((r) => r[k] === v);
+          filters.push(
+            (r) => (k === "financial_mode" ? r[k] || "live" : r[k]) === v,
+          );
           return q;
         },
         in(k, ids) {

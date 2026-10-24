@@ -1,18 +1,25 @@
-"use client"
+"use client";
+import { programmeDate } from "@/lib/programme-terms";
 
-import { useState, useEffect } from "react"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Textarea } from "@/components/ui/textarea"
+import { useState, useEffect } from "react";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select"
+} from "@/components/ui/select";
 import {
   Dialog,
   DialogContent,
@@ -20,9 +27,9 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
-} from "@/components/ui/dialog"
-import { Badge } from "@/components/ui/badge"
-import { Alert, AlertDescription } from "@/components/ui/alert"
+} from "@/components/ui/dialog";
+import { Badge } from "@/components/ui/badge";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
   Plus,
   Edit2,
@@ -38,45 +45,53 @@ import {
   Percent,
   Eye,
   Target,
-} from "lucide-react"
-import { Switch } from "@/components/ui/switch"
-import { format } from "date-fns"
-import { SavingsProgramDetail } from "./savings-program-detail"
+} from "lucide-react";
+import { Switch } from "@/components/ui/switch";
+import { format } from "date-fns";
+import { SavingsProgramDetail } from "./savings-program-detail";
 
 interface SavingsProgram {
-  id: string
-  program_name: string
-  description: string
-  program_type: string
-  minimum_contribution: number
-  maximum_contribution: number | null
-  interest_rate: number
-  interest_calculation_method: string
-  interest_period: string
-  lock_in_period_days: number
-  program_duration_months: number | null
-  maturity_date: string | null
-  contribution_frequency: string
-  auto_deduct_enabled: boolean
-  max_participants: number | null
-  current_participants: number
-  is_active: boolean
-  enrollment_open: boolean
-  created_at: string
+  id: string;
+  program_name: string;
+  description: string;
+  program_type: string;
+  minimum_contribution: number;
+  maximum_contribution: number | null;
+  interest_rate: number;
+  interest_calculation_method: string;
+  interest_period: string;
+  lock_in_period_days: number;
+  program_duration_months: number | null;
+  maturity_date: string | null;
+  enrollment_start_date?: string | null;
+  enrollment_end_date?: string | null;
+  contribution_frequency: string;
+  auto_deduct_enabled: boolean;
+  max_participants: number | null;
+  current_participants: number;
+  is_active: boolean;
+  enrollment_open: boolean;
+  created_at: string;
 }
 
 interface SavingsProgramsManagerProps {
-  organizationId: string
+  organizationId: string;
 }
 
-export function SavingsProgramsManager({ organizationId }: SavingsProgramsManagerProps) {
-  const [programs, setPrograms] = useState<SavingsProgram[]>([])
-  const [loading, setLoading] = useState(true)
-  const [isDialogOpen, setIsDialogOpen] = useState(false)
-  const [editingProgram, setEditingProgram] = useState<SavingsProgram | null>(null)
-  const [error, setError] = useState("")
-  const [success, setSuccess] = useState("")
-  const [selectedProgramId, setSelectedProgramId] = useState<string | null>(null)
+export function SavingsProgramsManager({
+  organizationId,
+}: SavingsProgramsManagerProps) {
+  const [programs, setPrograms] = useState<SavingsProgram[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [editingProgram, setEditingProgram] = useState<SavingsProgram | null>(
+    null,
+  );
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+  const [selectedProgramId, setSelectedProgramId] = useState<string | null>(
+    null,
+  );
 
   // Form state
   const [formData, setFormData] = useState({
@@ -91,38 +106,50 @@ export function SavingsProgramsManager({ organizationId }: SavingsProgramsManage
     lock_in_period_days: "0",
     program_duration_months: "",
     maturity_date: "",
+    enrollment_start_date: "",
+    enrollment_end_date: "",
     contribution_frequency: "flexible",
     auto_deduct_enabled: false,
     max_participants: "",
     is_active: true,
     enrollment_open: true,
-  })
+  });
 
   useEffect(() => {
-    fetchPrograms()
-  }, [organizationId])
+    fetchPrograms();
+  }, [organizationId]);
 
-  const [loadError,setLoadError]=useState("")
+  const [loadError, setLoadError] = useState("");
   const fetchPrograms = async () => {
-    setLoadError("");setLoading(true)
+    setLoadError("");
+    setLoading(true);
     try {
-      const response = await fetch(`/api/cooperative/savings-programs?org_id=${organizationId}`)
-      if (!response.ok) {const body=await response.json();throw new Error(body.error||"Programmes could not be loaded")}
+      const response = await fetch(
+        `/api/cooperative/savings-programs?org_id=${organizationId}`,
+      );
+      if (!response.ok) {
+        const body = await response.json();
+        throw new Error(body.error || "Programmes could not be loaded");
+      }
       if (response.ok) {
-        const data = await response.json()
-        setPrograms(data)
+        const data = await response.json();
+        setPrograms(data);
       }
     } catch (error) {
-      setLoadError(error instanceof Error?error.message:"Programmes could not be loaded")
+      setLoadError(
+        error instanceof Error
+          ? error.message
+          : "Programmes could not be loaded",
+      );
     } finally {
-      setLoading(false)
+      setLoading(false);
     }
-  }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
-    setError("")
-    setSuccess("")
+    e.preventDefault();
+    setError("");
+    setSuccess("");
 
     try {
       const payload = {
@@ -137,32 +164,38 @@ export function SavingsProgramsManager({ organizationId }: SavingsProgramsManage
         program_duration_months: formData.program_duration_months
           ? parseInt(formData.program_duration_months)
           : null,
-        max_participants: formData.max_participants ? parseInt(formData.max_participants) : null,
-      }
+        max_participants: formData.max_participants
+          ? parseInt(formData.max_participants)
+          : null,
+      };
 
       const url = editingProgram
         ? `/api/cooperative/savings-programs/${editingProgram.id}`
-        : "/api/cooperative/savings-programs"
+        : "/api/cooperative/savings-programs";
 
       const response = await fetch(url, {
         method: editingProgram ? "PUT" : "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
-      })
+      });
 
       if (response.ok) {
-        setSuccess(editingProgram ? "Program updated successfully!" : "Program created successfully!")
-        setIsDialogOpen(false)
-        resetForm()
-        fetchPrograms()
+        setSuccess(
+          editingProgram
+            ? "Program updated successfully!"
+            : "Program created successfully!",
+        );
+        setIsDialogOpen(false);
+        resetForm();
+        fetchPrograms();
       } else {
-        const data = await response.json()
-        setError(data.error || "Failed to save program")
+        const data = await response.json();
+        setError(data.error || "Failed to save program");
       }
     } catch (error) {
-      setError("An error occurred while saving the program")
+      setError("An error occurred while saving the program");
     }
-  }
+  };
 
   const resetForm = () => {
     setFormData({
@@ -177,17 +210,19 @@ export function SavingsProgramsManager({ organizationId }: SavingsProgramsManage
       lock_in_period_days: "0",
       program_duration_months: "",
       maturity_date: "",
+      enrollment_start_date: "",
+      enrollment_end_date: "",
       contribution_frequency: "flexible",
       auto_deduct_enabled: false,
       max_participants: "",
       is_active: true,
       enrollment_open: true,
-    })
-    setEditingProgram(null)
-  }
+    });
+    setEditingProgram(null);
+  };
 
   const handleEdit = (program: SavingsProgram) => {
-    setEditingProgram(program)
+    setEditingProgram(program);
     setFormData({
       program_name: program.program_name,
       description: program.description || "",
@@ -198,80 +233,99 @@ export function SavingsProgramsManager({ organizationId }: SavingsProgramsManage
       interest_calculation_method: program.interest_calculation_method,
       interest_period: program.interest_period,
       lock_in_period_days: program.lock_in_period_days.toString(),
-      program_duration_months: program.program_duration_months?.toString() || "",
-      maturity_date: program.maturity_date || "",
+      program_duration_months:
+        program.program_duration_months?.toString() || "",
+      maturity_date: programmeDate(program.maturity_date),
+      enrollment_start_date: programmeDate(program.enrollment_start_date),
+      enrollment_end_date: programmeDate(program.enrollment_end_date),
       contribution_frequency: program.contribution_frequency,
       auto_deduct_enabled: program.auto_deduct_enabled,
       max_participants: program.max_participants?.toString() || "",
       is_active: program.is_active,
       enrollment_open: program.enrollment_open,
-    })
-    setIsDialogOpen(true)
-  }
+    });
+    setIsDialogOpen(true);
+  };
 
   const handleDelete = async (programId: string) => {
-    if (!confirm("Are you sure you want to delete this program? This action cannot be undone.")) {
-      return
+    if (
+      !confirm(
+        "Are you sure you want to delete this program? This action cannot be undone.",
+      )
+    ) {
+      return;
     }
 
-    console.log("[v0] Deleting program:", programId)
+    console.log("[v0] Deleting program:", programId);
 
     try {
-      const response = await fetch(`/api/cooperative/savings-programs/${programId}`, {
-        method: "DELETE",
-        credentials: "include",
-      })
+      const response = await fetch(
+        `/api/cooperative/savings-programs/${programId}`,
+        {
+          method: "DELETE",
+          credentials: "include",
+        },
+      );
 
-      const data = await response.json()
-      console.log("[v0] Delete response:", response.status, data)
+      const data = await response.json();
+      console.log("[v0] Delete response:", response.status, data);
 
       if (response.ok) {
-        setSuccess("Program deleted successfully!")
-        setError("")
-        setTimeout(() => setSuccess(""), 3000)
-        fetchPrograms()
+        setSuccess("Program deleted successfully!");
+        setError("");
+        setTimeout(() => setSuccess(""), 3000);
+        fetchPrograms();
       } else {
-        const errorMsg = data.error || data.details || "Failed to delete program"
-        console.error("[v0] Delete failed:", errorMsg)
-        setError(errorMsg)
+        const errorMsg =
+          data.error || data.details || "Failed to delete program";
+        console.error("[v0] Delete failed:", errorMsg);
+        setError(errorMsg);
       }
     } catch (error) {
-      console.error("[v0] Delete error:", error)
-      setError("An error occurred while deleting the program")
+      console.error("[v0] Delete error:", error);
+      setError("An error occurred while deleting the program");
     }
-  }
+  };
 
-  const toggleProgramStatus = async (program: SavingsProgram, field: "is_active" | "enrollment_open") => {
+  const toggleProgramStatus = async (
+    program: SavingsProgram,
+    field: "is_active" | "enrollment_open",
+  ) => {
     try {
-      console.log("[v0] Toggling", field, "for program:", program.id)
-      const newValue = !program[field]
-      console.log("[v0] New value:", newValue)
-      
-      const response = await fetch(`/api/cooperative/savings-programs/${program.id}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({
-          [field]: newValue,
-        }),
-      })
+      console.log("[v0] Toggling", field, "for program:", program.id);
+      const newValue = !program[field];
+      console.log("[v0] New value:", newValue);
 
-      console.log("[v0] Toggle response:", response.status)
+      const response = await fetch(
+        `/api/cooperative/savings-programs/${program.id}`,
+        {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify({
+            [field]: newValue,
+          }),
+        },
+      );
+
+      console.log("[v0] Toggle response:", response.status);
 
       if (response.ok) {
-        setSuccess(`Program ${field === 'is_active' ? 'status' : 'enrollment'} updated successfully!`)
-        setTimeout(() => setSuccess(""), 3000)
-        fetchPrograms()
+        setSuccess(
+          `Program ${field === "is_active" ? "status" : "enrollment"} updated successfully!`,
+        );
+        setTimeout(() => setSuccess(""), 3000);
+        fetchPrograms();
       } else {
-        const data = await response.json()
-        console.error("[v0] Toggle failed:", data)
-        setError(data.error || "Failed to update program")
+        const data = await response.json();
+        console.error("[v0] Toggle failed:", data);
+        setError(data.error || "Failed to update program");
       }
     } catch (error) {
-      console.error("[v0] Error toggling status:", error)
-      setError("An error occurred while updating the program")
+      console.error("[v0] Error toggling status:", error);
+      setError("An error occurred while updating the program");
     }
-  }
+  };
 
   const getProgramTypeColor = (type: string) => {
     const colors: Record<string, string> = {
@@ -280,16 +334,16 @@ export function SavingsProgramsManager({ organizationId }: SavingsProgramsManage
       target: "bg-purple-100 text-purple-800",
       thrift: "bg-orange-100 text-orange-800",
       investment: "bg-indigo-100 text-indigo-800",
-    }
-    return colors[type] || "bg-gray-100 text-gray-800"
-  }
+    };
+    return colors[type] || "bg-gray-100 text-gray-800";
+  };
 
   if (loading) {
     return (
       <div className="flex items-center justify-center p-8">
         <div className="text-muted-foreground">Loading savings programs...</div>
       </div>
-    )
+    );
   }
 
   // Show detail view if a program is selected
@@ -298,26 +352,43 @@ export function SavingsProgramsManager({ organizationId }: SavingsProgramsManage
       <SavingsProgramDetail
         programId={selectedProgramId}
         onBack={() => {
-          setSelectedProgramId(null)
-          fetchPrograms()
+          setSelectedProgramId(null);
+          fetchPrograms();
         }}
       />
-    )
+    );
   }
 
   return (
     <div className="space-y-6">
-      {loadError&&<div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">{loadError}<Button variant="ghost" onClick={fetchPrograms}>Retry</Button></div>}
+      {loadError && (
+        <div
+          role="alert"
+          className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800"
+        >
+          {loadError}
+          <Button variant="ghost" onClick={fetchPrograms}>
+            Retry
+          </Button>
+        </div>
+      )}
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-2xl font-bold text-foreground">Savings Programs</h2>
-          <p className="text-muted-foreground">Create and manage savings programs for members</p>
+          <h2 className="text-2xl font-bold text-foreground">
+            Savings Programs
+          </h2>
+          <p className="text-muted-foreground">
+            Create and manage savings programs for members
+          </p>
         </div>
-        <Dialog open={isDialogOpen} onOpenChange={(open) => {
-          setIsDialogOpen(open)
-          if (!open) resetForm()
-        }}>
+        <Dialog
+          open={isDialogOpen}
+          onOpenChange={(open) => {
+            setIsDialogOpen(open);
+            if (!open) resetForm();
+          }}
+        >
           <DialogTrigger asChild>
             <Button>
               <Plus className="mr-2 h-4 w-4" />
@@ -326,7 +397,9 @@ export function SavingsProgramsManager({ organizationId }: SavingsProgramsManage
           </DialogTrigger>
           <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto sm:max-h-[85vh]">
             <DialogHeader className="text-left">
-              <DialogTitle>{editingProgram ? "Edit" : "Create"} Savings Program</DialogTitle>
+              <DialogTitle>
+                {editingProgram ? "Edit" : "Create"} Savings Program
+              </DialogTitle>
               <DialogDescription>
                 Set up a new savings program for your cooperative members
               </DialogDescription>
@@ -335,14 +408,21 @@ export function SavingsProgramsManager({ organizationId }: SavingsProgramsManage
             <form onSubmit={handleSubmit} className="space-y-6 px-1">
               {/* Basic Information */}
               <div className="space-y-4">
-                <h3 className="font-semibold text-foreground">Basic Information</h3>
+                <h3 className="font-semibold text-foreground">
+                  Basic Information
+                </h3>
                 <div className="grid gap-4">
                   <div>
                     <Label htmlFor="program_name">Program Name *</Label>
                     <Input
                       id="program_name"
                       value={formData.program_name}
-                      onChange={(e) => setFormData({ ...formData, program_name: e.target.value })}
+                      onChange={(e) =>
+                        setFormData({
+                          ...formData,
+                          program_name: e.target.value,
+                        })
+                      }
                       placeholder="e.g., Emergency Savings Fund"
                       required
                     />
@@ -352,7 +432,12 @@ export function SavingsProgramsManager({ organizationId }: SavingsProgramsManage
                     <Textarea
                       id="description"
                       value={formData.description}
-                      onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                      onChange={(e) =>
+                        setFormData({
+                          ...formData,
+                          description: e.target.value,
+                        })
+                      }
                       placeholder="Describe the program benefits and requirements"
                       rows={3}
                     />
@@ -361,17 +446,29 @@ export function SavingsProgramsManager({ organizationId }: SavingsProgramsManage
                     <Label htmlFor="program_type">Program Type *</Label>
                     <Select
                       value={formData.program_type}
-                      onValueChange={(value) => setFormData({ ...formData, program_type: value })}
+                      onValueChange={(value) =>
+                        setFormData({ ...formData, program_type: value })
+                      }
                     >
                       <SelectTrigger>
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="flexible">Flexible - Save at your own pace</SelectItem>
-                        <SelectItem value="fixed">Fixed - Regular fixed contributions</SelectItem>
-                        <SelectItem value="target">Target - Save towards a goal</SelectItem>
-                        <SelectItem value="thrift">Thrift - Traditional thrift savings</SelectItem>
-                        <SelectItem value="investment">Investment - Higher interest returns</SelectItem>
+                        <SelectItem value="flexible">
+                          Flexible - Save at your own pace
+                        </SelectItem>
+                        <SelectItem value="fixed">
+                          Fixed - Regular fixed contributions
+                        </SelectItem>
+                        <SelectItem value="target">
+                          Target - Save towards a goal
+                        </SelectItem>
+                        <SelectItem value="thrift">
+                          Thrift - Traditional thrift savings
+                        </SelectItem>
+                        <SelectItem value="investment">
+                          Investment - Higher interest returns
+                        </SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
@@ -380,10 +477,14 @@ export function SavingsProgramsManager({ organizationId }: SavingsProgramsManage
 
               {/* Contribution Settings */}
               <div className="space-y-4">
-                <h3 className="font-semibold text-foreground">Contribution Settings</h3>
+                <h3 className="font-semibold text-foreground">
+                  Contribution Settings
+                </h3>
                 <div className="grid gap-4 md:grid-cols-2">
                   <div>
-                    <Label htmlFor="minimum_contribution">Minimum Contribution (₦) *</Label>
+                    <Label htmlFor="minimum_contribution">
+                      Minimum Contribution (₦) *
+                    </Label>
                     <Input
                       id="minimum_contribution"
                       type="number"
@@ -391,14 +492,19 @@ export function SavingsProgramsManager({ organizationId }: SavingsProgramsManage
                       min="0"
                       value={formData.minimum_contribution}
                       onChange={(e) =>
-                        setFormData({ ...formData, minimum_contribution: e.target.value })
+                        setFormData({
+                          ...formData,
+                          minimum_contribution: e.target.value,
+                        })
                       }
                       placeholder="0.00"
                       required
                     />
                   </div>
                   <div>
-                    <Label htmlFor="maximum_contribution">Maximum Contribution (₦)</Label>
+                    <Label htmlFor="maximum_contribution">
+                      Maximum Contribution (₦)
+                    </Label>
                     <Input
                       id="maximum_contribution"
                       type="number"
@@ -406,17 +512,25 @@ export function SavingsProgramsManager({ organizationId }: SavingsProgramsManage
                       min="0"
                       value={formData.maximum_contribution}
                       onChange={(e) =>
-                        setFormData({ ...formData, maximum_contribution: e.target.value })
+                        setFormData({
+                          ...formData,
+                          maximum_contribution: e.target.value,
+                        })
                       }
                       placeholder="No limit"
                     />
                   </div>
                   <div>
-                    <Label htmlFor="contribution_frequency">Contribution Frequency</Label>
+                    <Label htmlFor="contribution_frequency">
+                      Contribution Frequency
+                    </Label>
                     <Select
                       value={formData.contribution_frequency}
                       onValueChange={(value) =>
-                        setFormData({ ...formData, contribution_frequency: value })
+                        setFormData({
+                          ...formData,
+                          contribution_frequency: value,
+                        })
                       }
                     >
                       <SelectTrigger>
@@ -437,7 +551,9 @@ export function SavingsProgramsManager({ organizationId }: SavingsProgramsManage
 
               {/* Interest Settings */}
               <div className="space-y-4">
-                <h3 className="font-semibold text-foreground">Interest Settings</h3>
+                <h3 className="font-semibold text-foreground">
+                  Interest Settings
+                </h3>
                 <div className="grid gap-4 md:grid-cols-3">
                   <div>
                     <Label htmlFor="interest_rate">Interest Rate (%)</Label>
@@ -448,16 +564,26 @@ export function SavingsProgramsManager({ organizationId }: SavingsProgramsManage
                       min="0"
                       max="100"
                       value={formData.interest_rate}
-                      onChange={(e) => setFormData({ ...formData, interest_rate: e.target.value })}
+                      onChange={(e) =>
+                        setFormData({
+                          ...formData,
+                          interest_rate: e.target.value,
+                        })
+                      }
                       placeholder="0.00"
                     />
                   </div>
                   <div>
-                    <Label htmlFor="interest_calculation_method">Calculation Method</Label>
+                    <Label htmlFor="interest_calculation_method">
+                      Calculation Method
+                    </Label>
                     <Select
                       value={formData.interest_calculation_method}
                       onValueChange={(value) =>
-                        setFormData({ ...formData, interest_calculation_method: value })
+                        setFormData({
+                          ...formData,
+                          interest_calculation_method: value,
+                        })
                       }
                     >
                       <SelectTrigger>
@@ -466,7 +592,9 @@ export function SavingsProgramsManager({ organizationId }: SavingsProgramsManage
                       <SelectContent>
                         <SelectItem value="none">None</SelectItem>
                         <SelectItem value="simple">Simple Interest</SelectItem>
-                        <SelectItem value="compound">Compound Interest</SelectItem>
+                        <SelectItem value="compound">
+                          Compound Interest
+                        </SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
@@ -474,7 +602,9 @@ export function SavingsProgramsManager({ organizationId }: SavingsProgramsManage
                     <Label htmlFor="interest_period">Interest Period</Label>
                     <Select
                       value={formData.interest_period}
-                      onValueChange={(value) => setFormData({ ...formData, interest_period: value })}
+                      onValueChange={(value) =>
+                        setFormData({ ...formData, interest_period: value })
+                      }
                     >
                       <SelectTrigger>
                         <SelectValue />
@@ -492,17 +622,24 @@ export function SavingsProgramsManager({ organizationId }: SavingsProgramsManage
 
               {/* Duration & Lock-in */}
               <div className="space-y-4">
-                <h3 className="font-semibold text-foreground">Duration & Restrictions</h3>
+                <h3 className="font-semibold text-foreground">
+                  Duration & Restrictions
+                </h3>
                 <div className="grid gap-4 md:grid-cols-3">
                   <div>
-                    <Label htmlFor="lock_in_period_days">Lock-in Period (Days)</Label>
+                    <Label htmlFor="lock_in_period_days">
+                      Lock-in Period (Days)
+                    </Label>
                     <Input
                       id="lock_in_period_days"
                       type="number"
                       min="0"
                       value={formData.lock_in_period_days}
                       onChange={(e) =>
-                        setFormData({ ...formData, lock_in_period_days: e.target.value })
+                        setFormData({
+                          ...formData,
+                          lock_in_period_days: e.target.value,
+                        })
                       }
                       placeholder="0"
                     />
@@ -511,14 +648,19 @@ export function SavingsProgramsManager({ organizationId }: SavingsProgramsManage
                     </p>
                   </div>
                   <div>
-                    <Label htmlFor="program_duration_months">Program Duration (Months)</Label>
+                    <Label htmlFor="program_duration_months">
+                      Program Duration (Months)
+                    </Label>
                     <Input
                       id="program_duration_months"
                       type="number"
                       min="1"
                       value={formData.program_duration_months}
                       onChange={(e) =>
-                        setFormData({ ...formData, program_duration_months: e.target.value })
+                        setFormData({
+                          ...formData,
+                          program_duration_months: e.target.value,
+                        })
                       }
                       placeholder="Indefinite"
                     />
@@ -531,7 +673,10 @@ export function SavingsProgramsManager({ organizationId }: SavingsProgramsManage
                       min="1"
                       value={formData.max_participants}
                       onChange={(e) =>
-                        setFormData({ ...formData, max_participants: e.target.value })
+                        setFormData({
+                          ...formData,
+                          max_participants: e.target.value,
+                        })
                       }
                       placeholder="Unlimited"
                     />
@@ -542,12 +687,74 @@ export function SavingsProgramsManager({ organizationId }: SavingsProgramsManage
                 </div>
               </div>
 
+              <section className="space-y-4">
+                <h3 className="font-semibold">Enrolment & maturity dates</h3>
+                <div className="grid gap-4 sm:grid-cols-3">
+                  <div>
+                    <Label htmlFor="programme-opens">Enrolment opens</Label>
+                    <Input
+                      id="programme-opens"
+                      type="date"
+                      value={formData.enrollment_start_date}
+                      onChange={(e) =>
+                        setFormData({
+                          ...formData,
+                          enrollment_start_date: e.target.value,
+                        })
+                      }
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="programme-closes">Enrolment closes</Label>
+                    <Input
+                      id="programme-closes"
+                      type="date"
+                      min={formData.enrollment_start_date || undefined}
+                      value={formData.enrollment_end_date}
+                      onChange={(e) =>
+                        setFormData({
+                          ...formData,
+                          enrollment_end_date: e.target.value,
+                        })
+                      }
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="programme-matures">Maturity date</Label>
+                    <Input
+                      id="programme-matures"
+                      type="date"
+                      min={
+                        formData.enrollment_end_date ||
+                        formData.enrollment_start_date ||
+                        undefined
+                      }
+                      value={formData.maturity_date}
+                      onChange={(e) =>
+                        setFormData({
+                          ...formData,
+                          maturity_date: e.target.value,
+                        })
+                      }
+                    />
+                  </div>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Dates use Africa/Lagos time. Leave an enrolment date blank for
+                  an open-ended window. Withdrawals remain subject to the
+                  programme’s maturity and lock-in terms.
+                </p>
+              </section>
               {/* Target Settings */}
               <div className="space-y-4">
-                <h3 className="font-semibold text-foreground">Target & Goals</h3>
+                <h3 className="font-semibold text-foreground">
+                  Target & Goals
+                </h3>
                 <div className="grid gap-4 md:grid-cols-2">
                   <div>
-                    <Label htmlFor="total_contributions_target">Total Contributions Target (₦)</Label>
+                    <Label htmlFor="total_contributions_target">
+                      Total Contributions Target (₦)
+                    </Label>
                     <Input
                       id="total_contributions_target"
                       type="number"
@@ -570,13 +777,35 @@ export function SavingsProgramsManager({ organizationId }: SavingsProgramsManage
                 </div>
               </div>
 
+              <div className="flex items-center justify-between gap-4 rounded-lg border p-4">
+                <div>
+                  <Label htmlFor="programme-auto-deduct" className="text-base">
+                    Allow automatic contributions
+                  </Label>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    Members must authorize their own wallet schedule. Programme
+                    limits, frequency and maturity dates still apply.
+                  </p>
+                </div>
+                <Switch
+                  id="programme-auto-deduct"
+                  checked={formData.auto_deduct_enabled}
+                  onCheckedChange={(value) =>
+                    setFormData({ ...formData, auto_deduct_enabled: value })
+                  }
+                />
+              </div>
               {/* Status Toggles */}
               <div className="space-y-4">
-                <h3 className="font-semibold text-foreground">Program Status</h3>
+                <h3 className="font-semibold text-foreground">
+                  Program Status
+                </h3>
                 <div className="flex flex-col gap-4">
                   <div className="flex items-center justify-between p-4 rounded-lg border">
                     <div>
-                      <Label htmlFor="is_active" className="text-base">Active Program</Label>
+                      <Label htmlFor="is_active" className="text-base">
+                        Active Program
+                      </Label>
                       <p className="text-sm text-muted-foreground">
                         Members can see and interact with this program
                       </p>
@@ -584,12 +813,16 @@ export function SavingsProgramsManager({ organizationId }: SavingsProgramsManage
                     <Switch
                       id="is_active"
                       checked={formData.is_active}
-                      onCheckedChange={(checked) => setFormData({ ...formData, is_active: checked })}
+                      onCheckedChange={(checked) =>
+                        setFormData({ ...formData, is_active: checked })
+                      }
                     />
                   </div>
                   <div className="flex items-center justify-between p-4 rounded-lg border">
                     <div>
-                      <Label htmlFor="enrollment_open" className="text-base">Enrollment Open</Label>
+                      <Label htmlFor="enrollment_open" className="text-base">
+                        Enrollment Open
+                      </Label>
                       <p className="text-sm text-muted-foreground">
                         Allow new members to join this program
                       </p>
@@ -617,8 +850,8 @@ export function SavingsProgramsManager({ organizationId }: SavingsProgramsManage
                   type="button"
                   variant="outline"
                   onClick={() => {
-                    setIsDialogOpen(false)
-                    resetForm()
+                    setIsDialogOpen(false);
+                    resetForm();
                   }}
                   className="w-full sm:w-auto"
                 >
@@ -637,7 +870,9 @@ export function SavingsProgramsManager({ organizationId }: SavingsProgramsManage
       {success && (
         <Alert className="border-green-200 bg-green-50">
           <CheckCircle2 className="h-4 w-4 text-green-600" />
-          <AlertDescription className="text-green-800">{success}</AlertDescription>
+          <AlertDescription className="text-green-800">
+            {success}
+          </AlertDescription>
         </Alert>
       )}
 
@@ -658,9 +893,13 @@ export function SavingsProgramsManager({ organizationId }: SavingsProgramsManage
               <CardHeader>
                 <div className="flex items-start justify-between">
                   <div className="flex-1">
-                    <CardTitle className="text-lg">{program.program_name}</CardTitle>
+                    <CardTitle className="text-lg">
+                      {program.program_name}
+                    </CardTitle>
                     <div className="flex items-center gap-2 mt-2">
-                      <Badge className={getProgramTypeColor(program.program_type)}>
+                      <Badge
+                        className={getProgramTypeColor(program.program_type)}
+                      >
                         {program.program_type}
                       </Badge>
                       {!program.is_active && (
@@ -712,7 +951,9 @@ export function SavingsProgramsManager({ organizationId }: SavingsProgramsManage
                       <DollarSign className="h-3 w-3" />
                       Min. Contribution
                     </span>
-                    <span className="font-medium">₦{program.minimum_contribution.toLocaleString()}</span>
+                    <span className="font-medium">
+                      ₦{program.minimum_contribution.toLocaleString()}
+                    </span>
                   </div>
 
                   {program.interest_rate > 0 && (
@@ -734,7 +975,8 @@ export function SavingsProgramsManager({ organizationId }: SavingsProgramsManage
                     </span>
                     <span className="font-medium">
                       {program.current_participants}
-                      {program.max_participants && ` / ${program.max_participants}`}
+                      {program.max_participants &&
+                        ` / ${program.max_participants}`}
                     </span>
                   </div>
 
@@ -744,7 +986,9 @@ export function SavingsProgramsManager({ organizationId }: SavingsProgramsManage
                         <Lock className="h-3 w-3" />
                         Lock-in Period
                       </span>
-                      <span className="font-medium">{program.lock_in_period_days} days</span>
+                      <span className="font-medium">
+                        {program.lock_in_period_days} days
+                      </span>
                     </div>
                   )}
 
@@ -753,7 +997,9 @@ export function SavingsProgramsManager({ organizationId }: SavingsProgramsManage
                       <Calendar className="h-3 w-3" />
                       Frequency
                     </span>
-                    <span className="font-medium capitalize">{program.contribution_frequency}</span>
+                    <span className="font-medium capitalize">
+                      {program.contribution_frequency}
+                    </span>
                   </div>
                 </div>
 
@@ -780,7 +1026,9 @@ export function SavingsProgramsManager({ organizationId }: SavingsProgramsManage
                     size="sm"
                     variant="outline"
                     className="flex-1"
-                    onClick={() => toggleProgramStatus(program, "enrollment_open")}
+                    onClick={() =>
+                      toggleProgramStatus(program, "enrollment_open")
+                    }
                   >
                     {program.enrollment_open ? "Close" : "Open"} Enrollment
                   </Button>
@@ -791,6 +1039,5 @@ export function SavingsProgramsManager({ organizationId }: SavingsProgramsManage
         </div>
       )}
     </div>
-  )
+  );
 }
-

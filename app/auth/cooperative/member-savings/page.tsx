@@ -1,3 +1,5 @@
+import { SavingsScheduleMonitor } from "@/components/cooperative/savings-schedule-monitor";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { redirect } from "next/navigation";
 import { staffOwner } from "@/lib/staff-owner";
 import { createAdminClient, createClient } from "@/lib/supabase/server";
@@ -27,7 +29,18 @@ export default async function MemberSavingsPage() {
             withdrawals, and record authorized wallet contributions.
           </p>
         </header>
-        <MemberSavingsActivity />
+        <Tabs defaultValue="goals">
+          <TabsList>
+            <TabsTrigger value="goals">Savings goals & activity</TabsTrigger>
+            <TabsTrigger value="schedules">Automatic savings</TabsTrigger>
+          </TabsList>
+          <TabsContent value="goals" className="pt-4">
+            <MemberSavingsActivity />
+          </TabsContent>
+          <TabsContent value="schedules" className="pt-4">
+            <SavingsScheduleMonitor />
+          </TabsContent>
+        </Tabs>
       </main>
     </div>
   );

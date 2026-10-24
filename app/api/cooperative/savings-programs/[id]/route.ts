@@ -1,4 +1,5 @@
-import {recordAdminEvent} from "@/lib/console/server"
+import { programmeTerms } from "@/lib/programme-terms";
+import { recordAdminEvent } from "@/lib/console/server";
 import { createCooperativeClient } from "@/lib/cooperative-client";
 import { createClient } from "@/lib/supabase/server";
 import { NextResponse } from "next/server";
@@ -23,7 +24,9 @@ export async function PUT(
     // Get the program to verify organization
     const { data: program } = await supabase
       .from("savings_programs")
-      .select("organization_id")
+      .select(
+        "organization_id,enrollment_start_date,enrollment_end_date,maturity_date,contribution_frequency,auto_deduct_enabled,minimum_contribution,maximum_contribution",
+      )
       .eq("id", programId)
       .single();
 
@@ -48,17 +51,31 @@ export async function PUT(
     delete body.created_by;
     delete body.current_participants;
     delete body.total_contributions_actual;
+    let dates;
+    try {
+      dates = programmeTerms(body, program);
+    } catch (e) {
+      return NextResponse.json(
+        { error: e instanceof Error ? e.message : "Invalid programme dates" },
+        { status: 400 },
+      );
+    }
     // Update the program
     const { data: updatedProgram, error } = await supabase
       .from("savings_programs")
-      .update(body)
+      .update({ ...body, ...dates })
       .eq("id", programId)
       .select()
       .single();
 
     if (error) throw error;
 
-    await recordAdminEvent(request,supabase.actor,"programme.updated","success")
+    await recordAdminEvent(
+      request,
+      supabase.actor,
+      "programme.updated",
+      "success",
+    );
     return NextResponse.json(updatedProgram);
   } catch (error) {
     console.error("Error updating savings program:", error);
@@ -117,7 +134,12 @@ export async function DELETE(
       })
       .eq("id", programId);
     if (archiveError) throw archiveError;
-    await recordAdminEvent(request,supabase.actor,"programme.archived","success")
+    await recordAdminEvent(
+      request,
+      supabase.actor,
+      "programme.archived",
+      "success",
+    );
     return NextResponse.json({
       success: true,
       message: "Program archived; financial history retained",

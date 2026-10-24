@@ -1,3 +1,4 @@
+import { programmeMode } from "@/lib/programme-mode";
 import { sendActivitySMS } from "@/lib/activity-sms";
 import { createAdminClient } from "@/lib/supabase/server";
 import { getMemberSession } from "@/lib/member-auth";
@@ -40,7 +41,8 @@ export async function GET(request: Request) {
       .eq("member_id", memberId)
       .eq("organization_id", session.organizationId)
       .eq("enrollment_status", "active")
-      .order("created_at", { ascending: false });
+      .order("created_at", { ascending: false })
+      .eq("financial_mode", await programmeMode(session.organizationId));
 
     if (error) {
       console.error("Error fetching enrollments:", error);

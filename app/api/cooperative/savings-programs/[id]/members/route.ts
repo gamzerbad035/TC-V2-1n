@@ -1,4 +1,5 @@
-import {recordAdminEvent} from "@/lib/console/server"
+import { programmeMode } from "@/lib/programme-mode";
+import { recordAdminEvent } from "@/lib/console/server";
 import { createCooperativeClient } from "@/lib/cooperative-client";
 import { createClient } from "@/lib/supabase/server";
 import { NextResponse } from "next/server";
@@ -68,7 +69,8 @@ export async function GET(
       `,
       )
       .eq("program_id", programId)
-      .order("enrollment_date", { ascending: false });
+      .order("enrollment_date", { ascending: false })
+      .eq("financial_mode", await programmeMode(supabase.actor.organizationId));
 
     if (error) throw error;
 
@@ -164,6 +166,7 @@ export async function POST(
       .select("id")
       .eq("program_id", programId)
       .eq("member_id", body.member_id)
+      .eq("financial_mode", await programmeMode(supabase.actor.organizationId))
       .single();
 
     if (existing) {
@@ -181,11 +184,25 @@ export async function POST(
         },
         { status: 400 },
       );
-    const {data:result,error}=await supabase.rpc('enroll_cooperative_program',{p_member:body.member_id,p_org:program.organization_id,p_program:programId,p_amount:0,p_target:body.target_amount||null})
-    const enrollment=result?.enrollment
+    const { data: result, error } = await supabase.rpc(
+      "enroll_cooperative_program",
+      {
+        p_member: body.member_id,
+        p_org: program.organization_id,
+        p_program: programId,
+        p_amount: 0,
+        p_target: body.target_amount || null,
+      },
+    );
+    const enrollment = result?.enrollment;
     if (error) throw error;
 
-    await recordAdminEvent(request,supabase.actor,"programme.enrolled","success")
+    await recordAdminEvent(
+      request,
+      supabase.actor,
+      "programme.enrolled",
+      "success",
+    );
     return NextResponse.json(enrollment);
   } catch (error) {
     console.error("Error adding member to program:", error);

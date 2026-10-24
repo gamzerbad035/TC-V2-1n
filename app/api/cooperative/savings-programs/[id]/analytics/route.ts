@@ -1,3 +1,4 @@
+import { programmeMode } from "@/lib/programme-mode";
 import { NextResponse } from "next/server";
 import { cooperativeActor } from "@/lib/console/server";
 import { createAdminClient } from "@/lib/supabase/server";
@@ -21,6 +22,7 @@ export async function GET(
     .maybeSingle();
   if (pError || !program)
     return NextResponse.json({ error: "Programme not found" }, { status: 404 });
+  const mode = await programmeMode(actor.organizationId);
   const [stats, enrollments, contributions] = await Promise.all([
     db.rpc("cooperative_program_statistics", {
       p_org: actor.organizationId,
@@ -31,12 +33,14 @@ export async function GET(
       .select("*,members(id,full_name,email,phone,member_id,status)")
       .eq("organization_id", actor.organizationId)
       .eq("program_id", id)
+      .eq("financial_mode", mode)
       .order("enrollment_date", { ascending: false }),
     db
       .from("savings_contributions")
       .select("*,members(full_name,member_id)")
       .eq("organization_id", actor.organizationId)
       .eq("program_id", id)
+      .eq("financial_mode", mode)
       .order("contribution_date", { ascending: false })
       .limit(50),
   ]);
