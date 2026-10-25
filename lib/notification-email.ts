@@ -22,6 +22,7 @@ export async function sendTrackedNotification(input: {
   member?: string | null;
   title: string;
   paragraphs: string[];
+  html?: string;
 }) {
   try {
     const db = createAdminClient();
@@ -37,12 +38,24 @@ export async function sendTrackedNotification(input: {
       })
       .select("event_key")
       .maybeSingle();
-    if (claim.error || !claim.data) return;
+    if (claim.error || !claim.data) {
+      if (claim.error?.code === "23505") {
+        const prior = await db
+          .from("notification_email_deliveries")
+          .select("status")
+          .eq("event_key", input.key)
+          .eq("recipient", input.email)
+          .maybeSingle();
+        return !prior.error && prior.data?.status === "sent";
+      }
+      return false;
+    }
     const { sendEmail } = await import("@/lib/email");
     const result = await sendEmail({
       to: input.email,
       subject: input.title,
       ...notificationEmail(input.title, input.paragraphs),
+      ...(input.html ? { html: input.html } : {}),
     });
     await db
       .from("notification_email_deliveries")
@@ -52,10 +65,12 @@ export async function sendTrackedNotification(input: {
         finished_at: new Date().toISOString(),
       })
       .eq("event_key", input.key);
+    return result.success;
   } catch {
     console.error("Account email notification unavailable", {
       event: input.event,
     });
+    return false;
   }
 }
 export async function sendLoginEmail(

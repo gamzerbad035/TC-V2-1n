@@ -4,7 +4,7 @@ import {
   registrationEmailVerified,
   clearRegistrationEmail,
 } from "@/lib/cooperative-email-code";
-import { registrationOpenedEmail } from "@/lib/cooperative-registration-email";
+import { sendRegistrationOpened } from "@/lib/cooperative-registration-notifications";
 import { beginCooperativeOnboarding } from "@/lib/cooperative-onboarding";
 import { registrationProfile, profileAliases } from "@/lib/cooperative-profile";
 import { validateAge } from "@/lib/utils/validation";
@@ -12,7 +12,6 @@ import { allowAuthRequest } from "@/lib/auth-actions";
 import { normalizeEmail, validPassword } from "@/lib/auth-input";
 import { after, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { sendEmail } from "@/lib/email";
 import {
   SUBSCRIPTION_PLANS,
   type SubscriptionPlan,
@@ -340,11 +339,11 @@ export async function POST(request: Request) {
     await clearRegistrationEmail();
     let confirmationEmailSent = false;
     try {
-      const result = await sendEmail({
-        to: adminEmail,
-        ...registrationOpenedEmail(orgName, coopId, isTrial),
-      });
-      confirmationEmailSent = result.success;
+      confirmationEmailSent = await sendRegistrationOpened(
+        { id: orgData.id, name: orgName, cooperative_id: coopId },
+        adminEmail,
+        isTrial,
+      );
     } catch {
       console.error("Registration confirmation email could not be delivered");
     }

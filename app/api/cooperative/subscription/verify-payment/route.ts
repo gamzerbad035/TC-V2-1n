@@ -14,6 +14,7 @@ export async function POST(request: Request) {
       );
     return NextResponse.json(
       await verifySubscriptionPayment(reference, actor.organizationId),
+      { headers: { "Cache-Control": "private, no-store" } },
     );
   } catch (e) {
     return NextResponse.json(

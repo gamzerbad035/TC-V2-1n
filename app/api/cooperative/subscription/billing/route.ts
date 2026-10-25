@@ -12,7 +12,7 @@ export async function GET() {
       createAdminClient()
         .from("cooperative_subscription_invoices")
         .select(
-          "id,reference,target_plan,amount_kobo,status,mode,created_at,effective_start,effective_end,authorization_url,result",
+          "id,purpose,reference,target_plan,amount_kobo,status,mode,created_at,effective_start,effective_end,authorization_url,result",
         )
         .eq("organization_id", actor.organizationId)
         .neq("status", "draft")
@@ -20,12 +20,15 @@ export async function GET() {
         .limit(15),
     ]);
     if (invoices.error) throw Error("Payment history unavailable");
-    return NextResponse.json({
-      organization: actor.organization,
-      usage,
-      invoices: invoices.data,
-      configured: !!process.env.PAYSTACK_SECRET_KEY,
-    });
+    return NextResponse.json(
+      {
+        organization: actor.organization,
+        usage,
+        invoices: invoices.data,
+        configured: !!process.env.PAYSTACK_SECRET_KEY,
+      },
+      { headers: { "Cache-Control": "private, no-store" } },
+    );
   } catch {
     return NextResponse.json(
       { error: "Subscription details unavailable. Retry before paying." },

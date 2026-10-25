@@ -121,7 +121,9 @@ export default function RegistrationStatus() {
                     : trial
                       ? "Your application has been received. We aim to activate your account within 24–48 hours and will notify you by email."
                       : data.invoice?.mode === "test" && data.invoice?.paid_at
-                        ? "Your test transaction was successful. No live subscription payment has been collected."
+                        ? data.billingMode === "test"
+                          ? "Payment verified. Your application is awaiting background review. We will email you when your account is approved."
+                          : "A test payment is recorded. Contact support with your reference before continuing."
                         : [
                               "checking",
                               "unavailable",

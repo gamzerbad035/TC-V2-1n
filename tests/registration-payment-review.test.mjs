@@ -358,6 +358,7 @@ test("review API derives the platform actor and approval decision server-side an
       "next/server": `export const NextResponse={json:(data,init)=>Response.json(data,init)}`,
       "@/lib/console/server": `export const platformActor=async()=>globalThis.__registrationDecision.actor;export const requestMetadata=()=>({ip_source:'unavailable',user_agent:'reported browser'})`,
       "@/lib/email": `export async function sendEmail(){globalThis.__registrationDecision.emails++;return {success:true}}`,
+      "@/lib/cooperative-registration-notifications": `export async function sendRegistrationDecision(){globalThis.__registrationDecision.emails++;return true}`,
       "@/lib/auth-input": `export const siteUrl=()=>"https://example.invalid"`,
       "@/lib/supabase/server": `export function createAdminClient(){return {rpc:async(name,args)=>{const s=globalThis.__registrationDecision;s.calls.push(args);return {error:s.error,data:s.error?null:{success:true,organization:{id:args.p_org,name:'Applicant',cooperative_id:'COOP-TEST'},refundReviewRequired:false}}},from(){const q={select:()=>q,eq:()=>q,single:async()=>({data:{email:'owner@example.invalid'},error:null})};return q}}}`,
     },

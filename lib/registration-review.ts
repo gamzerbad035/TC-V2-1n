@@ -1,17 +1,7 @@
-import { registrationEmail } from "@/lib/cooperative-registration-email";
+import { sendRegistrationDecision } from "@/lib/cooperative-registration-notifications";
 import { NextResponse } from "next/server";
 import { platformActor, requestMetadata } from "@/lib/console/server";
 import { createAdminClient } from "@/lib/supabase/server";
-import { sendEmail } from "@/lib/email";
-import { siteUrl } from "@/lib/auth-input";
-const escape = (value: string) =>
-  value.replace(
-    /[&<>"']/g,
-    (c) =>
-      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
-        c
-      ]!,
-  );
 export async function reviewRegistration(request: Request, approve: boolean) {
   try {
     const actor = await platformActor();
@@ -43,6 +33,9 @@ export async function reviewRegistration(request: Request, approve: boolean) {
       p_approve: approve,
       p_notes: notes.trim(),
       p_metadata: requestMetadata(request),
+      p_payment_mode: process.env.PAYSTACK_SECRET_KEY?.startsWith("sk_test_")
+        ? "test"
+        : "live",
     });
     if (error)
       return NextResponse.json(
@@ -60,30 +53,12 @@ export async function reviewRegistration(request: Request, approve: boolean) {
         { status: 503 },
       );
     const org = data.organization;
-    let emailSent = false;
-    try {
-      const { data: owner } = await db
-        .from("organization_admins")
-        .select("email")
-        .eq("organization_id", org.id)
-        .eq("is_primary", true)
-        .single();
-      if (owner?.email) {
-        const delivery = await sendEmail({
-          to: owner.email,
-          subject: approve
-            ? "TrustCoop registration approved"
-            : "TrustCoop registration decision",
-          html: registrationEmail(
-            approve ? "Your account is ready" : "Application update",
-            `<p>${escape(org.name)}</p><p>${approve ? "Your background review is complete and your cooperative has been approved. Your subscription term begins now." : "Your cooperative application was not approved."}</p><p>Cooperative ID: ${escape(org.cooperative_id)}</p>${approve ? `<p><a href="${siteUrl()}/auth/login">Sign in with your Cooperative ID and password</a></p>` : `<p>${escape(notes)}</p>${data.refundReviewRequired ? "<p>Your verified payment requires a separate refund review. No automatic refund has been issued. Contact support@trustcoopapp.com with your payment reference.</p>" : ""}`}`,
-          ),
-        });
-        emailSent = delivery.success;
-      }
-    } catch {
-      console.error("Registration decision email unavailable");
-    }
+    const emailSent = await sendRegistrationDecision(
+      org,
+      approve,
+      notes,
+      !!data.refundReviewRequired,
+    );
     return NextResponse.json({
       success: true,
       data: org,

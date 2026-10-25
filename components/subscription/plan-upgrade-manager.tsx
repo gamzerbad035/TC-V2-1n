@@ -87,7 +87,9 @@ export function PlanUpgradeManager({
     }
   }
   useEffect(() => {
-    const reference = new URL(location.href).searchParams.get("reference");
+    const reference =
+      new URL(location.href).searchParams.get("reference") ||
+      new URL(location.href).searchParams.get("trxref");
     if (reference?.startsWith("TCPLAN-")) verify(reference);
   }, []);
   async function select(target: string) {
@@ -340,7 +342,10 @@ export function PlanUpgradeManager({
                   </p>
                 )}
               </div>
-              {["pending", "review_required"].includes(i.status) && (
+              {(["pending", "review_required"].includes(i.status) ||
+                (i.purpose === "subscription" &&
+                  i.status === "test" &&
+                  !i.result?.applied)) && (
                 <div className="flex gap-2">
                   {i.authorization_url && i.status === "pending" && (
                     <Button

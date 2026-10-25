@@ -215,5 +215,13 @@ export async function readCooperativeOnboarding(reference?: string) {
     .eq("id", session.organization_id)
     .single();
   if (error || !organization) throw Error("Registration status unavailable");
-  return { organization, invoice, verificationError, paymentState };
+  return {
+    organization,
+    invoice,
+    verificationError,
+    paymentState,
+    billingMode: process.env.PAYSTACK_SECRET_KEY?.startsWith("sk_test_")
+      ? "test"
+      : "live",
+  };
 }
