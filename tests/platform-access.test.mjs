@@ -33,7 +33,7 @@ async function bundle(entry, mocks = {}) {
 }
 test("platform access retains native MFA, confirmed identity and active role; outages are retryable", async () => {
   const { verifiedPlatformActor: verify, isTemporaryAuthError: temporary } =
-    await bundle(`export * from './lib/platform-access'`);
+    await bundle(`export * from './lib/platform-access'`, { "@/lib/portal-session": `export const portalSession=async()=>({payload:{userId:"owner"}})` });
   const user = {
     id: "owner",
     email: "owner@example.test",
@@ -144,6 +144,7 @@ test("middleware uses super-admin login for each protected page, preserves refre
   };
   globalThis.__platformProxy = state;
   const mocks = {
+    "@/lib/portal-session": `export const portalSession=async()=>({payload:{userId:"owner"}})`,
     "@/lib/cooperative-access": `export const COOPERATIVE_LOGIN_COOKIE='coop'; export const cooperativeLoginScope=async()=>null;export const cooperativeMfaSatisfied=async()=>false`,
     "@/lib/member-auth": `export const getMemberSession=async()=>null`,
     "@/lib/staff-auth": `export const getStaffSession=async()=>null`,

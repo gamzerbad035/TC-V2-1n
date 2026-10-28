@@ -1,3 +1,4 @@
+import { SessionTimeout } from "@/components/auth/session-timeout";
 import { SupportLauncher } from "@/components/support/live-support";
 import { AuthFeedback } from "@/components/auth/auth-feedback";
 import type React from "react";
@@ -46,6 +47,7 @@ export default function RootLayout({
       <body className={`font-sans antialiased`}>
         <Toaster position="top-right" richColors closeButton />
         <AuthFeedback />
+        <SessionTimeout />
         <SupportLauncher />
         {children}
         <PWAInstallPrompt />

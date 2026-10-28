@@ -1,9 +1,10 @@
+import { SESSION_SECONDS, SESSION_MS, sessionWithinLimit } from "@/lib/session-lifetime";
 import { createAdminClient } from "@/lib/supabase/server";
 import { sessionSecret, SESSION_ISSUER } from "@/lib/session-secret";
 import { cookies } from "next/headers";
 import { SignJWT, jwtVerify } from "jose";
 
-const SESSION_DURATION = 7 * 24 * 60 * 60 * 1000; // 7 days
+const SESSION_DURATION = SESSION_MS;
 
 export interface MemberSession {
   memberId: string; // Database ID (UUID)
@@ -28,7 +29,7 @@ export async function createMemberSession(
   const token = await new SignJWT({ ...session })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
-    .setExpirationTime("7d")
+    .setExpirationTime("12h")
     .setIssuer(SESSION_ISSUER)
     .setAudience("member")
     .sign(sessionSecret("member"));
@@ -85,7 +86,7 @@ export async function getMemberSession(
       return null;
 
     // Check expiration
-    if (session.expiresAt < Date.now()) {
+    if (!sessionWithinLimit(payload)) {
       await destroyMemberSession();
       return null;
     }

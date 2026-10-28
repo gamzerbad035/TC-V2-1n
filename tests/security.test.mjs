@@ -106,7 +106,7 @@ before(async () => {
   };
   const result = await build({
     stdin: {
-      contents: `export * from './lib/member-auth'; export {updateSession} from './lib/supabase/proxy'; export {getStaffSession,createStaffSession} from './lib/staff-auth'; export {issueCooperativeLogin,validCooperativeLogin,cooperativeMfaSatisfied} from './lib/cooperative-access'`,
+      contents: `export * from './lib/member-auth'; export {createSuperAdminSession} from './lib/super-admin-auth'; export {updateSession} from './lib/supabase/proxy'; export {getStaffSession,createStaffSession} from './lib/staff-auth'; export {issueCooperativeLogin,validCooperativeLogin,cooperativeMfaSatisfied} from './lib/cooperative-access'`,
       resolveDir: root,
       loader: "ts",
     },
@@ -242,6 +242,8 @@ test("super-admin gate requires current database role AND native aal2", async ()
   ];
   assert.equal((await proxy(request("/api/admin/super-admins"))).status, 403);
   state.aal = "aal2";
+  assert.equal((await proxy(request("/api/admin/super-admins"))).status, 403);
+  await auth.createSuperAdminSession({superAdminId:"owner-a",userId:"user-a",email:"owner@example.invalid",fullName:"Owner",role:"super_admin"});
   assert.equal((await proxy(request("/api/admin/super-admins"))).status, 200);
   state.user.email_confirmed_at = null;
   assert.equal((await proxy(request("/api/admin/super-admins"))).status, 403);

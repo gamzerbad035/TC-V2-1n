@@ -1,3 +1,4 @@
+import { portalSession } from "@/lib/portal-session";
 import type { SupabaseClient, User } from "@supabase/supabase-js";
 
 export const PLATFORM_LOGIN = "/auth/super_admin/login";
@@ -26,6 +27,8 @@ export async function verifiedPlatformActor(
   user: User | null,
 ) {
   if (!user?.email_confirmed_at) return null;
+  const grant = await portalSession("platform");
+  if (!grant || grant.payload.userId !== user.id) return null;
   const [
     { data: owner, error: roleError },
     { data: assurance, error: mfaError },

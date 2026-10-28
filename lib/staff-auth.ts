@@ -1,3 +1,4 @@
+import { SESSION_SECONDS, SESSION_MS, sessionWithinLimit } from "@/lib/session-lifetime";
 import { staffSeatUsage } from "@/lib/staff-seats";
 import { isTemporaryAuthError } from "@/lib/platform-access";
 import { staffSubscriptionActive, isStaffRole } from "@/lib/staff-permissions";
@@ -24,12 +25,12 @@ export interface StaffSession {
 export async function createStaffSession(
   data: Omit<StaffSession, "expiresAt">,
 ): Promise<string> {
-  const expiresAt = Date.now() + 8 * 60 * 60 * 1000; // Eight-hour staff session
+  const expiresAt = Date.now() + SESSION_MS;
 
   const token = await new SignJWT({ ...data, expiresAt })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
-    .setExpirationTime("8h")
+    .setExpirationTime("12h")
     .setIssuer(SESSION_ISSUER)
     .setAudience("staff")
     .sign(sessionSecret("staff"));
@@ -39,7 +40,7 @@ export async function createStaffSession(
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
-    maxAge: 8 * 60 * 60,
+    maxAge: SESSION_SECONDS,
     path: "/",
   });
 
@@ -60,7 +61,7 @@ export async function getStaffSession(): Promise<StaffSession | null> {
     });
     const session = payload as unknown as StaffSession;
 
-    if (session.expiresAt < Date.now()) {
+    if (!sessionWithinLimit(payload)) {
       await clearStaffSession();
       return null;
     }

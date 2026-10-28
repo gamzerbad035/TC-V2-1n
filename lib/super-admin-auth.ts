@@ -1,3 +1,4 @@
+import { SESSION_SECONDS, SESSION_MS, sessionWithinLimit } from "@/lib/session-lifetime";
 import { createClient, createAdminClient } from "@/lib/supabase/server"
 import { sessionSecret, SESSION_ISSUER } from "@/lib/session-secret"
 import { SignJWT, jwtVerify } from "jose"
@@ -15,12 +16,12 @@ export interface SuperAdminSession {
 }
 
 export async function createSuperAdminSession(data: Omit<SuperAdminSession, "expiresAt">): Promise<string> {
-  const expiresAt = Date.now() + 8 * 60 * 60 * 1000
+  const expiresAt = Date.now() + SESSION_MS
 
   const token = await new SignJWT({ ...data, expiresAt })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
-    .setExpirationTime("8h")
+    .setExpirationTime("12h")
     .setIssuer(SESSION_ISSUER).setAudience("super-admin").sign(sessionSecret("super-admin"))
 
   const cookieStore = await cookies()
@@ -28,7 +29,7 @@ export async function createSuperAdminSession(data: Omit<SuperAdminSession, "exp
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "strict",
-    maxAge: 8 * 60 * 60,
+    maxAge: SESSION_SECONDS,
     path: "/",
   })
 
@@ -45,7 +46,7 @@ export async function getSuperAdminSession(): Promise<SuperAdminSession | null> 
     const { payload } = await jwtVerify(token, sessionSecret("super-admin"), { issuer: SESSION_ISSUER, audience: "super-admin", algorithms: ["HS256"] })
     const session = payload as unknown as SuperAdminSession
 
-    if (session.expiresAt < Date.now()) {
+    if (!sessionWithinLimit(payload)) {
       await clearSuperAdminSession()
       return null
     }

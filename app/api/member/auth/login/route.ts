@@ -94,7 +94,7 @@ export async function POST(request: NextRequest) {
         return NextResponse.json(
           {
             error:
-              "This email belongs to multiple cooperatives. Enter your Cooperative ID or sign in with your Member ID.",
+              "This email belongs to multiple memberships. Sign in with your Member ID.",
           },
           { status: 400 },
         );

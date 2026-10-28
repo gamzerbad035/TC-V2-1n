@@ -5,7 +5,7 @@ import type { UserSession } from "./types"
 const USER_SESSION_COOKIE = "user_session"
 
 export async function createUserSession(data: Omit<UserSession, "expiresAt">): Promise<UserSession> {
-  const expiresAt = Date.now() + 7 * 24 * 60 * 60 * 1000 // 7 days
+  const expiresAt = Date.now() + 12 * 60 * 60 * 1000 // 12 hours (legacy session)
   const session: UserSession = { ...data, expiresAt }
 
   const cookieStore = await cookies()

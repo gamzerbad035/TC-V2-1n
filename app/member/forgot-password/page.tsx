@@ -3,7 +3,7 @@
 import type React from "react"
 import { useState } from "react"
 import Link from "next/link"
-import { ArrowLeft, Building2, KeyRound, Loader2, Mail, MailCheck } from "lucide-react"
+import { ArrowLeft, IdCard, KeyRound, Loader2, Mail, MailCheck } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -15,7 +15,7 @@ export default function MemberForgotPasswordPage() {
   const [error, setError] = useState("")
   const [success, setSuccess] = useState(false)
   const [formData, setFormData] = useState({
-    cooperativeId: "",
+    memberId: "",
     email: "",
   })
 
@@ -29,7 +29,7 @@ export default function MemberForgotPasswordPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          cooperativeId: formData.cooperativeId.trim().toUpperCase(),
+          memberId: formData.memberId.trim().toUpperCase(),
           email: formData.email.trim().toLowerCase(),
         }),
       })
@@ -70,7 +70,7 @@ export default function MemberForgotPasswordPage() {
     <AuthShell
       title="Forgot your password?"
       icon={<KeyRound className="size-7" aria-hidden="true" />}
-      description="Enter your details and we'll email you a secure reset link."
+      description="Enter your Member ID and registered email and we'll email you a secure reset link."
     >
       <form onSubmit={handleSubmit} className="space-y-5">
         {error && (
@@ -80,15 +80,15 @@ export default function MemberForgotPasswordPage() {
         )}
 
         <div className="space-y-2">
-          <Label htmlFor="cooperativeId" className="flex items-center gap-2">
-            <Building2 className="size-4 text-muted-foreground" aria-hidden="true" />
-            Cooperative ID
+          <Label htmlFor="memberId" className="flex items-center gap-2">
+            <IdCard className="size-4 text-muted-foreground" aria-hidden="true" />
+            Member ID
           </Label>
           <Input
-            id="cooperativeId"
-            placeholder="e.g., COOP001"
-            value={formData.cooperativeId}
-            onChange={(e) => setFormData({ ...formData, cooperativeId: e.target.value })}
+            id="memberId"
+            placeholder="e.g., MEM001"
+            value={formData.memberId}
+            onChange={(e) => setFormData({ ...formData, memberId: e.target.value })}
             required
             className="h-11 font-mono uppercase"
           />

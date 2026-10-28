@@ -1,3 +1,4 @@
+import { portalSession } from "@/lib/portal-session";
 import { cache } from "react";
 import { cookies } from "next/headers";
 import { createClient, createAdminClient } from "@/lib/supabase/server";
@@ -61,7 +62,8 @@ export const getBrowserAccount = cache(
         await client.auth.mfa.getAuthenticatorAssuranceLevel();
       if (error)
         throw Error("Account verification is temporarily unavailable.");
-      const ready = !!user.email_confirmed_at && data?.currentLevel === "aal2";
+      const grant = await portalSession("platform");
+      const ready = !!user.email_confirmed_at && data?.currentLevel === "aal2" && grant?.payload.userId === user.id;
       return {
         portal: "platform",
         label: "super administrator",

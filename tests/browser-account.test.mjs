@@ -102,6 +102,7 @@ test("one browser account blocks every second login; unfinished MFA only resumes
   );
 });
 const accountMocks = {
+  "@/lib/portal-session": `export const portalSession=async()=>({payload:{userId:globalThis.__account.user?.id}})`,
   react: `export const cache=f=>f`,
   "next/headers": `export const cookies=async()=>({get:n=>globalThis.__account.cookies.has(n)?{value:'signed'}:undefined})`,
   "@/lib/member-auth": `export const getMemberSession=async()=>{const s=globalThis.__account;if(s.memberError)throw Error('unavailable');return s.member}`,

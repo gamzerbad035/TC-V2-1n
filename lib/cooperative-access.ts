@@ -1,3 +1,4 @@
+import { SESSION_SECONDS, SESSION_MS, sessionWithinLimit } from "@/lib/session-lifetime";
 import { SignJWT, jwtVerify, decodeJwt } from "jose";
 import { cookies } from "next/headers";
 import { sessionSecret, SESSION_ISSUER } from "@/lib/session-secret";
@@ -17,14 +18,14 @@ export async function issueCooperativeLogin(
     .setIssuer(SESSION_ISSUER)
     .setAudience("cooperative-id")
     .setIssuedAt()
-    .setExpirationTime("8h")
+    .setExpirationTime("12h")
     .sign(sessionSecret("staff"));
   (await cookies()).set(COOPERATIVE_LOGIN_COOKIE, token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
     path: "/",
-    maxAge: 28800,
+    maxAge: SESSION_SECONDS,
   });
 }
 export async function cooperativeLoginScope(
@@ -41,6 +42,7 @@ export async function cooperativeLoginScope(
       audience: "cooperative-id",
       algorithms: ["HS256"],
     });
+    if (!sessionWithinLimit(payload)) return null;
     const {
       data: { session },
     } = await s.auth.getSession();
