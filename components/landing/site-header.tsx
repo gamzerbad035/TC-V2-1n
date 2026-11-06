@@ -2,22 +2,8 @@
 
 import Link from "@/components/shared/portal-link";
 import { useEffect, useState } from "react";
-import {
-  ArrowRight,
-  Briefcase,
-  Building2,
-  ChevronDown,
-  Menu,
-  UserRound,
-} from "lucide-react";
+import { ArrowRight, Menu } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import {
   Sheet,
   SheetClose,
@@ -36,27 +22,6 @@ const navLinks = [
   { label: "Pricing", href: "/#pricing" },
   { label: "FAQ", href: "/#faq" },
   { label: "Contact", href: "/contact" },
-];
-
-const portals = [
-  {
-    label: "Cooperative Admin",
-    description: "Manage your cooperative",
-    href: "/auth/login",
-    icon: Building2,
-  },
-  {
-    label: "Member Portal",
-    description: "Savings, loans and wallet",
-    href: "/member/login",
-    icon: UserRound,
-  },
-  {
-    label: "Staff Portal",
-    description: "Loan officers and auditors",
-    href: "/staff/login",
-    icon: Briefcase,
-  },
 ];
 
 type HeaderAccount = { label: string; href: string } | null;
@@ -145,49 +110,9 @@ export function SiteHeader({
           <div className="flex items-center gap-2">
             <div className="hidden items-center gap-2 xl:flex">
               {!account && (
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" className="gap-1.5 font-medium">
-                      Sign in
-                      <ChevronDown
-                        className="size-4 opacity-60"
-                        aria-hidden="true"
-                      />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="w-72 p-2">
-                    <DropdownMenuLabel className="px-2 pb-1 text-xs font-medium uppercase tracking-wider text-muted-foreground">
-                      Choose your portal
-                    </DropdownMenuLabel>
-                    {portals.map((portal) => (
-                      <DropdownMenuItem
-                        key={portal.href}
-                        asChild
-                        className="cursor-pointer rounded-md p-2"
-                      >
-                        <Link
-                          href={portal.href}
-                          className="flex items-center gap-3"
-                        >
-                          <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-accent text-primary">
-                            <portal.icon
-                              className="size-4"
-                              aria-hidden="true"
-                            />
-                          </span>
-                          <span className="flex flex-col">
-                            <span className="text-sm font-medium text-foreground">
-                              {portal.label}
-                            </span>
-                            <span className="text-xs text-muted-foreground">
-                              {portal.description}
-                            </span>
-                          </span>
-                        </Link>
-                      </DropdownMenuItem>
-                    ))}
-                  </DropdownMenuContent>
-                </DropdownMenu>
+                <Button asChild variant="ghost" className="font-medium">
+                  <Link href="/find-cooperative">Find your cooperative</Link>
+                </Button>
               )}
               <Button asChild>
                 <Link href={account?.href || "/auth/register-org"}>
@@ -226,7 +151,7 @@ export function SiteHeader({
                     <Logo />
                   </SheetTitle>
                   <SheetDescription className="sr-only">
-                    Site navigation and portal sign in links
+                    Site navigation and cooperative portal finder
                   </SheetDescription>
                 </SheetHeader>
 
@@ -245,36 +170,17 @@ export function SiteHeader({
 
                 {!account && (
                   <div className="border-t border-border p-5">
-                    <p className="mb-3 text-xs font-medium uppercase tracking-wider text-muted-foreground">
-                      Sign in
+                    <SheetClose asChild>
+                      <Button asChild variant="outline" className="w-full">
+                        <Link href="/find-cooperative">
+                          Find your cooperative
+                        </Link>
+                      </Button>
+                    </SheetClose>
+                    <p className="mt-3 text-sm text-muted-foreground">
+                      Open your cooperative’s portal to sign in as a member,
+                      staff member or administrator.
                     </p>
-                    <ul className="flex flex-col gap-1">
-                      {portals.map((portal) => (
-                        <li key={portal.href}>
-                          <SheetClose asChild>
-                            <Link
-                              href={portal.href}
-                              className="flex items-center gap-3 rounded-md p-2 transition-colors hover:bg-accent"
-                            >
-                              <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-accent text-primary">
-                                <portal.icon
-                                  className="size-4"
-                                  aria-hidden="true"
-                                />
-                              </span>
-                              <span className="flex flex-col">
-                                <span className="text-sm font-medium text-foreground">
-                                  {portal.label}
-                                </span>
-                                <span className="text-xs text-muted-foreground">
-                                  {portal.description}
-                                </span>
-                              </span>
-                            </Link>
-                          </SheetClose>
-                        </li>
-                      ))}
-                    </ul>
                   </div>
                 )}
 
