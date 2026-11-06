@@ -1,4 +1,5 @@
 "use client";
+import { authRequest, authRequestMessage } from "@/lib/auth-request";
 import { queueAuthNotice } from "@/lib/auth-feedback";
 import {
   pendingSignInLocation,
@@ -6,7 +7,7 @@ import {
 } from "@/lib/request-sign-in-location";
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
+import Link from "@/components/shared/portal-link";
 import { createClient } from "@/lib/supabase/client";
 import { AuthLayout } from "@/components/auth/auth-layout";
 import { Button } from "@/components/ui/button";
@@ -27,7 +28,7 @@ export default function CooperativeMfa() {
       if (error) throw error;
       const factor = data.totp.find((f) => f.status === "verified");
       if (!factor) throw Error("Sign in again with your Cooperative ID.");
-      const r = await fetch("/api/auth/cooperative-mfa", {
+      const r = await authRequest("/api/auth/cooperative-mfa", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -48,7 +49,7 @@ export default function CooperativeMfa() {
       queueAuthNotice("signed_in", d.redirectTo);
       window.location.href = d.redirectTo;
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Verification failed");
+      setError(authRequestMessage(e, "Verification failed. Please try again."));
     } finally {
       setBusy(false);
     }

@@ -35,6 +35,7 @@ function Turnstile({
         action,
         theme: "auto",
         size: "flexible",
+        retry: "never",
         callback: (token: string) => {
           setError("");
           onToken(token);
@@ -51,6 +52,7 @@ function Turnstile({
           setRetryable(failure.retryable);
           setError(failure.message);
           console.warn("Security widget error", { code });
+          return true;
         },
       });
     } catch {

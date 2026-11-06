@@ -1,4 +1,5 @@
 "use client";
+import { authRequest, authRequestMessage } from "@/lib/auth-request";
 import { useTurnstile } from "@/components/auth/turnstile";
 import { queueAuthNotice } from "@/lib/auth-feedback";
 
@@ -66,7 +67,7 @@ export default function SuperAdminLoginPage() {
 
     try {
       const signInLocation = await requestSignInLocation();
-      const response = await fetch("/api/super_admin/login", {
+      const response = await authRequest("/api/super_admin/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -107,9 +108,9 @@ export default function SuperAdminLoginPage() {
       window.location.href = "/auth/super_admin";
     } catch (error) {
       bot.reset();
-      console.error("Login error:", error);
-      setErrorMessage("An error occurred. Please try again.");
-      toast.error("An error occurred. Please try again.");
+
+      setErrorMessage(authRequestMessage(error));
+      toast.error(authRequestMessage(error));
       setIsLoading(false);
     }
   };
@@ -126,7 +127,7 @@ export default function SuperAdminLoginPage() {
     }
 
     try {
-      const response = await fetch("/api/super_admin/verify-mfa", {
+      const response = await authRequest("/api/super_admin/verify-mfa", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -151,7 +152,9 @@ export default function SuperAdminLoginPage() {
       window.location.href = "/auth/super_admin";
     } catch (error) {
       console.error("MFA verification error:", error);
-      setErrorMessage("Verification failed. Please try again.");
+      setErrorMessage(
+        authRequestMessage(error, "Verification failed. Please try again."),
+      );
       toast.error("Verification failed. Please try again.");
       setIsLoading(false);
     }
@@ -572,21 +575,13 @@ export default function SuperAdminLoginPage() {
               </div>
             )}
 
-            {/* Other login options */}
             {!requiresMFA && (
-              <div className="mt-6 flex items-center justify-center gap-4 text-sm">
+              <div className="mt-6 text-center text-sm">
                 <Link
-                  href="/staff/login"
-                  className="text-gray-400 hover:text-[#6366f1] transition-colors"
+                  href="/find-cooperative"
+                  className="text-gray-400 hover:text-[#6366f1]"
                 >
-                  Staff Login
-                </Link>
-                <span className="text-gray-600">|</span>
-                <Link
-                  href="/member/login"
-                  className="text-gray-400 hover:text-[#6366f1] transition-colors"
-                >
-                  Member Login
+                  Find your cooperative portal
                 </Link>
               </div>
             )}
