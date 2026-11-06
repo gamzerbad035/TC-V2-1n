@@ -1,4 +1,5 @@
 "use client";
+import { authRequest, authRequestMessage } from "@/lib/auth-request";
 import { useCooperativePortal } from "@/components/auth/portal-host";
 import { useTurnstile } from "@/components/auth/turnstile";
 import { queueAuthNotice } from "@/lib/auth-feedback";
@@ -11,7 +12,7 @@ import {
 import type React from "react";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
+import Link from "@/components/shared/portal-link";
 import {
   AlertCircle,
   ArrowRight,
@@ -37,8 +38,12 @@ export default function StaffLoginPage() {
   const bot = useTurnstile("login");
   const router = useRouter();
   const cooperative = useCooperativePortal();
-  useEffect(() => { if (cooperative) setCooperativeId(cooperative.cooperativeId); }, [cooperative]);
-  const [cooperativeId, setCooperativeId] = useState(cooperative?.cooperativeId || "");
+  useEffect(() => {
+    if (cooperative) setCooperativeId(cooperative.cooperativeId);
+  }, [cooperative]);
+  const [cooperativeId, setCooperativeId] = useState(
+    cooperative?.cooperativeId || "",
+  );
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [mfaRequired, setMfaRequired] = useState(false);
@@ -65,7 +70,7 @@ export default function StaffLoginPage() {
       const loginLocation = mfaRequired
         ? pendingSignInLocation()
         : await requestSignInLocation();
-      const response = await fetch("/api/staff/login", {
+      const response = await authRequest("/api/staff/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -102,8 +107,8 @@ export default function StaffLoginPage() {
       router.refresh();
     } catch (error: unknown) {
       bot.reset();
-      console.error("Login error:", error);
-      toast.error("An error occurred. Please try again.");
+
+      toast.error(authRequestMessage(error));
       setIsLoading(false);
     }
   };

@@ -1,4 +1,5 @@
 "use client";
+import { authRequest, authRequestMessage } from "@/lib/auth-request";
 import { useTurnstile } from "@/components/auth/turnstile";
 import { queueAuthNotice } from "@/lib/auth-feedback";
 import { requestSignInLocation } from "@/lib/request-sign-in-location";
@@ -7,7 +8,7 @@ import { ResendMemberVerification } from "@/components/auth/resend-member-verifi
 import type React from "react";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
+import Link from "@/components/shared/portal-link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -56,7 +57,7 @@ export default function MemberLoginPage() {
 
     try {
       const signInLocation = await requestSignInLocation();
-      const res = await fetch("/api/member/auth/login", {
+      const res = await authRequest("/api/member/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
@@ -101,7 +102,7 @@ export default function MemberLoginPage() {
       window.location.href = "/member/dashboard";
     } catch (err) {
       bot.reset();
-      setError("An error occurred. Please try again.");
+      setError(authRequestMessage(err));
       setLoading(false);
     }
   };

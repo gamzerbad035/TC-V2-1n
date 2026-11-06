@@ -1,5 +1,9 @@
 "use client";
-import { useCooperativePortal } from "@/components/auth/portal-host";
+import { authRequest, authRequestMessage } from "@/lib/auth-request";
+import {
+  useCooperativePortal,
+  usePortalHref,
+} from "@/components/auth/portal-host";
 import { useTurnstile } from "@/components/auth/turnstile";
 import { queueAuthNotice } from "@/lib/auth-feedback";
 import {
@@ -7,7 +11,7 @@ import {
   clearSignInLocation,
 } from "@/lib/request-sign-in-location";
 import { useEffect, useState, type FormEvent } from "react";
-import Link from "next/link";
+import Link from "@/components/shared/portal-link";
 import { useRouter } from "next/navigation";
 import { AuthLayout } from "@/components/auth/auth-layout";
 import { Button } from "@/components/ui/button";
@@ -19,8 +23,11 @@ import { Eye, EyeOff, Building2 } from "lucide-react";
 export default function LoginPage() {
   const bot = useTurnstile("login");
   const router = useRouter();
+  const portalHref = usePortalHref();
   const cooperative = useCooperativePortal();
-  useEffect(() => { if (cooperative) setId(cooperative.cooperativeId); }, [cooperative]);
+  useEffect(() => {
+    if (cooperative) setId(cooperative.cooperativeId);
+  }, [cooperative]);
   const [cooperativeId, setId] = useState(cooperative?.cooperativeId || "");
   const [password, setPassword] = useState("");
   const [show, setShow] = useState(false);
@@ -35,7 +42,7 @@ export default function LoginPage() {
     setError("");
     try {
       const signInLocation = await requestSignInLocation();
-      const r = await fetch("/api/auth/cooperative-login", {
+      const r = await authRequest("/api/auth/cooperative-login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -65,11 +72,11 @@ export default function LoginPage() {
         queueAuthNotice("signed_in", d.redirectTo);
         setRedirecting(true);
       }
-      router.push(d.redirectTo);
+      router.push(portalHref(d.redirectTo));
       router.refresh();
     } catch (e) {
       bot.reset();
-      setError(e instanceof Error ? e.message : "Unable to sign in");
+      setError(authRequestMessage(e));
     } finally {
       setBusy(false);
     }
