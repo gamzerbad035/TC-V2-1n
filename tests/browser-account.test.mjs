@@ -302,7 +302,7 @@ test("home navigation renders Account for desktop/mobile and signup for anonymou
   );
   assert.doesNotMatch(
     signed,
-    /Get Started|Choose your portal|href="\/auth\/register-org"/,
+    /Get Started|Find your cooperative|href="\/auth\/register-org"/,
   );
   assert.match(signed, /href="\/auth\/super_admin"/);
   assert.ok((signed.match(/>Account</g) || []).length >= 3);
@@ -310,7 +310,9 @@ test("home navigation renders Account for desktop/mobile and signup for anonymou
     React.createElement(SiteHeader, { initialAccount: null }),
   );
   assert.match(guest, /Get Started/);
-  assert.match(guest, /Choose your portal/);
+  assert.match(guest, /Find your cooperative/);
+  assert.match(guest, /href="\/find-cooperative"/);
+  assert.doesNotMatch(guest, /href="\/(?:auth\/login|member\/login|staff\/login)"/);
 });
 test("sign out clears every portal grant after local native revocation, and preserves grants on revocation failure", async () => {
   const s = { names: [], error: null };

@@ -11,6 +11,7 @@ import {
 } from "@/lib/cooperative-domain-policy";
 import { NextRequest, NextResponse } from "next/server";
 import {
+  legacyPortalDestination,
   domainRouting,
   portalHref,
   trustedHostname,
@@ -51,6 +52,9 @@ export async function portalMiddleware(request: NextRequest) {
     "cooperative.trustcoopapp.com",
     "admin.trustcoopapp.com",
   ].includes(host);
+  const legacyDestination = legacyPortalDestination(host, path, request.method);
+  if (strict && legacyDestination)
+    return NextResponse.redirect(legacyDestination, 307);
   if (strict && retiredPortalHost && !isInfrastructurePath(path))
     return new NextResponse("Not found", {
       status: 404,

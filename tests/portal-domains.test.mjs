@@ -172,9 +172,7 @@ test("middleware denies shared old login pages/APIs, unknown and pending tenants
     new m.NextRequest(url, { method, headers });
   for (const [host, path] of [
     ["www", "/auth/login"],
-    ["cooperative", "/login"],
     ["www", "/staff/login"],
-    ["member", "/member/login"],
     ["admin", "/auth/super_admin/login"],
     ["www", "/api/auth/cooperative-login"],
     ["www", "/api/staff/login"],
@@ -185,8 +183,25 @@ test("middleware denies shared old login pages/APIs, unknown and pending tenants
         path.startsWith("/api/") ? "POST" : "GET",
       ),
     );
-    if (["cooperative", "member"].includes(host) && path === "/login") continue;
     assert.equal(response.status, 404, host + path);
+  }
+  for (const host of ["cooperative", "member"]) {
+    for (const path of ["/", "/login", "/member/login", "/staff/login"]) {
+      const response = await m.portalMiddleware(
+        req(`https://${host}.trustcoopapp.com${path}?token=do-not-forward`),
+      );
+      assert.equal(response.status, 307);
+      assert.equal(
+        response.headers.get("location"),
+        "https://www.trustcoopapp.com/find-cooperative",
+      );
+      assert.equal(s.paths.length, 0);
+      const mutation = await m.portalMiddleware(
+        req(`https://${host}.trustcoopapp.com${path}`, "POST"),
+      );
+      assert.equal(mutation.status, 404);
+      assert.equal(mutation.headers.has("location"), false);
+    }
   }
   let r = await m.portalMiddleware(
     req("https://unity.trustcoopapp.com/member"),

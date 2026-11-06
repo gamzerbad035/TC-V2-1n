@@ -1,6 +1,6 @@
-import Link from "next/link"
-import { Database, Mail, MapPin, Phone, ShieldCheck } from "lucide-react"
-import { Logo } from "./logo"
+import Link from "next/link";
+import { Database, Mail, MapPin, Phone, ShieldCheck } from "lucide-react";
+import { Logo } from "./logo";
 
 const columns = [
   {
@@ -16,9 +16,7 @@ const columns = [
     title: "Access",
     links: [
       { label: "Register Cooperative", href: "/auth/register-org" },
-      { label: "Cooperative Login", href: "/auth/login" },
-      { label: "Member Portal", href: "/member/login" },
-      { label: "Staff Portal", href: "/staff/login" },
+      { label: "Find your cooperative", href: "/find-cooperative" },
     ],
   },
   {
@@ -29,7 +27,7 @@ const columns = [
       { label: "Terms of Service", href: "/terms" },
     ],
   },
-]
+];
 
 export function SiteFooter() {
   return (
@@ -39,12 +37,16 @@ export function SiteFooter() {
           <div>
             <Logo />
             <p className="mt-5 max-w-sm text-sm leading-relaxed text-muted-foreground">
-              Digital cooperative management designed specifically for Nigerian staff multipurpose cooperative
-              societies. Streamline operations, increase transparency and grow your membership.
+              Digital cooperative management designed specifically for Nigerian
+              staff multipurpose cooperative societies. Streamline operations,
+              increase transparency and grow your membership.
             </p>
             <ul className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-xs font-medium text-foreground">
               <li className="flex items-center gap-2">
-                <ShieldCheck className="size-4 text-primary" aria-hidden="true" />
+                <ShieldCheck
+                  className="size-4 text-primary"
+                  aria-hidden="true"
+                />
                 NDPA 2023 compliant
               </li>
               <li className="flex items-center gap-2">
@@ -57,11 +59,16 @@ export function SiteFooter() {
           <div className="grid gap-8 sm:grid-cols-3">
             {columns.map((column) => (
               <div key={column.title}>
-                <h3 className="text-sm font-semibold text-foreground">{column.title}</h3>
+                <h3 className="text-sm font-semibold text-foreground">
+                  {column.title}
+                </h3>
                 <ul className="mt-4 flex flex-col gap-3 text-sm">
                   {column.links.map((link) => (
                     <li key={link.label}>
-                      <Link href={link.href} className="text-muted-foreground transition-colors hover:text-primary">
+                      <Link
+                        href={link.href}
+                        className="text-muted-foreground transition-colors hover:text-primary"
+                      >
                         {link.label}
                       </Link>
                     </li>
@@ -73,11 +80,17 @@ export function SiteFooter() {
         </div>
 
         <div className="mt-12 grid gap-4 border-t border-border pt-8 text-sm text-muted-foreground md:grid-cols-3">
-          <a href="mailto:support@trustcoopapp.com" className="flex items-center gap-2 hover:text-primary">
+          <a
+            href="mailto:support@trustcoopapp.com"
+            className="flex items-center gap-2 hover:text-primary"
+          >
             <Mail className="size-4 shrink-0" aria-hidden="true" />
             support@trustcoopapp.com
           </a>
-          <a href="tel:+2347060596914" className="flex items-center gap-2 hover:text-primary">
+          <a
+            href="tel:+2347060596914"
+            className="flex items-center gap-2 hover:text-primary"
+          >
             <Phone className="size-4 shrink-0" aria-hidden="true" />
             +234 706 059 6914
           </a>
@@ -88,9 +101,10 @@ export function SiteFooter() {
         </div>
 
         <p className="mt-8 border-t border-border pt-6 text-center text-sm text-muted-foreground">
-          &copy; {new Date().getFullYear()} TrustCoop. All rights reserved. Built for Nigerian Cooperatives.
+          &copy; {new Date().getFullYear()} TrustCoop. All rights reserved.
+          Built for Nigerian Cooperatives.
         </p>
       </div>
     </footer>
-  )
+  );
 }

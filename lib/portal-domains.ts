@@ -168,3 +168,30 @@ export function supabaseCookieOptions(host: string) {
       }
     : {};
 }
+
+// Legacy entry pages help visitors find their tenant; credentials and recovery
+// tokens must never be forwarded to a different origin.
+export function legacyPortalDestination(
+  host: string,
+  path: string,
+  method: string,
+): string | null {
+  if (!["GET", "HEAD"].includes(method)) return null;
+  if (
+    !["cooperative.trustcoopapp.com", "member.trustcoopapp.com"].includes(host)
+  )
+    return null;
+  if (
+    ![
+      "/",
+      "/login",
+      "/auth/login",
+      "/member",
+      "/member/login",
+      "/staff",
+      "/staff/login",
+    ].includes(path)
+  )
+    return null;
+  return `https://${MAIN_HOST}/find-cooperative`;
+}

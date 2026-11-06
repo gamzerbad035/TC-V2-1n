@@ -82,3 +82,9 @@ The Cloudflare account required sign-in, so the provider hostname change and a s
 An isolated real Next.js server with inert Supabase/provider fixtures passed HTTP checks for all three tenant login forms and identity branding; anonymous owner/member/staff workspace redirects; retired shared and public operator login denial; pending/unknown tenant denial; exact private operator login and indexing headers; wrong-cooperative owner/member attempts; and member recovery RSC output. No real passwords, payments or emails were used in those checks.
 
 TypeScript passed. The production build is checked before publishing the branch. Signed-in browser, live provider callbacks, inbox receipt and successful Turnstile acceptance are not claimed by these isolated checks.
+
+## Public entry-point follow-up
+
+The public desktop/mobile header and footer use “Find your cooperative” instead of separate shared sign-in links. The finder presents member, staff and administrator destinations under the saved approved cooperative hostname. Verified signed-in visitors retain their Account shortcut.
+
+GET/HEAD requests to entry pages on the legacy `cooperative.trustcoopapp.com` and `member.trustcoopapp.com` hosts redirect to the public finder. Query strings are discarded; POST requests, APIs, recovery/setup routes and dashboards are not redirected. The old operator host remains unavailable.
