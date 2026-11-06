@@ -1,3 +1,6 @@
+import { confirmMemberActionPassword } from "@/lib/member-action-password";
+import { programmeMode } from "@/lib/programme-mode";
+import { sendActivitySMS } from "@/lib/activity-sms";
 import { createAdminClient } from "@/lib/supabase/server";
 import { getMemberSession } from "@/lib/member-auth";
 import { NextResponse } from "next/server";
@@ -39,7 +42,8 @@ export async function GET(request: Request) {
       .eq("member_id", memberId)
       .eq("organization_id", session.organizationId)
       .eq("enrollment_status", "active")
-      .order("created_at", { ascending: false });
+      .order("created_at", { ascending: false })
+      .eq("financial_mode", await programmeMode(session.organizationId));
 
     if (error) {
       console.error("Error fetching enrollments:", error);
@@ -84,6 +88,8 @@ export async function POST(request: Request) {
         { error: "Target must be at least your initial contribution" },
         { status: 400 },
       );
+    const denied = await confirmMemberActionPassword(session, body.password);
+    if (denied) return denied;
     const { data, error } = await createAdminClient().rpc(
       "enroll_cooperative_program",
       {
@@ -94,6 +100,14 @@ export async function POST(request: Request) {
         p_target: target,
       },
     );
+    if (!error && data?.success)
+      await sendActivitySMS({
+        org: session.organizationId,
+        member: session.memberId,
+        event: "savings.enrolled",
+        reference: data.enrollment?.id || body.program_id,
+        amount,
+      });
     return error
       ? NextResponse.json(
           {

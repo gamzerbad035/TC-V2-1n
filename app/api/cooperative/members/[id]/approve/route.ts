@@ -1,23 +1,30 @@
-import { getAdminSession } from "@/lib/admin-auth"
-import { type NextRequest, NextResponse } from "next/server"
-import { createAdminClient } from "@/lib/supabase/admin"
-import { sendSMS } from "@/lib/sms"
-import { sendEmail, emailTemplates } from "@/lib/email"
+import { siteUrl } from "@/lib/auth-input";
+import { getAdminSession } from "@/lib/admin-auth";
+import { type NextRequest, NextResponse } from "next/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { sendActivitySMS } from "@/lib/activity-sms";
+import { sendEmail, emailTemplates } from "@/lib/email";
 
 // Generate a 10-digit numeric account number (no TC- prefix)
 
-export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+export async function POST(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> },
+) {
   try {
-    const { id: memberId } = await params
-    const session = await getAdminSession()
-    const organizationId = session.organizationId
-    const approvedBy = session.userId
+    const { id: memberId } = await params;
+    const session = await getAdminSession();
+    const organizationId = session.organizationId;
+    const approvedBy = session.userId;
 
     if (!memberId || !organizationId) {
-      return NextResponse.json({ error: "Missing required fields" }, { status: 400 })
+      return NextResponse.json(
+        { error: "Missing required fields" },
+        { status: 400 },
+      );
     }
 
-    const supabase = createAdminClient()
+    const supabase = createAdminClient();
 
     // Check member exists and belongs to organization
     const { data: member, error: memberError } = await supabase
@@ -27,24 +34,31 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       )
       .eq("id", memberId)
       .eq("organization_id", organizationId)
-      .single()
+      .single();
 
     if (memberError || !member) {
-      console.error("Member not found:", memberError)
-      return NextResponse.json({ error: "Member not found" }, { status: 404 })
+      console.error("Member not found:", memberError);
+      return NextResponse.json({ error: "Member not found" }, { status: 404 });
     }
 
     if (member.status === "active") {
-      return NextResponse.json({ error: "Member is already active" }, { status: 400 })
+      return NextResponse.json(
+        { error: "Member is already active" },
+        { status: 400 },
+      );
     }
 
-    let accountNumber = member.virtual_account_number
+    let accountNumber = member.virtual_account_number;
     if (!accountNumber) {
-      accountNumber = null
-      console.log("[v0] Generated account number during approval:", accountNumber)
+      accountNumber = null;
+      console.log(
+        "[v0] Generated account number during approval:",
+        accountNumber,
+      );
     }
 
-    const memberName = member.full_name || `${member.first_name} ${member.last_name}`
+    const memberName =
+      member.full_name || `${member.first_name} ${member.last_name}`;
 
     const { error: updateError } = await supabase
       .from("members")
@@ -57,10 +71,14 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         virtual_account_name: memberName,
       })
       .eq("id", memberId)
+      .eq("organization_id", organizationId);
 
     if (updateError) {
-      console.error("Error updating member:", updateError)
-      return NextResponse.json({ error: "Failed to approve member" }, { status: 500 })
+      console.error("Error updating member:", updateError);
+      return NextResponse.json(
+        { error: "Failed to approve member" },
+        { status: 500 },
+      );
     }
 
     // Create member wallet if not exists
@@ -68,7 +86,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       .from("member_wallets")
       .select("id")
       .eq("member_id", memberId)
-      .single()
+      .single();
 
     if (!existingWallet) {
       await supabase.from("member_wallets").insert({
@@ -77,7 +95,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         balance: 0,
         total_deposits: 0,
         total_withdrawals: 0,
-      })
+      });
     }
 
     // Log the approval (with required staff fields)
@@ -96,43 +114,49 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
           account_number: accountNumber,
           approved_at: new Date().toISOString(),
         },
-      })
+      });
     } catch (logError) {
-      console.error("Activity log error (non-critical):", logError)
+      console.error("Activity log error (non-critical):", logError);
     }
 
     // Get organization details
-    const { data: org } = await supabase.from("organizations").select("name").eq("id", organizationId).single()
+    const { data: org } = await supabase
+      .from("organizations")
+      .select("name")
+      .eq("id", organizationId)
+      .single();
 
-    if (member.phone) {
-      await sendSMS({
-        to: member.phone,
-        message: `Congratulations ${member.first_name || memberName}! Your membership with ${org?.name || "your cooperative"} has been approved.\n\nMember ID: ${member.member_id}\nAccount No: ${accountNumber}\n\nLogin at trustcoopapp.com/member/login`,
-      })
-    }
+    await sendActivitySMS({
+      org: organizationId,
+      member: member.id,
+      event: "member.approved",
+      reference: member.member_id,
+    });
 
     if (member.email) {
       const emailContent = emailTemplates.memberApproved({
         memberName: memberName,
         cooperativeName: org?.name || "Your Cooperative",
         memberId: member.member_id,
-        loginUrl: "https://trustcoopapp.com/member/login",
-      })
+        loginUrl: `${siteUrl()}/member/login`,
+      });
       await sendEmail({
         to: member.email,
         subject: emailContent.subject,
         html: emailContent.html,
-      })
+      });
     }
 
     return NextResponse.json({
       success: true,
       message: "Member approved successfully",
       accountNumber: accountNumber,
-    })
+    });
   } catch (error) {
-    console.error("Approval error:", error)
-    return NextResponse.json({ error: "Failed to approve member" }, { status: 500 })
+    console.error("Approval error:", error);
+    return NextResponse.json(
+      { error: "Failed to approve member" },
+      { status: 500 },
+    );
   }
 }
-

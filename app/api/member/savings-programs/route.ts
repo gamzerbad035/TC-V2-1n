@@ -1,3 +1,4 @@
+import { programmeMode, programmeMetrics } from "@/lib/programme-mode";
 import { createAdminClient } from "@/lib/supabase/server";
 import { getMemberSession } from "@/lib/member-auth";
 import { NextResponse } from "next/server";
@@ -48,18 +49,22 @@ export async function GET() {
       .from("member_program_enrollments")
       .select("*")
       .eq("member_id", session.memberId)
-      .eq("organization_id", member.organization_id);
+      .eq("organization_id", member.organization_id)
+      .eq("financial_mode", await programmeMode(session.organizationId));
 
     if (enrollmentsError)
       return NextResponse.json(
         { error: "Enrolment history unavailable. Please retry." },
         { status: 503 },
       );
-    const { data: legacyEnrollments, error: legacyError } = await supabase
-      .from("savings_program_enrollments")
-      .select("*")
-      .eq("member_id", session.memberId)
-      .eq("organization_id", session.organizationId);
+    const { data: legacyEnrollments, error: legacyError } =
+      (await programmeMode(session.organizationId)) === "test"
+        ? { data: [], error: null }
+        : await supabase
+            .from("savings_program_enrollments")
+            .select("*")
+            .eq("member_id", session.memberId)
+            .eq("organization_id", session.organizationId);
     if (legacyError)
       return NextResponse.json(
         { error: "Enrolment history unavailable" },
@@ -81,7 +86,9 @@ export async function GET() {
     });
 
     // Enrich programs with enrollment data
-    const enrichedPrograms = (programs || []).map((program) => ({
+    const enrichedPrograms = (
+      await programmeMetrics(supabase, session.organizationId, programs || [])
+    ).map((program) => ({
       ...program,
       enrollment: enrollmentMap[program.id] || null,
       isEnrolled: !!enrollmentMap[program.id],

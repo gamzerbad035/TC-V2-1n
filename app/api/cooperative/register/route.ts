@@ -1,15 +1,20 @@
+import { ensureCooperativeAccount } from "@/lib/cooperative-account-setup";
+import { guardTurnstile } from "@/lib/turnstile";
+import {
+  registrationEmailVerified,
+  clearRegistrationEmail,
+} from "@/lib/cooperative-email-code";
+import { sendRegistrationOpened } from "@/lib/cooperative-registration-notifications";
 import { beginCooperativeOnboarding } from "@/lib/cooperative-onboarding";
 import { registrationProfile, profileAliases } from "@/lib/cooperative-profile";
 import { validateAge } from "@/lib/utils/validation";
 import { allowAuthRequest } from "@/lib/auth-actions";
-import { normalizeEmail, validPassword, siteUrl } from "@/lib/auth-input";
-import { NextResponse } from "next/server";
+import { normalizeEmail, validPassword } from "@/lib/auth-input";
+import { after, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { sendEmail } from "@/lib/email";
 import {
   SUBSCRIPTION_PLANS,
   type SubscriptionPlan,
-  calculateSubscriptionEndDate,
 } from "@/lib/utils/subscription";
 import {
   validateSubscriptionPlan,
@@ -21,6 +26,12 @@ import {
 export async function POST(request: Request) {
   try {
     const body = await request.json();
+    const botError = await guardTurnstile(
+      request,
+      body.turnstileToken,
+      "signup",
+    );
+    if (botError) return botError;
     const {
       orgName,
       officialEmail: rawOfficialEmail,
@@ -134,6 +145,15 @@ export async function POST(request: Request) {
       );
     }
 
+    if (!(await registrationEmailVerified(adminEmail)))
+      return NextResponse.json(
+        {
+          error: "Verify your administrator email to continue.",
+          code: "EMAIL_VERIFICATION_REQUIRED",
+        },
+        { status: 403 },
+      );
+
     const supabase = createAdminClient();
 
     // Every new registration requires background review. Trials have no payment.
@@ -176,12 +196,12 @@ export async function POST(request: Request) {
       );
     }
 
-    // Create auth user using admin client (auto-confirmed)
+    // Confirm only after the server has verified the registration email code.
     const { data: authData, error: authError } =
       await supabase.auth.admin.createUser({
         email: adminEmail,
         password: password,
-        email_confirm: false,
+        email_confirm: true,
         user_metadata: {
           full_name: adminName,
           role: "cooperative_admin",
@@ -218,6 +238,7 @@ export async function POST(request: Request) {
       .from("organizations")
       .insert({
         cooperative_id: coopId,
+        receiving_account_consent: body.receivingAccountConsent === true,
         slug: orgSlug,
         ...profileAliases(profile.data),
         subscription_plan: selectedPlan,
@@ -308,24 +329,23 @@ export async function POST(request: Request) {
       }
     }
 
-    let verificationEmailSent = false;
+    after(async () => {
+      try {
+        await ensureCooperativeAccount(orgData.id);
+      } catch {
+        console.error("Cooperative receiving account setup requires retry");
+      }
+    });
+    await clearRegistrationEmail();
+    let confirmationEmailSent = false;
     try {
-      const { data: link, error: linkError } =
-        await supabase.auth.admin.generateLink({
-          type: "magiclink",
-          email: adminEmail,
-        });
-      if (linkError || !link.properties.hashed_token)
-        throw new Error("Could not generate verification link");
-      const url = `${siteUrl()}/auth/confirm?token_hash=${encodeURIComponent(link.properties.hashed_token)}`;
-      const result = await sendEmail({
-        to: adminEmail,
-        subject: "Verify your TrustCoop administrator email",
-        html: `<p>Confirm your email to finish creating your TrustCoop administrator account.</p><p><a href="${url}">Verify email address</a></p><p>Dashboard access requires background approval. After approval and email verification, sign in with your Cooperative ID ${coopId} and the password you chose.</p>`,
-      });
-      verificationEmailSent = result.success;
+      confirmationEmailSent = await sendRegistrationOpened(
+        { id: orgData.id, name: orgName, cooperative_id: coopId },
+        adminEmail,
+        isTrial,
+      );
     } catch {
-      console.error("Administrator verification email could not be delivered");
+      console.error("Registration confirmation email could not be delivered");
     }
 
     let checkout: { authorization_url?: string; statusUrl?: string } = {
@@ -340,6 +360,7 @@ export async function POST(request: Request) {
           email: adminEmail,
         },
         selectedPlan,
+        new URL(request.url).origin,
       );
     } catch (error) {
       checkoutError =
@@ -352,7 +373,7 @@ export async function POST(request: Request) {
       checkoutUrl: checkout.authorization_url,
       statusUrl: checkout.statusUrl || "/auth/registration-status",
       checkoutError,
-      verificationEmailSent,
+      confirmationEmailSent,
       cooperativeId: coopId,
       email: adminEmail,
       plan: selectedPlan,

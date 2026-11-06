@@ -1,9 +1,10 @@
+import { staffOwner } from "@/lib/staff-owner";
 import { NextResponse } from "next/server";
-import { cooperativeActor, recordAdminEvent } from "@/lib/console/server";
+import { recordAdminEvent } from "@/lib/console/server";
 import { createAdminClient } from "@/lib/supabase/server";
 export async function POST(request: Request) {
   try {
-    const actor = await cooperativeActor();
+    const actor = await staffOwner();
     if (!actor)
       return NextResponse.json(
         { error: "Cooperative administrator required" },
@@ -20,6 +21,14 @@ export async function POST(request: Request) {
         { error: "Valid application decision required" },
         { status: 400 },
       );
+    if (
+      body.status === "rejected" &&
+      (typeof body.adminNotes !== "string" || !body.adminNotes.trim())
+    )
+      return NextResponse.json(
+        { error: "Provide a reason for rejection." },
+        { status: 400 },
+      );
     const { data, error } = await createAdminClient()
       .from("service_applications")
       .update({
@@ -29,6 +38,10 @@ export async function POST(request: Request) {
             ? body.adminNotes.slice(0, 2000)
             : null,
         reviewed_at: new Date().toISOString(),
+        rejection_reason:
+          body.status === "rejected"
+            ? body.adminNotes?.trim().slice(0, 2000)
+            : null,
         ...(body.status === "approved"
           ? { approved_at: new Date().toISOString() }
           : {}),
@@ -51,6 +64,21 @@ export async function POST(request: Request) {
         },
         { status: 409 },
       );
+    await createAdminClient()
+      .from("notifications")
+      .insert({
+        organization_id: actor.organizationId,
+        member_id: data.member_id,
+        notification_type: "service_application",
+        title: "Service application " + body.status,
+        message:
+          body.status === "approved"
+            ? "Your service application has been approved. Contact your cooperative for the next steps."
+            : "Your service application was declined. View your applications for the review note.",
+        related_entity_type: "service_application",
+        related_entity_id: data.id,
+        is_read: false,
+      });
     await recordAdminEvent(
       request,
       actor,

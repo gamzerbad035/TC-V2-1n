@@ -1,3 +1,5 @@
+import { walletMode } from "@/lib/cooperative-wallet";
+import { staffTestLedger } from "@/lib/staff-finance";
 import { createAdminClient } from "@/lib/supabase/server";
 import { staffCan, type StaffPermission } from "@/lib/staff-permissions";
 import type { StaffSession } from "@/lib/staff-auth";
@@ -16,6 +18,7 @@ export async function staffWorkspace(
   section: StaffSection,
   page = 1,
   staffOnly = false,
+  loanStatus = "all",
 ) {
   if (!staffCan(session.role, section)) throw Error("Forbidden");
   const db = createAdminClient();
@@ -57,6 +60,16 @@ export async function staffWorkspace(
           .in("status", ["active", "disbursed", "defaulted"]),
       });
     }
+    if (staffCan(session.role, "support"))
+      specs.push({
+        label: "Waiting support chats",
+        query: db
+          .from("support_conversations")
+          .select("id", { count: "exact", head: true })
+          .eq("organization_id", org)
+          .eq("channel", "members")
+          .eq("status", "waiting"),
+      });
     if (staffCan(session.role, "transactions")) {
       let countQuery = db
         .from("transactions")
@@ -68,13 +81,28 @@ export async function staffWorkspace(
         countQuery = countQuery
           .not("member_id", "is", null)
           .eq("transaction_type", "deposit");
-      specs.push({
-        label:
-          session.role === "cashier"
-            ? "Completed deposits · last 30 days"
-            : "Completed ledger entries · last 30 days",
-        query: countQuery,
-      });
+      if ((await walletMode(org)) === "test") {
+        specs.push({
+          label:
+            session.role === "cashier"
+              ? "Completed deposits · last 30 days"
+              : "Completed ledger entries · last 30 days",
+          query: staffTestLedger(
+            org,
+            session.role,
+            new Date(Date.now() - 30 * 86400000).toISOString(),
+            1,
+            true,
+          ).then((x) => ({ count: x.count })),
+        });
+      } else
+        specs.push({
+          label:
+            session.role === "cashier"
+              ? "Completed deposits · last 30 days"
+              : "Completed ledger entries · last 30 days",
+          query: countQuery,
+        });
     }
     const results = await Promise.all(
       specs.map(async (spec) => {
@@ -88,6 +116,16 @@ export async function staffWorkspace(
     );
     return { metrics: results, rows: [], count: 0, days: policy.days };
   }
+  const canExport =
+    staffCan(session.role, "reports") && (section !== "audit" || policy.export);
+  if (section === "transactions" && (await walletMode(org)) === "test")
+    return {
+      ...(await staffTestLedger(org, session.role, since, page)),
+      page,
+      pageSize: 25,
+      days: policy.days,
+      canExport,
+    };
   let query;
   if (section === "members")
     query = db
@@ -104,11 +142,26 @@ export async function staffWorkspace(
     query = db
       .from("loans")
       .select(
-        "id,member_id,loan_amount,balance,status,purpose,duration_months,interest_rate,application_date,next_payment_due_date,members(full_name,member_id),loan_types(name)",
+        "id,member_id,loan_type_id,loan_amount,balance,status,purpose,duration_months,interest_rate,application_date,next_payment_due_date",
         { count: "exact" },
       )
       .eq("organization_id", org)
       .order("application_date", { ascending: false });
+  if (section === "loans" && loanStatus !== "all") {
+    if (
+      ![
+        "pending",
+        "approved",
+        "rejected",
+        "active",
+        "disbursed",
+        "defaulted",
+        "completed",
+      ].includes(loanStatus)
+    )
+      throw Error("Invalid loan status");
+    query = query!.eq("status", loanStatus);
+  }
   if (section === "transactions") {
     query = db
       .from("transactions")
@@ -142,6 +195,41 @@ export async function staffWorkspace(
     page * 25 - 1,
   );
   if (error) throw error;
+  if (section === "loans" && data?.length) {
+    const memberIds = [...new Set(data.map((x: any) => x.member_id))],
+      typeIds = [
+        ...new Set(data.map((x: any) => x.loan_type_id).filter(Boolean)),
+      ];
+    const [members, types] = await Promise.all([
+      db
+        .from("members")
+        .select("id,full_name,member_id")
+        .eq("organization_id", org)
+        .in("id", memberIds),
+      typeIds.length
+        ? db
+            .from("loan_types")
+            .select("id,name")
+            .eq("organization_id", org)
+            .in("id", typeIds)
+        : Promise.resolve({ data: [], error: null }),
+    ]);
+    if (members.error || types.error) throw Error("Loan details unavailable");
+    const mm = new Map((members.data || []).map((x) => [x.id, x])),
+      tm = new Map((types.data || []).map((x) => [x.id, x]));
+    return {
+      rows: data.map((x: any) => ({
+        ...x,
+        members: mm.get(x.member_id) || null,
+        loan_types: tm.get(x.loan_type_id) || null,
+      })),
+      count: count || 0,
+      page,
+      pageSize: 25,
+      days: policy.days,
+      canExport,
+    };
+  }
   const rows =
     section === "audit"
       ? (data || []).map((row: any) => ({
@@ -156,5 +244,12 @@ export async function staffWorkspace(
               : { login_location: row.details?.login_location },
         }))
       : data || [];
-  return { rows, count: count || 0, page, pageSize: 25, days: policy.days };
+  return {
+    rows,
+    count: count || 0,
+    page,
+    pageSize: 25,
+    days: policy.days,
+    canExport,
+  };
 }

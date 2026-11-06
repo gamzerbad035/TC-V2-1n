@@ -31,7 +31,7 @@ export async function GET(request: Request) {
     );
   }
 }
-export async function POST() {
+export async function POST(request: Request) {
   try {
     const session = await onboardingSession();
     if (!session)
@@ -44,7 +44,12 @@ export async function POST() {
         { error: "Please wait before retrying checkout." },
         { status: 429 },
       );
-    return NextResponse.json(await continueCooperativeOnboarding());
+    const current = await readCooperativeOnboarding();
+    if (current && current.paymentState !== "unpaid")
+      return NextResponse.json({ statusUrl: "/auth/registration-status" });
+    return NextResponse.json(
+      await continueCooperativeOnboarding(new URL(request.url).origin),
+    );
   } catch (error) {
     return NextResponse.json(
       {

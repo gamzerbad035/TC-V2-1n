@@ -1,18 +1,13 @@
+import { cooperativeWalletSnapshot } from "@/lib/cooperative-wallet-snapshot";
 import { NextResponse } from "next/server";
 import { staffAccess } from "@/lib/staff-access";
-import { createAdminClient } from "@/lib/supabase/server";
 export async function GET() {
   try {
     const { session, denied } = await staffAccess("reports");
     if (denied) return denied;
-    const { data, error } = await createAdminClient()
-      .from("cooperative_wallets")
-      .select("balance")
-      .eq("organization_id", session!.organizationId)
-      .maybeSingle();
-    if (error) throw error;
+    const { wallet } = await cooperativeWalletSnapshot(session!.organizationId);
     return NextResponse.json(
-      { wallet: data },
+      { wallet: { balance: wallet.balance } },
       { headers: { "Cache-Control": "no-store" } },
     );
   } catch {

@@ -1,3 +1,4 @@
+import { guardTurnstile } from "@/lib/turnstile";
 import { cooperativeLanding } from "@/lib/cooperative-profile";
 import { signInDetails } from "@/lib/sign-in-location";
 import { NextResponse } from "next/server";
@@ -11,6 +12,12 @@ import { recordAdminEvent } from "@/lib/console/server";
 export async function POST(request: Request) {
   try {
     const body = await request.json();
+    const botError = await guardTurnstile(
+      request,
+      body.turnstileToken,
+      "login",
+    );
+    if (botError) return botError;
     const loginDetails = signInDetails(body);
     const id =
       typeof body.cooperativeId === "string"

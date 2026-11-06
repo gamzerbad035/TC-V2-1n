@@ -1,3 +1,4 @@
+import { sendActivitySMS } from "@/lib/activity-sms";
 import { settleVerifiedCheckout } from "@/lib/paystack-checkout-settlement";
 import { validPaystackSignature } from "@/lib/paystack-signature";
 export { validPaystackSignature } from "@/lib/paystack-signature";
@@ -177,6 +178,15 @@ export async function processBankWebhook(request: Request, orgId?: string) {
       p_member: memberId,
     });
     if (result.error) throw result.error;
+    if (organizationId)
+      await sendActivitySMS({
+        org: organizationId,
+        member: memberId,
+        event: "wallet.deposit",
+        reference: p.reference,
+        amount: p.amount - p.fee,
+        mode,
+      });
     return NextResponse.json({ received: true });
   } catch {
     return NextResponse.json(

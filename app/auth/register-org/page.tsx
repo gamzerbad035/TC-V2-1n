@@ -1,4 +1,5 @@
 "use client";
+import { useTurnstile } from "@/components/auth/turnstile";
 import { registrationProfile } from "@/lib/cooperative-profile";
 
 import type React from "react";
@@ -41,6 +42,11 @@ import { validatePassword, validateAge } from "@/lib/utils/validation";
 import { toast } from "sonner";
 
 export default function RegisterOrgPage() {
+  const bot = useTurnstile("signup");
+  const [resendAt, setResendAt] = useState(0);
+  const [codeSentTo, setCodeSentTo] = useState("");
+  const [emailCode, setEmailCode] = useState("");
+  const [verifiedEmail, setVerifiedEmail] = useState("");
   const [currentStep, setCurrentStep] = useState(1);
   const [formData, setFormData] = useState({
     // Step 1: Subscription Plan Selection
@@ -74,7 +80,12 @@ export default function RegisterOrgPage() {
     adminDateOfBirth: "",
     password: "",
     confirmPassword: "",
+    receivingAccountConsent: false,
   });
+
+  useEffect(() => {
+    if (codeSentTo) document.getElementById("registration-code")?.focus();
+  }, [codeSentTo]);
 
   useEffect(() => {
     const plan = new URL(window.location.href).searchParams.get("plan");
@@ -188,19 +199,46 @@ export default function RegisterOrgPage() {
     return true;
   };
 
-  const handleNext = () => {
-    if (validateStep(currentStep)) {
-      setCurrentStep((prev) => Math.min(prev + 1, 4));
+  async function sendCode() {
+    if (!bot.ready) {
+      setError("Complete the security check to continue.");
+      return false;
     }
+    const email = formData.adminEmail.trim().toLowerCase();
+    const response = await fetch("/api/cooperative/registration-email", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "send",
+        email,
+        turnstileToken: bot.token,
+      }),
+    }).finally(bot.reset);
+    const value = await response.json();
+    if (!response.ok) throw Error(value.error || "The code could not be sent.");
+    setCodeSentTo(email);
+    setEmailCode("");
+    setResendAt(Date.now() + 60000);
+    return true;
+  }
+  const handleNext = async () => {
+    if (isLoading || !validateStep(currentStep)) return;
+    setError(null);
+    setCurrentStep((prev) => Math.min(prev + 1, 5));
   };
 
   const handlePrevious = () => {
+    bot.reset();
     setError(null);
     setCurrentStep((prev) => Math.max(prev - 1, 1));
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (currentStep < 5) {
+      await handleNext();
+      return;
+    }
 
     if (isLoading || ![1, 2, 3, 4].every(validateStep)) return;
     const profile = registrationProfile(formData);
@@ -217,6 +255,30 @@ export default function RegisterOrgPage() {
     setError(null);
 
     try {
+      const email = formData.adminEmail.trim().toLowerCase();
+      if (currentStep !== 5) return;
+      if (verifiedEmail !== email) {
+        if (codeSentTo !== email) {
+          await sendCode();
+          return;
+        }
+        if (!/^\d{6}$/.test(emailCode))
+          throw Error("Enter the six-digit verification code.");
+        const response = await fetch("/api/cooperative/registration-email", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "verify", email, code: emailCode }),
+        });
+        const value = await response.json();
+        if (!response.ok)
+          throw Error(value.error || "The code could not be verified.");
+        setVerifiedEmail(email);
+        setEmailCode("");
+        return;
+      }
+      if (!formData.receivingAccountConsent)
+        throw Error("Authorize receiving-account setup to continue.");
+      if (!bot.ready) throw Error("Complete the security check to continue.");
       // Build full address
       const fullAddress = [
         formData.street,
@@ -233,6 +295,7 @@ export default function RegisterOrgPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...formData,
+          turnstileToken: bot.token,
           orgName: formData.orgName,
           officialEmail: formData.officialEmail,
           officialPhone: formData.officialPhone,
@@ -245,12 +308,18 @@ export default function RegisterOrgPage() {
         }),
       });
 
+      bot.reset();
       const data = await response.json();
 
       if (!response.ok) {
         // Handle specific error codes with user-friendly messages
         let errorMessage = data.error || "Registration failed";
 
+        if (data.code === "EMAIL_VERIFICATION_REQUIRED") {
+          setVerifiedEmail("");
+          setCodeSentTo("");
+          setEmailCode("");
+        }
         if (data.code === "INVALID_PLAN") {
           errorMessage = `Invalid subscription plan selected. ${data.suggestions ? data.suggestions.join(" ") : "Please select a valid plan."}`;
         } else if (data.code === "VALIDATION_ERROR" && data.errors) {
@@ -322,12 +391,12 @@ export default function RegisterOrgPage() {
               Register Your Cooperative
             </CardTitle>
             <CardDescription>
-              Complete the 4-step process to get started with TrustCoop
+              Create your account in five simple steps
             </CardDescription>
 
-            {/* Step Indicator - Now 4 steps */}
+            {/* Registration steps */}
             <div className="mt-6 flex items-center justify-between">
-              {[1, 2, 3, 4].map((step) => (
+              {[1, 2, 3, 4, 5].map((step) => (
                 <div key={step} className="flex flex-1 items-center">
                   <div
                     className={`flex h-10 w-10 items-center justify-center rounded-full font-semibold ${
@@ -340,7 +409,7 @@ export default function RegisterOrgPage() {
                   >
                     {step}
                   </div>
-                  {step < 4 && (
+                  {step < 5 && (
                     <div
                       className={`h-1 flex-1 ${currentStep > step ? "bg-primary/20" : "bg-muted"}`}
                     />
@@ -351,6 +420,98 @@ export default function RegisterOrgPage() {
           </CardHeader>
           <CardContent>
             <form onSubmit={handleSubmit}>
+              {currentStep === 5 && (
+                <div className="space-y-6 py-4">
+                  <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
+                    <CheckCircle2 className="h-7 w-7" />
+                  </div>
+                  <div className="text-center">
+                    <h2 className="text-xl font-semibold">
+                      {verifiedEmail ===
+                      formData.adminEmail.trim().toLowerCase()
+                        ? "Email verified"
+                        : "Verify your email"}
+                    </h2>
+                    <p className="mt-2 text-sm text-muted-foreground">
+                      {verifiedEmail ===
+                      formData.adminEmail.trim().toLowerCase()
+                        ? "Your email is confirmed. You’re ready to complete registration."
+                        : codeSentTo ===
+                            formData.adminEmail.trim().toLowerCase()
+                          ? `We sent a six-digit code to ${codeSentTo}.`
+                          : `Complete the security check, then request a verification code for ${formData.adminEmail}.`}
+                    </p>
+                  </div>
+                  {verifiedEmail !==
+                  formData.adminEmail.trim().toLowerCase() ? (
+                    <div className="mx-auto max-w-sm space-y-4">
+                      {codeSentTo ===
+                        formData.adminEmail.trim().toLowerCase() && (
+                        <>
+                          <Label htmlFor="registration-code">
+                            Verification code
+                          </Label>
+                          <Input
+                            id="registration-code"
+                            inputMode="numeric"
+                            autoComplete="one-time-code"
+                            maxLength={6}
+                            value={emailCode}
+                            onChange={(e) =>
+                              setEmailCode(e.target.value.replace(/\D/g, ""))
+                            }
+                            className="h-14 text-center text-2xl tracking-[0.4em]"
+                          />
+                          <p className="text-center text-xs text-muted-foreground">
+                            The code is valid for 10 minutes.
+                          </p>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            className="w-full"
+                            disabled={isLoading}
+                            onClick={async () => {
+                              if (Date.now() < resendAt) {
+                                setError(
+                                  "Please wait a minute before requesting another code.",
+                                );
+                                return;
+                              }
+                              setIsLoading(true);
+                              setError(null);
+                              try {
+                                if (await sendCode())
+                                  toast.success("A new code has been sent.");
+                              } catch (e) {
+                                setError(
+                                  e instanceof Error
+                                    ? e.message
+                                    : "Please retry.",
+                                );
+                              } finally {
+                                setIsLoading(false);
+                              }
+                            }}
+                          >
+                            Resend code
+                          </Button>
+                        </>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="rounded-xl border bg-muted/40 p-5">
+                      <p className="font-medium">{formData.orgName}</p>
+                      <p className="mt-1 text-sm text-muted-foreground">
+                        {formData.adminEmail}
+                      </p>
+                      <p className="mt-3 text-sm">
+                        {SUBSCRIPTION_PLANS[formData.selectedPlan].name}
+                      </p>
+                    </div>
+                  )}
+                </div>
+              )}
+
               {/* Step 1: Subscription Plan Selection */}
               {currentStep === 1 && (
                 <div className="space-y-6">
@@ -370,14 +531,16 @@ export default function RegisterOrgPage() {
                     showTrial={true}
                   />
 
-                  <Alert className="border-blue-200 bg-blue-50">
-                    <AlertCircle className="h-4 w-4 text-blue-600" />
-                    <AlertDescription className="text-sm text-blue-800">
-                      {formData.selectedPlan === "trial"
-                        ? "Submit your trial application for background review. No payment is required. Your 7-day trial starts when TrustCoop approves the account."
-                        : "Complete registration and pay through Paystack. After payment, TrustCoop completes background checks before approving account access. Your paid term starts on approval."}
-                    </AlertDescription>
-                  </Alert>
+                  {formData.selectedPlan === "trial" && (
+                    <Alert className="border-blue-200 bg-blue-50">
+                      <AlertCircle className="h-4 w-4 text-blue-600" />
+                      <AlertDescription className="text-sm text-blue-800">
+                        {formData.selectedPlan === "trial"
+                          ? "Start your seven-day trial after account approval. No payment required."
+                          : ""}
+                      </AlertDescription>
+                    </Alert>
+                  )}
                 </div>
               )}
 
@@ -822,6 +985,24 @@ export default function RegisterOrgPage() {
                 </Alert>
               )}
 
+              {currentStep === 5 && (
+                <label className="mt-5 flex items-start gap-3 text-sm">
+                  <input
+                    type="checkbox"
+                    className="mt-1"
+                    checked={formData.receivingAccountConsent}
+                    onChange={(e) =>
+                      setFormData((prev) => ({
+                        ...prev,
+                        receivingAccountConsent: e.target.checked,
+                      }))
+                    }
+                  />
+                  I authorize TrustCoop to use the registered cooperative and
+                  contact details to set up its payment receiving account.
+                </label>
+              )}
+              {currentStep === 5 && bot.field}
               {/* Navigation Buttons */}
               <div className="mt-6 flex justify-between">
                 {currentStep > 1 ? (
@@ -837,20 +1018,40 @@ export default function RegisterOrgPage() {
                   <div />
                 )}
 
-                {currentStep < 4 ? (
-                  <Button type="button" onClick={handleNext}>
+                {currentStep < 5 ? (
+                  <Button
+                    type="button"
+                    disabled={isLoading}
+                    onClick={handleNext}
+                  >
                     Next
                     <ChevronRight className="ml-2 h-4 w-4" />
                   </Button>
                 ) : (
-                  <Button type="submit" disabled={isLoading}>
+                  <Button
+                    type="submit"
+                    disabled={
+                      isLoading ||
+                      ((codeSentTo !==
+                        formData.adminEmail.trim().toLowerCase() ||
+                        verifiedEmail ===
+                          formData.adminEmail.trim().toLowerCase()) &&
+                        !bot.ready)
+                    }
+                  >
                     {isLoading ? (
                       <>
                         <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                        Registering...
+                        Please wait…
                       </>
+                    ) : codeSentTo !==
+                      formData.adminEmail.trim().toLowerCase() ? (
+                      "Send verification code"
+                    ) : verifiedEmail !==
+                      formData.adminEmail.trim().toLowerCase() ? (
+                      "Verify email"
                     ) : formData.selectedPlan === "trial" ? (
-                      "Submit for review"
+                      "Complete registration"
                     ) : (
                       "Proceed to payment"
                     )}

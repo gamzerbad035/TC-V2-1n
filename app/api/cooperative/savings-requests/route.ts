@@ -1,3 +1,4 @@
+import { programmeMode } from "@/lib/programme-mode";
 import { NextResponse } from "next/server";
 import { createClient, createAdminClient } from "@/lib/supabase/server";
 
@@ -56,7 +57,8 @@ export async function GET() {
       `,
       )
       .eq("organization_id", orgAdmin.organization_id)
-      .order("created_at", { ascending: false });
+      .order("created_at", { ascending: false })
+      .eq("financial_mode", await programmeMode(orgAdmin.organization_id));
 
     if (error) {
       console.error("Error fetching savings requests:", error);
@@ -97,7 +99,8 @@ export async function GET() {
         )
       `,
       )
-      .in("id", enrollmentIds);
+      .in("id", enrollmentIds)
+      .eq("financial_mode", await programmeMode(orgAdmin.organization_id));
 
     // Create lookup maps
     const memberMap = new Map(members?.map((m) => [m.id, m]) || []);

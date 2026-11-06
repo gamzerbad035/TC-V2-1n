@@ -1,10 +1,11 @@
 "use client";
+import { useApplicationPathname } from "@/components/auth/portal-host";
 import { queueAuthNotice } from "@/lib/auth-feedback";
 import { useSignOutConfirmation } from "@/components/shared/use-sign-out-confirmation";
 import type { User } from "@supabase/supabase-js";
 import Link from "@/components/shared/navigation-link";
 import { useState } from "react";
-import { usePathname } from "next/navigation";
+
 import {
   Building2,
   LayoutDashboard,
@@ -24,6 +25,18 @@ import {
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 const items = [
+  {
+    href: "/auth/super_admin/live-support",
+    label: "Live support",
+    icon: MessageSquare,
+    group: "Operations",
+  },
+  {
+    href: "/auth/super_admin/support",
+    label: "Members & support",
+    icon: ShieldCheck,
+    group: "Operations",
+  },
   {
     href: "/auth/super_admin",
     label: "Overview",
@@ -86,7 +99,7 @@ export function OwnerNav({
   user: User;
   pendingCount?: number;
 }) {
-  const pathname = usePathname();
+  const pathname = useApplicationPathname();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const active = items.find((i) => i.href === pathname);

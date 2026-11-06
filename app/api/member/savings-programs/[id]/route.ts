@@ -1,3 +1,4 @@
+import { programmeMode } from "@/lib/programme-mode";
 import { NextResponse } from "next/server";
 import { getMemberSession } from "@/lib/member-auth";
 import { createAdminClient } from "@/lib/supabase/server";
@@ -19,6 +20,7 @@ export async function PATCH(
       { status: 400 },
     );
   const db = createAdminClient();
+  const mode = await programmeMode(session.organizationId);
   let table = "member_program_enrollments";
   let result = await db
     .from(table)
@@ -26,13 +28,14 @@ export async function PATCH(
     .eq("id", id)
     .eq("member_id", session.memberId)
     .eq("organization_id", session.organizationId)
+    .eq("financial_mode", mode)
     .maybeSingle();
   if (result.error)
     return NextResponse.json(
       { error: "Enrolment unavailable" },
       { status: 503 },
     );
-  if (!result.data) {
+  if (!result.data && mode === "live") {
     table = "savings_program_enrollments";
     result = await db
       .from(table)

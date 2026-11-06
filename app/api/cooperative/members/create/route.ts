@@ -1,8 +1,10 @@
+import { sendActivitySMS } from "@/lib/activity-sms";
 import { randomInt } from "node:crypto";
 import { staffOwner } from "@/lib/staff-owner";
 import { recordAdminEvent } from "@/lib/console/server";
 import { sendMemberAction } from "@/lib/auth-actions";
-import { validPassword, normalizeEmail } from "@/lib/auth-input";
+import { generateMemberPassword } from "@/lib/member-onboarding";
+import { normalizeEmail } from "@/lib/auth-input";
 import { type NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/server";
 import bcrypt from "bcryptjs";
@@ -57,7 +59,6 @@ export async function POST(request: NextRequest) {
       email,
       phone,
       address,
-      password,
       customFields,
     } = await request.json();
 
@@ -75,8 +76,7 @@ export async function POST(request: NextRequest) {
       phone.replace(/\D/g, "").length < 10 ||
       phone.replace(/\D/g, "").length > 15 ||
       (address !== undefined &&
-        (typeof address !== "string" || address.length > 1000)) ||
-      !password
+        (typeof address !== "string" || address.length > 1000))
     ) {
       return NextResponse.json(
         { error: "Missing required fields" },
@@ -142,13 +142,8 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    if (!validPassword(password))
-      return NextResponse.json(
-        { error: "Use a strong password of 8–72 characters" },
-        { status: 400 },
-      );
     // Hash password
-    const passwordHash = await bcrypt.hash(password, 12);
+    const passwordHash = await bcrypt.hash(generateMemberPassword(), 12);
 
     const memberId = await generateUniqueMemberId(adminClient);
     const { data: member, error: memberError } = await adminClient
@@ -163,8 +158,10 @@ export async function POST(request: NextRequest) {
         phone: phone.trim(),
         address: address || null,
         password_hash: passwordHash,
-        password_changed: true,
-        status: "pending",
+        password_changed: false,
+        status: "active",
+        approved_at: new Date().toISOString(),
+        approved_by: actor.userId,
         email_verified: false,
         custom_data:
           customFields && typeof customFields === "object" ? customFields : {},
@@ -177,12 +174,24 @@ export async function POST(request: NextRequest) {
         { status: 400 },
       );
     let verificationEmailSent = false;
+    let emailMessageId: string | null = null;
     try {
-      await sendMemberAction(member, "verify");
+      const delivery = await sendMemberAction(member, "reset", {
+        cooperativeName: org.name,
+        memberId: member.member_id,
+      });
       verificationEmailSent = true;
+      emailMessageId = delivery?.messageId || null;
     } catch {
       console.error("Member verification email could not be delivered");
     }
+
+    await sendActivitySMS({
+      org: organizationId,
+      member: member.id,
+      event: "member.created",
+      reference: member.member_id,
+    });
 
     // Create wallet for member
     const { error: walletError } = await adminClient
@@ -198,6 +207,7 @@ export async function POST(request: NextRequest) {
     await recordAdminEvent(request, actor, "member.created", "success", {
       member_id: member.id,
       verification_email_sent: verificationEmailSent,
+      email_message_id: emailMessageId,
       wallet_ready: !walletError,
     });
     return NextResponse.json({

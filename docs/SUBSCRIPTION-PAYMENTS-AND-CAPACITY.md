@@ -22,7 +22,7 @@ The confirmation dialog provides notices about lost features and dates before pa
 
 If membership/administration usage or the subscription changes during checkout, the verified payment is retained as **review required**. Current entitlements are preserved and the interface tells the administrator to contact support and not pay again. After reconciliation, a safe retry can settle that reference. Network uncertainty remains a pending payment with a Verify payment action. Do not create a second payment to resolve a missing callback.
 
-Test-mode checkout is explicitly labelled. Test payments are recorded as tests and never activate real subscription entitlements. Live acceptance tests require a live platform key and Paystack approval.
+Verified test-mode payments now exercise the same entitlement activation and scheduled downgrade flow while testing. Invoice mode remains recorded; no real money is implied. Verification still requires the saved amount, currency, provider reference, tenant, plan and mode. Switching the platform key to live requires live verification for subsequent payments. See VERIFIED-SUBSCRIPTION-ACTIVATION.md.
 
 The former unauthenticated `/api/subscription/verify-payment` path now delegates to the authenticated, invoice-bound verifier. The old webhook that activated arbitrary organizations and always wrote an annual plan is replaced with mandatory signature and invoice verification. A narrowly scoped database trigger also blocks browser roles from creating or changing subscription terms directly despite legacy table grants. Trusted server registration, billing and platform administration remain permitted.
 

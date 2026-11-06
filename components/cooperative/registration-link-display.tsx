@@ -1,5 +1,6 @@
 "use client";
 
+import { portalHref } from "@/lib/portal-domains";
 import { useEffect, useState } from "react";
 import {
   Card,
@@ -33,7 +34,8 @@ export function RegistrationLinkDisplay({
   // The server and first browser render share this relative link.
   const [baseUrl, setBaseUrl] = useState("");
   useEffect(() => setBaseUrl(window.location.origin), []);
-  const registrationLink = `${baseUrl}/member/signup?reg_id=${encodeURIComponent(memberRegistrationId)}`;
+  const registrationPath = `/member/signup?reg_id=${encodeURIComponent(memberRegistrationId)}`;
+  const registrationLink = baseUrl ? new URL(portalHref(registrationPath, baseUrl), baseUrl).href : registrationPath;
   const shortLink = registrationLink;
 
   const handleCopyLink = () => {

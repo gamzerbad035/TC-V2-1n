@@ -1,3 +1,7 @@
+import {
+  memberWalletSnapshot,
+  snapshotTransactions,
+} from "@/lib/cooperative-wallet-snapshot";
 import { visibleAnnouncements } from "@/lib/console/server";
 import { publicMember } from "@/lib/public-member";
 import { NextResponse } from "next/server";
@@ -60,12 +64,13 @@ export async function GET() {
       announcementsResult,
       totalsResult,
     ] = await Promise.all([
-      supabase
-        .from("member_wallets")
-        .select("*")
-        .eq("member_id", member.id)
-        .eq("organization_id", session.organizationId)
-        .maybeSingle(),
+      memberWalletSnapshot(session.organizationId, member.id)
+        .then((snapshot) => ({
+          data: snapshot.wallet,
+          mode: snapshot.mode,
+          error: null,
+        }))
+        .catch(() => ({ data: null, mode: null, error: true })),
       supabase
         .from("loans")
         .select(
@@ -105,18 +110,24 @@ export async function GET() {
       totalsResult,
       announcementsResult,
     ].some((result) => !!result.error);
-    const { data: transactions, error: transactionsError } = walletResult.data
-      ? await supabase
-          .from("transactions")
-          .select(
-            "id,amount,transaction_type,status,description,created_at,metadata",
-          )
-          .eq("organization_id", session.organizationId)
-          .eq("member_id", session.memberId)
-          .eq("wallet_id", walletResult.data.id)
-          .order("created_at", { ascending: false })
-          .limit(8)
-      : { data: [], error: null };
+    const { data: transactions, error: transactionsError } =
+      walletResult.mode === "test"
+        ? { data: snapshotTransactions(walletResult.data!), error: null }
+        : walletResult.data
+          ? await supabase
+              .from("transactions")
+              .select(
+                "id,amount,transaction_type,status,description,created_at,metadata",
+              )
+              .eq("organization_id", session.organizationId)
+              .eq("member_id", session.memberId)
+              .eq(
+                "wallet_id",
+                walletResult.data.id || "00000000-0000-0000-0000-000000000000",
+              )
+              .order("created_at", { ascending: false })
+              .limit(8)
+          : { data: [], error: null };
     return NextResponse.json({
       sections: {
         wallet: !walletResult.error,

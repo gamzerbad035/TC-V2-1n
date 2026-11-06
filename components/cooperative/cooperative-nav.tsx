@@ -1,10 +1,11 @@
 "use client";
+import { useApplicationPathname } from "@/components/auth/portal-host";
 import { queueAuthNotice } from "@/lib/auth-feedback";
 import { useSignOutConfirmation } from "@/components/shared/use-sign-out-confirmation";
 import type { User } from "@supabase/supabase-js";
 import type { Organization } from "@/lib/types";
 import Link from "@/components/shared/navigation-link";
-import { usePathname } from "next/navigation";
+
 import { useState } from "react";
 import {
   LayoutDashboard,
@@ -34,7 +35,19 @@ import {
 } from "@/lib/utils/subscription";
 import { toast } from "sonner";
 const links = [
+  {
+    path: "/live-support",
+    label: "Live support",
+    icon: MessageSquare,
+    group: "Workspace",
+  },
   { path: "", label: "Overview", icon: LayoutDashboard, group: "Workspace" },
+  {
+    path: "/support",
+    label: "Account support",
+    icon: Users,
+    group: "Workspace",
+  },
   { path: "/members", label: "Members", icon: Users, group: "Workspace" },
   {
     path: "/applications",
@@ -70,6 +83,12 @@ const links = [
     path: "/loan-types",
     label: "Loan products",
     icon: CreditCard,
+    group: "Finance",
+  },
+  {
+    path: "/member-savings",
+    label: "Member savings",
+    icon: PiggyBank,
     group: "Finance",
   },
   {
@@ -148,7 +167,7 @@ export function CooperativeNav({
   pendingCount?: number;
   organizationName?: string;
 }) {
-  const pathname = usePathname(),
+  const pathname = useApplicationPathname(),
     [open, setOpen] = useState(false),
     [filter, setFilter] = useState(""),
     [busy, setBusy] = useState(false);
@@ -323,3 +342,4 @@ export function CooperativeNav({
     </>
   );
 }
+

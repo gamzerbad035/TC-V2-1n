@@ -102,8 +102,9 @@ test("one browser account blocks every second login; unfinished MFA only resumes
   );
 });
 const accountMocks = {
+  "@/lib/portal-session": `export const portalSession=async()=>({payload:{userId:globalThis.__account.user?.id}})`,
   react: `export const cache=f=>f`,
-  "next/headers": `export const cookies=async()=>({get:n=>globalThis.__account.cookies.has(n)?{value:'signed'}:undefined})`,
+  "next/headers": `export async function headers(){return new Headers()} export const cookies=async()=>({get:n=>globalThis.__account.cookies.has(n)?{value:'signed'}:undefined})`,
   "@/lib/member-auth": `export const getMemberSession=async()=>{const s=globalThis.__account;if(s.memberError)throw Error('unavailable');return s.member}`,
   "@/lib/staff-auth": `export const getStaffSession=async()=>globalThis.__account.staff`,
   "@/lib/cooperative-access": `export const cooperativeLoginScope=async()=>globalThis.__account.scope;export const cooperativeMfaSatisfied=async()=>globalThis.__account.aal==='aal2'`,
@@ -315,7 +316,7 @@ test("sign out clears every portal grant after local native revocation, and pres
   const { signOutBrowser } = await bundle(
     "export * from './lib/browser-sign-out'",
     {
-      "next/headers": `export const cookies=async()=>({delete:n=>globalThis.__signout.names.push(n)})`,
+      "next/headers": `export async function headers(){return new Headers()} export const cookies=async()=>({delete:n=>globalThis.__signout.names.push(n)})`,
       "@/lib/supabase/server": `export const createClient=async()=>({auth:{signOut:async(opts)=>{if(opts.scope!=='local')throw Error('wrong scope');return {error:globalThis.__signout.error}}}})`,
     },
   );
@@ -323,6 +324,7 @@ test("sign out clears every portal grant after local native revocation, and pres
   assert.deepEqual(s.names, [
     "member_session",
     "trustcoop_registration",
+    "trustcoop_registration_email",
     "staff_session",
     "super_admin_session",
     "cooperative_id_login",
@@ -423,7 +425,7 @@ test("member relationship fallback preserves tenant, status and revocation check
   };
   globalThis.__memberRecovery = s;
   const auth = await bundle("export * from './lib/member-auth'", {
-    "next/headers": `export const cookies=async()=>({get:n=>globalThis.__memberRecovery.cookies.has(n)?{value:globalThis.__memberRecovery.cookies.get(n)}:undefined,set:(n,v)=>globalThis.__memberRecovery.cookies.set(n,v),delete:n=>globalThis.__memberRecovery.cookies.delete(n)})`,
+    "next/headers": `export async function headers(){return new Headers()} export const cookies=async()=>({get:n=>globalThis.__memberRecovery.cookies.has(n)?{value:globalThis.__memberRecovery.cookies.get(n)}:undefined,set:(n,v)=>globalThis.__memberRecovery.cookies.set(n,v),delete:n=>globalThis.__memberRecovery.cookies.delete(n)})`,
     "@/lib/supabase/server": `export function createAdminClient(){return {from(table){const s=globalThis.__memberRecovery;let columns='';const q={select:c=>{columns=c;return q},eq:(k,v)=>{s.queries.push([table,k,v]);return q},maybeSingle:async()=>{if(s.fetchError)throw Error('network');if(s.error)return {data:null,error:{code:s.error}};if(table==='members'&&columns.includes('organizations(')&&s.embeddedError)return {data:null,error:{code:s.embeddedError}};return {data:table==='members'?{...s.member,...(columns.includes('organizations(')?{organizations:s.organization}:{})}:s.organization,error:null}}};return q}}}`,
   });
   await auth.createMemberSession({

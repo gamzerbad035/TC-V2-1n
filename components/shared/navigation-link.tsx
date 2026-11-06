@@ -1,4 +1,5 @@
 "use client";
+import { usePortalHref } from "@/components/auth/portal-host";
 import NextLink, { useLinkStatus } from "next/link";
 import { forwardRef, type ComponentPropsWithoutRef } from "react";
 import { createPortal } from "react-dom";
@@ -35,8 +36,9 @@ const NavigationLink = forwardRef<
   HTMLAnchorElement,
   ComponentPropsWithoutRef<typeof NextLink>
 >(function NavigationLink({ children, ...props }, ref) {
+  const href = usePortalHref();
   return (
-    <NextLink {...props} ref={ref}>
+    <NextLink {...props} href={typeof props.href === "string" ? href(props.href) : props.href} ref={ref}>
       {children}
       <NavigationFeedback />
     </NextLink>

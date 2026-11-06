@@ -1,4 +1,6 @@
 "use client";
+import { useActionPassword } from "./use-action-password";
+import { AutomaticSavings } from "./automatic-savings";
 import { savingsDay, savingsReleaseTerms } from "@/lib/savings-goal";
 import { SavingsGoalCreate } from "@/components/member/savings-goal-create";
 import { useMemberRequestKey } from "@/lib/member-request-key";
@@ -126,6 +128,7 @@ export function MemberSavings({
   memberBankDetails,
 }: MemberSavingsProps) {
   const requestKey = useMemberRequestKey();
+  const { requestPassword, passwordDialog } = useActionPassword();
   const [savingsPlans, setSavingsPlans] = useState<SavingsPlan[]>([]);
   const [loading, setLoading] = useState(true);
   const [totalSavings, setTotalSavings] = useState(0);
@@ -163,7 +166,9 @@ export function MemberSavings({
         setTotalSavings(data.totalSavings || 0);
       }
     } catch (error) {
-      setLoadError(error instanceof Error ? error.message : "Savings could not be loaded.");
+      setLoadError(
+        error instanceof Error ? error.message : "Savings could not be loaded.",
+      );
     } finally {
       setLoading(false);
     }
@@ -182,12 +187,17 @@ export function MemberSavings({
         setWithdrawalRequests(data.requests || []);
       }
     } catch (error) {
-      setRequestsError("Release requests could not be loaded. Retry before requesting another release.");
+      setRequestsError(
+        "Release requests could not be loaded. Retry before requesting another release.",
+      );
     }
   };
 
   const handleDeposit = async () => {
-    if (!walletAvailable) { toast.error("Refresh your wallet before adding money."); return; }
+    if (!walletAvailable) {
+      toast.error("Refresh your wallet before adding money.");
+      return;
+    }
     if (!selectedPlan || !depositAmount) {
       toast.error("Please enter an amount");
       return;
@@ -206,6 +216,10 @@ export function MemberSavings({
 
     setProcessing(true);
     try {
+      const password = await requestPassword(
+        "Move funds from your wallet into savings.",
+      );
+      if (!password) return;
       const res = await fetch(
         `/api/member/savings/${selectedPlan.id}/deposit`,
         {
@@ -219,7 +233,7 @@ export function MemberSavings({
             }),
           },
           credentials: "include",
-          body: JSON.stringify({ amount }),
+          body: JSON.stringify({ amount, password }),
         },
       );
 
@@ -274,6 +288,10 @@ export function MemberSavings({
 
     setProcessing(true);
     try {
+      const password = await requestPassword(
+        "Withdraw savings to your wallet.",
+      );
+      if (!password) return;
       const res = await fetch(
         `/api/member/savings/${selectedPlan.id}/withdraw`,
         {
@@ -287,7 +305,7 @@ export function MemberSavings({
             }),
           },
           credentials: "include",
-          body: JSON.stringify({ amount }),
+          body: JSON.stringify({ amount, password }),
         },
       );
 
@@ -332,7 +350,10 @@ export function MemberSavings({
   };
 
   const openDepositDialog = (plan: SavingsPlan) => {
-    if (!walletAvailable) { toast.error("Refresh your wallet before adding money."); return; }
+    if (!walletAvailable) {
+      toast.error("Refresh your wallet before adding money.");
+      return;
+    }
     setSelectedPlan(plan);
     setDepositDialogOpen(true);
   };
@@ -347,13 +368,52 @@ export function MemberSavings({
     setDetailsDialogOpen(true);
   };
 
-  if (loadError) return <Alert variant="destructive"><AlertDescription>{loadError} <Button variant="outline" size="sm" onClick={fetchSavingsPlans}>Retry savings</Button></AlertDescription></Alert>;
+  if (loadError)
+    return (
+      <Alert variant="destructive">
+        <AlertDescription>
+          {loadError}{" "}
+          <Button variant="outline" size="sm" onClick={fetchSavingsPlans}>
+            Retry savings
+          </Button>
+        </AlertDescription>
+      </Alert>
+    );
 
   return (
     <div className="space-y-6">
-      {loadError && <Alert variant="destructive"><AlertDescription>{loadError} <Button variant="outline" size="sm" onClick={fetchSavingsPlans}>Retry savings</Button></AlertDescription></Alert>}
-      {requestsError && <Alert variant="destructive"><AlertDescription>{requestsError} <Button variant="outline" size="sm" onClick={fetchWithdrawalRequests}>Retry requests</Button></AlertDescription></Alert>}
-      {!walletAvailable && <Alert><AlertDescription>Wallet balance is unavailable. Refresh it before adding money.</AlertDescription></Alert>}
+      {passwordDialog}
+      {loadError && (
+        <Alert variant="destructive">
+          <AlertDescription>
+            {loadError}{" "}
+            <Button variant="outline" size="sm" onClick={fetchSavingsPlans}>
+              Retry savings
+            </Button>
+          </AlertDescription>
+        </Alert>
+      )}
+      {requestsError && (
+        <Alert variant="destructive">
+          <AlertDescription>
+            {requestsError}{" "}
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={fetchWithdrawalRequests}
+            >
+              Retry requests
+            </Button>
+          </AlertDescription>
+        </Alert>
+      )}
+      {!walletAvailable && (
+        <Alert>
+          <AlertDescription>
+            Wallet balance is unavailable. Refresh it before adding money.
+          </AlertDescription>
+        </Alert>
+      )}
       {/* Header */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
@@ -365,7 +425,11 @@ export function MemberSavings({
             Create and manage your savings goals
           </p>
         </div>
-        <SavingsGoalCreate onCreated={() => { void fetchSavingsPlans(); }} />
+        <SavingsGoalCreate
+          onCreated={() => {
+            void fetchSavingsPlans();
+          }}
+        />
       </div>
 
       {/* Total Savings Card */}
@@ -400,7 +464,11 @@ export function MemberSavings({
             <p className="text-sm text-muted-foreground mb-4">
               Start saving for your goals by creating your first savings plan
             </p>
-            <SavingsGoalCreate onCreated={() => { void fetchSavingsPlans(); }} />
+            <SavingsGoalCreate
+              onCreated={() => {
+                void fetchSavingsPlans();
+              }}
+            />
           </CardContent>
         </Card>
       ) : (
@@ -477,12 +545,20 @@ export function MemberSavings({
                   </div>
                 )}
 
-                {plan.auto_debit_enabled && (
-                  <div className="text-xs bg-blue-50 text-blue-700 px-2 py-1 rounded">
-                    Legacy schedule: automatic deductions are not active. Add money manually.
-                  </div>
-                )}
-                <p className="text-xs text-muted-foreground">{savingsReleaseTerms(plan.lock_until_target && Number(plan.current_amount) < Number(plan.target_amount), plan.target_date || null)} Pending release requests reserve funds; contact your cooperative about early release.</p>
+                <AutomaticSavings
+                  kind="goal"
+                  target={plan.id}
+                  name={plan.name}
+                />
+                <p className="text-xs text-muted-foreground">
+                  {savingsReleaseTerms(
+                    plan.lock_until_target &&
+                      Number(plan.current_amount) < Number(plan.target_amount),
+                    plan.target_date || null,
+                  )}{" "}
+                  Pending release requests reserve funds; contact your
+                  cooperative about early release.
+                </p>
               </CardContent>
               <CardFooter className="flex flex-wrap gap-2 pt-0">
                 <Button
@@ -495,17 +571,36 @@ export function MemberSavings({
                   History
                 </Button>
                 {plan.status === "active" && (
-                  <Button size="sm" disabled={!walletAvailable} onClick={() => openDepositDialog(plan)} className="flex-1">
-                    <ArrowDownToLine className="h-4 w-4 mr-1" />Add money
+                  <Button
+                    size="sm"
+                    disabled={!walletAvailable}
+                    onClick={() => openDepositDialog(plan)}
+                    className="flex-1"
+                  >
+                    <ArrowDownToLine className="h-4 w-4 mr-1" />
+                    Add money
                   </Button>
                 )}
-                {["active", "completed"].includes(plan.status) && Number(plan.current_amount) > 0 && (
-                  <Button size="sm" variant="outline"
-                    disabled={(plan.lock_until_target && Number(plan.current_amount) < Number(plan.target_amount)) || Boolean(plan.target_date && plan.target_date > savingsDay())}
-                    onClick={() => openWithdrawDialog(plan)} className="flex-1">
-                    <ArrowUpFromLine className="h-4 w-4 mr-1" />Release to wallet
-                  </Button>
-                )}
+                {["active", "completed"].includes(plan.status) &&
+                  Number(plan.current_amount) > 0 && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={
+                        (plan.lock_until_target &&
+                          Number(plan.current_amount) <
+                            Number(plan.target_amount)) ||
+                        Boolean(
+                          plan.target_date && plan.target_date > savingsDay(),
+                        )
+                      }
+                      onClick={() => openWithdrawDialog(plan)}
+                      className="flex-1"
+                    >
+                      <ArrowUpFromLine className="h-4 w-4 mr-1" />
+                      Release to wallet
+                    </Button>
+                  )}
               </CardFooter>
             </Card>
           ))}
@@ -713,7 +808,8 @@ export function MemberSavings({
           <DialogHeader>
             <DialogTitle>{selectedPlan?.name} - History</DialogTitle>
             <DialogDescription>
-              Recent transactions for this savings plan. History includes up to 100 savings entries across your goals.
+              Recent transactions for this savings plan. History includes up to
+              100 savings entries across your goals.
             </DialogDescription>
           </DialogHeader>
           <ScrollArea className="max-h-[400px]">

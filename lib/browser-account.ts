@@ -1,3 +1,5 @@
+import { readAuthCookie } from "@/lib/auth-cookie-options";
+import { portalSession } from "@/lib/portal-session";
 import { cache } from "react";
 import { cookies } from "next/headers";
 import { createClient, createAdminClient } from "@/lib/supabase/server";
@@ -14,7 +16,7 @@ import type { BrowserAccount } from "@/lib/browser-account-policy";
 export const getBrowserAccount = cache(
   async (): Promise<BrowserAccount | null> => {
     const jar = await cookies();
-    if (jar.get("member_session")) {
+    if (await readAuthCookie(jar, "member_session")) {
       const member = await getMemberSession(true);
       if (member)
         return {
@@ -36,7 +38,7 @@ export const getBrowserAccount = cache(
         "Session verification is temporarily unavailable. Please retry.",
       );
     if (!user) return null;
-    if (jar.get("staff_session")) {
+    if (await readAuthCookie(jar, "staff_session")) {
       const staff = await getStaffSession();
       if (staff)
         return {
@@ -61,7 +63,8 @@ export const getBrowserAccount = cache(
         await client.auth.mfa.getAuthenticatorAssuranceLevel();
       if (error)
         throw Error("Account verification is temporarily unavailable.");
-      const ready = !!user.email_confirmed_at && data?.currentLevel === "aal2";
+      const grant = await portalSession("platform");
+      const ready = !!user.email_confirmed_at && data?.currentLevel === "aal2" && grant?.payload.userId === user.id;
       return {
         portal: "platform",
         label: "super administrator",

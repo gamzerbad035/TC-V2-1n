@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { CooperativeProfileEditor } from "@/components/owner/cooperative-profile-editor";
 
 import { MemberCapacity } from "@/components/owner/member-capacity";
@@ -19,7 +20,6 @@ import {
   Trash2,
   AlertTriangle,
 } from "lucide-react";
-import { createClient } from "@/lib/supabase/client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -44,6 +44,12 @@ export function OrganizationsList({
   organizations,
   memberUsage = {},
 }: OrganizationsListProps) {
+  const [search, setSearch] = useState("");
+  const filteredOrganizations = organizations.filter((org) =>
+    [org.cooperative_id, org.name, org.email].some((value) =>
+      value?.toLowerCase().includes(search.trim().toLowerCase()),
+    ),
+  );
   const [loading, setLoading] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [copiedType, setCopiedType] = useState<string | null>(null);
@@ -89,18 +95,22 @@ export function OrganizationsList({
     }
 
     setLoading(orgId);
-    const supabase = createClient();
 
     try {
       const newStatus = currentStatus === "paused" ? "active" : "paused";
-      const { error } = await supabase
-        .from("organizations")
-        .update({
-          status: newStatus,
-        })
-        .eq("id", orgId);
-
-      if (error) throw error;
+      const response = await fetch(
+        `/api/super_admin/organizations/${orgId}/status`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            status: newStatus,
+            previousStatus: currentStatus,
+          }),
+        },
+      );
+      const data = await response.json();
+      if (!response.ok) throw Error(data.error);
 
       router.refresh();
     } catch (error) {
@@ -125,18 +135,22 @@ export function OrganizationsList({
     }
 
     setLoading(orgId);
-    const supabase = createClient();
 
     try {
       const newStatus = currentStatus === "suspended" ? "active" : "suspended";
-      const { error } = await supabase
-        .from("organizations")
-        .update({
-          status: newStatus,
-        })
-        .eq("id", orgId);
-
-      if (error) throw error;
+      const response = await fetch(
+        `/api/super_admin/organizations/${orgId}/status`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            status: newStatus,
+            previousStatus: currentStatus,
+          }),
+        },
+      );
+      const data = await response.json();
+      if (!response.ok) throw Error(data.error);
 
       router.refresh();
     } catch (error) {
@@ -207,8 +221,24 @@ export function OrganizationsList({
 
   return (
     <>
+      <div className="mb-5 flex gap-3">
+        <Input
+          aria-label="Search cooperatives"
+          placeholder="Search by Cooperative ID, name or email"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+        <Button asChild variant="outline">
+          <Link href="/auth/super_admin/support">Account support</Link>
+        </Button>
+      </div>
+      {filteredOrganizations.length === 0 && (
+        <p className="text-sm text-muted-foreground">
+          No matching cooperatives.
+        </p>
+      )}
       <div className="space-y-4">
-        {organizations.map((org) => {
+        {filteredOrganizations.map((org) => {
           const memberLoginUrl = `${siteUrl}/member/login`;
           const staffLoginUrl = `${siteUrl}/staff/login`;
 
@@ -362,6 +392,11 @@ export function OrganizationsList({
                 </div>
 
                 <div className="flex flex-col gap-2">
+                  <Button asChild variant="outline">
+                    <Link href={"/auth/super_admin/organizations/" + org.id}>
+                      Manage profile & payments
+                    </Link>
+                  </Button>
                   <CooperativeProfileEditor organization={org} />
                   <div className="flex gap-2">
                     {org.status === "active" && (

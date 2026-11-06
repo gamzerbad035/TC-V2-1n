@@ -3,12 +3,12 @@ export const STAFF_ROLES = {
   admin: {
     label: "Operations administrator",
     description:
-      "Member operations, loan recommendations, financial records and audit review.",
+      "Member directory, live member support, loan review and decisions, financial records and audit review.",
   },
   loan_officer: {
     label: "Loan officer",
     description:
-      "Member directory, loan assessment and recommendations for owner review.",
+      "Member directory, loan assessment, approval and rejection; owner funding remains separate.",
   },
   auditor: {
     label: "Auditor",
@@ -27,24 +27,28 @@ export const STAFF_ROLES = {
 } as const;
 export type StaffRole = keyof typeof STAFF_ROLES;
 export type StaffPermission =
+  | "support"
   | "overview"
   | "members"
   | "loans"
+  | "decide_loans"
   | "recommend"
   | "transactions"
   | "audit"
   | "reports";
 const grants: Record<StaffRole, readonly StaffPermission[]> = {
   admin: [
+    "support",
     "overview",
     "members",
     "loans",
     "recommend",
+    "decide_loans",
     "transactions",
     "audit",
     "reports",
   ],
-  loan_officer: ["overview", "members", "loans", "recommend"],
+  loan_officer: ["overview", "members", "loans", "recommend", "decide_loans"],
   auditor: ["overview", "members", "loans", "transactions", "audit", "reports"],
   account_officer: ["overview", "members", "transactions", "reports"],
   cashier: ["overview", "members", "transactions"],

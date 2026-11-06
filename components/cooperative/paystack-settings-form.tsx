@@ -17,6 +17,7 @@ export function PaystackSettingsForm({
 }: {
   organizationId: string;
   existingSettings?: {
+    managed_by_platform?: boolean;
     public_key: string;
     is_enabled: boolean;
     has_secret_key: boolean;
@@ -84,6 +85,21 @@ export function PaystackSettingsForm({
       setBusy(false);
     }
   }
+  if (saved?.managed_by_platform)
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle>Payment connection</CardTitle>
+          <CardDescription>Managed by TrustCoop</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <p className="text-sm">
+            Payments are {saved.is_enabled ? "enabled" : "disabled"}. Contact
+            support for configuration changes.
+          </p>
+        </CardContent>
+      </Card>
+    );
   return (
     <Card>
       <CardHeader>

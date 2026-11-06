@@ -1,4 +1,6 @@
-import {recordAdminEvent} from "@/lib/console/server"
+import { programmeTerms } from "@/lib/programme-terms";
+import { programmeMetrics } from "@/lib/programme-mode";
+import { recordAdminEvent } from "@/lib/console/server";
 import { createCooperativeClient } from "@/lib/cooperative-client";
 import { createClient } from "@/lib/supabase/server";
 import { NextResponse } from "next/server";
@@ -45,7 +47,9 @@ export async function GET(request: Request) {
 
     if (error) throw error;
 
-    return NextResponse.json(programs || []);
+    return NextResponse.json(
+      await programmeMetrics(supabase, orgId, programs || []),
+    );
   } catch (error) {
     console.error("Error fetching savings programs:", error);
     return NextResponse.json(
@@ -99,7 +103,17 @@ export async function POST(request: Request) {
     }
 
     // Prepare program data with proper null handling
+    let dates;
+    try {
+      dates = programmeTerms(body);
+    } catch (e) {
+      return NextResponse.json(
+        { error: e instanceof Error ? e.message : "Invalid programme dates" },
+        { status: 400 },
+      );
+    }
     const programData = {
+      ...dates,
       organization_id: body.organization_id,
       program_name: String(body.program_name).trim(),
       description: body.description ? String(body.description).trim() : null,
@@ -119,7 +133,7 @@ export async function POST(request: Request) {
       program_duration_months: body.program_duration_months
         ? Number(body.program_duration_months)
         : null,
-      maturity_date: body.maturity_date || null,
+      maturity_date: dates.maturity_date ?? null,
       contribution_frequency: String(body.contribution_frequency || "flexible"),
       auto_deduct_enabled: Boolean(body.auto_deduct_enabled || false),
       max_participants: body.max_participants
@@ -150,7 +164,12 @@ export async function POST(request: Request) {
       );
     }
 
-    await recordAdminEvent(request,supabase.actor,"programme.created","success")
+    await recordAdminEvent(
+      request,
+      supabase.actor,
+      "programme.created",
+      "success",
+    );
     return NextResponse.json(program);
   } catch (error) {
     console.error("Error creating savings program:", error);

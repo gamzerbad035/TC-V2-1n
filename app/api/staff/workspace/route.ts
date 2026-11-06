@@ -10,7 +10,18 @@ export async function GET(request: Request) {
     const params = new URL(request.url).searchParams;
     const section = params.get("section") || "overview";
     const page = Number(params.get("page") || 1);
+    const status = params.get("loanStatus") || "all";
     if (
+      ![
+        "all",
+        "pending",
+        "approved",
+        "rejected",
+        "active",
+        "disbursed",
+        "defaulted",
+        "completed",
+      ].includes(status) ||
       !staffSections.includes(section as StaffSection) ||
       !Number.isInteger(page) ||
       page < 1 ||
@@ -23,7 +34,13 @@ export async function GET(request: Request) {
     const { session, denied } = await staffAccess(section as StaffSection);
     if (denied) return denied;
     return NextResponse.json(
-      await staffWorkspace(session!, section as StaffSection, page),
+      await staffWorkspace(
+        session!,
+        section as StaffSection,
+        page,
+        false,
+        status,
+      ),
       { headers: { "Cache-Control": "no-store" } },
     );
   } catch {

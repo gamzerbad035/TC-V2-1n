@@ -1,3 +1,4 @@
+import { sendActivitySMS } from "@/lib/activity-sms";
 import { NextResponse } from "next/server";
 import { cooperativeActor, recordAdminEvent } from "@/lib/console/server";
 import { createAdminClient } from "@/lib/supabase/server";
@@ -14,6 +15,7 @@ export async function POST(request: Request) {
       { status: 403 },
     );
   const db = createAdminClient();
+  let mode = "live";
   let reserved = false,
     transferStarted = false,
     id = "";
@@ -27,6 +29,7 @@ export async function POST(request: Request) {
     const b = parsed.data;
     id = b.requestId;
     const settings = await paymentSettings(actor.organizationId);
+    mode = settings.secret_key.startsWith("sk_test_") ? "test" : "live";
     // Verify the account server-side rather than trusting a client-supplied account name.
     const account = await provider(
       `bank/resolve?account_number=${b.accountNumber}&bank_code=${b.bankCode}`,
@@ -39,16 +42,21 @@ export async function POST(request: Request) {
       bank_code: b.bankCode,
       currency: "NGN",
     });
-    const { data, error } = await db.rpc("cooperative_wallet_operation", {
-      p_id: id,
-      p_org: actor.organizationId,
-      p_actor: actor.userId,
-      p_kind: "payout",
-      p_amount: b.amount,
-      p_member: null,
-      p_reference: "TCOUT-" + id,
-      p_note: b.description,
-    });
+    const { data, error } = await db.rpc(
+      mode === "test"
+        ? "test_cooperative_operation"
+        : "cooperative_wallet_operation",
+      {
+        p_id: id,
+        p_org: actor.organizationId,
+        p_actor: actor.userId,
+        p_kind: "payout",
+        p_amount: b.amount,
+        p_member: null,
+        p_reference: "TCOUT-" + id,
+        p_note: b.description,
+      },
+    );
     if (error)
       return NextResponse.json(
         {
@@ -70,14 +78,31 @@ export async function POST(request: Request) {
       reason: b.description,
     });
     if (["success", "failed", "reversed"].includes(payout.status)) {
-      const { error: settleError } = await db.rpc("settle_cooperative_payout", {
-        p_id: id,
-        p_org: actor.organizationId,
-        p_status: payout.status === "success" ? "completed" : "failed",
-      });
+      const { error: settleError } = await db.rpc(
+        mode === "test"
+          ? "settle_test_cooperative_payout"
+          : "settle_cooperative_payout",
+        {
+          p_id: id,
+          p_org: actor.organizationId,
+          p_status: payout.status === "success" ? "completed" : "failed",
+        },
+      );
       if (settleError)
         throw Error("Payout sent; refresh its status before retrying");
     }
+    await sendActivitySMS({
+      org: actor.organizationId,
+      event:
+        payout.status === "success"
+          ? "wallet.withdrawal_completed"
+          : ["failed", "reversed"].includes(payout.status)
+            ? "wallet.withdrawal_failed"
+            : "wallet.withdrawal_pending",
+      reference: "TCOUT-" + id,
+      amount: b.amount,
+      mode,
+    });
     if (["failed", "reversed"].includes(payout.status))
       return NextResponse.json(
         {
@@ -104,11 +129,16 @@ export async function POST(request: Request) {
     });
   } catch (e) {
     if (reserved && !transferStarted)
-      await db.rpc("settle_cooperative_payout", {
-        p_id: id,
-        p_org: actor.organizationId,
-        p_status: "failed",
-      });
+      await db.rpc(
+        mode === "test"
+          ? "settle_test_cooperative_payout"
+          : "settle_cooperative_payout",
+        {
+          p_id: id,
+          p_org: actor.organizationId,
+          p_status: "failed",
+        },
+      );
     return NextResponse.json(
       {
         error: reserved

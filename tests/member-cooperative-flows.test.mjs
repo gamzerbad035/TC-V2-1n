@@ -5,6 +5,10 @@ import { readFileSync } from "node:fs";
 import { build } from "esbuild";
 const root = new URL("../", import.meta.url).pathname;
 async function bundle(entry, mocks = {}) {
+  mocks = {
+    "@/lib/member-action-password": `export async function confirmMemberActionPassword(){return null}`,
+    ...mocks,
+  };
   const r = await build({
     stdin: { contents: entry, resolveDir: root, loader: "ts" },
     bundle: true,

@@ -29,15 +29,13 @@ export async function POST(request: Request) {
         { status: 403 },
       );
     const settings = await paymentSettings(session.organizationId);
-    const { error } = await db
-      .from("member_payment_intents")
-      .insert({
-        id,
-        organization_id: session.organizationId,
-        member_id: session.memberId,
-        amount,
-        reference,
-      });
+    const { error } = await db.from("member_payment_intents").insert({
+      id,
+      organization_id: session.organizationId,
+      member_id: session.memberId,
+      amount,
+      reference,
+    });
     if (error) throw Error("Payment could not be prepared");
     const result = await provider(
       "transaction/initialize",
@@ -61,7 +59,7 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         error:
-          "Could not start payment. Check the amount and ask your cooperative to verify its Paystack setup.",
+          "Could not start payment. Check the amount and ask your cooperative to verify its payment setup.",
       },
       { status: 400 },
     );

@@ -120,8 +120,9 @@ test("owner member creation preserves the verified cooperative, reports email/wa
     'export {POST} from "./app/api/cooperative/members/create/route";',
     {
       "next/server": `export const NextResponse={json:(data,init)=>new Response(JSON.stringify(data),{...init,headers:{'content-type':'application/json'}})}`,
+      "@/lib/activity-sms": `export async function sendActivitySMS(){}`,
       "@/lib/staff-owner": `export async function staffOwner(){return globalThis.__onboarding.actor}`,
-      "@/lib/auth-actions": `export async function sendMemberAction(){if(globalThis.__onboarding.emailFailure)throw Error('fixture email outage')}`,
+      "@/lib/auth-actions": `export async function sendMemberAction(member,purpose,setup){globalThis.__onboarding.invitation={purpose,setup};if(globalThis.__onboarding.emailFailure)throw Error('fixture email outage')}`,
       "@/lib/console/server": `export async function recordAdminEvent(request,actor,event,outcome,details){globalThis.__onboarding.events.push({actor,event,outcome,details});return true}`,
       bcryptjs: `export default {hash:async()=>"fixture-hash"}`,
       "@/lib/supabase/server": `export function createAdminClient(){return {from(table){let row;const filters=[];const q={select:()=>q,eq:(k,v)=>{filters.push([k,v]);return q},insert:value=>{row=value;globalThis.__onboarding.writes.push({table,row});return q},maybeSingle:async()=>({data:table==='organizations'?{id:'org-a',status:'active'}:globalThis.__onboarding.duplicate&&filters.some(([k])=>k==='email')?{id:'existing'}:null,error:null}),single:async()=>({data:{id:'member-a',...row},error:null}),then:resolve=>resolve({error:table==='member_wallets'&&globalThis.__onboarding.walletFailure?{code:'fixture_failure'}:null})};return q}}}`,
@@ -133,7 +134,6 @@ test("owner member creation preserves the verified cooperative, reports email/wa
     lastName: "Member",
     email: "ada@example.invalid",
     phone: "+2348012345678",
-    password: "Strong!Password29",
   };
   const request = (data = body) =>
     new Request("https://example.invalid/api/cooperative/members/create", {
@@ -144,17 +144,18 @@ test("owner member creation preserves the verified cooperative, reports email/wa
     let response = await POST(request({ ...body, organizationId: "org-b" }));
     assert.equal(response.status, 403);
     assert.equal(s.writes.length, 0);
-    response = await POST(request({ ...body, password: "weak" }));
-    assert.equal(response.status, 400);
-    assert.equal(s.writes.length, 0);
     response = await POST(request());
     let data = await response.json();
     assert.equal(response.status, 200);
     assert.equal(data.verificationEmailSent, true);
     assert.equal(data.walletReady, true);
-    assert.equal(JSON.stringify(data).includes(body.password), false);
+    assert.equal(data.password, undefined);
     assert.equal(s.writes[0].row.organization_id, "org-a");
-    assert.equal(s.writes[0].row.status, "pending");
+    assert.equal(s.writes[0].row.status, "active");
+    assert.equal(s.writes[0].row.password_changed, false);
+    assert.equal(s.writes[0].row.approved_by, "owner");
+    assert.equal(s.invitation.purpose, "reset");
+    assert.equal(s.invitation.setup.memberId, data.memberId);
     assert.equal(s.writes[0].row.email_verified, false);
     assert.equal(s.writes[1].row.balance, 0);
     assert.equal(s.events[0].event, "member.created");
@@ -192,6 +193,10 @@ test("new-member form renders accessible dashboard sections and an initial revie
   assert.match(html, /Membership onboarding/);
   assert.match(html, /autoComplete="given-name"/);
   assert.match(html, /autoComplete="email"/);
-  assert.match(html, /aria-label="Set a password manually"/);
+  assert.match(html, /email invitation/i);
+  assert.doesNotMatch(
+    html,
+    /Set a password manually|Pending approval|Review and approve membership/,
+  );
   assert.doesNotMatch(html, /Temporary Password|alert\(/);
 });

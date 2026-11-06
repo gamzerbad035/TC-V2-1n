@@ -1,97 +1,159 @@
-import { allowAuthRequest, sendMemberAction } from "@/lib/auth-actions"
-import { normalizeEmail, validPassword } from "@/lib/auth-input"
-import { type NextRequest, NextResponse } from "next/server"
-import { createAdminClient } from "@/lib/supabase/server"
-import bcrypt from "bcryptjs"
-import { sendSMS } from "@/lib/sms"
-import { sendEmail, emailTemplates } from "@/lib/email"
+import { guardTurnstile } from "@/lib/turnstile";
+import { allowAuthRequest, sendMemberAction } from "@/lib/auth-actions";
+import { normalizeEmail, validPassword } from "@/lib/auth-input";
+import { type NextRequest, NextResponse } from "next/server";
+import { createAdminClient } from "@/lib/supabase/server";
+import bcrypt from "bcryptjs";
+import { sendActivitySMS } from "@/lib/activity-sms";
+import { sendEmail, emailTemplates } from "@/lib/email";
 
 // Generate a unique member ID with format: MEM + 6 alphanumeric characters
-async function generateUniqueMemberId(supabase: ReturnType<typeof createAdminClient>): Promise<string> {
-  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789" // Removed confusing chars: I, O, 0, 1
-  let attempts = 0
-  const maxAttempts = 10
-  
+async function generateUniqueMemberId(
+  supabase: ReturnType<typeof createAdminClient>,
+): Promise<string> {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // Removed confusing chars: I, O, 0, 1
+  let attempts = 0;
+  const maxAttempts = 10;
+
   while (attempts < maxAttempts) {
-    let memberId = "MEM"
+    let memberId = "MEM";
     for (let i = 0; i < 6; i++) {
-      memberId += chars.charAt(Math.floor(Math.random() * chars.length))
+      memberId += chars.charAt(Math.floor(Math.random() * chars.length));
     }
-    
+
     // Check if this member ID already exists
     const { data: existing } = await supabase
       .from("members")
       .select("id")
       .eq("member_id", memberId)
-      .maybeSingle()
-    
+      .maybeSingle();
+
     if (!existing) {
-      return memberId
+      return memberId;
     }
-    attempts++
+    attempts++;
   }
-  
+
   // Fallback: use timestamp-based ID
-  const timestamp = Date.now().toString(36).toUpperCase()
-  return `MEM${timestamp}`.slice(0, 9)
+  const timestamp = Date.now().toString(36).toUpperCase();
+  return `MEM${timestamp}`.slice(0, 9);
 }
 
 // Generate a 10-digit numeric account number
 
 export async function POST(request: NextRequest) {
   try {
-    const body = await request.json()
-    const { organizationId, registrationId, firstName, lastName, phone, password } = body
-    const email = normalizeEmail(body.email)
+    const body = await request.json();
+    const botError = await guardTurnstile(
+      request,
+      body.turnstileToken,
+      "signup",
+    );
+    if (botError) return botError;
+    const {
+      organizationId,
+      registrationId,
+      firstName,
+      lastName,
+      phone,
+      password,
+    } = body;
+    const email = normalizeEmail(body.email);
 
-    if (!organizationId || !firstName || !lastName || !email || !phone || !password) {
-      return NextResponse.json({ error: "All fields are required" }, { status: 400 })
+    if (
+      !organizationId ||
+      !firstName ||
+      !lastName ||
+      !email ||
+      !phone ||
+      !password
+    ) {
+      return NextResponse.json(
+        { error: "All fields are required" },
+        { status: 400 },
+      );
     }
 
     if (!validPassword(password)) {
-      return NextResponse.json({ error: "Use 8–72 characters with uppercase, lowercase, a number and a symbol" }, { status: 400 })
+      return NextResponse.json(
+        {
+          error:
+            "Use 8–72 characters with uppercase, lowercase, a number and a symbol",
+        },
+        { status: 400 },
+      );
     }
 
-    if (![firstName, lastName, phone, registrationId].every(v => typeof v === "string" && v.trim().length > 0 && v.length < 200)) return NextResponse.json({ error: "Invalid registration details" }, { status: 400 })
-    if (!await allowAuthRequest(`member-register:${email}`, 3)) return NextResponse.json({ error: "Too many registration attempts. Try again later." }, { status: 429 })
-    const supabase = createAdminClient()
+    if (
+      ![firstName, lastName, phone, registrationId].every(
+        (v) => typeof v === "string" && v.trim().length > 0 && v.length < 200,
+      )
+    )
+      return NextResponse.json(
+        { error: "Invalid registration details" },
+        { status: 400 },
+      );
+    if (!(await allowAuthRequest(`member-register:${email}`, 3)))
+      return NextResponse.json(
+        { error: "Too many registration attempts. Try again later." },
+        { status: 429 },
+      );
+    const supabase = createAdminClient();
 
     // Verify organization exists and is active
     const { data: org } = await supabase
       .from("organizations")
-      .select("id, name, cooperative_id, member_registration_id, subscription_status, subscription_end_date, status, phone, email, notification_email, notification_phone, email_alerts_enabled, sms_alerts_enabled")
+      .select(
+        "id, name, cooperative_id, member_registration_id, subscription_status, subscription_end_date, status, phone, email, notification_email, notification_phone, email_alerts_enabled, sms_alerts_enabled",
+      )
       .eq("id", organizationId)
-      .maybeSingle()
+      .maybeSingle();
 
     if (!org) {
-      return NextResponse.json({ error: "Invalid cooperative. Please use a valid registration link." }, { status: 400 })
+      return NextResponse.json(
+        { error: "Invalid cooperative. Please use a valid registration link." },
+        { status: 400 },
+      );
     }
 
     if (org.status !== "active" && org.status !== "approved") {
-      return NextResponse.json({ error: "This cooperative is not currently accepting new members." }, { status: 400 })
+      return NextResponse.json(
+        { error: "This cooperative is not currently accepting new members." },
+        { status: 400 },
+      );
     }
 
-    if (org.member_registration_id !== registrationId.trim().toUpperCase() ||
+    if (
+      org.member_registration_id !== registrationId.trim().toUpperCase() ||
       !["active", "trial"].includes(org.subscription_status) ||
-      (org.subscription_end_date && new Date(org.subscription_end_date) <= new Date()))
-      return NextResponse.json({ error: "Invalid registration link or inactive subscription" }, { status: 403 })
+      !org.subscription_end_date ||
+      !Number.isFinite(Date.parse(org.subscription_end_date)) ||
+      Date.parse(org.subscription_end_date) <= Date.now()
+    )
+      return NextResponse.json(
+        { error: "Invalid registration link or inactive subscription" },
+        { status: 403 },
+      );
     // Check if email already exists in this cooperative
     const { data: existingMember } = await supabase
       .from("members")
       .select("id")
       .eq("organization_id", organizationId)
       .eq("email", email.toLowerCase())
-      .maybeSingle()
+      .maybeSingle();
 
     if (existingMember) {
-      return NextResponse.json({ error: "This email is already registered with this cooperative." }, { status: 400 })
+      return NextResponse.json(
+        { error: "This email is already registered with this cooperative." },
+        { status: 400 },
+      );
     }
 
     // Hash password
-    const passwordHash = await bcrypt.hash(password, 12)
+    const passwordHash = await bcrypt.hash(password, 12);
 
     // Generate unique member ID
-    const memberId = await generateUniqueMemberId(supabase)
+    const memberId = await generateUniqueMemberId(supabase);
 
     // Create member with account number already assigned
     const { data: member, error: memberError } = await supabase
@@ -109,13 +171,23 @@ export async function POST(request: NextRequest) {
         email_verified: false,
         status: "pending",
         join_date: new Date().toISOString(),
-
       })
       .select()
-      .single()
+      .single();
 
+    if (
+      memberError?.code === "P0001" &&
+      memberError.message?.includes("free trial includes")
+    )
+      return NextResponse.json(
+        { error: memberError.message, upgradeRequired: true },
+        { status: 403 },
+      );
     if (memberError) {
-      return NextResponse.json({ error: "Failed to create account. Please try again." }, { status: 500 })
+      return NextResponse.json(
+        { error: "Failed to create account. Please try again." },
+        { status: 500 },
+      );
     }
 
     // Create wallet for member
@@ -125,7 +197,7 @@ export async function POST(request: NextRequest) {
       balance: 0,
       total_deposits: 0,
       total_withdrawals: 0,
-    })
+    });
 
     // Create notification for admins
     await supabase.from("notifications").insert({
@@ -136,32 +208,33 @@ export async function POST(request: NextRequest) {
       is_read: false,
       related_entity_type: "member",
       related_entity_id: member.id,
-    })
+    });
 
-    const memberFullName = `${firstName} ${lastName}`
+    const memberFullName = `${firstName} ${lastName}`;
 
-    let verificationEmailSent = false
-    try { await sendMemberAction(member, "verify"); verificationEmailSent = true }
-    catch { console.error("Member verification email could not be delivered") }
-
-    // Notify cooperative via SMS if enabled
-    if (org.sms_alerts_enabled !== false) {
-      const notifyPhone = org.notification_phone || org.phone
-      if (notifyPhone) {
-        try {
-          await sendSMS({
-            to: notifyPhone,
-            message: `TrustCoop: New member registration!\n\nName: ${memberFullName}\nMember ID: ${memberId}\n\nPlease login to review and approve.`,
-          })
-        } catch {
-          // Non-fatal
-        }
-      }
+    let verificationEmailSent = false;
+    try {
+      await sendMemberAction(member, "verify");
+      verificationEmailSent = true;
+    } catch {
+      console.error("Member verification email could not be delivered");
     }
+
+    await sendActivitySMS({
+      org: organizationId,
+      member: member.id,
+      event: "member.registered",
+      reference: memberId,
+    });
+    await sendActivitySMS({
+      org: organizationId,
+      event: "member.registration_review",
+      reference: memberId,
+    });
 
     // Notify cooperative via email if enabled
     if (org.email_alerts_enabled !== false) {
-      const notifyEmail = org.notification_email || org.email
+      const notifyEmail = org.notification_email || org.email;
       if (notifyEmail) {
         try {
           const emailContent = emailTemplates.newMemberRegistration({
@@ -170,12 +243,12 @@ export async function POST(request: NextRequest) {
             memberEmail: email,
             memberId: memberId,
             memberPhone: phone,
-          })
+          });
           await sendEmail({
             to: notifyEmail,
             subject: emailContent.subject,
             html: emailContent.html,
-          })
+          });
         } catch {
           // Non-fatal
         }
@@ -186,20 +259,10 @@ export async function POST(request: NextRequest) {
     const { data: admins } = await supabase
       .from("organization_admins")
       .select("phone, email, full_name")
-      .eq("organization_id", organizationId)
+      .eq("organization_id", organizationId);
 
     if (admins && admins.length > 0) {
       for (const admin of admins) {
-        if (admin.phone && org.sms_alerts_enabled !== false) {
-          try {
-            await sendSMS({
-              to: admin.phone,
-              message: `TrustCoop: New member ${memberFullName} (${memberId}) registered for ${org.name}. Login to approve.`,
-            })
-          } catch {
-            // Non-fatal
-          }
-        }
         if (admin.email && org.email_alerts_enabled !== false) {
           try {
             const emailContent = emailTemplates.newMemberRegistration({
@@ -208,12 +271,12 @@ export async function POST(request: NextRequest) {
               memberEmail: email,
               memberId: memberId,
               memberPhone: phone,
-            })
+            });
             await sendEmail({
               to: admin.email,
               subject: emailContent.subject,
               html: emailContent.html,
-            })
+            });
           } catch {
             // Non-fatal
           }
@@ -225,11 +288,15 @@ export async function POST(request: NextRequest) {
       success: true,
       verificationEmailSent,
       memberId: member.member_id,
-      message: verificationEmailSent ? "Verify your email, then wait for admin approval." : "Account created, but email delivery failed. Request a new verification link using your Member ID.",
-    })
+      message: verificationEmailSent
+        ? "Verify your email, then wait for admin approval."
+        : "Account created, but email delivery failed. Request a new verification link using your Member ID.",
+    });
   } catch (error) {
-    console.error("Registration error:", error)
-    return NextResponse.json({ error: "An error occurred during registration" }, { status: 500 })
+    console.error("Registration error:", error);
+    return NextResponse.json(
+      { error: "An error occurred during registration" },
+      { status: 500 },
+    );
   }
 }
-

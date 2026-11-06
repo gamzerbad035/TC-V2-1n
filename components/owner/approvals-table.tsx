@@ -27,6 +27,7 @@ const toast = (value: {
     : notify.success(value.title, { description: value.description });
 
 interface ApprovalsTableProps {
+  billingMode?: "test" | "live";
   organizations: Organization[];
   status: "pending" | "processed";
   payments?: {
@@ -43,7 +44,9 @@ export function ApprovalsTable({
   organizations,
   status,
   payments = [],
+  billingMode = "live",
 }: ApprovalsTableProps) {
+  const [emailBusy, setEmailBusy] = useState<string | null>(null);
   const [isApproving, setIsApproving] = useState<string | null>(null);
   const [isRejecting, setIsRejecting] = useState(false);
   const [showRejectDialog, setShowRejectDialog] = useState(false);
@@ -54,6 +57,28 @@ export function ApprovalsTable({
   const [reviewNotes, setReviewNotes] = useState("");
   const router = useRouter();
 
+  async function resendEmail(orgId: string) {
+    if (emailBusy) return;
+    setEmailBusy(orgId);
+    try {
+      const response = await fetch("/api/super_admin/approvals/email", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ orgId }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw Error(data.error || "Email could not be sent.");
+      toast({ title: "Email sent", description: data.message });
+    } catch (error) {
+      toast({
+        title: "Email unavailable",
+        description: error instanceof Error ? error.message : "Please retry.",
+        variant: "destructive",
+      });
+    } finally {
+      setEmailBusy(null);
+    }
+  }
   const handleApprove = async (orgId: string) => {
     setIsApproving(orgId);
 
@@ -191,8 +216,11 @@ export function ApprovalsTable({
                             : payments.some(
                                   (payment) =>
                                     payment.organization_id === org.id &&
-                                    payment.mode === "live" &&
-                                    payment.status === "completed" &&
+                                    payment.mode === billingMode &&
+                                    payment.status ===
+                                      (billingMode === "test"
+                                        ? "test"
+                                        : "completed") &&
                                     payment.paid_at,
                                 )
                               ? "Paid · awaiting review"
@@ -208,8 +236,9 @@ export function ApprovalsTable({
                       payments.find(
                         (p) =>
                           p.organization_id === org.id &&
-                          p.mode === "live" &&
-                          p.status === "completed" &&
+                          p.mode === billingMode &&
+                          p.status ===
+                            (billingMode === "test" ? "test" : "completed") &&
                           p.paid_at,
                       ) || payments.find((p) => p.organization_id === org.id);
                     return org.subscription_plan === "trial" ? (
@@ -220,11 +249,12 @@ export function ApprovalsTable({
                     ) : payment ? (
                       <>
                         <p className="font-medium">
-                          {payment.mode === "live" &&
-                          payment.status === "completed"
-                            ? "Payment successful — live Paystack payment verified"
+                          {payment.mode === billingMode &&
+                          payment.status ===
+                            (billingMode === "test" ? "test" : "completed")
+                            ? `Payment verified · ${payment.mode}`
                             : payment.mode === "test"
-                              ? "Test payment — does not satisfy paid approval"
+                              ? "Payment was made in test mode; live billing requires a live payment"
                               : "Payment status: " +
                                 payment.status.replaceAll("_", " ")}
                         </p>
@@ -236,7 +266,8 @@ export function ApprovalsTable({
                           }).format(Number(payment.amount_kobo) / 100)}
                         </p>
                         {org.status === "rejected" &&
-                          payment.status === "completed" && (
+                          payment.status ===
+                            (billingMode === "test" ? "test" : "completed") && (
                             <p className="mt-2 text-amber-700">
                               Payment retained for refund review. No automatic
                               refund has been issued.
@@ -298,6 +329,18 @@ export function ApprovalsTable({
                 </div>
               </div>
 
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={!!emailBusy}
+                onClick={() => void resendEmail(org.id)}
+              >
+                {emailBusy === org.id
+                  ? "Sending…"
+                  : org.status === "pending"
+                    ? "Resend registration email"
+                    : "Resend decision email"}
+              </Button>
               {status === "pending" && (
                 <div className="flex gap-2">
                   <Button
@@ -313,8 +356,9 @@ export function ApprovalsTable({
                         !payments.some(
                           (payment) =>
                             payment.organization_id === org.id &&
-                            payment.mode === "live" &&
-                            payment.status === "completed" &&
+                            payment.mode === billingMode &&
+                            payment.status ===
+                              (billingMode === "test" ? "test" : "completed") &&
                             payment.paid_at,
                         ))
                     }

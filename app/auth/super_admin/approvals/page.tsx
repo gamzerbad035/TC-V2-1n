@@ -15,6 +15,9 @@ export default async function Page() {
   const actor = await requirePlatformActor();
   const { user } = actor;
   const db = createAdminClient();
+  const billingMode = process.env.PAYSTACK_SECRET_KEY?.startsWith("sk_test_")
+    ? "test"
+    : "live";
   const [pending, processed, payments] = await Promise.all([
     db
       .from("organizations")
@@ -59,8 +62,8 @@ export default async function Page() {
                 </CardTitle>
                 <CardDescription>
                   Cooperatives must be approved before administrators can access
-                  their workspace. Paid plans also require a verified live
-                  Paystack payment.
+                  their workspace. Paid plans also require a verified payment in
+                  the configured billing mode.
                 </CardDescription>
               </CardHeader>
               <CardContent>
@@ -68,6 +71,7 @@ export default async function Page() {
                   organizations={pending.data || []}
                   status="pending"
                   payments={payments.data || []}
+                  billingMode={billingMode}
                 />
               </CardContent>
             </Card>
@@ -83,6 +87,7 @@ export default async function Page() {
                   organizations={processed.data || []}
                   status="processed"
                   payments={payments.data || []}
+                  billingMode={billingMode}
                 />
               </CardContent>
             </Card>

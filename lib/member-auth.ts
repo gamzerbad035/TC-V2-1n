@@ -1,9 +1,11 @@
+import { readAuthCookie, writeAuthCookie, clearAuthCookie } from "@/lib/auth-cookie-options";
+import { SESSION_SECONDS, SESSION_MS, sessionWithinLimit } from "@/lib/session-lifetime";
 import { createAdminClient } from "@/lib/supabase/server";
 import { sessionSecret, SESSION_ISSUER } from "@/lib/session-secret";
 import { cookies } from "next/headers";
 import { SignJWT, jwtVerify } from "jose";
 
-const SESSION_DURATION = 7 * 24 * 60 * 60 * 1000; // 7 days
+const SESSION_DURATION = SESSION_MS;
 
 export interface MemberSession {
   memberId: string; // Database ID (UUID)
@@ -28,13 +30,13 @@ export async function createMemberSession(
   const token = await new SignJWT({ ...session })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
-    .setExpirationTime("7d")
+    .setExpirationTime("12h")
     .setIssuer(SESSION_ISSUER)
     .setAudience("member")
     .sign(sessionSecret("member"));
 
   const cookieStore = await cookies();
-  cookieStore.set("member_session", token, {
+  await writeAuthCookie(cookieStore, "member_session", token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
@@ -62,7 +64,7 @@ export async function getMemberSession(
   let lookupStarted = false;
   try {
     const cookieStore = await cookies();
-    const token = cookieStore.get("member_session")?.value;
+    const token = (await readAuthCookie(cookieStore, "member_session"))?.value;
 
     if (!token) {
       return null;
@@ -85,7 +87,7 @@ export async function getMemberSession(
       return null;
 
     // Check expiration
-    if (session.expiresAt < Date.now()) {
+    if (!sessionWithinLimit(payload)) {
       await destroyMemberSession();
       return null;
     }
@@ -169,5 +171,5 @@ export async function getMemberSession(
 
 export async function destroyMemberSession() {
   const cookieStore = await cookies();
-  cookieStore.delete("member_session");
+  await clearAuthCookie(cookieStore, "member_session");
 }

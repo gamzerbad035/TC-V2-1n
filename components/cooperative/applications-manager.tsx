@@ -1,7 +1,12 @@
 "use client";
 
+import { ServiceApplicationDetails } from "@/components/member/service-application-details";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import {
+  LoanAssessments,
+  LoanAssessmentHistory,
+} from "@/components/staff/loan-assessments";
 import { LoanReviewTerms } from "@/components/cooperative/loan-review-terms";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -63,6 +68,10 @@ type Loan = {
 };
 
 type ServiceApplication = {
+  requested_amount?: number | null;
+  purpose?: string | null;
+  application_details?: any;
+  admin_notes?: string | null;
   id: string;
   notes: string | null;
   status: string;
@@ -317,6 +326,9 @@ export function ApplicationsManager({
           </div>
         )}
 
+        {loan.status !== "pending" && (
+          <LoanAssessmentHistory loanId={loan.id} owner />
+        )}
         {loan.status === "approved" && (
           <p className="rounded-lg border bg-muted/40 p-3 text-sm text-muted-foreground">
             Approved — awaiting separate funding review. Approval has not moved
@@ -369,6 +381,22 @@ export function ApplicationsManager({
                 : "N/A"}
             </span>
           </div>
+          {service.requested_amount != null && (
+            <p className="text-sm">
+              <span className="font-medium">Requested amount:</span> ₦
+              {Number(service.requested_amount).toLocaleString("en-NG")}
+            </p>
+          )}
+          {service.purpose && (
+            <div className="text-sm">
+              <p className="font-medium">Purpose</p>
+              <p className="whitespace-pre-wrap">{service.purpose}</p>
+            </div>
+          )}
+          <ServiceApplicationDetails details={service.application_details} />
+          {service.admin_notes && service.status !== "pending" && (
+            <p className="text-sm">Review note: {service.admin_notes}</p>
+          )}
           {service.notes && (
             <div>
               <p className="text-sm text-muted-foreground mb-1">Notes:</p>
@@ -415,6 +443,21 @@ export function ApplicationsManager({
     if (itemType !== "loan" || reviewAction === "reject")
       return (
         <div className="space-y-3">
+          {itemType === "service" && (
+            <>
+              <p className="text-sm whitespace-pre-wrap">
+                {(selectedItem as ServiceApplication).purpose}
+              </p>
+              <ServiceApplicationDetails
+                details={
+                  (selectedItem as ServiceApplication).application_details
+                }
+              />
+            </>
+          )}
+          {itemType === "loan" && (
+            <LoanAssessments loanId={selectedItem.id} owner />
+          )}
           <Label htmlFor="review-notes">
             {reviewAction === "reject"
               ? "Reason for rejection"
@@ -438,6 +481,7 @@ export function ApplicationsManager({
     const steps = ["Applicant", "Loan terms", "Confirm decision"];
     return (
       <div className="space-y-6">
+        <LoanAssessments loanId={loan.id} owner />
         <ol className="grid grid-cols-3 gap-2" aria-label="Loan approval steps">
           {steps.map((label, index) => (
             <li

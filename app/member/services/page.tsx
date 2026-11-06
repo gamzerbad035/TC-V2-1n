@@ -1,15 +1,21 @@
-"use client"
+"use client";
 
-import { useEffect, useState } from "react"
-import { useRouter } from "next/navigation"
-import Link from "next/link"
-import { MemberNav } from "@/components/member/member-nav"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
-import { Skeleton } from "@/components/ui/skeleton"
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { MemberNav } from "@/components/member/member-nav";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Package,
   ArrowRight,
@@ -20,49 +26,52 @@ import {
   Clock,
   CalendarDays,
   Users,
-} from "lucide-react"
+} from "lucide-react";
 
 export default function MemberServicesPage() {
-  const router = useRouter()
-  const [loading, setLoading] = useState(true)
-  const [member, setMember] = useState<any>(null)
-  const [organization, setOrganization] = useState<any>(null)
-  const [services, setServices] = useState<any[]>([])
-  const [loanTypes, setLoanTypes] = useState<any[]>([])
-  const [savingsPrograms, setSavingsPrograms] = useState<any[]>([])
-  const [error, setError] = useState<string | null>(null)
+  const router = useRouter();
+  const [loading, setLoading] = useState(true);
+  const [member, setMember] = useState<any>(null);
+  const [organization, setOrganization] = useState<any>(null);
+  const [services, setServices] = useState<any[]>([]);
+  const [loanTypes, setLoanTypes] = useState<any[]>([]);
+  const [savingsPrograms, setSavingsPrograms] = useState<any[]>([]);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    fetchData()
-  }, [])
+    fetchData();
+  }, []);
 
   const fetchData = async () => {
-    setError(null)
+    setError(null);
     try {
-      const res = await fetch("/api/member/services", { credentials: "include" })
+      const res = await fetch("/api/member/services", {
+        credentials: "include",
+      });
       if (res.status === 401) {
-        router.push("/member/login")
-        return
+        router.push("/member/login");
+        return;
       }
-      const data = await res.json()
-      if (!res.ok || data.error) throw new Error(data.error || "Offers unavailable")
-      setMember(data.member)
-      setOrganization(data.organization)
-      setServices(data.services || [])
-      setLoanTypes(data.loanTypes || [])
-      setSavingsPrograms(data.savingsPrograms || [])
+      const data = await res.json();
+      if (!res.ok || data.error)
+        throw new Error(data.error || "Offers unavailable");
+      setMember(data.member);
+      setOrganization(data.organization);
+      setServices(data.services || []);
+      setLoanTypes(data.loanTypes || []);
+      setSavingsPrograms(data.savingsPrograms || []);
     } catch (error: any) {
-      setError(error?.message || "Failed to load services")
+      setError(error?.message || "Failed to load services");
     } finally {
-      setLoading(false)
+      setLoading(false);
     }
-  }
+  };
 
   const formatCurrency = (amount: number) =>
-    new Intl.NumberFormat("en-NG", { style: "currency", currency: "NGN" }).format(amount || 0)
-
-  const hasBankDetails =
-    member?.bank_account_number && member?.bank_account_name && member?.bank_code
+    new Intl.NumberFormat("en-NG", {
+      style: "currency",
+      currency: "NGN",
+    }).format(amount || 0);
 
   if (loading) {
     return (
@@ -76,18 +85,26 @@ export default function MemberServicesPage() {
           </div>
         </div>
       </div>
-    )
+    );
   }
 
-  if (!member) return (
-    <main className="mx-auto max-w-md p-8" role="alert">
-      <h1 className="text-xl font-semibold">Cooperative offers could not be loaded</h1>
-      <p className="mt-3 text-sm text-muted-foreground">{error || "Please retry."}</p>
-      <Button className="mt-4" onClick={fetchData}>Try again</Button>
-    </main>
-  )
+  if (!member)
+    return (
+      <main className="mx-auto max-w-md p-8" role="alert">
+        <h1 className="text-xl font-semibold">
+          Cooperative offers could not be loaded
+        </h1>
+        <p className="mt-3 text-sm text-muted-foreground">
+          {error || "Please retry."}
+        </p>
+        <Button className="mt-4" onClick={fetchData}>
+          Try again
+        </Button>
+      </main>
+    );
 
-  const totalItems = services.length + loanTypes.length + savingsPrograms.length
+  const totalItems =
+    services.length + loanTypes.length + savingsPrograms.length;
 
   return (
     <div className="min-h-screen bg-background">
@@ -95,9 +112,12 @@ export default function MemberServicesPage() {
 
       <main className="container mx-auto px-4 py-6 md:py-8">
         <div className="mb-6">
-          <h1 className="text-2xl font-bold text-foreground md:text-3xl">Cooperative offers</h1>
+          <h1 className="text-2xl font-bold text-foreground md:text-3xl">
+            Cooperative offers
+          </h1>
           <p className="text-sm text-muted-foreground">
-            Browse available services, loan products, and savings programs from your cooperative
+            Browse available services, loan products, and savings programs from
+            your cooperative
           </p>
         </div>
 
@@ -107,21 +127,13 @@ export default function MemberServicesPage() {
             <AlertTitle>Error Loading Services</AlertTitle>
             <AlertDescription className="flex items-center justify-between">
               <span>{error}</span>
-              <Button size="sm" variant="outline" className="ml-4" onClick={fetchData}>
+              <Button
+                size="sm"
+                variant="outline"
+                className="ml-4"
+                onClick={fetchData}
+              >
                 Retry
-              </Button>
-            </AlertDescription>
-          </Alert>
-        )}
-
-        {!hasBankDetails && !error && (
-          <Alert variant="destructive" className="mb-6">
-            <AlertTriangle className="h-4 w-4" />
-            <AlertTitle>Bank Details Required</AlertTitle>
-            <AlertDescription className="flex items-center justify-between">
-              <span>Please add your bank account details to apply for services or loans.</span>
-              <Button asChild size="sm" variant="outline" className="ml-4 bg-transparent">
-                <Link href="/member/profile">Update Profile</Link>
               </Button>
             </AlertDescription>
           </Alert>
@@ -133,14 +145,26 @@ export default function MemberServicesPage() {
               <Package className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
               <h3 className="text-lg font-medium">No services available yet</h3>
               <p className="text-sm text-muted-foreground">
-                Check back later for services, loan products, and savings programs from your cooperative.
+                Check back later for services, loan products, and savings
+                programs from your cooperative.
               </p>
             </CardContent>
           </Card>
         ) : (
-          <Tabs defaultValue={services.length > 0 ? "other-services" : loanTypes.length > 0 ? "loan-products" : "savings-programs"}>
+          <Tabs
+            defaultValue={
+              services.length > 0
+                ? "other-services"
+                : loanTypes.length > 0
+                  ? "loan-products"
+                  : "savings-programs"
+            }
+          >
             <TabsList className="mb-6 h-auto flex-wrap justify-start gap-1">
-              <TabsTrigger value="other-services" className="flex items-center gap-2">
+              <TabsTrigger
+                value="other-services"
+                className="flex items-center gap-2"
+              >
                 <Package className="h-4 w-4" />
                 Other Services
                 {services.length > 0 && (
@@ -149,7 +173,10 @@ export default function MemberServicesPage() {
                   </Badge>
                 )}
               </TabsTrigger>
-              <TabsTrigger value="loan-products" className="flex items-center gap-2">
+              <TabsTrigger
+                value="loan-products"
+                className="flex items-center gap-2"
+              >
                 <Landmark className="h-4 w-4" />
                 Loan Products
                 {loanTypes.length > 0 && (
@@ -158,7 +185,10 @@ export default function MemberServicesPage() {
                   </Badge>
                 )}
               </TabsTrigger>
-              <TabsTrigger value="savings-programs" className="flex items-center gap-2">
+              <TabsTrigger
+                value="savings-programs"
+                className="flex items-center gap-2"
+              >
                 <PiggyBank className="h-4 w-4" />
                 Savings Programs
                 {savingsPrograms.length > 0 && (
@@ -175,13 +205,18 @@ export default function MemberServicesPage() {
                 <Card>
                   <CardContent className="py-10 text-center">
                     <Package className="h-10 w-10 text-muted-foreground mx-auto mb-3" />
-                    <p className="text-muted-foreground">No other services available at this time.</p>
+                    <p className="text-muted-foreground">
+                      No other services available at this time.
+                    </p>
                   </CardContent>
                 </Card>
               ) : (
                 <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
                   {services.map((service) => (
-                    <Card key={service.id} className="hover:shadow-md transition-shadow">
+                    <Card
+                      key={service.id}
+                      className="hover:shadow-md transition-shadow"
+                    >
                       {service.image_url && (
                         <div className="h-40 overflow-hidden rounded-t-lg">
                           <img
@@ -193,10 +228,14 @@ export default function MemberServicesPage() {
                       )}
                       <CardHeader className="pb-2">
                         <div className="flex items-start justify-between">
-                          <CardTitle className="text-lg">{service.service_name}</CardTitle>
+                          <CardTitle className="text-lg">
+                            {service.service_name}
+                          </CardTitle>
                           <Badge variant="outline">{service.category}</Badge>
                         </div>
-                        <CardDescription className="line-clamp-2">{service.description}</CardDescription>
+                        <CardDescription className="line-clamp-2">
+                          {service.description}
+                        </CardDescription>
                       </CardHeader>
                       <CardContent>
                         {service.price ? (
@@ -204,21 +243,11 @@ export default function MemberServicesPage() {
                             {formatCurrency(service.price)}
                           </p>
                         ) : null}
-                        {hasBankDetails ? (
-                          <Button asChild className="w-full">
-                            <Link href={`/member/services/${service.id}/apply`}>
-                              Apply Now
-                              <ArrowRight className="ml-2 h-4 w-4" />
-                            </Link>
-                          </Button>
-                        ) : (
-                          <Button asChild variant="outline" className="w-full bg-transparent">
-                            <Link href="/member/profile">
-                              <AlertTriangle className="mr-2 h-4 w-4" />
-                              Add Bank Details First
-                            </Link>
-                          </Button>
-                        )}
+                        <Button asChild className="w-full">
+                          <Link href={`/member/services/${service.id}/apply`}>
+                            Apply Now
+                          </Link>
+                        </Button>
                       </CardContent>
                     </Card>
                   ))}
@@ -232,22 +261,35 @@ export default function MemberServicesPage() {
                 <Card>
                   <CardContent className="py-10 text-center">
                     <Landmark className="h-10 w-10 text-muted-foreground mx-auto mb-3" />
-                    <p className="text-muted-foreground">No loan products available at this time.</p>
+                    <p className="text-muted-foreground">
+                      No loan products available at this time.
+                    </p>
                   </CardContent>
                 </Card>
               ) : (
                 <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
                   {loanTypes.map((loan) => (
-                    <Card key={loan.id} className="hover:shadow-md transition-shadow">
+                    <Card
+                      key={loan.id}
+                      className="hover:shadow-md transition-shadow"
+                    >
                       <CardHeader className="pb-2">
                         <div className="flex items-start justify-between">
                           <CardTitle className="text-lg">{loan.name}</CardTitle>
-                          <Badge variant={loan.requires_approval ? "outline" : "secondary"}>
-                            {loan.requires_approval ? "Requires Approval" : "Cooperative review"}
+                          <Badge
+                            variant={
+                              loan.requires_approval ? "outline" : "secondary"
+                            }
+                          >
+                            {loan.requires_approval
+                              ? "Requires Approval"
+                              : "Cooperative review"}
                           </Badge>
                         </div>
                         {loan.description && (
-                          <CardDescription className="line-clamp-2">{loan.description}</CardDescription>
+                          <CardDescription className="line-clamp-2">
+                            {loan.description}
+                          </CardDescription>
                         )}
                       </CardHeader>
                       <CardContent className="space-y-3">
@@ -259,22 +301,33 @@ export default function MemberServicesPage() {
                           <div className="flex items-center gap-1 text-muted-foreground">
                             <Clock className="h-3.5 w-3.5" />
                             <span>
-                              {loan.min_duration_months}–{loan.max_duration_months} months
+                              {loan.min_duration_months}–
+                              {loan.max_duration_months} months
                             </span>
                           </div>
                         </div>
                         <div className="bg-muted rounded-lg p-3 text-sm space-y-1">
                           <div className="flex justify-between">
-                            <span className="text-muted-foreground">Min amount</span>
-                            <span className="font-medium">{formatCurrency(loan.min_amount)}</span>
+                            <span className="text-muted-foreground">
+                              Min amount
+                            </span>
+                            <span className="font-medium">
+                              {formatCurrency(loan.min_amount)}
+                            </span>
                           </div>
                           <div className="flex justify-between">
-                            <span className="text-muted-foreground">Max amount</span>
-                            <span className="font-medium">{formatCurrency(loan.max_amount)}</span>
+                            <span className="text-muted-foreground">
+                              Max amount
+                            </span>
+                            <span className="font-medium">
+                              {formatCurrency(loan.max_amount)}
+                            </span>
                           </div>
                         </div>
                         <Button asChild className="w-full">
-                          <Link href={`/member/loans?product=${encodeURIComponent(loan.id)}`}>
+                          <Link
+                            href={`/member/loans?product=${encodeURIComponent(loan.id)}`}
+                          >
                             Apply Now
                             <ArrowRight className="ml-2 h-4 w-4" />
                           </Link>
@@ -292,22 +345,31 @@ export default function MemberServicesPage() {
                 <Card>
                   <CardContent className="py-10 text-center">
                     <PiggyBank className="h-10 w-10 text-muted-foreground mx-auto mb-3" />
-                    <p className="text-muted-foreground">No savings programs available at this time.</p>
+                    <p className="text-muted-foreground">
+                      No savings programs available at this time.
+                    </p>
                   </CardContent>
                 </Card>
               ) : (
                 <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
                   {savingsPrograms.map((program) => (
-                    <Card key={program.id} className="hover:shadow-md transition-shadow">
+                    <Card
+                      key={program.id}
+                      className="hover:shadow-md transition-shadow"
+                    >
                       <CardHeader className="pb-2">
                         <div className="flex items-start justify-between">
-                          <CardTitle className="text-lg">{program.program_name}</CardTitle>
+                          <CardTitle className="text-lg">
+                            {program.program_name}
+                          </CardTitle>
                           <Badge variant="outline" className="capitalize">
                             {program.program_type || "Savings"}
                           </Badge>
                         </div>
                         {program.description && (
-                          <CardDescription className="line-clamp-2">{program.description}</CardDescription>
+                          <CardDescription className="line-clamp-2">
+                            {program.description}
+                          </CardDescription>
                         )}
                       </CardHeader>
                       <CardContent className="space-y-3">
@@ -329,7 +391,9 @@ export default function MemberServicesPage() {
                               <CalendarDays className="h-3.5 w-3.5" />
                               <span>
                                 Matures{" "}
-                                {new Date(program.maturity_date).toLocaleDateString("en-NG", {
+                                {new Date(
+                                  program.maturity_date,
+                                ).toLocaleDateString("en-NG", {
                                   month: "short",
                                   year: "numeric",
                                 })}
@@ -346,25 +410,39 @@ export default function MemberServicesPage() {
                         <div className="bg-muted rounded-lg p-3 text-sm space-y-1">
                           {program.min_contribution ? (
                             <div className="flex justify-between">
-                              <span className="text-muted-foreground">Min contribution</span>
-                              <span className="font-medium">{formatCurrency(program.min_contribution)}</span>
+                              <span className="text-muted-foreground">
+                                Min contribution
+                              </span>
+                              <span className="font-medium">
+                                {formatCurrency(program.min_contribution)}
+                              </span>
                             </div>
                           ) : null}
                           {program.max_contribution ? (
                             <div className="flex justify-between">
-                              <span className="text-muted-foreground">Max contribution</span>
-                              <span className="font-medium">{formatCurrency(program.max_contribution)}</span>
+                              <span className="text-muted-foreground">
+                                Max contribution
+                              </span>
+                              <span className="font-medium">
+                                {formatCurrency(program.max_contribution)}
+                              </span>
                             </div>
                           ) : null}
                           {program.target_amount ? (
                             <div className="flex justify-between">
-                              <span className="text-muted-foreground">Target amount</span>
-                              <span className="font-medium">{formatCurrency(program.target_amount)}</span>
+                              <span className="text-muted-foreground">
+                                Target amount
+                              </span>
+                              <span className="font-medium">
+                                {formatCurrency(program.target_amount)}
+                              </span>
                             </div>
                           ) : null}
                         </div>
                         <Button asChild className="w-full">
-                          <Link href={`/member/savings?tab=programmes&programme=${encodeURIComponent(program.id)}`}>
+                          <Link
+                            href={`/member/savings?tab=programmes&programme=${encodeURIComponent(program.id)}`}
+                          >
                             View programme
                             <ArrowRight className="ml-2 h-4 w-4" />
                           </Link>
@@ -379,5 +457,5 @@ export default function MemberServicesPage() {
         )}
       </main>
     </div>
-  )
+  );
 }

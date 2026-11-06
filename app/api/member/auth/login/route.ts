@@ -1,3 +1,4 @@
+import { guardTurnstile } from "@/lib/turnstile";
 import { recordAdminEvent } from "@/lib/console/server";
 import { signInDetails } from "@/lib/sign-in-location";
 import { allowAuthRequest } from "@/lib/auth-actions";
@@ -9,6 +10,12 @@ import bcrypt from "bcryptjs";
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
+    const botError = await guardTurnstile(
+      request,
+      body.turnstileToken,
+      "login",
+    );
+    if (botError) return botError;
     const { email, memberId, password, loginMethod, cooperativeId } = body;
     const loginDetails = signInDetails(body);
 
@@ -87,7 +94,7 @@ export async function POST(request: NextRequest) {
         return NextResponse.json(
           {
             error:
-              "This email belongs to multiple cooperatives. Enter your Cooperative ID or sign in with your Member ID.",
+              "This email belongs to multiple memberships. Sign in with your Member ID.",
           },
           { status: 400 },
         );

@@ -1,43 +1,11 @@
-import { createMemberSavingsGoal } from "@/lib/create-member-savings-goal";
-import { type NextRequest, NextResponse } from "next/server";
-import { createAdminClient } from "@/lib/supabase/server";
-import { getMemberSession } from "@/lib/member-auth";
-
+export { POST } from "../savings/route";
 export const dynamic = "force-dynamic";
-
+import { GET as savings } from "../savings/route";
+import { NextResponse } from "next/server";
 export async function GET() {
-  try {
-    const session = await getMemberSession();
-
-    if (!session) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    const supabase = createAdminClient();
-
-    const { data: plans, error } = await supabase
-      .from("savings_plans")
-      .select("*")
-      .eq("member_id", session.memberId)
-      .eq("organization_id", session.organizationId)
-      .order("created_at", { ascending: false });
-
-    if (error) {
-      console.error("[v0] Savings plans fetch error:", error);
-      return NextResponse.json(
-        { error: "Failed to fetch savings plans" },
-        { status: 500 },
-      );
-    }
-
-    return NextResponse.json({ plans: plans || [] });
-  } catch (error) {
-    console.error("[v0] Savings plans API error:", error);
-    return NextResponse.json(
-      { error: "Internal server error" },
-      { status: 500 },
-    );
-  }
+  const response = await savings();
+  const body = await response.json();
+  return NextResponse.json(response.ok ? { plans: body.savingsPlans } : body, {
+    status: response.status,
+  });
 }
-
-export const POST = createMemberSavingsGoal;

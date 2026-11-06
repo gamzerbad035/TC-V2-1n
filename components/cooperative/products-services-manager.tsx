@@ -1,16 +1,16 @@
-"use client"
+"use client";
 
-import type React from "react"
+import type React from "react";
 
-import { useState, useEffect, useRef } from "react"
-import { Card, CardContent } from "@/components/ui/card"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Textarea } from "@/components/ui/textarea"
-import { Switch } from "@/components/ui/switch"
-import { Badge } from "@/components/ui/badge"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { useState, useEffect, useRef } from "react";
+import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Switch } from "@/components/ui/switch";
+import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Dialog,
   DialogContent,
@@ -18,9 +18,22 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
-} from "@/components/ui/dialog"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+} from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -30,61 +43,75 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
-import { Plus, Pencil, Trash2, CreditCard, Wallet, X, Upload, ImageIcon } from "lucide-react"
-import { toast } from "sonner"
-import Image from "next/image"
+} from "@/components/ui/alert-dialog";
+import {
+  Plus,
+  Pencil,
+  Trash2,
+  CreditCard,
+  Wallet,
+  X,
+  Upload,
+  ImageIcon,
+} from "lucide-react";
+import { toast } from "sonner";
+import Image from "next/image";
 
 interface LoanType {
-  id: string
-  name: string
-  code?: string
-  description?: string
-  interest_rate: number
-  interest_type?: string
-  min_amount: number
-  max_amount: number
-  min_duration_months: number
-  max_duration_months: number
-  processing_fee_percent?: number
-  requires_guarantor?: boolean
-  num_guarantors_required?: number
-  min_savings_percent?: number
-  status: string
-  images?: string[]
+  id: string;
+  name: string;
+  code?: string;
+  description?: string;
+  interest_rate: number;
+  interest_type?: string;
+  min_amount: number;
+  max_amount: number;
+  min_duration_months: number;
+  max_duration_months: number;
+  processing_fee_percent?: number;
+  requires_guarantor?: boolean;
+  num_guarantors_required?: number;
+  min_savings_percent?: number;
+  status: string;
+  images?: string[];
 }
 
 interface Service {
-  id: string
-  service_name: string
-  description?: string
-  category?: string
-  price?: number
-  interest_rate?: number
-  repayment_period_months?: number
-  eligibility_rules?: string
-  application_instructions?: string
-  status: string
-  images?: string[]
+  id: string;
+  service_name: string;
+  description?: string;
+  category?: string;
+  price?: number;
+  interest_rate?: number;
+  repayment_period_months?: number;
+  eligibility_rules?: string;
+  application_questions?: string[];
+  image_url?: string;
+  application_instructions?: string;
+  status: string;
+  images?: string[];
 }
 
 interface Props {
-  organizationId: string
+  organizationId: string;
 }
 
-const MAX_IMAGES = 4
+const MAX_IMAGES = 4;
 
 export function ProductsServicesManager({ organizationId }: Props) {
-  const [loans, setLoans] = useState<LoanType[]>([])
-  const [services, setServices] = useState<Service[]>([])
-  const [loading, setLoading] = useState(true)
-  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
-  const [itemToDelete, setItemToDelete] = useState<{ type: "loan" | "service"; id: string } | null>(null)
+  const [loans, setLoans] = useState<LoanType[]>([]);
+  const [services, setServices] = useState<Service[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [itemToDelete, setItemToDelete] = useState<{
+    type: "loan" | "service";
+    id: string;
+  } | null>(null);
 
   // Loan form state
-  const [loanDialogOpen, setLoanDialogOpen] = useState(false)
-  const [editingLoan, setEditingLoan] = useState<LoanType | null>(null)
-  const [loanLoading, setLoanLoading] = useState(false)
+  const [loanDialogOpen, setLoanDialogOpen] = useState(false);
+  const [editingLoan, setEditingLoan] = useState<LoanType | null>(null);
+  const [loanLoading, setLoanLoading] = useState(false);
   const [loanForm, setLoanForm] = useState({
     name: "",
     code: "",
@@ -100,15 +127,15 @@ export function ProductsServicesManager({ organizationId }: Props) {
     num_guarantors_required: 0,
     min_savings_percent: 0,
     status: "active",
-  })
+  });
 
   // Service form state
-  const [serviceDialogOpen, setServiceDialogOpen] = useState(false)
-  const [editingService, setEditingService] = useState<Service | null>(null)
-  const [serviceLoading, setServiceLoading] = useState(false)
-  const [serviceImages, setServiceImages] = useState<string[]>([])
-  const [serviceImageUploading, setServiceImageUploading] = useState(false)
-  const serviceFileInputRef = useRef<HTMLInputElement>(null)
+  const [serviceDialogOpen, setServiceDialogOpen] = useState(false);
+  const [editingService, setEditingService] = useState<Service | null>(null);
+  const [serviceLoading, setServiceLoading] = useState(false);
+  const [serviceImages, setServiceImages] = useState<string[]>([]);
+  const [serviceImageUploading, setServiceImageUploading] = useState(false);
+  const serviceFileInputRef = useRef<HTMLInputElement>(null);
   const [serviceForm, setServiceForm] = useState({
     service_name: "",
     description: "",
@@ -118,8 +145,9 @@ export function ProductsServicesManager({ organizationId }: Props) {
     repayment_period_months: 0,
     eligibility_rules: "",
     application_instructions: "",
+    application_questions: "",
     status: "active",
-  })
+  });
 
   const handleImageUpload = async (
     files: FileList | null,
@@ -127,71 +155,77 @@ export function ProductsServicesManager({ organizationId }: Props) {
     setImages: (images: string[]) => void,
     setUploading: (loading: boolean) => void,
   ) => {
-    if (!files || files.length === 0) return
+    if (!files || files.length === 0) return;
 
-    const remainingSlots = MAX_IMAGES - currentImages.length
+    const remainingSlots = MAX_IMAGES - currentImages.length;
     if (remainingSlots <= 0) {
-      toast.error(`Maximum ${MAX_IMAGES} images allowed`)
-      return
+      toast.error(`Maximum ${MAX_IMAGES} images allowed`);
+      return;
     }
 
-    const filesToUpload = Array.from(files).slice(0, remainingSlots)
-    setUploading(true)
+    const filesToUpload = Array.from(files).slice(0, remainingSlots);
+    setUploading(true);
 
     try {
       const uploadPromises = filesToUpload.map(async (file) => {
         // Validate file type
         if (!file.type.startsWith("image/")) {
-          throw new Error(`${file.name} is not an image file`)
+          throw new Error(`${file.name} is not an image file`);
         }
         // Validate file size (max 5MB)
         if (file.size > 5 * 1024 * 1024) {
-          throw new Error(`${file.name} exceeds 5MB limit`)
+          throw new Error(`${file.name} exceeds 5MB limit`);
         }
 
-        const formData = new FormData()
-        formData.append("file", file)
+        const formData = new FormData();
+        formData.append("file", file);
 
         const response = await fetch("/api/upload", {
           method: "POST",
           body: formData,
-        })
+        });
 
         if (!response.ok) {
-          const error = await response.json()
-          throw new Error(error.error || "Upload failed")
+          const error = await response.json();
+          throw new Error(error.error || "Upload failed");
         }
 
-        const { url } = await response.json()
-        return url
-      })
+        const { url } = await response.json();
+        return url;
+      });
 
-      const uploadedUrls = await Promise.all(uploadPromises)
-      setImages([...currentImages, ...uploadedUrls])
-      toast.success(`${uploadedUrls.length} image(s) uploaded successfully`)
+      const uploadedUrls = await Promise.all(uploadPromises);
+      setImages([...currentImages, ...uploadedUrls]);
+      toast.success(`${uploadedUrls.length} image(s) uploaded successfully`);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Failed to upload images")
+      toast.error(
+        error instanceof Error ? error.message : "Failed to upload images",
+      );
     } finally {
-      setUploading(false)
+      setUploading(false);
     }
-  }
+  };
 
-  const handleRemoveImage = async (url: string, currentImages: string[], setImages: (images: string[]) => void) => {
+  const handleRemoveImage = async (
+    url: string,
+    currentImages: string[],
+    setImages: (images: string[]) => void,
+  ) => {
     try {
       // Delete from blob storage
       await fetch("/api/upload/delete", {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ url }),
-      })
+      });
 
-      setImages(currentImages.filter((img) => img !== url))
-      toast.success("Image removed")
+      setImages(currentImages.filter((img) => img !== url));
+      toast.success("Image removed");
     } catch (error) {
       // Still remove from local state even if delete fails
-      setImages(currentImages.filter((img) => img !== url))
+      setImages(currentImages.filter((img) => img !== url));
     }
-  }
+  };
 
   const resetLoanForm = () => {
     setLoanForm({
@@ -209,9 +243,9 @@ export function ProductsServicesManager({ organizationId }: Props) {
       num_guarantors_required: 0,
       min_savings_percent: 0,
       status: "active",
-    })
-    setEditingLoan(null)
-  }
+    });
+    setEditingLoan(null);
+  };
 
   const resetServiceForm = () => {
     setServiceForm({
@@ -223,14 +257,15 @@ export function ProductsServicesManager({ organizationId }: Props) {
       repayment_period_months: 0,
       eligibility_rules: "",
       application_instructions: "",
+      application_questions: "",
       status: "active",
-    })
-    setEditingService(null)
-    setServiceImages([])
-  }
+    });
+    setEditingService(null);
+    setServiceImages([]);
+  };
 
   const openEditLoan = (loan: LoanType) => {
-    setEditingLoan(loan)
+    setEditingLoan(loan);
     setLoanForm({
       name: loan.name,
       code: loan.code || "",
@@ -246,13 +281,13 @@ export function ProductsServicesManager({ organizationId }: Props) {
       num_guarantors_required: loan.num_guarantors_required || 0,
       min_savings_percent: loan.min_savings_percent || 0,
       status: loan.status,
-    })
-    setServiceImages(loan.images || [])
-    setLoanDialogOpen(true)
-  }
+    });
+    setServiceImages(loan.images || []);
+    setLoanDialogOpen(true);
+  };
 
   const openEditService = (service: Service) => {
-    setEditingService(service)
+    setEditingService(service);
     setServiceForm({
       service_name: service.service_name,
       description: service.description || "",
@@ -262,13 +297,16 @@ export function ProductsServicesManager({ organizationId }: Props) {
       repayment_period_months: service.repayment_period_months || 0,
       eligibility_rules: service.eligibility_rules || "",
       application_instructions: service.application_instructions || "",
+      application_questions: (service.application_questions || []).join("\n"),
       status: service.status,
-    })
-    setServiceImages(service.images || [])
-    setServiceDialogOpen(true)
-  }
+    });
+    setServiceImages(
+      service.image_url ? [service.image_url] : service.images || [],
+    );
+    setServiceDialogOpen(true);
+  };
 
-  const [loadError,setLoadError]=useState("")
+  const [loadError, setLoadError] = useState("");
   // Fetch data
   useEffect(() => {
     const fetchData = async () => {
@@ -276,74 +314,86 @@ export function ProductsServicesManager({ organizationId }: Props) {
         const [loansRes, servicesRes] = await Promise.all([
           fetch(`/api/cooperative/loan-types?organizationId=${organizationId}`),
           fetch(`/api/cooperative/services?organizationId=${organizationId}`),
-        ])
+        ]);
 
-        if(!loansRes.ok||!servicesRes.ok)throw new Error("Some products could not be loaded. Refresh to try again.")
-        setLoadError("")
+        if (!loansRes.ok || !servicesRes.ok)
+          throw new Error(
+            "Some products could not be loaded. Refresh to try again.",
+          );
+        setLoadError("");
         if (loansRes.ok) {
-          const loansData = await loansRes.json()
-          setLoans(loansData.loanTypes || [])
+          const loansData = await loansRes.json();
+          setLoans(loansData.loanTypes || []);
         }
 
         if (servicesRes.ok) {
-          const servicesData = await servicesRes.json()
-          setServices(servicesData.services || [])
+          const servicesData = await servicesRes.json();
+          setServices(servicesData.services || []);
         }
       } catch (error) {
-        setLoadError(error instanceof Error?error.message:"Products could not be loaded")
+        setLoadError(
+          error instanceof Error
+            ? error.message
+            : "Products could not be loaded",
+        );
       } finally {
-        setLoading(false)
+        setLoading(false);
       }
-    }
+    };
 
-    fetchData()
-  }, [organizationId])
+    fetchData();
+  }, [organizationId]);
 
   const handleSaveLoan = async () => {
     // Smart validation
     if (!loanForm.name?.trim()) {
-      toast.error("Product name is required")
-      return
+      toast.error("Product name is required");
+      return;
     }
 
     if (loanForm.interest_rate < 0 || loanForm.interest_rate > 100) {
-      toast.error("Interest rate must be between 0% and 100%")
-      return
+      toast.error("Interest rate must be between 0% and 100%");
+      return;
     }
 
     if (loanForm.min_amount <= 0) {
-      toast.error("Minimum amount must be greater than 0")
-      return
+      toast.error("Minimum amount must be greater than 0");
+      return;
     }
 
     if (loanForm.max_amount <= 0) {
-      toast.error("Maximum amount must be greater than 0")
-      return
+      toast.error("Maximum amount must be greater than 0");
+      return;
     }
 
     if (loanForm.min_amount > loanForm.max_amount) {
-      toast.error("Minimum amount cannot exceed maximum amount")
-      return
+      toast.error("Minimum amount cannot exceed maximum amount");
+      return;
     }
 
-    if (loanForm.min_duration_months <= 0 || loanForm.max_duration_months <= 0) {
-      toast.error("Duration must be at least 1 month")
-      return
+    if (
+      loanForm.min_duration_months <= 0 ||
+      loanForm.max_duration_months <= 0
+    ) {
+      toast.error("Duration must be at least 1 month");
+      return;
     }
 
     if (loanForm.min_duration_months > loanForm.max_duration_months) {
-      toast.error("Minimum duration cannot exceed maximum duration")
-      return
+      toast.error("Minimum duration cannot exceed maximum duration");
+      return;
     }
 
     if (loanForm.requires_guarantor && loanForm.num_guarantors_required <= 0) {
-      toast.error("Please specify number of guarantors required")
-      return
+      toast.error("Please specify number of guarantors required");
+      return;
     }
 
-    setLoanLoading(true)
+    setLoanLoading(true);
     try {
-      const url = editingLoan ? `/api/cooperative/loan-types/${editingLoan.id}` : "/api/cooperative/loan-types"
+      const url = editingLoan
+        ? `/api/cooperative/loan-types/${editingLoan.id}`
+        : "/api/cooperative/loan-types";
 
       const response = await fetch(url, {
         method: editingLoan ? "PUT" : "POST",
@@ -355,57 +405,69 @@ export function ProductsServicesManager({ organizationId }: Props) {
           description: loanForm.description?.trim() || undefined,
           organizationId,
         }),
-      })
+      });
 
       if (!response.ok) {
-        const error = await response.json()
-        throw new Error(error.error || "Failed to save loan product")
+        const error = await response.json();
+        throw new Error(error.error || "Failed to save loan product");
       }
 
-      const data = await response.json()
+      const data = await response.json();
 
       if (editingLoan) {
-        setLoans(loans.map((l) => (l.id === editingLoan.id ? data.loanType : l)))
-        toast.success("Loan product updated successfully")
+        setLoans(
+          loans.map((l) => (l.id === editingLoan.id ? data.loanType : l)),
+        );
+        toast.success("Loan product updated successfully");
       } else {
-        setLoans([...loans, data.loanType])
-        toast.success("Loan product created successfully")
+        setLoans([...loans, data.loanType]);
+        toast.success("Loan product created successfully");
       }
 
-      setLoanDialogOpen(false)
-      resetLoanForm()
+      setLoanDialogOpen(false);
+      resetLoanForm();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Failed to save loan product")
+      toast.error(
+        error instanceof Error ? error.message : "Failed to save loan product",
+      );
     } finally {
-      setLoanLoading(false)
+      setLoanLoading(false);
     }
-  }
+  };
 
   const handleSaveService = async () => {
     // Smart validation
     if (!serviceForm.service_name?.trim()) {
-      toast.error("Service name is required")
-      return
+      toast.error("Service name is required");
+      return;
     }
 
     if (serviceForm.price && serviceForm.price < 0) {
-      toast.error("Price cannot be negative")
-      return
+      toast.error("Price cannot be negative");
+      return;
     }
 
-    if (serviceForm.interest_rate && (serviceForm.interest_rate < 0 || serviceForm.interest_rate > 100)) {
-      toast.error("Interest rate must be between 0% and 100%")
-      return
+    if (
+      serviceForm.interest_rate &&
+      (serviceForm.interest_rate < 0 || serviceForm.interest_rate > 100)
+    ) {
+      toast.error("Interest rate must be between 0% and 100%");
+      return;
     }
 
-    if (serviceForm.repayment_period_months && serviceForm.repayment_period_months < 0) {
-      toast.error("Repayment period cannot be negative")
-      return
+    if (
+      serviceForm.repayment_period_months &&
+      serviceForm.repayment_period_months < 0
+    ) {
+      toast.error("Repayment period cannot be negative");
+      return;
     }
 
-    setServiceLoading(true)
+    setServiceLoading(true);
     try {
-      const url = editingService ? `/api/cooperative/services/${editingService.id}` : "/api/cooperative/services"
+      const url = editingService
+        ? `/api/cooperative/services/${editingService.id}`
+        : "/api/cooperative/services";
 
       const response = await fetch(url, {
         method: editingService ? "PUT" : "POST",
@@ -413,67 +475,80 @@ export function ProductsServicesManager({ organizationId }: Props) {
         body: JSON.stringify({
           ...serviceForm,
           service_name: serviceForm.service_name.trim(),
-          description: serviceForm.description?.trim() || undefined,
-          eligibility_rules: serviceForm.eligibility_rules?.trim() || undefined,
-          application_instructions: serviceForm.application_instructions?.trim() || undefined,
+          description: serviceForm.description?.trim() || "",
+          eligibility_rules: serviceForm.eligibility_rules?.trim() || "",
+          application_instructions:
+            serviceForm.application_instructions?.trim() || "",
+          application_questions: serviceForm.application_questions
+            .split("\n")
+            .map((question) => question.trim())
+            .filter(Boolean),
           images: serviceImages,
           organizationId,
         }),
-      })
+      });
 
       if (!response.ok) {
-        const error = await response.json()
-        throw new Error(error.error || "Failed to save service")
+        const error = await response.json();
+        throw new Error(error.error || "Failed to save service");
       }
 
-      const data = await response.json()
+      const data = await response.json();
 
       if (editingService) {
-        setServices(services.map((s) => (s.id === editingService.id ? data.service : s)))
-        toast.success("Service updated successfully")
+        setServices(
+          services.map((s) => (s.id === editingService.id ? data.service : s)),
+        );
+        toast.success("Service updated successfully");
       } else {
-        setServices([...services, data.service])
-        toast.success("Service created successfully")
+        setServices([...services, data.service]);
+        toast.success("Service created successfully");
       }
 
-      setServiceDialogOpen(false)
-      resetServiceForm()
+      setServiceDialogOpen(false);
+      resetServiceForm();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Failed to save service")
+      toast.error(
+        error instanceof Error ? error.message : "Failed to save service",
+      );
     } finally {
-      setServiceLoading(false)
+      setServiceLoading(false);
     }
-  }
+  };
 
   const handleDelete = async () => {
-    if (!itemToDelete) return
+    if (!itemToDelete) return;
 
     try {
       const url =
         itemToDelete.type === "loan"
           ? `/api/cooperative/loan-types/${itemToDelete.id}`
-          : `/api/cooperative/services/${itemToDelete.id}`
+          : `/api/cooperative/services/${itemToDelete.id}`;
 
       const response = await fetch(url, {
         method: "DELETE",
-      })
+      });
 
-      if (!response.ok) throw new Error("Delete failed")
+      if (!response.ok) throw new Error("Delete failed");
 
       if (itemToDelete.type === "loan") {
-        setLoans(loans.filter((l) => l.id !== itemToDelete.id))
-        toast.success("Loan product deleted")
+        setLoans(loans.filter((l) => l.id !== itemToDelete.id));
+        toast.success("Loan product deleted");
       } else {
-        setServices(services.filter((s) => s.id !== itemToDelete.id))
-        toast.success("Service deleted")
+        setServices(
+          services.map((s) =>
+            s.id === itemToDelete.id ? { ...s, status: "inactive" } : s,
+          ),
+        );
+        toast.success("Service archived");
       }
     } catch (error) {
-      toast.error("Failed to delete item")
+      toast.error("Failed to delete item");
     } finally {
-      setDeleteDialogOpen(false)
-      setItemToDelete(null)
+      setDeleteDialogOpen(false);
+      setItemToDelete(null);
     }
-  }
+  };
 
   const ImageUploadSection = ({
     images,
@@ -482,18 +557,26 @@ export function ProductsServicesManager({ organizationId }: Props) {
     setUploading,
     fileInputRef,
   }: {
-    images: string[]
-    setImages: (images: string[]) => void
-    uploading: boolean
-    setUploading: (loading: boolean) => void
-    fileInputRef: React.RefObject<HTMLInputElement>
+    images: string[];
+    setImages: (images: string[]) => void;
+    uploading: boolean;
+    setUploading: (loading: boolean) => void;
+    fileInputRef: React.RefObject<HTMLInputElement>;
   }) => (
     <div className="space-y-3">
       <Label>Product Images (Max {MAX_IMAGES})</Label>
       <div className="grid grid-cols-2 gap-3">
         {images.map((url, index) => (
-          <div key={index} className="relative group aspect-video rounded-lg overflow-hidden border">
-            <Image src={url || "/placeholder.svg"} alt={`Product image ${index + 1}`} fill className="object-cover" />
+          <div
+            key={index}
+            className="relative group aspect-video rounded-lg overflow-hidden border"
+          >
+            <Image
+              src={url || "/placeholder.svg"}
+              alt={`Product image ${index + 1}`}
+              fill
+              className="object-cover"
+            />
             <button
               type="button"
               onClick={() => handleRemoveImage(url, images, setImages)}
@@ -527,25 +610,34 @@ export function ProductsServicesManager({ organizationId }: Props) {
         accept="image/*"
         multiple
         className="hidden"
-        onChange={(e) => handleImageUpload(e.target.files, images, setImages, setUploading)}
+        onChange={(e) =>
+          handleImageUpload(e.target.files, images, setImages, setUploading)
+        }
       />
       <p className="text-xs text-muted-foreground">
         {images.length}/{MAX_IMAGES} images uploaded. Max 5MB per image.
       </p>
     </div>
-  )
+  );
 
   if (loading) {
     return (
       <div className="flex items-center justify-center h-64">
         <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
       </div>
-    )
+    );
   }
 
   return (
     <div className="space-y-6">
-      {loadError&&<p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">{loadError}</p>}
+      {loadError && (
+        <p
+          role="alert"
+          className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800"
+        >
+          {loadError}
+        </p>
+      )}
       <Tabs defaultValue="loans" className="w-full">
         <TabsList className="grid w-full grid-cols-2">
           <TabsTrigger value="loans" className="flex items-center gap-2">
@@ -563,13 +655,15 @@ export function ProductsServicesManager({ organizationId }: Props) {
           <div className="flex items-center justify-between">
             <div>
               <h2 className="text-xl font-semibold">Loan Products</h2>
-              <p className="text-sm text-muted-foreground">Configure loan products available to members</p>
+              <p className="text-sm text-muted-foreground">
+                Configure loan products available to members
+              </p>
             </div>
             <Dialog
               open={loanDialogOpen}
               onOpenChange={(open) => {
-                setLoanDialogOpen(open)
-                if (!open) resetLoanForm()
+                setLoanDialogOpen(open);
+                if (!open) resetLoanForm();
               }}
             >
               <DialogTrigger asChild>
@@ -580,8 +674,12 @@ export function ProductsServicesManager({ organizationId }: Props) {
               </DialogTrigger>
               <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
                 <DialogHeader>
-                  <DialogTitle>{editingLoan ? "Edit Loan Product" : "Create Loan Product"}</DialogTitle>
-                  <DialogDescription>Configure the loan product terms and requirements</DialogDescription>
+                  <DialogTitle>
+                    {editingLoan ? "Edit Loan Product" : "Create Loan Product"}
+                  </DialogTitle>
+                  <DialogDescription>
+                    Configure the loan product terms and requirements
+                  </DialogDescription>
                 </DialogHeader>
 
                 <div className="grid gap-6 py-4">
@@ -592,7 +690,9 @@ export function ProductsServicesManager({ organizationId }: Props) {
                         id="loan-name"
                         placeholder="e.g., Emergency Loan"
                         value={loanForm.name}
-                        onChange={(e) => setLoanForm({ ...loanForm, name: e.target.value })}
+                        onChange={(e) =>
+                          setLoanForm({ ...loanForm, name: e.target.value })
+                        }
                       />
                     </div>
                     <div className="space-y-2">
@@ -601,7 +701,12 @@ export function ProductsServicesManager({ organizationId }: Props) {
                         id="loan-code"
                         placeholder="e.g., EML"
                         value={loanForm.code}
-                        onChange={(e) => setLoanForm({ ...loanForm, code: e.target.value.toUpperCase() })}
+                        onChange={(e) =>
+                          setLoanForm({
+                            ...loanForm,
+                            code: e.target.value.toUpperCase(),
+                          })
+                        }
                       />
                     </div>
                   </div>
@@ -612,7 +717,12 @@ export function ProductsServicesManager({ organizationId }: Props) {
                       id="loan-description"
                       placeholder="Describe the loan product..."
                       value={loanForm.description}
-                      onChange={(e) => setLoanForm({ ...loanForm, description: e.target.value })}
+                      onChange={(e) =>
+                        setLoanForm({
+                          ...loanForm,
+                          description: e.target.value,
+                        })
+                      }
                     />
                   </div>
 
@@ -626,7 +736,11 @@ export function ProductsServicesManager({ organizationId }: Props) {
                         step="0.1"
                         value={loanForm.interest_rate}
                         onChange={(e) =>
-                          setLoanForm({ ...loanForm, interest_rate: Number.parseFloat(e.target.value) || 0 })
+                          setLoanForm({
+                            ...loanForm,
+                            interest_rate:
+                              Number.parseFloat(e.target.value) || 0,
+                          })
                         }
                       />
                     </div>
@@ -634,14 +748,18 @@ export function ProductsServicesManager({ organizationId }: Props) {
                       <Label htmlFor="interest-type">Interest Type</Label>
                       <Select
                         value={loanForm.interest_type}
-                        onValueChange={(value) => setLoanForm({ ...loanForm, interest_type: value })}
+                        onValueChange={(value) =>
+                          setLoanForm({ ...loanForm, interest_type: value })
+                        }
                       >
                         <SelectTrigger>
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
                           <SelectItem value="flat">Flat Rate</SelectItem>
-                          <SelectItem value="reducing">Reducing Balance</SelectItem>
+                          <SelectItem value="reducing">
+                            Reducing Balance
+                          </SelectItem>
                         </SelectContent>
                       </Select>
                     </div>
@@ -655,7 +773,12 @@ export function ProductsServicesManager({ organizationId }: Props) {
                         type="number"
                         min="0"
                         value={loanForm.min_amount}
-                        onChange={(e) => setLoanForm({ ...loanForm, min_amount: Number.parseInt(e.target.value) || 0 })}
+                        onChange={(e) =>
+                          setLoanForm({
+                            ...loanForm,
+                            min_amount: Number.parseInt(e.target.value) || 0,
+                          })
+                        }
                       />
                     </div>
                     <div className="space-y-2">
@@ -665,33 +788,50 @@ export function ProductsServicesManager({ organizationId }: Props) {
                         type="number"
                         min="0"
                         value={loanForm.max_amount}
-                        onChange={(e) => setLoanForm({ ...loanForm, max_amount: Number.parseInt(e.target.value) || 0 })}
+                        onChange={(e) =>
+                          setLoanForm({
+                            ...loanForm,
+                            max_amount: Number.parseInt(e.target.value) || 0,
+                          })
+                        }
                       />
                     </div>
                   </div>
 
                   <div className="grid grid-cols-2 gap-4">
                     <div className="space-y-2">
-                      <Label htmlFor="min-duration">Min Duration (Months)</Label>
+                      <Label htmlFor="min-duration">
+                        Min Duration (Months)
+                      </Label>
                       <Input
                         id="min-duration"
                         type="number"
                         min="1"
                         value={loanForm.min_duration_months}
                         onChange={(e) =>
-                          setLoanForm({ ...loanForm, min_duration_months: Number.parseInt(e.target.value) || 1 })
+                          setLoanForm({
+                            ...loanForm,
+                            min_duration_months:
+                              Number.parseInt(e.target.value) || 1,
+                          })
                         }
                       />
                     </div>
                     <div className="space-y-2">
-                      <Label htmlFor="max-duration">Max Duration (Months)</Label>
+                      <Label htmlFor="max-duration">
+                        Max Duration (Months)
+                      </Label>
                       <Input
                         id="max-duration"
                         type="number"
                         min="1"
                         value={loanForm.max_duration_months}
                         onChange={(e) =>
-                          setLoanForm({ ...loanForm, max_duration_months: Number.parseInt(e.target.value) || 1 })
+                          setLoanForm({
+                            ...loanForm,
+                            max_duration_months:
+                              Number.parseInt(e.target.value) || 1,
+                          })
                         }
                       />
                     </div>
@@ -707,17 +847,22 @@ export function ProductsServicesManager({ organizationId }: Props) {
                         step="0.1"
                         value={loanForm.processing_fee_percent}
                         onChange={(e) =>
-                          setLoanForm({ ...loanForm, processing_fee_percent: Number.parseFloat(e.target.value) || 0 })
+                          setLoanForm({
+                            ...loanForm,
+                            processing_fee_percent:
+                              Number.parseFloat(e.target.value) || 0,
+                          })
                         }
                       />
                     </div>
-
                   </div>
 
                   <div className="flex items-center justify-between rounded-lg border p-4">
                     <div className="space-y-0.5">
                       <Label>Requires Guarantor</Label>
-                      <p className="text-sm text-muted-foreground">Members need guarantors to apply</p>
+                      <p className="text-sm text-muted-foreground">
+                        Members need guarantors to apply
+                      </p>
                     </div>
                     <Switch
                       checked={loanForm.requires_guarantor}
@@ -733,14 +878,20 @@ export function ProductsServicesManager({ organizationId }: Props) {
 
                   {loanForm.requires_guarantor && (
                     <div className="space-y-2">
-                      <Label htmlFor="num-guarantors">Number of Guarantors Required</Label>
+                      <Label htmlFor="num-guarantors">
+                        Number of Guarantors Required
+                      </Label>
                       <Input
                         id="num-guarantors"
                         type="number"
                         min="1"
                         value={loanForm.num_guarantors_required}
                         onChange={(e) =>
-                          setLoanForm({ ...loanForm, num_guarantors_required: Number.parseInt(e.target.value) || 1 })
+                          setLoanForm({
+                            ...loanForm,
+                            num_guarantors_required:
+                              Number.parseInt(e.target.value) || 1,
+                          })
                         }
                       />
                     </div>
@@ -750,7 +901,9 @@ export function ProductsServicesManager({ organizationId }: Props) {
                     <Label htmlFor="loan-status">Status</Label>
                     <Select
                       value={loanForm.status}
-                      onValueChange={(value) => setLoanForm({ ...loanForm, status: value })}
+                      onValueChange={(value) =>
+                        setLoanForm({ ...loanForm, status: value })
+                      }
                     >
                       <SelectTrigger>
                         <SelectValue />
@@ -764,11 +917,18 @@ export function ProductsServicesManager({ organizationId }: Props) {
                 </div>
 
                 <div className="flex justify-end gap-3">
-                  <Button variant="outline" onClick={() => setLoanDialogOpen(false)}>
+                  <Button
+                    variant="outline"
+                    onClick={() => setLoanDialogOpen(false)}
+                  >
                     Cancel
                   </Button>
                   <Button onClick={handleSaveLoan} disabled={loanLoading}>
-                    {loanLoading ? "Saving..." : editingLoan ? "Update" : "Create"}
+                    {loanLoading
+                      ? "Saving..."
+                      : editingLoan
+                        ? "Update"
+                        : "Create"}
                   </Button>
                 </div>
               </DialogContent>
@@ -819,33 +979,52 @@ export function ProductsServicesManager({ organizationId }: Props) {
                           )}
                           <div>
                             <p className="font-medium">{loan.name}</p>
-                            {loan.code && <p className="text-xs text-muted-foreground">{loan.code}</p>}
+                            {loan.code && (
+                              <p className="text-xs text-muted-foreground">
+                                {loan.code}
+                              </p>
+                            )}
                           </div>
                         </div>
                       </TableCell>
                       <TableCell>
-                        {loan.interest_rate}% {loan.interest_type === "reducing" ? "(Reducing)" : "(Flat)"}
+                        {loan.interest_rate}%{" "}
+                        {loan.interest_type === "reducing"
+                          ? "(Reducing)"
+                          : "(Flat)"}
                       </TableCell>
                       <TableCell>
-                        ₦{loan.min_amount.toLocaleString()} - ₦{loan.max_amount.toLocaleString()}
+                        ₦{loan.min_amount.toLocaleString()} - ₦
+                        {loan.max_amount.toLocaleString()}
                       </TableCell>
                       <TableCell>
-                        {loan.min_duration_months} - {loan.max_duration_months} months
+                        {loan.min_duration_months} - {loan.max_duration_months}{" "}
+                        months
                       </TableCell>
                       <TableCell>
-                        <Badge variant={loan.status === "active" ? "default" : "secondary"}>{loan.status}</Badge>
+                        <Badge
+                          variant={
+                            loan.status === "active" ? "default" : "secondary"
+                          }
+                        >
+                          {loan.status}
+                        </Badge>
                       </TableCell>
                       <TableCell className="text-right">
                         <div className="flex justify-end gap-2">
-                          <Button variant="ghost" size="icon" onClick={() => openEditLoan(loan)}>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => openEditLoan(loan)}
+                          >
                             <Pencil className="h-4 w-4" />
                           </Button>
                           <Button
                             variant="ghost"
                             size="icon"
                             onClick={() => {
-                              setItemToDelete({ type: "loan", id: loan.id })
-                              setDeleteDialogOpen(true)
+                              setItemToDelete({ type: "loan", id: loan.id });
+                              setDeleteDialogOpen(true);
                             }}
                           >
                             <Trash2 className="h-4 w-4" />
@@ -865,13 +1044,15 @@ export function ProductsServicesManager({ organizationId }: Props) {
           <div className="flex items-center justify-between">
             <div>
               <h2 className="text-xl font-semibold">Other Services</h2>
-              <p className="text-sm text-muted-foreground">Add other services like savings products, insurance, etc.</p>
+              <p className="text-sm text-muted-foreground">
+                Add other services like savings products, insurance, etc.
+              </p>
             </div>
             <Dialog
               open={serviceDialogOpen}
               onOpenChange={(open) => {
-                setServiceDialogOpen(open)
-                if (!open) resetServiceForm()
+                setServiceDialogOpen(open);
+                if (!open) resetServiceForm();
               }}
             >
               <DialogTrigger asChild>
@@ -882,8 +1063,12 @@ export function ProductsServicesManager({ organizationId }: Props) {
               </DialogTrigger>
               <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
                 <DialogHeader>
-                  <DialogTitle>{editingService ? "Edit Service" : "Create Service"}</DialogTitle>
-                  <DialogDescription>Configure the service details and requirements</DialogDescription>
+                  <DialogTitle>
+                    {editingService ? "Edit Service" : "Create Service"}
+                  </DialogTitle>
+                  <DialogDescription>
+                    Configure the service details and requirements
+                  </DialogDescription>
                 </DialogHeader>
 
                 <div className="grid gap-6 py-4">
@@ -892,7 +1077,9 @@ export function ProductsServicesManager({ organizationId }: Props) {
                     setImages={setServiceImages}
                     uploading={serviceImageUploading}
                     setUploading={setServiceImageUploading}
-                    fileInputRef={serviceFileInputRef as React.RefObject<HTMLInputElement>}
+                    fileInputRef={
+                      serviceFileInputRef as React.RefObject<HTMLInputElement>
+                    }
                   />
 
                   <div className="grid grid-cols-2 gap-4">
@@ -902,14 +1089,21 @@ export function ProductsServicesManager({ organizationId }: Props) {
                         id="service-name"
                         placeholder="e.g., Fixed Deposit"
                         value={serviceForm.service_name}
-                        onChange={(e) => setServiceForm({ ...serviceForm, service_name: e.target.value })}
+                        onChange={(e) =>
+                          setServiceForm({
+                            ...serviceForm,
+                            service_name: e.target.value,
+                          })
+                        }
                       />
                     </div>
                     <div className="space-y-2">
                       <Label htmlFor="service-category">Category</Label>
                       <Select
                         value={serviceForm.category}
-                        onValueChange={(value) => setServiceForm({ ...serviceForm, category: value })}
+                        onValueChange={(value) =>
+                          setServiceForm({ ...serviceForm, category: value })
+                        }
                       >
                         <SelectTrigger>
                           <SelectValue />
@@ -918,7 +1112,9 @@ export function ProductsServicesManager({ organizationId }: Props) {
                           <SelectItem value="savings">Savings</SelectItem>
                           <SelectItem value="investment">Investment</SelectItem>
                           <SelectItem value="insurance">Insurance</SelectItem>
-                          <SelectItem value="financial">Financial Services</SelectItem>
+                          <SelectItem value="financial">
+                            Financial Services
+                          </SelectItem>
                           <SelectItem value="welfare">Welfare</SelectItem>
                           <SelectItem value="other">Other</SelectItem>
                         </SelectContent>
@@ -932,7 +1128,12 @@ export function ProductsServicesManager({ organizationId }: Props) {
                       id="service-description"
                       placeholder="Describe the service..."
                       value={serviceForm.description}
-                      onChange={(e) => setServiceForm({ ...serviceForm, description: e.target.value })}
+                      onChange={(e) =>
+                        setServiceForm({
+                          ...serviceForm,
+                          description: e.target.value,
+                        })
+                      }
                     />
                   </div>
 
@@ -945,12 +1146,17 @@ export function ProductsServicesManager({ organizationId }: Props) {
                         min="0"
                         value={serviceForm.price}
                         onChange={(e) =>
-                          setServiceForm({ ...serviceForm, price: Number.parseFloat(e.target.value) || 0 })
+                          setServiceForm({
+                            ...serviceForm,
+                            price: Number.parseFloat(e.target.value) || 0,
+                          })
                         }
                       />
                     </div>
                     <div className="space-y-2">
-                      <Label htmlFor="service-interest">Interest Rate (%)</Label>
+                      <Label htmlFor="service-interest">
+                        Interest Rate (%)
+                      </Label>
                       <Input
                         id="service-interest"
                         type="number"
@@ -958,7 +1164,11 @@ export function ProductsServicesManager({ organizationId }: Props) {
                         step="0.1"
                         value={serviceForm.interest_rate}
                         onChange={(e) =>
-                          setServiceForm({ ...serviceForm, interest_rate: Number.parseFloat(e.target.value) || 0 })
+                          setServiceForm({
+                            ...serviceForm,
+                            interest_rate:
+                              Number.parseFloat(e.target.value) || 0,
+                          })
                         }
                       />
                     </div>
@@ -972,7 +1182,8 @@ export function ProductsServicesManager({ organizationId }: Props) {
                         onChange={(e) =>
                           setServiceForm({
                             ...serviceForm,
-                            repayment_period_months: Number.parseInt(e.target.value) || 0,
+                            repayment_period_months:
+                              Number.parseInt(e.target.value) || 0,
                           })
                         }
                       />
@@ -985,25 +1196,60 @@ export function ProductsServicesManager({ organizationId }: Props) {
                       id="eligibility-rules"
                       placeholder="Who can apply for this service..."
                       value={serviceForm.eligibility_rules}
-                      onChange={(e) => setServiceForm({ ...serviceForm, eligibility_rules: e.target.value })}
+                      onChange={(e) =>
+                        setServiceForm({
+                          ...serviceForm,
+                          eligibility_rules: e.target.value,
+                        })
+                      }
                     />
                   </div>
 
                   <div className="space-y-2">
-                    <Label htmlFor="application-instructions">Application Instructions</Label>
+                    <Label htmlFor="application-instructions">
+                      Application Instructions
+                    </Label>
                     <Textarea
                       id="application-instructions"
                       placeholder="How to apply for this service..."
                       value={serviceForm.application_instructions}
-                      onChange={(e) => setServiceForm({ ...serviceForm, application_instructions: e.target.value })}
+                      onChange={(e) =>
+                        setServiceForm({
+                          ...serviceForm,
+                          application_instructions: e.target.value,
+                        })
+                      }
                     />
                   </div>
 
                   <div className="space-y-2">
+                    <Label htmlFor="service-questions">
+                      Required application questions
+                    </Label>
+                    <Textarea
+                      id="service-questions"
+                      value={serviceForm.application_questions}
+                      onChange={(e) =>
+                        setServiceForm({
+                          ...serviceForm,
+                          application_questions: e.target.value,
+                        })
+                      }
+                      rows={4}
+                      placeholder="One question per line, e.g. delivery location or item specification"
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      Up to 10 questions. Members must answer each question. Do
+                      not request passwords, payment codes or full card details.
+                    </p>
+                  </div>
+                  <div className="space-y-2">
                     <Label htmlFor="service-status">Status</Label>
                     <Select
                       value={serviceForm.status}
-                      onValueChange={(value) => setServiceForm({ ...serviceForm, status: value })}
+                      onValueChange={(value) =>
+                        setServiceForm({ ...serviceForm, status: value })
+                      }
                     >
                       <SelectTrigger>
                         <SelectValue />
@@ -1017,11 +1263,21 @@ export function ProductsServicesManager({ organizationId }: Props) {
                 </div>
 
                 <div className="flex justify-end gap-3">
-                  <Button variant="outline" onClick={() => setServiceDialogOpen(false)}>
+                  <Button
+                    variant="outline"
+                    onClick={() => setServiceDialogOpen(false)}
+                  >
                     Cancel
                   </Button>
-                  <Button onClick={handleSaveService} disabled={serviceLoading || serviceImageUploading}>
-                    {serviceLoading ? "Saving..." : editingService ? "Update" : "Create"}
+                  <Button
+                    onClick={handleSaveService}
+                    disabled={serviceLoading || serviceImageUploading}
+                  >
+                    {serviceLoading
+                      ? "Saving..."
+                      : editingService
+                        ? "Update"
+                        : "Create"}
                   </Button>
                 </div>
               </DialogContent>
@@ -1034,7 +1290,8 @@ export function ProductsServicesManager({ organizationId }: Props) {
                 <Wallet className="h-12 w-12 text-muted-foreground mb-4" />
                 <h3 className="text-lg font-medium">No services yet</h3>
                 <p className="text-sm text-muted-foreground text-center mt-1">
-                  Create your first service to offer additional products to members
+                  Create your first service to offer additional products to
+                  members
                 </p>
               </CardContent>
             </Card>
@@ -1071,30 +1328,53 @@ export function ProductsServicesManager({ organizationId }: Props) {
                             </div>
                           )}
                           <div>
-                            <p className="font-medium">{service.service_name}</p>
+                            <p className="font-medium">
+                              {service.service_name}
+                            </p>
                             {service.description && (
-                              <p className="text-xs text-muted-foreground line-clamp-1">{service.description}</p>
+                              <p className="text-xs text-muted-foreground line-clamp-1">
+                                {service.description}
+                              </p>
                             )}
                           </div>
                         </div>
                       </TableCell>
-                      <TableCell className="capitalize">{service.category || "Other"}</TableCell>
-                      <TableCell>₦{(service.price || 0).toLocaleString()}</TableCell>
+                      <TableCell className="capitalize">
+                        {service.category || "Other"}
+                      </TableCell>
+                      <TableCell>
+                        ₦{(service.price || 0).toLocaleString()}
+                      </TableCell>
                       <TableCell>{service.interest_rate || 0}%</TableCell>
                       <TableCell>
-                        <Badge variant={service.status === "active" ? "default" : "secondary"}>{service.status}</Badge>
+                        <Badge
+                          variant={
+                            service.status === "active"
+                              ? "default"
+                              : "secondary"
+                          }
+                        >
+                          {service.status}
+                        </Badge>
                       </TableCell>
                       <TableCell className="text-right">
                         <div className="flex justify-end gap-2">
-                          <Button variant="ghost" size="icon" onClick={() => openEditService(service)}>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => openEditService(service)}
+                          >
                             <Pencil className="h-4 w-4" />
                           </Button>
                           <Button
                             variant="ghost"
                             size="icon"
                             onClick={() => {
-                              setItemToDelete({ type: "service", id: service.id })
-                              setDeleteDialogOpen(true)
+                              setItemToDelete({
+                                type: "service",
+                                id: service.id,
+                              });
+                              setDeleteDialogOpen(true);
                             }}
                           >
                             <Trash2 className="h-4 w-4" />
@@ -1116,19 +1396,23 @@ export function ProductsServicesManager({ organizationId }: Props) {
           <AlertDialogHeader>
             <AlertDialogTitle>Are you sure?</AlertDialogTitle>
             <AlertDialogDescription>
-              This will permanently delete this {itemToDelete?.type === "loan" ? "loan product" : "service"}. Members
-              will no longer be able to apply for it.
+              {itemToDelete?.type === "loan"
+                ? "This will permanently delete this loan product."
+                : "This will archive this service and preserve its application history."}{" "}
+              Members will no longer be able to apply for it.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDelete} className="bg-destructive text-destructive-foreground">
-              Delete
+            <AlertDialogAction
+              onClick={handleDelete}
+              className="bg-destructive text-destructive-foreground"
+            >
+              {itemToDelete?.type === "loan" ? "Delete" : "Archive"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
     </div>
-  )
+  );
 }
-

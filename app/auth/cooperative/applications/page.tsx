@@ -133,6 +133,10 @@ export default async function ApplicationsPage() {
         `
         id,
         notes:additional_notes,
+        requested_amount,
+        purpose,
+        application_details,
+        admin_notes,
         status,
         rejection_reason,
         created_at,

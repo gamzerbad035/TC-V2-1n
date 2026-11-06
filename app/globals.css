@@ -353,3 +353,24 @@
     opacity: 0.7;
   }
 }
+
+/* Keep landing-page grids within the viewport; wide comparisons scroll locally. */
+.landing-page main,
+.landing-page section,
+.landing-page header {
+  min-width: 0;
+}
+.landing-page table {
+  display: table;
+}
+.landing-page .grid > * {
+  min-width: 0;
+}
+@media (max-width: 639px) {
+  .landing-page h1 {
+    overflow-wrap: anywhere;
+  }
+  .landing-page footer a {
+    overflow-wrap: anywhere;
+  }
+}

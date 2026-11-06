@@ -405,7 +405,7 @@ test("receiving-account generation requests real provider details, uses test-ban
   delete globalThis.__dva;
 });
 
-test("member checkout settlement requires the saved owner, amount, currency and mode and never credits test payments", async () => {
+test("member checkout settlement requires the saved owner, amount, currency and mode and isolates test credits from live payments", async () => {
   const state = {
     intent: {
       id: "intent",
@@ -451,10 +451,135 @@ test("member checkout settlement requires the saved owner, amount, currency and 
     );
   assert.equal(state.calls.length, 0);
   await settleVerifiedCheckout({ ...valid, domain: "test" }, "org", "test");
-  assert.equal(state.calls.length, 0);
+  assert.equal(state.calls.length, 1);
+  assert.equal(state.calls[0].p_intent, "intent");
   await settleVerifiedCheckout(valid, "org", "live");
-  assert.equal(state.calls[0].p_member, "member-a");
-  assert.equal(state.calls[0].p_amount, 100);
-  assert.equal(state.calls[0].p_fee, 1);
+  assert.equal(state.calls[1].p_member, "member-a");
+  assert.equal(state.calls[1].p_amount, 100);
+  assert.equal(state.calls[1].p_fee, 1);
   delete globalThis.__checkout;
+});
+
+test("customer lookup creates only after an explicit missing customer and fails closed on provider/authentication errors", async () => {
+  const { findPaystackCustomer } = await source(
+    'export {findPaystackCustomer} from "./lib/cooperative-wallet";',
+    {
+      "@/lib/supabase/server":
+        'export function createAdminClient(){throw Error("No database access expected")}',
+    },
+  );
+  const original = globalThis.fetch;
+  try {
+    for (const status of [400, 404]) {
+      globalThis.fetch = async () =>
+        Response.json(
+          { status: false, message: "Customer specified not found" },
+          { status },
+        );
+      assert.equal(
+        await findPaystackCustomer("coop@example.invalid", "fixture"),
+        null,
+      );
+    }
+    for (const [status, message] of [
+      [401, "Customer specified not found"],
+      [403, "Forbidden"],
+      [429, "Too many requests"],
+      [500, "Unavailable"],
+      [400, "Invalid email"],
+    ]) {
+      globalThis.fetch = async () =>
+        Response.json({ status: false, message }, { status });
+      await assert.rejects(
+        findPaystackCustomer("coop@example.invalid", "fixture"),
+      );
+    }
+    globalThis.fetch = async () =>
+      Response.json({
+        status: true,
+        data: { id: 1, customer_code: "CUS_existing" },
+      });
+    assert.equal(
+      (await findPaystackCustomer("coop@example.invalid", "fixture"))
+        .customer_code,
+      "CUS_existing",
+    );
+    globalThis.fetch = async () => Response.json({ status: true, data: null });
+    await assert.rejects(
+      findPaystackCustomer("coop@example.invalid", "fixture"),
+    );
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+
+test("account generation safely authorizes an unused checkout customer but rejects assigned or cross-tenant customers", async () => {
+  const s = (globalThis.__repairDva = {
+    customer: {
+      id: 123,
+      customer_code: "CUS_existing",
+      email: "coop@example.invalid",
+      metadata: {},
+    },
+    accounts: [],
+    linked: false,
+    calls: [],
+  });
+  const { generateReceivingAccount } = await source(
+    'export {generateReceivingAccount} from "./lib/cooperative-receiving-account";',
+    {
+      "@/lib/supabase/server": `export function createAdminClient(){const s=globalThis.__repairDva;return {rpc:async()=>({data:{id:'account',status:'pending'}}),from(table){const q={select(){return q},update(){return q},eq(){return q},neq(){return q},limit(){return q},async maybeSingle(){return {data:s.linked&&table==='members'?{id:'linked-member'}:null}},async single(){return {data:{id:'account'}}},then(resolve){resolve({error:null})}};return q}}}`,
+      "@/lib/cooperative-wallet": `export async function paymentSettings(){return {secret_key:'sk_test_fixture'}}export async function findPaystackCustomer(){return globalThis.__repairDva.customer}export async function provider(path,key,body,method){const s=globalThis.__repairDva;s.calls.push({path,body,method});if(path.startsWith('dedicated_account?'))return s.accounts;if(method==='PUT')return {...s.customer,metadata:body.metadata};if(path==='dedicated_account')return {id:777,active:true,assigned:true,currency:'NGN',account_number:'1234567890',account_name:'Coop',bank:{name:'Test Bank'},customer:{customer_code:'CUS_existing'}};throw Error('Unexpected customer creation')}`,
+    },
+  );
+  const input = {
+    first_name: "Coop",
+    last_name: "Owner",
+    email: "coop@example.invalid",
+    phone: "+2348012345678",
+    consent: true,
+  };
+  let account = await generateReceivingAccount("org", input);
+  assert.equal(account.account_number, "1234567890");
+  assert.equal(
+    s.calls.find((c) => c.method === "PUT").body.metadata
+      .trustcoop_cooperative_id,
+    "org",
+  );
+  const cases = [
+    () => {
+      s.customer.metadata = { trustcoop_cooperative_id: "other" };
+    },
+    () => {
+      s.customer.metadata = { member_id: "other-member" };
+    },
+    () => {
+      s.accounts = [
+        {
+          active: true,
+          currency: "NGN",
+          customer: { customer_code: "CUS_existing" },
+        },
+      ];
+    },
+    () => {
+      s.linked = true;
+    },
+    () => {
+      s.accounts = null;
+    },
+  ];
+  for (const setup of cases) {
+    s.customer.metadata = {};
+    s.accounts = [];
+    s.linked = false;
+    s.calls = [];
+    setup();
+    await assert.rejects(generateReceivingAccount("org", input));
+    assert.equal(
+      s.calls.some((c) => c.method === "PUT" || c.path === "dedicated_account"),
+      false,
+    );
+  }
+  delete globalThis.__repairDva;
 });

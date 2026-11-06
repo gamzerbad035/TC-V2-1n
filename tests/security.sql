@@ -21,6 +21,7 @@ begin
   if not (select email_verified from public.members where id=member_a) then raise exception 'Email not verified'; end if;
   if not public.consume_member_auth_action('reset-test','reset','$2b$12$testonlynotarealpasswordhash') then raise exception 'Valid reset rejected'; end if;
   if public.consume_member_auth_action('reset-test','reset','$2b$12$testonlynotarealpasswordhash') then raise exception 'Reused reset accepted'; end if;
+  if not (select email_verified and password_changed and status='active' from public.members where id=member_a) then raise exception 'Account setup must preserve approved membership and finish email/password setup'; end if;
   if (select auth_version from public.members where id=member_a) <> 1 then raise exception 'Session version not incremented'; end if;
   if not public.take_auth_rate_limit('trustcoop-security-test',2) or not public.take_auth_rate_limit('trustcoop-security-test',2) or public.take_auth_rate_limit('trustcoop-security-test',2) then raise exception 'Rate limit failed'; end if;
   if has_table_privilege('anon','public.members','SELECT') then raise exception 'Anonymous member access remains'; end if;

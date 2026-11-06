@@ -7,6 +7,9 @@ export const dynamic = "force-dynamic";
 export default async function OwnerDashboardPage() {
   const { user } = await requirePlatformActor();
   const admin = createAdminClient();
+  const billingMode = process.env.PAYSTACK_SECRET_KEY?.startsWith("sk_test_")
+    ? "test"
+    : "live";
   const [organizations, members, loans, registrationPayments] =
     await Promise.all([
       admin
@@ -21,8 +24,8 @@ export default async function OwnerDashboardPage() {
         .from("cooperative_subscription_invoices")
         .select("organization_id")
         .eq("purpose", "registration")
-        .eq("mode", "live")
-        .eq("status", "completed"),
+        .eq("mode", billingMode)
+        .eq("status", billingMode === "test" ? "test" : "completed"),
     ]);
   return (
     <div className="min-h-screen bg-muted/30">

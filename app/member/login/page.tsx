@@ -1,4 +1,5 @@
 "use client";
+import { useTurnstile } from "@/components/auth/turnstile";
 import { queueAuthNotice } from "@/lib/auth-feedback";
 import { requestSignInLocation } from "@/lib/request-sign-in-location";
 import { ResendMemberVerification } from "@/components/auth/resend-member-verification";
@@ -24,6 +25,7 @@ import {
 import { AuthLayout } from "@/components/auth/auth-layout";
 
 export default function MemberLoginPage() {
+  const bot = useTurnstile("login");
   const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -31,7 +33,6 @@ export default function MemberLoginPage() {
   const [loginMethod, setLoginMethod] = useState<"email" | "memberId">("email");
   const [formData, setFormData] = useState({
     email: "",
-    cooperativeId: "",
     memberId: "",
     password: "",
   });
@@ -60,6 +61,7 @@ export default function MemberLoginPage() {
         headers: { "Content-Type": "application/json" },
         credentials: "include",
         body: JSON.stringify({
+          turnstileToken: bot.token,
           email:
             loginMethod === "email"
               ? formData.email.trim().toLowerCase()
@@ -69,13 +71,13 @@ export default function MemberLoginPage() {
               ? formData.memberId.trim().toUpperCase()
               : undefined,
           password: formData.password,
-          cooperativeId: formData.cooperativeId,
           loginMethod,
           signInLocation,
         }),
       });
 
       const data = await res.json();
+      bot.reset();
 
       if (!res.ok) {
         setError(data.error || "Login failed");
@@ -98,6 +100,7 @@ export default function MemberLoginPage() {
       queueAuthNotice("signed_in", "/member/dashboard");
       window.location.href = "/member/dashboard";
     } catch (err) {
+      bot.reset();
       setError("An error occurred. Please try again.");
       setLoading(false);
     }
@@ -160,16 +163,6 @@ export default function MemberLoginPage() {
                 setFormData({ ...formData, email: e.target.value })
               }
               className="bg-white/5 border-white/10 text-white placeholder:text-gray-500 focus:border-[#000080] focus:ring-[#000080]/20 h-12"
-            />
-            <Label htmlFor="login-cooperative">Cooperative ID (optional)</Label>
-            <Input
-              id="login-cooperative"
-              value={formData.cooperativeId}
-              onChange={(e) =>
-                setFormData({ ...formData, cooperativeId: e.target.value })
-              }
-              placeholder="Use if you belong to multiple cooperatives"
-              className="bg-white/5 text-white border-white/10"
             />
             <p className="text-xs text-gray-500">
               Enter the email address registered with your cooperative
@@ -241,9 +234,10 @@ export default function MemberLoginPage() {
           </div>
         </div>
 
+        {bot.field}
         <Button
           type="submit"
-          disabled={loading}
+          disabled={loading || !bot.ready}
           className="w-full h-12 bg-[#000080] hover:bg-[#000060] text-white font-semibold"
         >
           {loading ? (

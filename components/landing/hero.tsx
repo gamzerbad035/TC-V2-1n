@@ -19,13 +19,15 @@ export function Hero({ accountUrl }: { accountUrl?: string } = {}) {
   return (
     <section className="relative overflow-hidden bg-background">
       <div className="mx-auto grid max-w-7xl items-center gap-14 px-4 py-14 sm:px-6 lg:grid-cols-[1.1fr_0.9fr] lg:gap-16 lg:px-8 lg:py-24">
-        <div>
-          <p className="inline-flex items-center gap-2 rounded-full border border-border bg-background px-3.5 py-1.5 text-xs font-medium text-muted-foreground sm:text-sm">
+        <div className="min-w-0">
+          <p className="inline-flex max-w-full items-start gap-2 rounded-full border border-border bg-background px-3.5 py-1.5 text-xs font-medium text-muted-foreground sm:text-sm">
             <span
-              className="size-2 rounded-full bg-brand-gold"
+              className="mt-1 size-2 shrink-0 rounded-full bg-brand-gold"
               aria-hidden="true"
             />
-            Built for Nigerian staff multipurpose cooperative societies
+            <span className="min-w-0 leading-relaxed">
+              Built for Nigerian cooperative societies
+            </span>
           </p>
 
           <h1 className="mt-6 text-balance text-4xl font-semibold leading-[1.1] tracking-tight text-foreground sm:text-5xl lg:text-6xl">
@@ -40,8 +42,8 @@ export function Hero({ accountUrl }: { accountUrl?: string } = {}) {
 
           <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
             <Button asChild size="lg" className="h-12 px-6 text-base">
-              <Link href="/contact">
-                Request a Demo
+              <Link href={accountUrl || "/auth/register-org?plan=trial"}>
+                {accountUrl ? "Open account" : "Start free trial"}
                 <ArrowRight className="size-4" aria-hidden="true" />
               </Link>
             </Button>
@@ -51,13 +53,12 @@ export function Hero({ accountUrl }: { accountUrl?: string } = {}) {
               variant="outline"
               className="h-12 px-6 text-base"
             >
-              <Link href={accountUrl || "/auth/register-org"}>
-                {accountUrl ? "Account" : "Register your cooperative"}
-              </Link>
+              <Link href="#pricing">View plans</Link>
             </Button>
           </div>
           <p className="mt-4 text-sm text-muted-foreground">
-            1 week free trial. No payment required.
+            Register online and choose your 7-day trial. No payment or demo
+            booking required.
           </p>
 
           <ul className="mt-10 flex flex-wrap gap-x-6 gap-y-3 border-t border-border pt-6">
@@ -76,7 +77,7 @@ export function Hero({ accountUrl }: { accountUrl?: string } = {}) {
           </ul>
         </div>
 
-        <div className="relative mx-auto w-full max-w-md lg:max-w-none">
+        <div className="relative mx-auto min-w-0 w-full max-w-md lg:max-w-none">
           <div
             className="absolute -inset-3 -z-10 rounded-[2rem] bg-accent"
             aria-hidden="true"

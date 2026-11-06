@@ -1,3 +1,4 @@
+import { programmeMode } from "@/lib/programme-mode";
 import type { SupabaseClient } from "@supabase/supabase-js";
 // The historical table has no foreign keys. Load related records explicitly,
 // always within the authenticated cooperative, rather than requesting REST embeds.
@@ -5,13 +6,19 @@ export async function cooperativeEnrollmentHistory(
   db: SupabaseClient,
   organizationId: string,
 ) {
+  const mode = await programmeMode(organizationId);
   async function rows(table: string) {
+    if (table === "savings_program_enrollments" && mode === "test") return [];
     const result: any[] = [];
     for (let offset = 0; ; offset += 1000) {
-      const { data, error } = await db
+      let query = db
         .from(table)
         .select("*")
-        .eq("organization_id", organizationId)
+        .eq("organization_id", organizationId);
+      if (table === "member_program_enrollments")
+        query = query.eq("financial_mode", mode);
+      const { data, error } = await query
+
         .order("created_at", { ascending: false })
         .order("id", { ascending: true })
         .range(offset, offset + 999);

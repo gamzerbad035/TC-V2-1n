@@ -1,3 +1,7 @@
+import {
+  memberWalletSnapshot,
+  snapshotTransactions,
+} from "@/lib/cooperative-wallet-snapshot";
 import { publicMember } from "@/lib/public-member";
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/server";
@@ -7,9 +11,8 @@ export async function GET() {
   try {
     const session = await getMemberSession();
 
-    if (!session) {
+    if (!session)
       return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
-    }
 
     const supabase = createAdminClient();
     const organizationId = session.organizationId || session.cooperativeId;
@@ -33,14 +36,9 @@ export async function GET() {
       .eq("id", organizationId)
       .single();
 
-    const { data: wallet, error: walletError } = await supabase
-      .from("member_wallets")
-      .select("*")
-      .eq("member_id", member.id)
-      .eq("organization_id", organizationId)
-      .maybeSingle();
-    if (walletError) throw Error("Wallet balance unavailable");
-
+    const snapshot = await memberWalletSnapshot(organizationId, member.id);
+    const wallet = snapshot.wallet,
+      mode = snapshot.mode;
     if (!organization) throw Error("Cooperative information unavailable");
 
     // Get general transactions (wallet transactions table may not exist)
@@ -76,15 +74,25 @@ export async function GET() {
       .eq("status", "active");
 
     if (savingsError) throw Error("Savings totals unavailable");
-    const { data: totals, error: totalsError } = await supabase.rpc("member_dashboard_totals", { p_member: session.memberId, p_org: organizationId });
+    const { data: totals, error: totalsError } = await supabase.rpc(
+      "member_dashboard_totals",
+      { p_member: session.memberId, p_org: organizationId },
+    );
     if (totalsError || !totals) throw Error("Savings totals unavailable");
     const { data: gateway } = await supabase
       .from("paystack_settings")
-      .select("public_key,is_enabled")
+      .select("public_key,is_enabled,managed_by_platform")
       .eq("organization_id", organizationId)
       .maybeSingle();
+    const testWallet = mode === "test" ? wallet : null;
     return NextResponse.json({
-      publicKey: gateway?.is_enabled ? gateway.public_key : null,
+      testWallet,
+      testWalletUnavailable: false,
+      paymentsEnabled: !!gateway?.is_enabled,
+      publicKey:
+        gateway?.is_enabled && !gateway.managed_by_platform
+          ? gateway.public_key
+          : null,
       member: publicMember(member),
       organization: organization
         ? {
@@ -95,10 +103,14 @@ export async function GET() {
           }
         : null,
       wallet,
-      transactions,
-      totalSavings: Number(totals.personal_savings || 0) + Number(totals.programme_savings || 0),
-      activeSavingsPlans: savingsPlans?.length || 0,
-      pendingBalance,
+      transactions:
+        mode === "test" ? snapshotTransactions(wallet) : transactions,
+      totalSavings:
+        Number(totals.personal_savings || 0) +
+        Number(totals.programme_savings || 0),
+      activeSavingsPlans:
+        totals.active_personal_savings ?? savingsPlans?.length ?? 0,
+      pendingBalance: mode === "test" ? 0 : pendingBalance,
     });
   } catch (error) {
     console.error("Wallet API error:", error);

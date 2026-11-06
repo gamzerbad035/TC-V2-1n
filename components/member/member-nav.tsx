@@ -1,10 +1,12 @@
 "use client";
+import { useApplicationPathname } from "@/components/auth/portal-host";
 import { queueAuthNotice } from "@/lib/auth-feedback";
 
 import Link from "@/components/shared/navigation-link";
-import { usePathname } from "next/navigation";
+
 import { useEffect, useState } from "react";
 import {
+  MessageCircle,
   LayoutDashboard,
   Wallet,
   PiggyBank,
@@ -35,6 +37,7 @@ import { useSignOutConfirmation } from "@/components/shared/use-sign-out-confirm
 import { toast } from "sonner";
 
 export const memberNavigation = [
+  { href: "/member/live-support", label: "Live help", icon: MessageCircle },
   { href: "/member/dashboard", label: "Overview", icon: LayoutDashboard },
   { href: "/member/wallet", label: "Wallet", icon: Wallet },
   { href: "/member/savings", label: "Savings", icon: PiggyBank },
@@ -50,7 +53,7 @@ export function MemberNav({
   member: any;
   organization?: any;
 }) {
-  const path = usePathname();
+  const path = useApplicationPathname();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const { confirmSignOut, signOutDialog } = useSignOutConfirmation();

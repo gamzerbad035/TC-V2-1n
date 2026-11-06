@@ -1,3 +1,4 @@
+import { guardTurnstile } from "@/lib/turnstile";
 import { staffSeatUsage } from "@/lib/staff-seats";
 import { NextResponse } from "next/server";
 import { decodeJwt } from "jose";
@@ -12,6 +13,12 @@ import { signInDetails } from "@/lib/sign-in-location";
 export async function POST(request: Request) {
   try {
     const body = await request.json();
+    const botError = await guardTurnstile(
+      request,
+      body.turnstileToken,
+      "login",
+    );
+    if (botError) return botError;
     const email = normalizeEmail(body.email);
     const id =
       typeof body.cooperativeId === "string"

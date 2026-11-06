@@ -1,4 +1,5 @@
 "use client";
+import { useApplicationPathname } from "@/components/auth/portal-host";
 import { queueAuthNotice } from "@/lib/auth-feedback";
 import { toast } from "sonner";
 import { useSignOutConfirmation } from "@/components/shared/use-sign-out-confirmation";
@@ -37,7 +38,7 @@ import {
   PiggyBank,
   FileCheck,
 } from "lucide-react";
-import { usePathname } from "next/navigation";
+
 import { getSubscriptionLimits } from "@/lib/utils/subscription-access";
 import { SUBSCRIPTION_PLANS } from "@/lib/utils/subscription";
 
@@ -47,7 +48,7 @@ interface OrgNavProps {
 }
 
 export function OrgNav({ user, organization }: OrgNavProps) {
-  const pathname = usePathname();
+  const pathname = useApplicationPathname();
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const { confirmSignOut, signOutDialog } = useSignOutConfirmation();

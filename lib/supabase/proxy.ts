@@ -1,3 +1,4 @@
+import { scopedCookieName, supabaseCookieOptions } from "@/lib/portal-domains";
 import { getBrowserAccount } from "@/lib/browser-account";
 import {
   loginPortals,
@@ -24,6 +25,7 @@ import { getStaffSession } from "@/lib/staff-auth";
 
 const publicCooperativeApis = new Set([
   "/api/cooperative/register",
+  "/api/cooperative/registration-email",
   "/api/cooperative/onboarding",
   "/api/cooperative/logout",
   "/api/cooperative/verify",
@@ -54,6 +56,7 @@ export async function updateSession(request: NextRequest) {
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
+      cookieOptions: supabaseCookieOptions(request.headers.get("host") || request.nextUrl.host),
       cookies: {
         getAll: () => request.cookies.getAll(),
         setAll(items) {
@@ -191,6 +194,41 @@ export async function updateSession(request: NextRequest) {
         return deny("Staff permission required", 403, "/staff/login");
     } else {
       if (!session) return deny("Member login required", 401, "/member/login");
+      const accountRoutes = [
+        "/member/cooperative-paused",
+        "/member/profile",
+        "/member/change-password",
+        "/api/member/profile",
+        "/api/member/session",
+        "/api/member/logout",
+        "/api/member/change-password",
+        "/api/member/auth/change-password",
+      ];
+      if (!accountRoutes.includes(path)) {
+        const { data: subscription, error: subscriptionError } =
+          await createAdminClient()
+            .from("organizations")
+            .select("subscription_status,subscription_end_date")
+            .eq("id", session.organizationId)
+            .maybeSingle();
+        if (subscriptionError || !subscription)
+          return deny(
+            "Cooperative subscription verification unavailable. Please retry.",
+            503,
+          );
+        if (
+          !["trial", "active"].includes(subscription.subscription_status) ||
+          !Number.isFinite(
+            Date.parse(subscription.subscription_end_date || ""),
+          ) ||
+          Date.parse(subscription.subscription_end_date) <= Date.now()
+        )
+          return deny(
+            "Your cooperative's subscription needs renewal. Contact your cooperative administrator.",
+            403,
+            "/member/cooperative-paused",
+          );
+      }
       if (
         session.requirePasswordChange &&
         ![
@@ -266,7 +304,7 @@ export async function updateSession(request: NextRequest) {
     const orgScope = await cooperativeLoginScope(
       supabase,
       user,
-      request.cookies.get(COOPERATIVE_LOGIN_COOKIE)?.value,
+      request.cookies.get(scopedCookieName(COOPERATIVE_LOGIN_COOKIE, request.headers.get("host") || request.nextUrl.host))?.value,
     );
     if (!orgScope) return deny("Sign in with your Cooperative ID", 401);
     const admin = createAdminClient();

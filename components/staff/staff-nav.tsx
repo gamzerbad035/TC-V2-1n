@@ -1,7 +1,8 @@
 "use client";
+import { useApplicationPathname } from "@/components/auth/portal-host";
 import { queueAuthNotice } from "@/lib/auth-feedback";
 import Link from "@/components/shared/navigation-link";
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import {
   LayoutDashboard,
   Users,
@@ -37,6 +38,12 @@ const items: {
   permission: StaffPermission;
   icon: typeof Users;
 }[] = [
+  {
+    href: "/staff/live-support",
+    label: "Member support",
+    permission: "support",
+    icon: Users,
+  },
   {
     href: "/staff/dashboard",
     label: "Overview",
@@ -85,7 +92,7 @@ export function StaffNav({
   staffRole: string;
   organizationName: string;
 }) {
-  const path = usePathname(),
+  const path = useApplicationPathname(),
     router = useRouter();
   const [open, setOpen] = useState(false),
     [busy, setBusy] = useState(false);

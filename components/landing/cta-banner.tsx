@@ -10,17 +10,17 @@ export function CtaBanner({ accountUrl }: { accountUrl?: string } = {}) {
           Ready to run your cooperative on trust?
         </h2>
         <p className="mx-auto mt-4 max-w-xl text-pretty text-base leading-relaxed text-primary-foreground/75 sm:text-lg">
-          Start your 1-week free trial today. No payment required, and our team
-          will help you get set up.
+          Create your cooperative account online and choose the 7-day free
+          trial. No payment or demo booking required.
         </p>
         <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
           <Button
             asChild
             size="lg"
-            className="h-12 bg-brand-gold px-6 text-base text-brand-gold-foreground hover:bg-brand-gold/90"
+            className="h-12 w-full sm:w-auto bg-brand-gold px-6 text-base text-brand-gold-foreground hover:bg-brand-gold/90"
           >
-            <Link href="/contact">
-              Request a Demo
+            <Link href={accountUrl || "/auth/register-org?plan=trial"}>
+              {accountUrl ? "Open account" : "Start free trial"}
               <ArrowRight className="size-4" aria-hidden="true" />
             </Link>
           </Button>
@@ -28,11 +28,9 @@ export function CtaBanner({ accountUrl }: { accountUrl?: string } = {}) {
             asChild
             size="lg"
             variant="outline"
-            className="h-12 border-primary-foreground/30 bg-transparent px-6 text-base text-primary-foreground hover:bg-primary-foreground/10 hover:text-primary-foreground"
+            className="h-12 w-full sm:w-auto border-primary-foreground/30 bg-transparent px-6 text-base text-primary-foreground hover:bg-primary-foreground/10 hover:text-primary-foreground"
           >
-            <Link href={accountUrl || "/auth/register-org"}>
-              {accountUrl ? "Account" : "Register your cooperative"}
-            </Link>
+            <Link href="#pricing">View plans</Link>
           </Button>
         </div>
       </div>
