@@ -1,3 +1,5 @@
+import { cooperativePortalUrl } from "@/lib/cooperative-portal-url";
+import { requestTenant } from "@/lib/tenant-host";
 import { allowAuthRequest, tokenHash } from "@/lib/auth-actions"
 import { siteUrl as getSiteUrl, normalizeEmail } from "@/lib/auth-input"
 import { type NextRequest, NextResponse } from "next/server"
@@ -7,6 +9,7 @@ import crypto from "crypto"
 
 export async function POST(request: NextRequest) {
   try {
+    const tenant = await requestTenant(request);
     const { cooperativeId, email } = await request.json()
 
     if (!cooperativeId || !email) {
@@ -31,7 +34,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: true })
     }
 
-    if (!organization) {
+    if (!organization || (tenant && organization.id !== tenant.id)) {
       // Don't reveal if organization exists - security best practice
       return NextResponse.json({ success: true })
     }
@@ -72,7 +75,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Send password reset email via Resend
-    const siteUrl = getSiteUrl()
+    const siteUrl = new URL(await cooperativePortalUrl(organization.id,"/")).origin
     const resetLink = `${siteUrl}/auth/reset-password?token=${resetToken}&email=${encodeURIComponent(normalizedEmail)}`
 
     // Use the reset link template

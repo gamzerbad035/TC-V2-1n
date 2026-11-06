@@ -1,46 +1,84 @@
-# TrustCoop portal domains
+# Cooperative portal domains
 
-The public website remains `https://www.trustcoopapp.com`; Vercel already redirects the apex `trustcoopapp.com` there. The same Next.js project serves all three portals:
+Each approved cooperative uses one domain for all roles:
 
-| Portal | Sign in | Dashboard |
+| Role | Example sign-in | Example workspace |
 | --- | --- | --- |
-| Members | https://member.trustcoopapp.com/login | https://member.trustcoopapp.com/dashboard |
-| Cooperatives | https://cooperative.trustcoopapp.com/login | https://cooperative.trustcoopapp.com/ |
-| Super administrators | https://admin.trustcoopapp.com/login | https://admin.trustcoopapp.com/ |
+| Cooperative administrator | `https://unity.trustcoopapp.com/login` | `https://unity.trustcoopapp.com/` |
+| Member | `https://unity.trustcoopapp.com/member` | `https://unity.trustcoopapp.com/member/dashboard` |
+| Staff | `https://unity.trustcoopapp.com/staff` | `https://unity.trustcoopapp.com/staff/dashboard` |
 
-Staff remain on the public website's `/staff` paths in this change. APIs stay at `/api/...` on the requesting host. Payment webhooks, cron, static assets, and the email-confirmation route are not redirected into a portal.
+The public website remains `https://www.trustcoopapp.com`, with the apex redirect maintained. The public site offers `/find-cooperative`: users enter their Cooperative ID and receive links to that cooperative's active portal. It never accepts an account password.
 
-## Routing and access
+## Registration, approval and existing accounts
 
-`lib/portal-domains.ts` defines an exact hostname allowlist. Unknown subdomains, Vercel previews and localhost keep existing path routing. Hostnames supplied through `X-Forwarded-Host` do not choose portal routes or cookie scope.
+Registration requires a 3–40 character lowercase address label, starting with a letter, containing letters, numbers or hyphens, and ending with a letter or number. Reserved system labels and the private console prefix cannot be registered. The profile step checks availability before advancing; the final insert repeats the check and the database enforces uniqueness against concurrent reservations.
 
-The middleware sends old browser links such as `/member/login`, `/auth/cooperative/subscription` and `/auth/super_admin` to the correct subdomain, preserving the full query string. Redirects use 307 during rollout. It internally rewrites clean portal routes to the existing pages only after running the existing authentication, role, MFA, tenant and subscription checks against the logical application path. API and mutation requests are not redirected across origins. Next's internal bind hostname and port are never used for canonical portal redirects.
+A pending cooperative reserves its address, but its portal remains unavailable. Verified subscription payment and background approval remain separate requirements. Domain availability follows the persisted approved/active organization status; no automatic background approval was added.
 
-The server passes the request hostname to a client context. Navigation, active menu state, session timeout, feedback and live-support detection use a common logical pathname on both SSR and hydration. Navigation links use clean addresses; auth-page Home links return to the public website. Shared membership links point to `member.trustcoopapp.com/signup?reg_id=...` on the production hosts. Other existing email and payment URLs remain compatible through the redirects.
+Existing cooperatives were assigned unique labels from their saved names. Their IDs, existing application slugs, members, staff, balances and subscriptions were retained:
 
-## Shared sessions
+| Cooperative ID | Assigned label | Status at migration |
+| --- | --- | --- |
+| COOP43794260 | kadict-hub | active |
+| COOP45839748 | kaduna-gamers | active |
+| COOP90000001 | trustcoop-demo-standard | active |
+| COOP90000002 | trustcoop-demo-premium | active |
+| COOP82184513 | kabyte-technologies-ltd | pending |
 
-The verified portal grants use HttpOnly, Secure cookies at `.trustcoopapp.com`, retaining their twelve-hour absolute lifetime. Supabase's browser, server and refresh-proxy clients use identical parent-domain cookie options. The shared native cookie name is `trustcoop-shared-auth`; app grant names gain `_shared` on the exact production hosts. A fresh namespace avoids old host-only cookies shadowing shared credentials. Users need to sign in again once after deployment. Localhost and preview cookie names and scope are unchanged.
+Super Admin can correct a label in the cooperative administration page, with a required reason. The database checks the active platform actor, applies the unique name and writes the actor/reason/before/after history atomically. Previous labels remain reserved to the original cooperative, including after a correction; they cannot be taken by a different cooperative. Old addresses do not redirect to a new tenant. Reservation names remain tombstones if a cooperative is deleted.
 
-The shared browser identity preserves the existing rule that a member, staff user, cooperative owner or platform administrator must sign out before signing in to another role. Sign-out revokes the current native session and expires the shared portal cookies with the same parent domain and path used when setting them. Shared cookies require all subdomains under this parent domain to remain trusted, first-party applications.
+## Authorization and sessions
 
-Cross-origin browser mutations remain rejected even between these trusted subdomains. Each portal calls its own same-origin APIs; no wildcard CORS permission was added.
+The middleware resolves the actual Host to a saved approved cooperative before serving its portal. Hostnames supplied through `X-Forwarded-Host` are ignored. Unknown, pending, rejected and suspended cooperative portals are denied; lookup outages return a retryable 503.
 
-## Domain configuration recorded 6 November 2026
+Clean role paths rewrite to existing Next.js pages and existing role, MFA, tenant, staff-seat and subscription checks run against the logical path. Owner sign-in must match the host's Cooperative ID. Member email and Member ID queries filter by the host organization before issuing a session. Staff sign-in, setup, member signup, recovery and verification are similarly bound. Signed member, staff and owner authorization helpers independently check the host tenant, so the middleware is not the sole boundary. Browser identity discovery may describe a different verified account solely to enforce the existing one-account-per-browser rule; it does not authorize another tenant's data.
 
-- Attached `member.trustcoopapp.com`, `cooperative.trustcoopapp.com`, and `admin.trustcoopapp.com` to Vercel project `prj_HUvzdQA3BrHBy9iDImOZICsYK2Dh`.
-- Vercel reports all three verified and DNS configuration correct. Existing wildcard DNS covers them, so no unrelated DNS records were edited.
-- Production `NEXT_PUBLIC_SITE_URL` is now `https://www.trustcoopapp.com`. The pre-existing value remains scoped to development and preview; no credential values were read or changed.
-- The domain's authoritative nameservers remain `ns1.vercel-dns.com` and `ns2.vercel-dns.com`. Cloudflare's pre-site Managed Challenge is not enabled by this change. Moving DNS to Cloudflare is a separate step that must preserve all MX, SPF, DKIM, DMARC and application records.
+Native Supabase and signed portal cookies retain the shared `.trustcoopapp.com` scope and fresh shared-cookie namespace introduced previously. Sign-out uses matching scope, and the existing twelve-hour absolute lifetime remains enforced. The parent domain and all delegated subdomains must remain trusted first-party applications. No wildcard CORS permission was added.
 
-Merge/deploy the routing code before expecting the new subdomains to display their respective portals. Attaching a domain alone does not change the currently deployed application's routing. No production deployment was triggered here.
+Production shared owner, member and staff login pages and sign-in APIs are retired. Public and preview Vercel addresses cannot be used to bypass the cooperative host or private administrator host. Localhost still supports the existing development paths and random port command:
 
-If Supabase-generated redirect links are used directly, include the exact portal callback URLs in Supabase's redirect allowlist. Existing TrustCoop recovery and verification flows use the application confirmation handler and server-side token verification. Ensure the configured Cloudflare Turnstile widget permits the production hostnames before signed-in acceptance testing; do not disable server-side verification to work around a hostname rejection.
+```sh
+pnpm exec next dev --hostname 127.0.0.1 --port 0
+```
+
+## Private platform console
+
+The exact production operator hostname is configured in server-only `SUPER_ADMIN_HOST`. It is randomly generated, is not committed here or embedded in public navigation, and is distinct from registered cooperative labels. Only the exact configured hostname serves the production platform login and APIs; guessed console names and former `/auth/super_admin/login` URLs are denied. Platform access still requires current native identity, an active platform role, the signed platform grant and native MFA. Existing password/MFA rate limits remain in place. Console responses set noindex/nofollow/noarchive and no-referrer headers.
+
+The address is an additional discovery barrier, not a replacement for authentication. Store it in an administrator-controlled bookmark and retain mandatory MFA.
+
+## Invitations, recovery, payments and navigation
+
+New member setup/verification links, staff invitations, cooperative recovery and approval emails use the saved cooperative address. Existing-account wallet and subscription payment callbacks return to that cooperative; registration checkout continues to return to the public registration-status page while the cooperative is pending. After approval, the status page links to the assigned portal. Member signup can derive the registration ID from the verified portal context when no explicit registration query is supplied.
+
+Navigation, active menu state, support chat, sign-in notices and the session-timeout listener use a shared logical pathname, producing the same server/browser route state. Auth pages display the cooperative identity and role-entry links. The existing shared member registration link now remains on the cooperative's own hostname.
+
+Previously sent shared-host staff setup or recovery links may need an explicit resend from the cooperative or platform administration tools. Passwords must not be submitted to retired shared login pages.
+
+## Infrastructure and rollout
+
+Both migrations are applied to Supabase project `fzswbikhdezlydblsqkl`:
+
+- `20261106094725_cooperative_tenant_portals.sql`
+- `20261106101636_cooperative_domain_reservations.sql`
+
+Vercel project `prj_HUvzdQA3BrHBy9iDImOZICsYK2Dh` now has verified `*.trustcoopapp.com`, using its existing Vercel-managed DNS. No email DNS records were changed. Production `NEXT_PUBLIC_SITE_URL` remains `https://www.trustcoopapp.com`; `SUPER_ADMIN_HOST` is configured server-side. Future cooperative registrations do not require a separate domain attachment.
+
+Deploy this branch to activate the new routing and public forms. The infrastructure/database preparation alone does not replace the currently deployed application. No production deployment was performed while preparing this change.
+
+## Turnstile status
+
+The live widget was inspected without submitting credentials or solving a CAPTCHA. Cloudflare reported **110200: domain not authorised** on the cooperative login host. Fix this in the Cloudflare Turnstile widget's hostname settings by authorizing `trustcoopapp.com`; Cloudflare documents that a root entry covers its subdomains. Preserve any other still-needed development hosts and do not include a URL scheme, path or wildcard in the hostname field.
+
+The app now distinguishes permanent hostname/key errors from retryable network/timeouts, clears stale tokens, handles script reuse/remount/cleanup and keeps submission disabled until a valid token exists. The server verifies the actual request Host, expected action and successful provider result. Neither verification nor CAPTCHA protection was disabled.
+
+The Cloudflare account required sign-in, so the provider hostname change and a successful live widget check still require account access. No Cloudflare secret was retrieved. Enabling Cloudflare's full-site pre-entry Managed Challenge is separate from fixing this embedded Turnstile widget; nameservers remain on Vercel.
 
 ## Validation
 
-169 tests passed, including new cases for route mapping, unknown/preview hosts, same-origin API handling, query preservation, cookie naming/scope/deletion, refreshed-cookie preservation, internal-address redirects, and matching SSR/browser navigation output. TypeScript and the Next.js production build passed.
+173 automated tests passed, including database uniqueness, reserved-name and old-name takeover protection, service-only mutation RPC grants, active-tenant resolution, wrong-tenant member lookup, shared-cookie deletion, SSR/browser logical route agreement, and hostname verification.
 
-An isolated Next.js server with inert provider fixtures returned 200 for all three portal login pages, member recovery and an RSC request. All three protected dashboard entry points redirected anonymous requests to their canonical portal login. The old public member-login URL preserved its query during canonical redirect; a cross-subdomain sign-out POST was rejected with 403. No real accounts, payments or emails were used.
+An isolated real Next.js server with inert Supabase/provider fixtures passed HTTP checks for all three tenant login forms and identity branding; anonymous owner/member/staff workspace redirects; retired shared and public operator login denial; pending/unknown tenant denial; exact private operator login and indexing headers; wrong-cooperative owner/member attempts; and member recovery RSC output. No real passwords, payments or emails were used in those checks.
 
-Interactive browser launch was blocked by this workspace's Unix-socket restriction. No visual, signed-in browser, live Paystack callback or actual inbox-delivery acceptance is claimed.
+TypeScript passed. The production build is checked before publishing the branch. Signed-in browser, live provider callbacks, inbox receipt and successful Turnstile acceptance are not claimed by these isolated checks.

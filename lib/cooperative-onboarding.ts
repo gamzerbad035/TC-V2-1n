@@ -211,7 +211,7 @@ export async function readCooperativeOnboarding(reference?: string) {
   const { data: organization, error } = await db
     .from("organizations")
     .select(
-      "name,cooperative_id,status,subscription_plan,subscription_start_date,subscription_end_date,rejection_reason",
+      "name,cooperative_id,portal_subdomain,status,subscription_plan,subscription_start_date,subscription_end_date,rejection_reason",
     )
     .eq("id", session.organization_id)
     .single();

@@ -358,7 +358,7 @@ test("staff setup requires an explicit POST and valid one-time native verificati
         "next/server": `export const NextResponse={json:(b,o)=>Response.json(b,o)}`,
         "@/lib/staff-auth": `export async function clearStaffSession(){globalThis.__staffSetup.cleared++}`,
         "@/lib/auth-actions": `export const allowAuthRequest=async()=>true`,
-        "@/lib/supabase/server": `export async function createClient(){return {auth:{verifyOtp:async()=>{globalThis.__staffSetup.calls++;return {error:globalThis.__staffSetup.fail?{}:null}}}}}`,
+        "@/lib/supabase/server": `export function createAdminClient(){throw Error("Unexpected tenant lookup for localhost fixture")};export async function createClient(){return {auth:{verifyOtp:async()=>{globalThis.__staffSetup.calls++;return {error:globalThis.__staffSetup.fail?{}:null}}}}}`,
       },
     );
     const req = (body) =>

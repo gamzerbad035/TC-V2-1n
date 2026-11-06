@@ -1,3 +1,4 @@
+import { requestTenant } from "@/lib/tenant-host";
 import { guardTurnstile } from "@/lib/turnstile";
 import { cooperativeLanding } from "@/lib/cooperative-profile";
 import { signInDetails } from "@/lib/sign-in-location";
@@ -11,6 +12,7 @@ import {
 import { recordAdminEvent } from "@/lib/console/server";
 export async function POST(request: Request) {
   try {
+    const tenant = await requestTenant(request);
     const body = await request.json();
     const botError = await guardTurnstile(
       request,
@@ -45,6 +47,7 @@ export async function POST(request: Request) {
       .eq("cooperative_id", id)
       .maybeSingle();
     if (orgError) throw orgError;
+    if (tenant && org?.id !== tenant.id) return NextResponse.json({error:"Invalid Cooperative ID or password"},{status:401});
     const { data: owners, error: ownerError } = org
       ? await db
           .from("organization_admins")

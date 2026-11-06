@@ -1,11 +1,12 @@
 "use client";
+import { useCooperativePortal } from "@/components/auth/portal-host";
 import { useTurnstile } from "@/components/auth/turnstile";
 import { queueAuthNotice } from "@/lib/auth-feedback";
 import {
   requestSignInLocation,
   clearSignInLocation,
 } from "@/lib/request-sign-in-location";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AuthLayout } from "@/components/auth/auth-layout";
@@ -18,7 +19,9 @@ import { Eye, EyeOff, Building2 } from "lucide-react";
 export default function LoginPage() {
   const bot = useTurnstile("login");
   const router = useRouter();
-  const [cooperativeId, setId] = useState("");
+  const cooperative = useCooperativePortal();
+  useEffect(() => { if (cooperative) setId(cooperative.cooperativeId); }, [cooperative]);
+  const [cooperativeId, setId] = useState(cooperative?.cooperativeId || "");
   const [password, setPassword] = useState("");
   const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);

@@ -1,3 +1,4 @@
+import { currentHost, platformHostAllowed } from "@/lib/tenant-host";
 import { readAuthCookie, writeAuthCookie, clearAuthCookie } from "@/lib/auth-cookie-options";
 import { SESSION_SECONDS, SESSION_MS, sessionWithinLimit } from "@/lib/session-lifetime";
 import { createClient, createAdminClient } from "@/lib/supabase/server"
@@ -39,6 +40,7 @@ export async function createSuperAdminSession(data: Omit<SuperAdminSession, "exp
 
 export async function getSuperAdminSession(): Promise<SuperAdminSession | null> {
   try {
+    if (!platformHostAllowed(await currentHost())) return null;
     const cookieStore = await cookies()
     const token = (await readAuthCookie(cookieStore, "super_admin_session"))?.value
 

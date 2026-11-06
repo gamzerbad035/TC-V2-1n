@@ -1,3 +1,4 @@
+import { cooperativePortalUrl } from "@/lib/cooperative-portal-url";
 import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { getMemberSession } from "@/lib/member-auth";
@@ -45,7 +46,7 @@ export async function POST(request: Request) {
         amount: Math.round(amount * 100),
         reference,
         currency: "NGN",
-        callback_url: siteUrl() + "/member/wallet",
+        callback_url: await cooperativePortalUrl(session.organizationId,"/member/wallet"),
         metadata: {
           payment_type: "member_wallet",
           organization_id: session.organizationId,
@@ -65,3 +66,4 @@ export async function POST(request: Request) {
     );
   }
 }
+

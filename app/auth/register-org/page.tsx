@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/select";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import Link from "next/link";
+import { validCooperativeSubdomain } from "@/lib/cooperative-domain-policy";
 import { useEffect, useState } from "react";
 import { SiteHeader } from "@/components/landing/site-header";
 import { SiteFooter } from "@/components/landing/site-footer";
@@ -55,6 +56,7 @@ export default function RegisterOrgPage() {
 
     // Step 2: Cooperative Profile
     orgName: "",
+    portalSubdomain: "",
     orgType: "",
     yearEstablished: "",
     primarySector: "",
@@ -127,6 +129,12 @@ export default function RegisterOrgPage() {
         return false;
       }
     } else if (step === 2) {
+      if (!validCooperativeSubdomain(formData.portalSubdomain)) {
+        setError(
+          "Choose a cooperative address using 3–40 lowercase letters, numbers or hyphens, starting with a letter.",
+        );
+        return false;
+      }
       if (
         ![
           formData.orgName,
@@ -224,6 +232,27 @@ export default function RegisterOrgPage() {
   const handleNext = async () => {
     if (isLoading || !validateStep(currentStep)) return;
     setError(null);
+    if (currentStep === 2) {
+      setIsLoading(true);
+      try {
+        const response = await fetch(
+          "/api/cooperative/subdomain?name=" +
+            encodeURIComponent(formData.portalSubdomain),
+        );
+        const result = await response.json();
+        if (!response.ok || !result.available) {
+          setError(
+            result.error || "That address is already reserved. Choose another.",
+          );
+          return;
+        }
+      } catch {
+        setError("Address availability could not be checked. Please retry.");
+        return;
+      } finally {
+        setIsLoading(false);
+      }
+    }
     setCurrentStep((prev) => Math.min(prev + 1, 5));
   };
 
@@ -555,6 +584,38 @@ export default function RegisterOrgPage() {
                     Step 2: Cooperative Profile
                   </h3>
                   <div className="grid gap-4">
+                    <div className="grid gap-2 sm:col-span-2">
+                      <Label htmlFor="portalSubdomain">
+                        Cooperative website address *
+                      </Label>
+                      <div className="flex min-w-0 items-center rounded-md border bg-background focus-within:ring-2 focus-within:ring-ring">
+                        <Input
+                          id="portalSubdomain"
+                          required
+                          minLength={3}
+                          maxLength={40}
+                          autoCapitalize="none"
+                          autoComplete="off"
+                          spellCheck={false}
+                          placeholder="unity"
+                          value={formData.portalSubdomain}
+                          onChange={(e) =>
+                            handleChange(
+                              "portalSubdomain",
+                              e.target.value.toLowerCase(),
+                            )
+                          }
+                          className="min-w-0 border-0 shadow-none focus-visible:ring-0"
+                        />
+                        <span className="shrink-0 pr-3 text-xs text-muted-foreground sm:text-sm">
+                          .trustcoopapp.com
+                        </span>
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        Your administrator, members and staff will use this
+                        address after approval.
+                      </p>
+                    </div>
                     <div className="grid gap-2">
                       <Label htmlFor="orgName">
                         Cooperative/Organization Name{" "}

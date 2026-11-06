@@ -1,3 +1,4 @@
+import { cooperativePortalUrl } from "@/lib/cooperative-portal-url";
 import { siteUrl } from "@/lib/auth-input";
 import { getAdminSession } from "@/lib/admin-auth";
 import { type NextRequest, NextResponse } from "next/server";
@@ -138,7 +139,7 @@ export async function POST(
         memberName: memberName,
         cooperativeName: org?.name || "Your Cooperative",
         memberId: member.member_id,
-        loginUrl: `${siteUrl()}/member/login`,
+        loginUrl: await cooperativePortalUrl(organizationId,"/member/login"),
       });
       await sendEmail({
         to: member.email,
@@ -160,3 +161,4 @@ export async function POST(
     );
   }
 }
+

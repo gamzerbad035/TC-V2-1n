@@ -1,3 +1,4 @@
+import { tenantMatchesOrganization } from "@/lib/tenant-host";
 import { readAuthCookie, writeAuthCookie, clearAuthCookie } from "@/lib/auth-cookie-options";
 import { SESSION_SECONDS, SESSION_MS, sessionWithinLimit } from "@/lib/session-lifetime";
 import { staffSeatUsage } from "@/lib/staff-seats";
@@ -48,7 +49,7 @@ export async function createStaffSession(
   return token;
 }
 
-export async function getStaffSession(): Promise<StaffSession | null> {
+export async function getStaffSession(identityOnly = false): Promise<StaffSession | null> {
   try {
     const cookieStore = await cookies();
     const token = (await readAuthCookie(cookieStore, "staff_session"))?.value;
@@ -129,6 +130,7 @@ export async function getStaffSession(): Promise<StaffSession | null> {
       org.subscription_plan,
     );
     if (!allocation.allowedIds.includes(staff.id)) return null;
+    if (!identityOnly && !(await tenantMatchesOrganization(session.organizationId))) return null;
     session.fullName = staff.full_name;
     session.email = staff.email;
     session.organizationName = org.name;

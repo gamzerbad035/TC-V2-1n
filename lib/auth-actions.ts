@@ -1,3 +1,4 @@
+import { memberAccountActionUrl } from "@/lib/cooperative-portal-url";
 import { createHash, randomBytes } from "node:crypto";
 import { createAdminClient } from "@/lib/supabase/server";
 import { sendEmail, emailTemplates } from "@/lib/email";
@@ -25,7 +26,7 @@ export async function sendMemberAction(
     expires_at: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
   });
   if (error) throw new Error("Could not prepare email");
-  const link = `${siteUrl()}/member/account-action?token=${token}&purpose=${purpose}${setup ? "&setup=1" : ""}`;
+  const link = await memberAccountActionUrl(member.id, `/member/account-action?token=${token}&purpose=${purpose}${setup ? "&setup=1" : ""}`);
   const content = setup
     ? {
         subject: "Set up your TrustCoop member account",
@@ -73,3 +74,4 @@ function escapeEmail(value: string) {
       ]!,
   );
 }
+

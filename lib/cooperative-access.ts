@@ -1,3 +1,4 @@
+import { tenantMatchesOrganization } from "@/lib/tenant-host";
 import { readAuthCookie, writeAuthCookie, clearAuthCookie } from "@/lib/auth-cookie-options";
 import { SESSION_SECONDS, SESSION_MS, sessionWithinLimit } from "@/lib/session-lifetime";
 import { SignJWT, jwtVerify, decodeJwt } from "jose";
@@ -33,6 +34,7 @@ export async function cooperativeLoginScope(
   s: SupabaseClient,
   user: User,
   token?: string,
+  identityOnly = false,
 ): Promise<string | null> {
   try {
     const value =
@@ -47,6 +49,7 @@ export async function cooperativeLoginScope(
     const {
       data: { session },
     } = await s.auth.getSession();
+    if (typeof payload.organizationId !== "string" || (!identityOnly && !(await tenantMatchesOrganization(payload.organizationId)))) return null;
     return session &&
       payload.sub === user.id &&
       payload.sessionId === decodeJwt(session.access_token).session_id &&

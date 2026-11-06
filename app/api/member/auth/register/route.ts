@@ -1,3 +1,4 @@
+import { requestTenant } from "@/lib/tenant-host";
 import { guardTurnstile } from "@/lib/turnstile";
 import { allowAuthRequest, sendMemberAction } from "@/lib/auth-actions";
 import { normalizeEmail, validPassword } from "@/lib/auth-input";
@@ -43,6 +44,7 @@ async function generateUniqueMemberId(
 
 export async function POST(request: NextRequest) {
   try {
+    const tenant = await requestTenant(request);
     const body = await request.json();
     const botError = await guardTurnstile(
       request,
@@ -59,6 +61,7 @@ export async function POST(request: NextRequest) {
       password,
     } = body;
     const email = normalizeEmail(body.email);
+    if (tenant && organizationId !== tenant.id) return NextResponse.json({error:"Use the registration link from this cooperative."},{status:403});
 
     if (
       !organizationId ||

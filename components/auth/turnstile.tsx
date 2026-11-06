@@ -1,4 +1,5 @@
 "use client";
+import { turnstileFailure } from "@/lib/turnstile-errors";
 import Script from "next/script";
 import { useCallback, useEffect, useRef, useState } from "react";
 type Api = {
@@ -21,25 +22,50 @@ function Turnstile({
   const container = useRef<HTMLDivElement>(null),
     id = useRef<string | null>(null);
   const [loaded, setLoaded] = useState(false),
-    [error, setError] = useState("");
+    [error, setError] = useState(""),
+    [retryable, setRetryable] = useState(true);
+  useEffect(() => {
+    if (window.turnstile) setLoaded(true);
+  }, []);
   useEffect(() => {
     if (!loaded || !container.current || !window.turnstile) return;
-    id.current = window.turnstile.render(container.current, {
-      sitekey: process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY,
-      action,
-      theme: "auto",
-      callback: (token: string) => {
-        setError("");
-        onToken(token);
-      },
-      "expired-callback": () => onToken(""),
-      "error-callback": () => {
-        onToken("");
-        setError("Security check could not load. Please retry.");
-      },
-    });
+    try {
+      id.current = window.turnstile.render(container.current, {
+        sitekey: process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY,
+        action,
+        theme: "auto",
+        size: "flexible",
+        callback: (token: string) => {
+          setError("");
+          onToken(token);
+        },
+        "expired-callback": () => onToken(""),
+        "timeout-callback": () => {
+          onToken("");
+          setRetryable(true);
+          setError("The security check timed out. Please try again.");
+        },
+        "error-callback": (code: string) => {
+          onToken("");
+          const failure = turnstileFailure(code);
+          setRetryable(failure.retryable);
+          setError(failure.message);
+          console.warn("Security widget error", { code });
+        },
+      });
+    } catch {
+      onToken("");
+      setRetryable(true);
+      setError("Security verification could not start. Please retry.");
+    }
     return () => {
-      if (id.current && window.turnstile) window.turnstile.remove(id.current);
+      if (id.current && window.turnstile) {
+        try {
+          window.turnstile.remove(id.current);
+        } catch {
+          /* Already removed during navigation. */
+        }
+      }
       id.current = null;
     };
   }, [loaded, action, onToken]);
@@ -49,26 +75,32 @@ function Turnstile({
         id="cloudflare-turnstile"
         src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"
         onReady={() => setLoaded(true)}
-        onError={() =>
-          setError("Security check could not load. Please refresh this page.")
-        }
+        onError={() => {
+          onToken("");
+          setRetryable(true);
+          setError(
+            "Security check could not connect. Please refresh this page.",
+          );
+        }}
       />
       <div ref={container} />
       {error && (
         <div role="alert" className="text-sm text-red-500">
           {error}{" "}
-          <button
-            type="button"
-            className="underline"
-            onClick={() => {
-              if (id.current && window.turnstile) {
-                setError("");
-                window.turnstile.reset(id.current);
-              } else window.location.reload();
-            }}
-          >
-            Retry
-          </button>
+          {retryable ? (
+            <button
+              type="button"
+              className="underline"
+              onClick={() => {
+                if (id.current && window.turnstile) {
+                  setError("");
+                  window.turnstile.reset(id.current);
+                } else window.location.reload();
+              }}
+            >
+              Retry
+            </button>
+          ) : null}
         </div>
       )}
     </div>

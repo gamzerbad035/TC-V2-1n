@@ -1,3 +1,4 @@
+import { CooperativePortalIdentity } from "@/components/auth/portal-host";
 import type React from "react"
 import Link from "@/components/shared/portal-link"
 import { ArrowLeft } from "lucide-react"
@@ -49,7 +50,7 @@ export function AuthShell({ title, description, icon, iconClassName, children }:
                 <p className="mt-2 text-pretty text-sm leading-relaxed text-muted-foreground">{description}</p>
               )}
             </div>
-            <div className="mt-8">{children}</div>
+            <div className="mt-8"><CooperativePortalIdentity />{children}</div>
           </div>
 
           <p className="mt-6 text-center text-xs text-muted-foreground">

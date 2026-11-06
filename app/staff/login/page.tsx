@@ -1,4 +1,5 @@
 "use client";
+import { useCooperativePortal } from "@/components/auth/portal-host";
 import { useTurnstile } from "@/components/auth/turnstile";
 import { queueAuthNotice } from "@/lib/auth-feedback";
 
@@ -8,7 +9,7 @@ import {
   clearSignInLocation,
 } from "@/lib/request-sign-in-location";
 import type React from "react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
@@ -35,7 +36,9 @@ const inputClass =
 export default function StaffLoginPage() {
   const bot = useTurnstile("login");
   const router = useRouter();
-  const [cooperativeId, setCooperativeId] = useState("");
+  const cooperative = useCooperativePortal();
+  useEffect(() => { if (cooperative) setCooperativeId(cooperative.cooperativeId); }, [cooperative]);
+  const [cooperativeId, setCooperativeId] = useState(cooperative?.cooperativeId || "");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [mfaRequired, setMfaRequired] = useState(false);

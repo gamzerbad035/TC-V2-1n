@@ -50,6 +50,7 @@ async function bundle(entry, mocks = {}) {
 }
 
 const registration = {
+  portalSubdomain: "example-cooperative",
   orgName: "Test Cooperative",
   orgType: "staff",
   yearEstablished: "2015",
@@ -126,7 +127,7 @@ test("registration prepares checkout without granting access or starting paid/tr
       "@/lib/cooperative-email-code": `export const registrationEmailVerified=async()=>globalThis.__profileRegistration.verified!==false;export const clearRegistrationEmail=async()=>{}`,
       "@/lib/cooperative-onboarding": `export async function beginCooperativeOnboarding(actor,plan){return {authorization_url:plan==='trial'?undefined:'https://checkout.paystack.com/fixture',statusUrl:'/auth/registration-status'}}`,
       "@/lib/email": `export const sendEmail=async()=>({success:true});export const emailTemplates={}`,
-      "@/lib/supabase/admin": `export function createAdminClient(){return {auth:{admin:{createUser:async()=>{globalThis.__profileRegistration.authCalls++;return {data:{user:{id:'owner-id'}},error:null}},deleteUser:async()=>{},generateLink:async()=>({data:{properties:{hashed_token:'fixture'}},error:null})}},from(table){let row;const q={select:()=>q,eq:()=>q,insert:value=>{row=value;globalThis.__profileRegistration.rows.push({table,row});return q},maybeSingle:async()=>({data:null,error:null}),single:async()=>({data:{id:'org-id',...row},error:null}),then:resolve=>resolve({error:null})};return q}}}`,
+      "@/lib/supabase/admin": `export function createAdminClient(){return {rpc:async()=>({data:true,error:null}),auth:{admin:{createUser:async()=>{globalThis.__profileRegistration.authCalls++;return {data:{user:{id:'owner-id'}},error:null}},deleteUser:async()=>{},generateLink:async()=>({data:{properties:{hashed_token:'fixture'}},error:null})}},from(table){let row;const q={select:()=>q,eq:()=>q,insert:value=>{row=value;globalThis.__profileRegistration.rows.push({table,row});return q},maybeSingle:async()=>({data:null,error:null}),single:async()=>({data:{id:'org-id',...row},error:null}),then:resolve=>resolve({error:null})};return q}}}`,
     },
   );
   const prior = process.env.NEXT_PUBLIC_SITE_URL;
@@ -355,3 +356,4 @@ test("a new unpaid cooperative activates once only after live verified settlemen
     await db.close();
   }
 });
+

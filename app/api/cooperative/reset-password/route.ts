@@ -1,3 +1,4 @@
+import { requestTenant } from "@/lib/tenant-host";
 import { tokenHash } from "@/lib/auth-actions"
 import { validPassword } from "@/lib/auth-input"
 import { type NextRequest, NextResponse } from "next/server"
@@ -6,6 +7,7 @@ import bcrypt from "bcryptjs"
 
 export async function POST(request: NextRequest) {
   try {
+    const tenant = await requestTenant(request);
     const { token, email, password } = await request.json()
 
     if (!token || !email || !password) {
@@ -22,7 +24,7 @@ export async function POST(request: NextRequest) {
     // Find admin with matching token
     const { data: admin, error: adminError } = await supabase
       .from("organization_admins")
-      .select("id, user_id, email, password_reset_token, password_reset_expires")
+      .select("id, user_id, email, organization_id, password_reset_token, password_reset_expires")
       .eq("email", normalizedEmail)
       .eq("password_reset_token", tokenHash(token))
       .maybeSingle()
@@ -36,6 +38,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Invalid or expired reset link" }, { status: 400 })
     }
 
+    if (tenant && admin?.organization_id !== tenant.id) return NextResponse.json({error:"Invalid reset link"},{status:400})
     // Check if token has expired
     if (admin.password_reset_expires) {
       const expiryDate = new Date(admin.password_reset_expires)

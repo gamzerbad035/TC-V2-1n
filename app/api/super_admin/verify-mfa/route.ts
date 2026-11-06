@@ -1,3 +1,4 @@
+import { requirePlatformHost } from "@/lib/tenant-host";
 import { signInDetails } from "@/lib/sign-in-location";
 import { recordAdminEvent } from "@/lib/console/server";
 import { NextResponse } from "next/server";
@@ -6,6 +7,7 @@ import { createSuperAdminSession } from "@/lib/super-admin-auth";
 import { allowAuthRequest } from "@/lib/auth-actions";
 export async function POST(request: Request) {
   try {
+    await requirePlatformHost(request);
     const body = await request.json();
     const { factorId, code } = body;
     const loginDetails = signInDetails(body);
