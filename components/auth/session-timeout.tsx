@@ -1,8 +1,9 @@
 "use client";
+import { useApplicationPathname } from "@/components/auth/portal-host";
 import { useEffect } from "react";
-import { usePathname } from "next/navigation";
+
 export function SessionTimeout() {
-  const path = usePathname();
+  const path = useApplicationPathname();
   useEffect(() => {
     const portal =
       path.startsWith("/member/") &&

@@ -1,5 +1,5 @@
 import type React from "react"
-import Link from "next/link"
+import Link from "@/components/shared/portal-link"
 import { ArrowLeft } from "lucide-react"
 import { Logo } from "@/components/landing/logo"
 import { cn } from "@/lib/utils"

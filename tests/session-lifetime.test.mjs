@@ -68,7 +68,7 @@ test("signed portal deadline rejects expired, tampered, and wrong audience grant
   const m = await bundle(
     "export * from './lib/portal-session';export {SignJWT} from 'jose'",
     {
-      "next/headers": `export const cookies=async()=>({get:n=>({value:globalThis.__sessionJar.get(n)})})`,
+      "next/headers": `export async function headers(){return new Headers()} export const cookies=async()=>({get:n=>({value:globalThis.__sessionJar.get(n)})})`,
     },
   );
   const key = new TextEncoder().encode(process.env.JWT_SECRET),
@@ -225,6 +225,7 @@ test("open dashboard expires on server deadline, signs out and redirects; cleanu
       {
         react: `export const useEffect=f=>globalThis.__timeoutEffect(f)`,
         "next/navigation": `export const usePathname=()=>'/member/dashboard'`,
+        "@/components/auth/portal-host": `export const useApplicationPathname=()=>'/member/dashboard'`,
       },
     );
     m.SessionTimeout();

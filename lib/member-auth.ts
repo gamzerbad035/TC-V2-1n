@@ -1,3 +1,4 @@
+import { readAuthCookie, writeAuthCookie, clearAuthCookie } from "@/lib/auth-cookie-options";
 import { SESSION_SECONDS, SESSION_MS, sessionWithinLimit } from "@/lib/session-lifetime";
 import { createAdminClient } from "@/lib/supabase/server";
 import { sessionSecret, SESSION_ISSUER } from "@/lib/session-secret";
@@ -35,7 +36,7 @@ export async function createMemberSession(
     .sign(sessionSecret("member"));
 
   const cookieStore = await cookies();
-  cookieStore.set("member_session", token, {
+  await writeAuthCookie(cookieStore, "member_session", token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
@@ -63,7 +64,7 @@ export async function getMemberSession(
   let lookupStarted = false;
   try {
     const cookieStore = await cookies();
-    const token = cookieStore.get("member_session")?.value;
+    const token = (await readAuthCookie(cookieStore, "member_session"))?.value;
 
     if (!token) {
       return null;
@@ -170,5 +171,5 @@ export async function getMemberSession(
 
 export async function destroyMemberSession() {
   const cookieStore = await cookies();
-  cookieStore.delete("member_session");
+  await clearAuthCookie(cookieStore, "member_session");
 }

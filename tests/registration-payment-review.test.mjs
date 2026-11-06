@@ -244,7 +244,7 @@ test("checkout is bound to an opaque HttpOnly onboarding cookie, resumes one inv
     readCooperativeOnboarding,
     continueCooperativeOnboarding,
   } = await bundle('export * from "./lib/cooperative-onboarding";', {
-    "next/headers": `export const cookies=async()=>({get:()=>globalThis.__onboardingCheckout.cookie?{value:globalThis.__onboardingCheckout.cookie.value}:undefined,set:(name,value,options)=>{globalThis.__onboardingCheckout.cookie={name,value,options}}})`,
+    "next/headers": `export async function headers(){return new Headers()} export const cookies=async()=>({get:()=>globalThis.__onboardingCheckout.cookie?{value:globalThis.__onboardingCheckout.cookie.value}:undefined,set:(name,value,options)=>{globalThis.__onboardingCheckout.cookie={name,value,options}}})`,
     "@/lib/auth-actions": `export const allowAuthRequest=async()=>true`,
     "@/lib/auth-input": `export const siteUrl=()=>"https://example.invalid"`,
     "@/lib/subscription-billing": `export async function createSubscriptionQuote(actor,target,purpose){const s=globalThis.__onboardingCheckout;s.quotes.push({actor,target,purpose});s.invoice={status:'draft',reference:'TCPLAN-fixture',mode:'live'};return {id:'invoice-a'}};export async function startSubscriptionCheckout(actor,id,callbackUrl){const s=globalThis.__onboardingCheckout;s.checkouts.push({actor,id,callbackUrl});s.invoice.status='pending';return {authorization_url:'https://checkout.paystack.com/fixture',reference:s.invoice.reference}};export async function verifySubscriptionPayment(reference,org){const s=globalThis.__onboardingCheckout;s.verifies.push({reference,org});if(s.failure)throw Object.assign(Error("fixture"),{code:s.failure});s.invoice={...s.invoice,status:'completed',paid_at:new Date().toISOString()}}`,

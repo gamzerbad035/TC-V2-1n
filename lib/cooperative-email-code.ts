@@ -1,3 +1,4 @@
+import { readAuthCookie, writeAuthCookie, clearAuthCookie } from "@/lib/auth-cookie-options";
 import {
   createHmac,
   randomInt,
@@ -23,7 +24,7 @@ function digest(id: string, email: string, code: string) {
 }
 async function read() {
   try {
-    const token = (await cookies()).get(cookieName)?.value;
+    const token = (await readAuthCookie(await cookies(), cookieName))?.value;
     if (!token) return null;
     return (
       await jwtVerify(token, key(), {
@@ -44,7 +45,7 @@ async function write(payload: Record<string, unknown>) {
     .setIssuedAt()
     .setExpirationTime("10m")
     .sign(key());
-  (await cookies()).set(cookieName, token, {
+  await writeAuthCookie(await cookies(), cookieName, token, {
     httpOnly: true,
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
@@ -87,7 +88,7 @@ export async function registrationEmailVerified(email: string) {
   return p?.verified === true && p.email === email;
 }
 export async function clearRegistrationEmail() {
-  (await cookies()).set(cookieName, "", {
+  await writeAuthCookie(await cookies(), cookieName, "", {
     httpOnly: true,
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",

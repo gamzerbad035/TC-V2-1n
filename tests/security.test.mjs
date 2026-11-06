@@ -97,7 +97,7 @@ before(async () => {
  export const createServerClient=createClient;
  `;
   const mock = {
-    "next/headers": `export async function cookies(){ const s=globalThis.__trustcoopTest;return {get:n=>s.cookies.has(n)?{value:s.cookies.get(n)}:undefined,set:(n,v)=>s.cookies.set(n,v),delete:n=>s.cookies.delete(n)} }`,
+    "next/headers": `export async function headers(){return new Headers()} export async function cookies(){ const s=globalThis.__trustcoopTest;return {get:n=>s.cookies.has(n)?{value:s.cookies.get(n)}:undefined,set:(n,v)=>s.cookies.set(n,v),delete:n=>s.cookies.delete(n)} }`,
     "@/lib/supabase/server": client,
     "./server": client,
     "@/lib/browser-account": `export const getBrowserAccount=async()=>null`,

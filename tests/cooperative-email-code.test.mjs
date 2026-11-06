@@ -56,7 +56,7 @@ test("registration code binds email and browser, expires, limits guesses and con
     "fixture-email-signing-secret-at-least-32-characters";
   try {
     const mod = await bundle('export * from "./lib/cooperative-email-code";', {
-      "next/headers": `export async function cookies(){return {get:n=>globalThis.__emailCode.jar.has(n)?{value:globalThis.__emailCode.jar.get(n)}:undefined,set:(n,v,o)=>{globalThis.__emailCode.jar.set(n,v);globalThis.__emailCode.options=o}}}`,
+      "next/headers": `export async function headers(){return new Headers()} export async function cookies(){return {get:n=>globalThis.__emailCode.jar.has(n)?{value:globalThis.__emailCode.jar.get(n)}:undefined,set:(n,v,o)=>{globalThis.__emailCode.jar.set(n,v);globalThis.__emailCode.options=o}}}`,
       "@/lib/auth-actions": `export async function allowAuthRequest(){return !globalThis.__emailCode.limited}`,
       "@/lib/email": `export async function sendEmail(d){globalThis.__emailCode.sent.push(d);return {success:true}}`,
     });

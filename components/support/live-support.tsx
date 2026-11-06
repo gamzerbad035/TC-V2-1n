@@ -1,6 +1,7 @@
 "use client";
+import { useApplicationPathname } from "@/components/auth/portal-host";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { usePathname } from "next/navigation";
+
 import Link from "next/link";
 import {
   MessageCircle,
@@ -599,7 +600,7 @@ export function LiveSupport({
   );
 }
 export function SupportLauncher() {
-  const path = usePathname();
+  const path = useApplicationPathname();
   const [open, setOpen] = useState(false),
     [access, setAccess] = useState<{
       portal: SupportPortal;

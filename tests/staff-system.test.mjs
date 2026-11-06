@@ -109,7 +109,7 @@ test("staff grants require the native session, current tenant identity, MFA, act
       .sign(new TextEncoder().encode(process.env.JWT_SECRET));
     const m = await bundle("export * from './lib/staff-auth'", {
       "@/lib/supabase/server": dbMock,
-      "next/headers": `export async function cookies(){const s=globalThis.__staffTest;return {get:n=>s.cookies.has(n)?{value:s.cookies.get(n)}:undefined,set:(n,v)=>s.cookies.set(n,v),delete:n=>s.cookies.delete(n)}}`,
+      "next/headers": `export async function headers(){return new Headers()} export async function cookies(){const s=globalThis.__staffTest;return {get:n=>s.cookies.has(n)?{value:s.cookies.get(n)}:undefined,set:(n,v)=>s.cookies.set(n,v),delete:n=>s.cookies.delete(n)}}`,
     });
     const input = {
       staffDbId: "staff-a",

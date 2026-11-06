@@ -1,8 +1,8 @@
-import { updateSession } from "@/lib/supabase/proxy"
+import { portalMiddleware } from "@/lib/portal-middleware"
 import type { NextRequest } from "next/server"
 
 export async function middleware(request: NextRequest) {
-  return await updateSession(request)
+  return await portalMiddleware(request)
 }
 
 export const config = {

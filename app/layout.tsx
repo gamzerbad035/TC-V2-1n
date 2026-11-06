@@ -1,3 +1,5 @@
+import { headers } from "next/headers";
+import { PortalHostProvider } from "@/components/auth/portal-host";
 import { SessionTimeout } from "@/components/auth/session-timeout";
 import { SupportLauncher } from "@/components/support/live-support";
 import { AuthFeedback } from "@/components/auth/auth-feedback";
@@ -37,21 +39,24 @@ export const viewport: Viewport = {
   initialScale: 1,
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const host = (await headers()).get("host") || "";
   return (
     <html lang="en">
       <body className={`font-sans antialiased`}>
-        <Toaster position="top-right" richColors closeButton />
-        <AuthFeedback />
-        <SessionTimeout />
-        <SupportLauncher />
-        {children}
-        <PWAInstallPrompt />
-        <Analytics />
+        <PortalHostProvider host={host}>
+          <Toaster position="top-right" richColors closeButton />
+          <AuthFeedback />
+          <SessionTimeout />
+          <SupportLauncher />
+          {children}
+          <PWAInstallPrompt />
+          <Analytics />
+        </PortalHostProvider>
       </body>
     </html>
   );

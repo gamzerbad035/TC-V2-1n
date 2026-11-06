@@ -1,3 +1,4 @@
+import { readAuthCookie, writeAuthCookie, clearAuthCookie } from "@/lib/auth-cookie-options";
 import { SESSION_SECONDS, SESSION_MS, sessionWithinLimit } from "@/lib/session-lifetime";
 import { createClient, createAdminClient } from "@/lib/supabase/server"
 import { sessionSecret, SESSION_ISSUER } from "@/lib/session-secret"
@@ -25,7 +26,7 @@ export async function createSuperAdminSession(data: Omit<SuperAdminSession, "exp
     .setIssuer(SESSION_ISSUER).setAudience("super-admin").sign(sessionSecret("super-admin"))
 
   const cookieStore = await cookies()
-  cookieStore.set("super_admin_session", token, {
+  await writeAuthCookie(cookieStore, "super_admin_session", token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "strict",
@@ -39,7 +40,7 @@ export async function createSuperAdminSession(data: Omit<SuperAdminSession, "exp
 export async function getSuperAdminSession(): Promise<SuperAdminSession | null> {
   try {
     const cookieStore = await cookies()
-    const token = cookieStore.get("super_admin_session")?.value
+    const token = (await readAuthCookie(cookieStore, "super_admin_session"))?.value
 
     if (!token) return null
 
@@ -68,7 +69,7 @@ export async function getSuperAdminSession(): Promise<SuperAdminSession | null> 
 
 export async function clearSuperAdminSession(): Promise<void> {
   const cookieStore = await cookies()
-  cookieStore.delete("super_admin_session")
+  await clearAuthCookie(cookieStore, "super_admin_session")
 }
 
 export function isSuperAdminRole(role: string): boolean {

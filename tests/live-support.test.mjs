@@ -313,7 +313,7 @@ test("chat endpoints derive identity and tenant on the server, enforce origin an
   };
   globalThis.__support = state;
   const mocks = {
-    "next/headers": `export async function cookies(){return {has:(k)=>globalThis.__support.cookies.includes(k)}}`,
+    "next/headers": `export async function headers(){return new Headers()} export async function cookies(){return {has:(k)=>globalThis.__support.cookies.includes(k)}}`,
     "next/server": `export const NextResponse={json:(data,init={})=>new Response(JSON.stringify(data),{...init,headers:{'Content-Type':'application/json',...init.headers}})}`,
     "@/lib/console/server": `export async function platformActor(){return globalThis.__support.platform} export async function cooperativeActor(){return globalThis.__support.coop}`,
     "@/lib/member-auth": `export async function getMemberSession(){return globalThis.__support.member}`,

@@ -288,7 +288,7 @@ test("choosing trial registration prepares the status session and never starts p
     `export {beginCooperativeOnboarding} from './lib/cooperative-onboarding'`,
     {
       "@/lib/supabase/server": `export function createAdminClient(){return {from(){return {async insert(row){globalThis.__trialOnboard.rows.push(row);return {error:null}}}}}}`,
-      "next/headers": `export async function cookies(){return {set:(...args)=>globalThis.__trialOnboard.cookies.push(args)}}`,
+      "next/headers": `export async function headers(){return new Headers()} export async function cookies(){return {set:(...args)=>globalThis.__trialOnboard.cookies.push(args)}}`,
       "@/lib/auth-actions": `export async function allowAuthRequest(){return true}`,
       "@/lib/subscription-billing": `export async function createSubscriptionQuote(){globalThis.__trialOnboard.checkout++;throw Error('Trial must not pay')}export async function startSubscriptionCheckout(){}export async function verifySubscriptionPayment(){}`,
     },

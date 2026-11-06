@@ -1,3 +1,4 @@
+import { readAuthCookie } from "@/lib/auth-cookie-options";
 import { cookies } from "next/headers";
 import { jwtVerify } from "jose";
 import { sessionSecret, SESSION_ISSUER } from "@/lib/session-secret";
@@ -11,7 +12,7 @@ const portals = {
 export type SessionPortal = keyof typeof portals;
 export async function portalSession(portal: SessionPortal) {
   const [name, audience, key] = portals[portal];
-  const value = (await cookies()).get(name)?.value;
+  const value = (await readAuthCookie(await cookies(), name))?.value;
   if (!value) return null;
   try {
     const { payload } = await jwtVerify(value, sessionSecret(key), {

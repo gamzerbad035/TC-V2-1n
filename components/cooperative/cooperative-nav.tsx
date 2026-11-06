@@ -1,10 +1,11 @@
 "use client";
+import { useApplicationPathname } from "@/components/auth/portal-host";
 import { queueAuthNotice } from "@/lib/auth-feedback";
 import { useSignOutConfirmation } from "@/components/shared/use-sign-out-confirmation";
 import type { User } from "@supabase/supabase-js";
 import type { Organization } from "@/lib/types";
 import Link from "@/components/shared/navigation-link";
-import { usePathname } from "next/navigation";
+
 import { useState } from "react";
 import {
   LayoutDashboard,
@@ -166,7 +167,7 @@ export function CooperativeNav({
   pendingCount?: number;
   organizationName?: string;
 }) {
-  const pathname = usePathname(),
+  const pathname = useApplicationPathname(),
     [open, setOpen] = useState(false),
     [filter, setFilter] = useState(""),
     [busy, setBusy] = useState(false);
@@ -341,3 +342,4 @@ export function CooperativeNav({
     </>
   );
 }
+

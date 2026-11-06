@@ -1,3 +1,4 @@
+import { scopedCookieName, supabaseCookieOptions } from "@/lib/portal-domains";
 import { getBrowserAccount } from "@/lib/browser-account";
 import {
   loginPortals,
@@ -55,6 +56,7 @@ export async function updateSession(request: NextRequest) {
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
+      cookieOptions: supabaseCookieOptions(request.headers.get("host") || request.nextUrl.host),
       cookies: {
         getAll: () => request.cookies.getAll(),
         setAll(items) {
@@ -302,7 +304,7 @@ export async function updateSession(request: NextRequest) {
     const orgScope = await cooperativeLoginScope(
       supabase,
       user,
-      request.cookies.get(COOPERATIVE_LOGIN_COOKIE)?.value,
+      request.cookies.get(scopedCookieName(COOPERATIVE_LOGIN_COOKIE, request.headers.get("host") || request.nextUrl.host))?.value,
     );
     if (!orgScope) return deny("Sign in with your Cooperative ID", 401);
     const admin = createAdminClient();

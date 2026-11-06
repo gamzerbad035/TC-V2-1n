@@ -1,3 +1,4 @@
+import { readAuthCookie, writeAuthCookie, clearAuthCookie } from "@/lib/auth-cookie-options";
 import { SESSION_SECONDS, SESSION_MS, sessionWithinLimit } from "@/lib/session-lifetime";
 import { staffSeatUsage } from "@/lib/staff-seats";
 import { isTemporaryAuthError } from "@/lib/platform-access";
@@ -36,7 +37,7 @@ export async function createStaffSession(
     .sign(sessionSecret("staff"));
 
   const cookieStore = await cookies();
-  cookieStore.set("staff_session", token, {
+  await writeAuthCookie(cookieStore, "staff_session", token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
@@ -50,7 +51,7 @@ export async function createStaffSession(
 export async function getStaffSession(): Promise<StaffSession | null> {
   try {
     const cookieStore = await cookies();
-    const token = cookieStore.get("staff_session")?.value;
+    const token = (await readAuthCookie(cookieStore, "staff_session"))?.value;
 
     if (!token) return null;
 
@@ -145,5 +146,5 @@ export async function getStaffSession(): Promise<StaffSession | null> {
 
 export async function clearStaffSession(): Promise<void> {
   const cookieStore = await cookies();
-  cookieStore.delete("staff_session");
+  await clearAuthCookie(cookieStore, "staff_session");
 }

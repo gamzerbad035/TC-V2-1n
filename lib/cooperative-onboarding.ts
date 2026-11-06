@@ -1,3 +1,4 @@
+import { readAuthCookie, writeAuthCookie, clearAuthCookie } from "@/lib/auth-cookie-options";
 import { allowAuthRequest } from "@/lib/auth-actions";
 import { createHash, randomBytes } from "node:crypto";
 import { cookies } from "next/headers";
@@ -27,7 +28,7 @@ export async function beginCooperativeOnboarding(
     throw Error(
       "Registration was created, but payment setup is unavailable. Contact support with your Cooperative ID; do not register again.",
     );
-  (await cookies()).set(ONBOARDING_COOKIE, token, {
+  await writeAuthCookie(await cookies(), ONBOARDING_COOKIE, token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
@@ -38,7 +39,7 @@ export async function beginCooperativeOnboarding(
   return await continueCooperativeOnboarding(callbackOrigin);
 }
 export async function onboardingSession() {
-  const token = (await cookies()).get(ONBOARDING_COOKIE)?.value;
+  const token = (await readAuthCookie(await cookies(), ONBOARDING_COOKIE))?.value;
   if (!token || !/^[a-f0-9]{64}$/.test(token)) return null;
   const db = createAdminClient();
   const { data, error } = await db

@@ -1,10 +1,11 @@
 "use client";
+import { useApplicationPathname } from "@/components/auth/portal-host";
 import { useEffect } from "react";
-import { usePathname } from "next/navigation";
+
 import { toast } from "sonner";
 import { consumeAuthNotice } from "@/lib/auth-feedback";
 export function AuthFeedback() {
-  const path = usePathname();
+  const path = useApplicationPathname();
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get("expired") === "1") {
       toast.info("Your session has expired. Please sign in again.");

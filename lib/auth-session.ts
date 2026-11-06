@@ -1,3 +1,4 @@
+import { readAuthCookie, writeAuthCookie, clearAuthCookie } from "@/lib/auth-cookie-options";
 import { cookies } from "next/headers"
 import { createClient } from "@/lib/supabase/server"
 import type { UserSession } from "./types"
@@ -9,7 +10,7 @@ export async function createUserSession(data: Omit<UserSession, "expiresAt">): P
   const session: UserSession = { ...data, expiresAt }
 
   const cookieStore = await cookies()
-  cookieStore.set(USER_SESSION_COOKIE, JSON.stringify(session), {
+  await writeAuthCookie(cookieStore, USER_SESSION_COOKIE, JSON.stringify(session), {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
@@ -22,7 +23,7 @@ export async function createUserSession(data: Omit<UserSession, "expiresAt">): P
 
 export async function getUserSession(): Promise<UserSession | null> {
   const cookieStore = await cookies()
-  const sessionCookie = cookieStore.get(USER_SESSION_COOKIE)
+  const sessionCookie = (await readAuthCookie(cookieStore, USER_SESSION_COOKIE))
 
   if (!sessionCookie?.value) {
     return null
@@ -45,7 +46,7 @@ export async function getUserSession(): Promise<UserSession | null> {
 
 export async function clearUserSession() {
   const cookieStore = await cookies()
-  cookieStore.delete(USER_SESSION_COOKIE)
+  await clearAuthCookie(cookieStore, USER_SESSION_COOKIE)
 }
 
 export async function getUserFromSession() {

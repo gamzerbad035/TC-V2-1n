@@ -1,3 +1,4 @@
+import { readAuthCookie, writeAuthCookie, clearAuthCookie } from "@/lib/auth-cookie-options";
 import { SESSION_SECONDS, SESSION_MS, sessionWithinLimit } from "@/lib/session-lifetime";
 import { SignJWT, jwtVerify, decodeJwt } from "jose";
 import { cookies } from "next/headers";
@@ -20,7 +21,7 @@ export async function issueCooperativeLogin(
     .setIssuedAt()
     .setExpirationTime("12h")
     .sign(sessionSecret("staff"));
-  (await cookies()).set(COOPERATIVE_LOGIN_COOKIE, token, {
+  await writeAuthCookie(await cookies(), COOPERATIVE_LOGIN_COOKIE, token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
@@ -35,7 +36,7 @@ export async function cooperativeLoginScope(
 ): Promise<string | null> {
   try {
     const value =
-      token ?? (await cookies()).get(COOPERATIVE_LOGIN_COOKIE)?.value;
+      token ?? (await readAuthCookie(await cookies(), COOPERATIVE_LOGIN_COOKIE))?.value;
     if (!value) return null;
     const { payload } = await jwtVerify(value, sessionSecret("staff"), {
       issuer: SESSION_ISSUER,
