@@ -1,4 +1,6 @@
 "use client";
+import { useRouter } from "next/navigation";
+import { validCooperativeSubdomain } from "@/lib/cooperative-domain-policy";
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,12 +14,18 @@ export function CooperativePortalEditor({
   subdomain: string;
   status: string;
 }) {
+  const router = useRouter();
+  const [savedAddress, setSavedAddress] = useState(subdomain);
   const [value, setValue] = useState(subdomain),
     [reason, setReason] = useState(""),
     [message, setMessage] = useState(""),
     [busy, setBusy] = useState(false);
   async function save(e: FormEvent) {
     e.preventDefault();
+    if (!validCooperativeSubdomain(value)) {
+      setMessage("Enter a valid cooperative subdomain.");
+      return;
+    }
     setBusy(true);
     setMessage("");
     try {
@@ -28,6 +36,8 @@ export function CooperativePortalEditor({
       });
       const d = await r.json();
       if (!r.ok) throw Error(d.error);
+      setSavedAddress(value);
+      router.refresh();
       setReason("");
       setMessage(
         "Cooperative address updated. Share the new address with its administrator.",
@@ -44,9 +54,12 @@ export function CooperativePortalEditor({
       <p className="mt-1 text-sm text-muted-foreground">
         {["active", "approved"].includes(status)
           ? "Active"
-          : "Reserved until approval"}
+          : status === "pending" ? "Reserved until approval" : "Portal inactive"}
         . Address changes take effect immediately and are recorded in the portal
         history.
+      </p>
+      <p className="mt-3 break-all font-mono text-sm">
+        {savedAddress}.trustcoopapp.com
       </p>
       <form onSubmit={save} className="mt-4 space-y-3">
         <Label htmlFor="portal-address">Subdomain</Label>
@@ -63,7 +76,9 @@ export function CooperativePortalEditor({
             .trustcoopapp.com
           </span>
         </div>
-        <p className="break-all text-sm">https://{value}.trustcoopapp.com</p>
+        <p className="break-all text-sm text-muted-foreground">
+          Proposed address: {value}.trustcoopapp.com
+        </p>
         <Label htmlFor="portal-change-reason">Correction reason</Label>
         <Input
           id="portal-change-reason"

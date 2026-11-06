@@ -1,7 +1,8 @@
 "use client";
 import { useRef, useState, useEffect } from "react";
 import useSWR from "swr";
-import Link from "next/link";
+import Link from "@/components/shared/portal-link";
+import { usePortalHref } from "@/components/auth/portal-host";
 import {
   Plus,
   RefreshCw,
@@ -39,6 +40,8 @@ export function CooperativeStaffManagement({
   currentUserId,
   plan = "trial",
 }: Props) {
+  const portalHref = usePortalHref();
+  const staffPath = portalHref("/staff/login");
   const [form, setForm] = useState(blank),
     [open, setOpen] = useState(false),
     [pending, setPending] = useState(false),
@@ -50,8 +53,8 @@ export function CooperativeStaffManagement({
     [loginUrl, setLoginUrl] = useState("/staff/login");
   const busy = useRef(false);
   useEffect(() => {
-    setLoginUrl(new URL("/staff/login", window.location.origin).href);
-  }, []);
+    setLoginUrl(new URL(staffPath, window.location.origin).href);
+  }, [staffPath]);
   const {
     data,
     error: loadError,
@@ -142,7 +145,7 @@ export function CooperativeStaffManagement({
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(
-        `Staff sign-in: ${new URL("/staff/login", window.location.origin).href}\nCooperative ID: ${cooperativeId}`,
+        `Staff sign-in: ${new URL(staffPath, window.location.origin).href}\nCooperative ID: ${cooperativeId}`,
       );
       toast.success("Staff login instructions copied.");
     } catch {

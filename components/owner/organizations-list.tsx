@@ -1,5 +1,7 @@
 "use client";
-import Link from "next/link";
+import Link from "@/components/shared/portal-link";
+import { validCooperativeSubdomain } from "@/lib/cooperative-domain-policy";
+import { toast } from "sonner";
 import { CooperativeProfileEditor } from "@/components/owner/cooperative-profile-editor";
 
 import { MemberCapacity } from "@/components/owner/member-capacity";
@@ -15,8 +17,7 @@ import {
   Play,
   Ban,
   Copy,
-  Users,
-  Briefcase,
+  Globe,
   Trash2,
   AlertTriangle,
 } from "lucide-react";
@@ -46,43 +47,28 @@ export function OrganizationsList({
 }: OrganizationsListProps) {
   const [search, setSearch] = useState("");
   const filteredOrganizations = organizations.filter((org) =>
-    [org.cooperative_id, org.name, org.email].some((value) =>
-      value?.toLowerCase().includes(search.trim().toLowerCase()),
+    [org.cooperative_id, org.name, org.email, org.portal_subdomain].some(
+      (value) => value?.toLowerCase().includes(search.trim().toLowerCase()),
     ),
   );
   const [loading, setLoading] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
-  const [copiedType, setCopiedType] = useState<string | null>(null);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [selectedOrg, setSelectedOrg] = useState<Organization | null>(null);
   const [deleteConfirmation, setDeleteConfirmation] = useState("");
   const [deleteReason, setDeleteReason] = useState("");
   const router = useRouter();
 
-  const copyLink = (
-    cooperativeId: string,
-    orgId: string,
-    type: "member" | "staff" | "id",
-  ) => {
-    const siteUrl =
-      process.env.NEXT_PUBLIC_SITE_URL || "https://trustcoopapp.com";
-    let textToCopy = "";
-
-    if (type === "member") {
-      textToCopy = `${siteUrl}/member/login`;
-    } else if (type === "staff") {
-      textToCopy = `${siteUrl}/staff/login`;
-    } else {
-      textToCopy = cooperativeId;
+  const copyId = async (cooperativeId: string, orgId: string) => {
+    try {
+      await navigator.clipboard.writeText(cooperativeId);
+      setCopiedId(orgId);
+      setTimeout(() => setCopiedId(null), 2000);
+    } catch {
+      toast.error(
+        "Unable to copy. Select the Cooperative ID and copy it manually.",
+      );
     }
-
-    navigator.clipboard.writeText(textToCopy);
-    setCopiedId(orgId);
-    setCopiedType(type);
-    setTimeout(() => {
-      setCopiedId(null);
-      setCopiedType(null);
-    }, 2000);
   };
 
   const handlePause = async (orgId: string, currentStatus: string) => {
@@ -216,15 +202,12 @@ export function OrganizationsList({
     );
   }
 
-  const siteUrl =
-    process.env.NEXT_PUBLIC_SITE_URL || "https://trustcoopapp.com";
-
   return (
     <>
       <div className="mb-5 flex gap-3">
         <Input
           aria-label="Search cooperatives"
-          placeholder="Search by Cooperative ID, name or email"
+          placeholder="Search by Cooperative ID, name, email or subdomain"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
@@ -239,8 +222,9 @@ export function OrganizationsList({
       )}
       <div className="space-y-4">
         {filteredOrganizations.map((org) => {
-          const memberLoginUrl = `${siteUrl}/member/login`;
-          const staffLoginUrl = `${siteUrl}/staff/login`;
+          const portalHost = validCooperativeSubdomain(org.portal_subdomain)
+            ? `${org.portal_subdomain}.trustcoopapp.com`
+            : null;
 
           return (
             <div
@@ -279,72 +263,33 @@ export function OrganizationsList({
                     <Button
                       variant="ghost"
                       size="sm"
-                      onClick={() => copyLink(org.cooperative_id, org.id, "id")}
+                      onClick={() => copyId(org.cooperative_id, org.id)}
                       className="h-7 px-2"
                     >
                       <Copy className="h-3 w-3 mr-1" />
-                      {copiedId === org.id && copiedType === "id"
-                        ? "Copied!"
-                        : "Copy ID"}
+                      {copiedId === org.id ? "Copied!" : "Copy ID"}
                     </Button>
                   </div>
 
-                  <div className="mt-3 space-y-2">
-                    <p className="text-xs font-medium text-muted-foreground">
-                      Portal Access Links:
+                  <div className="mt-3 space-y-2 rounded-lg border bg-muted/30 p-3">
+                    <p className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
+                      <Globe className="h-4 w-4" aria-hidden="true" />
+                      Cooperative subdomain
                     </p>
-
-                    <div className="flex items-center gap-2 rounded-md bg-blue-50 dark:bg-blue-950/30 p-2">
-                      <Users className="h-4 w-4 text-blue-600" />
-                      <span className="text-xs text-blue-700 dark:text-blue-400">
-                        Member Login:
-                      </span>
-                      <code className="flex-1 text-xs text-muted-foreground">
-                        {memberLoginUrl}
-                      </code>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() =>
-                          copyLink(org.cooperative_id, org.id, "member")
-                        }
-                        className="h-6 px-2 text-xs"
-                      >
-                        <Copy className="h-3 w-3 mr-1" />
-                        {copiedId === org.id && copiedType === "member"
-                          ? "Copied!"
-                          : "Copy"}
-                      </Button>
-                    </div>
-
-                    <div className="flex items-center gap-2 rounded-md bg-purple-50 dark:bg-purple-950/30 p-2">
-                      <Briefcase className="h-4 w-4 text-purple-600" />
-                      <span className="text-xs text-purple-700 dark:text-purple-400">
-                        Staff Login:
-                      </span>
-                      <code className="flex-1 text-xs text-muted-foreground">
-                        {staffLoginUrl}
-                      </code>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() =>
-                          copyLink(org.cooperative_id, org.id, "staff")
-                        }
-                        className="h-6 px-2 text-xs"
-                      >
-                        <Copy className="h-3 w-3 mr-1" />
-                        {copiedId === org.id && copiedType === "staff"
-                          ? "Copied!"
-                          : "Copy"}
-                      </Button>
-                    </div>
-
-                    <p className="text-xs text-muted-foreground italic">
-                      Members and staff use the Cooperative ID{" "}
-                      <strong>{org.cooperative_id}</strong> to identify their
-                      organization during login.
+                    <p className="break-all font-mono text-sm">
+                      {portalHost || "Address unavailable"}
                     </p>
+                    <p className="text-xs text-muted-foreground">
+                      {["active", "approved"].includes(org.status)
+                        ? "Active portal"
+                        : "Portal inactive"}
+                      . Members and staff use this cooperative’s address.
+                    </p>
+                    <Button asChild variant="outline" size="sm">
+                      <Link href={`/auth/super_admin/organizations/${org.id}`}>
+                        Manage cooperative
+                      </Link>
+                    </Button>
                   </div>
 
                   <div className="mt-3 flex flex-wrap gap-4 text-sm text-muted-foreground">
