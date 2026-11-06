@@ -17,6 +17,7 @@ export interface Organization {
   name: string
   slug: string
   cooperative_id: string
+  portal_subdomain?: string
   email: string
   phone?: string
   address?: string
