@@ -1,3 +1,4 @@
+import { cooperativePortalUrl } from "@/lib/cooperative-portal-url";
 import { getSubscriptionLimits } from "@/lib/utils/subscription-access";
 import { randomUUID } from "node:crypto";
 import { createAdminClient } from "@/lib/supabase/server";
@@ -192,7 +193,7 @@ export async function startSubscriptionCheckout(
     amount: Number(i.amount_kobo),
     reference: i.reference,
     currency: "NGN",
-    callback_url: callbackUrl || siteUrl() + "/auth/cooperative/subscription",
+    callback_url: callbackUrl || await cooperativePortalUrl(actor.organizationId,"/auth/cooperative/subscription"),
     metadata: {
       payment_type: "cooperative_subscription",
       organization_id: i.organization_id,

@@ -1,3 +1,4 @@
+import { tenantMatchesOrganization } from "@/lib/tenant-host";
 import { readAuthCookie, writeAuthCookie, clearAuthCookie } from "@/lib/auth-cookie-options";
 import { SESSION_SECONDS, SESSION_MS, sessionWithinLimit } from "@/lib/session-lifetime";
 import { createAdminClient } from "@/lib/supabase/server";
@@ -60,6 +61,7 @@ type SessionMemberRecord = {
 
 export async function getMemberSession(
   strict = false,
+  identityOnly = false,
 ): Promise<MemberSession | null> {
   let lookupStarted = false;
   try {
@@ -150,6 +152,7 @@ export async function getMemberSession(
     )
       return null;
     if (!member.email_verified) return null;
+    if (!identityOnly && !(await tenantMatchesOrganization(session.organizationId))) return null;
     return {
       ...session,
       requirePasswordChange:

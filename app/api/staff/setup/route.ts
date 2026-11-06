@@ -1,9 +1,12 @@
+import { requestTenant } from "@/lib/tenant-host";
+import { createAdminClient } from "@/lib/supabase/server";
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { clearStaffSession } from "@/lib/staff-auth";
 import { allowAuthRequest } from "@/lib/auth-actions";
 export async function POST(request: Request) {
   try {
+    const tenant=await requestTenant(request);
     const { token_hash, type } = await request.json();
     if (
       typeof token_hash !== "string" ||
@@ -34,6 +37,12 @@ export async function POST(request: Request) {
         },
         { status: 400 },
       );
+    if(tenant){
+      const client=await createClient();const {data:{user}}=await client.auth.getUser();
+      const staff=user?await createAdminClient().from("cooperative_users").select("id").eq("user_id",user.id).eq("organization_id",tenant.id).eq("status","active").maybeSingle():null;
+      if(staff?.error)throw Error("Staff verification unavailable");
+      if(!staff?.data){await client.auth.signOut({scope:"local"});return NextResponse.json({error:"This setup link does not belong to this cooperative."},{status:403});}
+    }
     await clearStaffSession();
     return NextResponse.json({
       success: true,

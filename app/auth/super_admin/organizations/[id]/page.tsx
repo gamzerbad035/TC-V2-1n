@@ -1,3 +1,4 @@
+import { CooperativePortalEditor } from "@/components/owner/cooperative-portal-editor";
 import { notFound } from "next/navigation";
 import { requirePlatformActor } from "@/lib/console/page-access";
 import { createAdminClient } from "@/lib/supabase/server";
@@ -55,6 +56,7 @@ export default async function CooperativeAdministration({
             Profile, payments and account support
           </p>
         </header>
+        <CooperativePortalEditor id={id} subdomain={org.data.portal_subdomain} status={org.data.status}/>
         <CooperativeProfileEditor organization={org.data} />
         <Link
           className="inline-block text-sm underline"

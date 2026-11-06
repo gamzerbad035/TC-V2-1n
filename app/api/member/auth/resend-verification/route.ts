@@ -1,9 +1,11 @@
+import { requestTenant } from "@/lib/tenant-host";
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/server";
 import { allowAuthRequest, sendMemberAction } from "@/lib/auth-actions";
 import { normalizeEmail } from "@/lib/auth-input";
 export async function POST(request: Request) {
   try {
+    const tenant = await requestTenant(request);
     const { email: input, memberId } = await request.json();
     const email = normalizeEmail(input);
     if (
@@ -31,7 +33,7 @@ export async function POST(request: Request) {
         .eq("member_id", memberId.trim().toUpperCase())
         .maybeSingle();
       if (error) throw new Error("Account lookup unavailable");
-      if (data && !data.email_verified) {
+      if (data && (!tenant || data.organization_id === tenant.id) && !data.email_verified) {
         if (
           data.password_changed === false &&
           ["active", "approved"].includes(data.status)
@@ -55,3 +57,4 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Try again later" }, { status: 503 });
   }
 }
+

@@ -30,7 +30,8 @@ export async function guardTurnstile(
       },
     );
     const result = await response.json();
-    const hostname = new URL(request.url).hostname;
+    const rawHost = request.headers.get("host") || new URL(request.url).host;
+    const hostname = new URL("https://" + rawHost).hostname;
     if (!response.ok) throw Error("Siteverify unavailable");
     if (
       result.success !== true ||

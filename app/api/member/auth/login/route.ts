@@ -1,3 +1,4 @@
+import { requestTenant } from "@/lib/tenant-host";
 import { guardTurnstile } from "@/lib/turnstile";
 import { recordAdminEvent } from "@/lib/console/server";
 import { signInDetails } from "@/lib/sign-in-location";
@@ -9,6 +10,7 @@ import bcrypt from "bcryptjs";
 
 export async function POST(request: NextRequest) {
   try {
+    const tenant = await requestTenant(request);
     const body = await request.json();
     const botError = await guardTurnstile(
       request,
@@ -76,6 +78,7 @@ export async function POST(request: NextRequest) {
           "*, organizations!inner(id, name, cooperative_id, slug, status, subscription_status)",
         )
         .eq("email", email.trim().toLowerCase());
+      if (tenant) query = query.eq("organization_id", tenant.id);
       if (typeof cooperativeId === "string" && cooperativeId.trim()) {
         const { data: org } = await supabase
           .from("organizations")
@@ -103,13 +106,14 @@ export async function POST(request: NextRequest) {
       member = result.data;
       memberError = result.error;
     } else if (isMemberIdLogin) {
-      const result = await supabase
+      let query = supabase
         .from("members")
         .select(
           "*, organizations!inner(id, name, cooperative_id, slug, status, subscription_status)",
         )
-        .eq("member_id", memberId.trim().toUpperCase())
-        .maybeSingle();
+        .eq("member_id", memberId.trim().toUpperCase());
+      if (tenant) query = query.eq("organization_id", tenant.id);
+      const result = await query.maybeSingle();
 
       member = result.data;
       memberError = result.error;

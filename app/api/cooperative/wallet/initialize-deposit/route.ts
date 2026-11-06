@@ -1,3 +1,4 @@
+import { cooperativePortalUrl } from "@/lib/cooperative-portal-url";
 import { NextResponse } from "next/server";
 import { cooperativeActor } from "@/lib/console/server";
 import { createAdminClient } from "@/lib/supabase/server";
@@ -48,7 +49,7 @@ export async function POST(request: Request) {
       amount: Math.round(b.amount * 100),
       currency: "NGN",
       reference,
-      callback_url: siteUrl() + "/auth/cooperative/wallet",
+      callback_url: await cooperativePortalUrl(actor.organizationId,"/auth/cooperative/wallet"),
       metadata: {
         organization_id: actor.organizationId,
         payment_type: "cooperative_wallet",

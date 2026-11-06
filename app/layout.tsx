@@ -1,3 +1,5 @@
+import { tenantSubdomain } from "@/lib/cooperative-domain-policy";
+import { resolveHostTenant } from "@/lib/tenant-host";
 import { headers } from "next/headers";
 import { PortalHostProvider } from "@/components/auth/portal-host";
 import { SessionTimeout } from "@/components/auth/session-timeout";
@@ -44,11 +46,23 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const host = (await headers()).get("host") || "";
+  const host = ((await headers()).get("host") || "").toLowerCase();
+  const tenant = tenantSubdomain(host) ? await resolveHostTenant(host) : null;
   return (
     <html lang="en">
       <body className={`font-sans antialiased`}>
-        <PortalHostProvider host={host}>
+        <PortalHostProvider
+          host={host}
+          cooperative={
+            tenant
+              ? {
+                  name: tenant.name,
+                  cooperativeId: tenant.cooperative_id,
+                  registrationId: tenant.member_registration_id,
+                }
+              : undefined
+          }
+        >
           <Toaster position="top-right" richColors closeButton />
           <AuthFeedback />
           <SessionTimeout />

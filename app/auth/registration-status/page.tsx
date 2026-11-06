@@ -149,7 +149,7 @@ export default function RegistrationStatus() {
               )}
             {approved && (
               <Button asChild className="w-full">
-                <Link href="/auth/login">Sign in</Link>
+                <Link href={data.organization.portal_subdomain ? `https://${data.organization.portal_subdomain}.trustcoopapp.com/login` : "/find-cooperative"}>Sign in</Link>
               </Button>
             )}
           </>

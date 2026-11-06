@@ -1,3 +1,4 @@
+import { cooperativePortalUrl } from "@/lib/cooperative-portal-url";
 import { createAdminClient } from "@/lib/supabase/server";
 import { siteUrl } from "@/lib/auth-input";
 import { sendEmail } from "@/lib/email";
@@ -34,8 +35,8 @@ export async function deliverStaffInvitation(
     .eq("id", context.organizationId)
     .single();
   if (error || !org) throw Error("Cooperative invitation details unavailable.");
-  const resetLink = `${siteUrl()}/staff/setup?type=${encodeURIComponent(link.type)}&token_hash=${encodeURIComponent(link.hash)}`;
-  const loginLink = `${siteUrl()}/staff/login`;
+  const resetLink = await cooperativePortalUrl(context.organizationId,`/staff/setup?type=${encodeURIComponent(link.type)}&token_hash=${encodeURIComponent(link.hash)}`);
+  const loginLink = await cooperativePortalUrl(context.organizationId,"/staff/login");
   const role = isStaffRole(context.role)
     ? STAFF_ROLES[context.role].label
     : "Staff member";

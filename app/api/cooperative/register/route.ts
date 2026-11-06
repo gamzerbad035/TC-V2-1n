@@ -1,3 +1,4 @@
+import { validCooperativeSubdomain } from "@/lib/cooperative-domain-policy";
 import { ensureCooperativeAccount } from "@/lib/cooperative-account-setup";
 import { guardTurnstile } from "@/lib/turnstile";
 import {
@@ -41,6 +42,7 @@ export async function POST(request: Request) {
       subscriptionPlan = "standard_annual",
     } = body;
 
+    if (!validCooperativeSubdomain(body.portalSubdomain)) return NextResponse.json({error:"Choose a cooperative address using 3–40 lowercase letters, numbers or hyphens, starting with a letter."},{status:400});
     const profile = registrationProfile(body);
     if (!profile.success)
       return NextResponse.json(
@@ -159,14 +161,10 @@ export async function POST(request: Request) {
     // Every new registration requires background review. Trials have no payment.
     const isTrial = selectedPlan === "trial";
 
-    // Generate slug from organization name
-    const orgSlug =
-      orgName
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, "-")
-        .replace(/^-|-$/g, "") +
-      "-" +
-      Math.random().toString(36).substring(2, 6);
+    const orgSlug = body.portalSubdomain;
+    const {data: addressAvailable,error: addressError} = await supabase.rpc("cooperative_subdomain_available",{p_name:body.portalSubdomain});
+    if(addressError) return NextResponse.json({error:"Cooperative address verification is unavailable. Please retry."},{status:503});
+    if(addressAvailable !== true) return NextResponse.json({error:"That cooperative address is already reserved. Choose another."},{status:409});
 
     // Check for duplicate organization email
     const { data: existingOrgEmail } = await supabase
@@ -240,6 +238,7 @@ export async function POST(request: Request) {
         cooperative_id: coopId,
         receiving_account_consent: body.receivingAccountConsent === true,
         slug: orgSlug,
+        portal_subdomain: body.portalSubdomain,
         ...profileAliases(profile.data),
         subscription_plan: selectedPlan,
         subscription_status: "pending_payment",
@@ -263,7 +262,7 @@ export async function POST(request: Request) {
 
       return NextResponse.json(
         {
-          error: userFriendlyMessage,
+          error: orgError.code === "23505" && /portal_subdomain|slug/.test(orgError.message) ? "That cooperative address was just reserved. Choose another." : userFriendlyMessage,
           code: orgError.code || "ORG_CREATE_ERROR",
           details:
             process.env.NODE_ENV === "development"
@@ -375,6 +374,7 @@ export async function POST(request: Request) {
       checkoutError,
       confirmationEmailSent,
       cooperativeId: coopId,
+      portalAddress: `https://${orgData.portal_subdomain}.trustcoopapp.com`,
       email: adminEmail,
       plan: selectedPlan,
       planName: planDetails.name,

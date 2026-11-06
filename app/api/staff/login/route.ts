@@ -1,3 +1,4 @@
+import { requestTenant } from "@/lib/tenant-host";
 import { guardTurnstile } from "@/lib/turnstile";
 import { staffSeatUsage } from "@/lib/staff-seats";
 import { NextResponse } from "next/server";
@@ -12,6 +13,7 @@ import { signInDetails } from "@/lib/sign-in-location";
 
 export async function POST(request: Request) {
   try {
+    const tenant = await requestTenant(request);
     const body = await request.json();
     const botError = await guardTurnstile(
       request,
@@ -72,7 +74,7 @@ export async function POST(request: Request) {
         { status: 401 },
       );
     };
-    if (!org || !staffSubscriptionActive(org)) return fail();
+    if (!org || (tenant && org.id !== tenant.id) || !staffSubscriptionActive(org)) return fail();
     const { data: staff, error: staffError } = await db
       .from("cooperative_users")
       .select(

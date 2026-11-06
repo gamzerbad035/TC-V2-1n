@@ -1,3 +1,4 @@
+import { cooperativePortalUrl } from "@/lib/cooperative-portal-url";
 import { createAdminClient } from "@/lib/supabase/server";
 import { sendTrackedNotification } from "@/lib/notification-email";
 import {
@@ -50,6 +51,7 @@ export async function sendRegistrationDecision(
     const title = approve
       ? "TrustCoop registration approved"
       : "TrustCoop registration decision";
+    const loginUrl = approve ? await cooperativePortalUrl(org.id,"/auth/login") : "";
     const paragraphs = [
       org.name,
       `Cooperative ID: ${org.cooperative_id}`,
@@ -57,14 +59,14 @@ export async function sendRegistrationDecision(
         ? "Your background review is complete and your cooperative has been approved. Your subscription term begins now."
         : "Your cooperative application was not approved. " + notes,
       approve
-        ? `Sign in with your Cooperative ID and password: ${siteUrl()}/auth/login`
+        ? `Sign in with your Cooperative ID and password: ${loginUrl}`
         : refundReviewRequired
           ? "Your payment requires a separate refund review. No automatic refund has been issued."
           : "Contact TrustCoop support if you need help with this decision.",
     ];
     const html = registrationEmail(
       approve ? "Your account is ready" : "Application update",
-      `<p>${escape(org.name)}</p><p>${escape(paragraphs[2])}</p><p>Cooperative ID: <strong>${escape(org.cooperative_id)}</strong></p>${approve ? `<p><a href="${siteUrl()}/auth/login">Sign in to TrustCoop</a></p>` : `<p>${escape(paragraphs[3])}</p>`}`,
+      `<p>${escape(org.name)}</p><p>${escape(paragraphs[2])}</p><p>Cooperative ID: <strong>${escape(org.cooperative_id)}</strong></p>${approve ? `<p><a href="${loginUrl}">Sign in to TrustCoop</a></p>` : `<p>${escape(paragraphs[3])}</p>`}`,
     );
     return await sendTrackedNotification({
       key: `registration.${approve ? "approved" : "rejected"}:${org.id}:${(approve ? org.approved_at : org.rejected_at) || "recorded"}${attempt ? ":resend:" + attempt : ""}`,

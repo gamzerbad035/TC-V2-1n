@@ -1,3 +1,4 @@
+import { browserAccountHref, currentHost, requiresTenantHost } from "@/lib/tenant-host";
 import { readAuthCookie } from "@/lib/auth-cookie-options";
 import { portalSession } from "@/lib/portal-session";
 import { cache } from "react";
@@ -17,7 +18,7 @@ export const getBrowserAccount = cache(
   async (): Promise<BrowserAccount | null> => {
     const jar = await cookies();
     if (await readAuthCookie(jar, "member_session")) {
-      const member = await getMemberSession(true);
+      const member = await getMemberSession(true, true);
       if (member)
         return {
           portal: "member",
@@ -25,7 +26,7 @@ export const getBrowserAccount = cache(
           ready: true,
           href: member.requirePasswordChange
             ? "/member/change-password"
-            : "/member/dashboard",
+            : await browserAccountHref(member.organizationId,"member"),
         };
     }
     const client = await createClient();
@@ -39,13 +40,13 @@ export const getBrowserAccount = cache(
       );
     if (!user) return null;
     if (await readAuthCookie(jar, "staff_session")) {
-      const staff = await getStaffSession();
+      const staff = await getStaffSession(true);
       if (staff)
         return {
           portal: "staff",
           label: "staff",
           ready: true,
-          href: "/staff/dashboard",
+          href: await browserAccountHref(staff.organizationId,"staff"),
         };
     }
     const db = createAdminClient();
@@ -70,10 +71,10 @@ export const getBrowserAccount = cache(
         label: "super administrator",
         email,
         ready,
-        href: ready ? "/auth/super_admin" : "/auth/super_admin/login",
+        href: requiresTenantHost(await currentHost()) ? (process.env.SUPER_ADMIN_HOST ? `https://${process.env.SUPER_ADMIN_HOST}${ready ? "/" : "/login"}` : "/account") : (ready ? "/auth/super_admin" : "/auth/super_admin/login"),
       };
     }
-    const scope = await cooperativeLoginScope(client, user);
+    const scope = await cooperativeLoginScope(client, user, undefined, true);
     if (scope) {
       const { data: owner, error: ownerError } = await db
         .from("organization_admins")
@@ -99,7 +100,7 @@ export const getBrowserAccount = cache(
           email,
           ready,
           cooperativeId: org.cooperative_id,
-          href: ready ? "/auth/cooperative" : "/auth/mfa",
+          href: ready ? await browserAccountHref(scope,"cooperative") : "/auth/mfa",
         };
       }
     }

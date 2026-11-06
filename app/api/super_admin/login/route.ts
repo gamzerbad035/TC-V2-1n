@@ -1,3 +1,4 @@
+import { requirePlatformHost } from "@/lib/tenant-host";
 import { guardTurnstile } from "@/lib/turnstile";
 import { signInDetails } from "@/lib/sign-in-location";
 import { recordAdminEvent } from "@/lib/console/server";
@@ -8,6 +9,7 @@ import { allowAuthRequest } from "@/lib/auth-actions";
 import { normalizeEmail } from "@/lib/auth-input";
 export async function POST(request: Request) {
   try {
+    await requirePlatformHost(request);
     const body = await request.json();
     const botError = await guardTurnstile(
       request,

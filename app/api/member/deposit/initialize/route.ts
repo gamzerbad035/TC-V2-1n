@@ -1,3 +1,4 @@
+import { cooperativePortalUrl } from "@/lib/cooperative-portal-url";
 import { type NextRequest, NextResponse } from "next/server"
 import { createAdminClient } from "@/lib/supabase/server"
 import { getMemberSession } from "@/lib/member-auth"
@@ -86,7 +87,7 @@ export async function POST(request: NextRequest) {
 
     // Get callback URL
     const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || request.headers.get("origin") || "http://localhost:3000"
-    const callbackUrl = `${baseUrl}/member/wallet/deposit/verify`
+    const callbackUrl = await cooperativePortalUrl(member.organization_id,"/member/wallet/deposit/verify")
 
     // Initialize Paystack payment
     const paystackResponse = await initializePaystackPayment({

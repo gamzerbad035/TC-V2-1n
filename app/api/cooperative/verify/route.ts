@@ -1,8 +1,10 @@
+import { requestTenant } from "@/lib/tenant-host";
 import { type NextRequest, NextResponse } from "next/server"
 import { createAdminClient } from "@/lib/supabase/server"
 
 export async function GET(request: NextRequest) {
   try {
+    const tenant=await requestTenant(request);
     const { searchParams } = new URL(request.url)
     const registrationId = searchParams.get("registration_id")
     const cooperativeId = searchParams.get("cooperativeId")
@@ -98,7 +100,7 @@ export async function GET(request: NextRequest) {
       }, { status: 500 })
     }
 
-    if (!organization) {
+    if (!organization || (tenant && organization.id !== tenant.id)) {
       return NextResponse.json({ 
         error: "Organization not found. Please verify the registration link is correct.",
         debugInfo: {

@@ -4,6 +4,8 @@ import { build } from "esbuild";
 import { readFileSync, readdirSync } from "node:fs";
 const root = new URL("../", import.meta.url).pathname;
 async function bundle(entry, mocks = {}) {
+  // Host isolation is covered by tenant-portals.test; these tests keep their localhost context.
+  mocks = {"@/lib/tenant-host": `export const currentHost=async()=>'';export const requiresTenantHost=()=>false;export const platformHostAllowed=()=>true;export const requestTenant=async()=>null;export const tenantMatchesOrganization=async()=>true;export const browserAccountHref=async(id,portal)=>portal==='member'?'/member/dashboard':portal==='staff'?'/staff/dashboard':'/auth/cooperative';export const requirePlatformHost=async()=>{};export const resolveHostTenant=async()=>null;export class TenantHostError extends Error{}`, ...mocks};
   const result = await build({
     stdin: { contents: entry, resolveDir: root, loader: "ts" },
     bundle: true,

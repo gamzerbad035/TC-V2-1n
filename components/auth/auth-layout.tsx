@@ -1,3 +1,4 @@
+import { CooperativePortalIdentity } from "@/components/auth/portal-host";
 import type React from "react"
 import Image from "next/image"
 import Link from "@/components/shared/portal-link"
@@ -123,7 +124,7 @@ export function AuthLayout({ children, title, subtitle, showFeatures = true, bad
             </div>
 
             <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-6 shadow-2xl shadow-black/20 sm:p-8">
-              {children}
+              <CooperativePortalIdentity />{children}
             </div>
           </div>
         </main>

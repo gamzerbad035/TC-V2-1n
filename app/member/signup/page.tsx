@@ -1,4 +1,5 @@
 "use client";
+import { useCooperativePortal } from "@/components/auth/portal-host";
 import { useTurnstile } from "@/components/auth/turnstile";
 
 import type React from "react";
@@ -54,10 +55,11 @@ function MemberSignupContent() {
   });
 
   // Get registration ID from URL params
+  const portal = useCooperativePortal();
   const registrationIdParam =
     searchParams.get("reg_id") ||
     searchParams.get("registration_id") ||
-    searchParams.get("coop");
+    searchParams.get("coop") || portal?.registrationId;
 
   useEffect(() => {
     const verifyCooperative = async () => {

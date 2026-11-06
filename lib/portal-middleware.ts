@@ -1,12 +1,86 @@
+import {
+  resolveHostTenant,
+  requiresTenantHost,
+  platformHostAllowed,
+  TenantHostError,
+} from "@/lib/tenant-host";
+import {
+  tenantSubdomain,
+  privateAdminHostShape,
+  productionHost,
+} from "@/lib/cooperative-domain-policy";
 import { NextRequest, NextResponse } from "next/server";
 import {
   domainRouting,
   portalHref,
   trustedHostname,
+  isInfrastructurePath,
 } from "@/lib/portal-domains";
 import { updateSession } from "@/lib/supabase/proxy";
 export async function portalMiddleware(request: NextRequest) {
-  const host = request.headers.get("host") || request.nextUrl.host;
+  const host = (
+    request.headers.get("host") || request.nextUrl.host
+  ).toLowerCase();
+  const path = request.nextUrl.pathname.replace(/\/+$/, "") || "/";
+  const tenantLabel = tenantSubdomain(host);
+  const privateHost = privateAdminHostShape(host) && platformHostAllowed(host);
+  const strict = requiresTenantHost(host);
+  const platformPath =
+    path.startsWith("/auth/super_admin") ||
+    path.startsWith("/api/super_admin/") ||
+    path.startsWith("/api/admin/");
+  const accountPath =
+    path === "/auth/login" ||
+    path.startsWith("/auth/cooperative") ||
+    path === "/member" ||
+    path.startsWith("/member/") ||
+    path === "/staff" ||
+    path.startsWith("/staff/");
+  const accountApi =
+    path.startsWith("/api/member/") ||
+    path.startsWith("/api/staff/") ||
+    [
+      "/api/auth/cooperative-login",
+      "/api/auth/cooperative-mfa",
+      "/api/auth/resolve-role",
+      "/api/cooperative/forgot-password",
+      "/api/cooperative/reset-password",
+    ].includes(path);
+  const retiredPortalHost = [
+    "member.trustcoopapp.com",
+    "cooperative.trustcoopapp.com",
+    "admin.trustcoopapp.com",
+  ].includes(host);
+  if (strict && retiredPortalHost && !isInfrastructurePath(path))
+    return new NextResponse("Not found", {
+      status: 404,
+      headers: { "Cache-Control": "private, no-store" },
+    });
+  if (
+    strict &&
+    ((platformPath && !privateHost) ||
+      ((accountPath || accountApi) && !tenantLabel && !privateHost) ||
+      (privateAdminHostShape(host) && !privateHost))
+  )
+    return new NextResponse("Not found", {
+      status: 404,
+      headers: { "Cache-Control": "private, no-store" },
+    });
+  if (strict && tenantLabel) {
+    try {
+      await resolveHostTenant(host);
+    } catch (error) {
+      return new NextResponse(
+        error instanceof TenantHostError
+          ? error.message
+          : "Cooperative access is temporarily unavailable.",
+        {
+          status: error instanceof TenantHostError ? error.status : 503,
+          headers: { "Cache-Control": "private, no-store" },
+        },
+      );
+    }
+  }
   const routing = domainRouting(request.nextUrl, host);
   // Do not redirect mutations or API calls across origins.
   if (routing?.redirect && ["GET", "HEAD"].includes(request.method))
@@ -17,6 +91,10 @@ export async function portalMiddleware(request: NextRequest) {
     ? new NextRequest(internal, request)
     : request;
   const checked = await updateSession(checkedRequest);
+  if (privateHost) {
+    checked.headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
+    checked.headers.set("Referrer-Policy", "no-referrer");
+  }
   const location = checked.headers.get("location");
   if (location && trustedHostname(host)) {
     const target = new URL(location, request.url);
