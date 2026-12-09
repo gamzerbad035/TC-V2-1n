@@ -2,6 +2,7 @@ import { cache } from "react";
 import { headers } from "next/headers";
 import { createAdminClient } from "@/lib/supabase/server";
 import {
+  BASE_DOMAIN,
   tenantSubdomain,
   productionHost,
   localHost,
@@ -21,9 +22,12 @@ export async function currentHost(request?: Request) {
       : (await headers()).get("host") || ""
   ).toLowerCase();
 }
+export function normalizedAdminHost() {
+  return (process.env.SUPER_ADMIN_HOST || "").trim().replace(/^['"]|['"]$/g, "").replace(/^https?:\/\//, "").replace(/\/.*$/, "").toLowerCase();
+}
 export function platformHostAllowed(host: string) {
   return (
-    host === process.env.SUPER_ADMIN_HOST ||
+    host === normalizedAdminHost() ||
     localHost(host) ||
     (!productionHost(host) &&
       !host.endsWith(".vercel.app") &&
@@ -104,7 +108,7 @@ export async function browserAccountHref(
   return (
     "https://" +
     data.portal_subdomain +
-    ".trustcoopapp.com" +
+    "." + BASE_DOMAIN +
     (portal === "cooperative" ? "/" : path)
   );
 }

@@ -1,4 +1,4 @@
-import { browserAccountHref, currentHost, requiresTenantHost } from "@/lib/tenant-host";
+import { browserAccountHref, currentHost, requiresTenantHost, normalizedAdminHost } from "@/lib/tenant-host";
 import { readAuthCookie } from "@/lib/auth-cookie-options";
 import { portalSession } from "@/lib/portal-session";
 import { cache } from "react";
@@ -71,7 +71,7 @@ export const getBrowserAccount = cache(
         label: "super administrator",
         email,
         ready,
-        href: requiresTenantHost(await currentHost()) ? (process.env.SUPER_ADMIN_HOST ? `https://${process.env.SUPER_ADMIN_HOST}${ready ? "/" : "/login"}` : "/account") : (ready ? "/auth/super_admin" : "/auth/super_admin/login"),
+        href: requiresTenantHost(await currentHost()) ? (normalizedAdminHost() ? `https://${normalizedAdminHost()}${ready ? "/" : "/login"}` : "/account") : (ready ? "/auth/super_admin" : "/auth/super_admin/login"),
       };
     }
     const scope = await cooperativeLoginScope(client, user, undefined, true);

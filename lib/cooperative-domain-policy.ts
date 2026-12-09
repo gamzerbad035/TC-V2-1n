@@ -1,4 +1,4 @@
-export const BASE_DOMAIN = "trustcoopapp.com";
+export const BASE_DOMAIN = (process.env.NEXT_PUBLIC_BASE_DOMAIN || "trustcoopapp.com").toLowerCase();
 export const RESERVED_SUBDOMAINS = [
   "www",
   "admin",
@@ -54,12 +54,12 @@ export function tenantSubdomain(host: string) {
   return validCooperativeSubdomain(label) ? label : null;
 }
 export function privateAdminHostShape(host: string) {
-  return /^console-[a-f0-9]{32}\.trustcoopapp\.com$/.test(host);
+  return host.startsWith("console-") && host.endsWith("." + BASE_DOMAIN) && /^console-[a-f0-9]{32}$/.test(host.slice(0, -BASE_DOMAIN.length - 1));
 }
 export function productionHost(host: string) {
   return (
-    host === "trustcoopapp.com" ||
-    host.endsWith(".trustcoopapp.com") ||
+    host === BASE_DOMAIN ||
+    host.endsWith("." + BASE_DOMAIN) ||
     ["tcs-ystem.vercel.app", "v0-tcs-ystem.vercel.app"].includes(host)
   );
 }

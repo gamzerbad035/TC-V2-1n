@@ -3,13 +3,13 @@ import {
   tenantSubdomain,
   privateAdminHostShape,
 } from "@/lib/cooperative-domain-policy";
-export const MAIN_HOST = "www.trustcoopapp.com";
+export const MAIN_HOST = "www." + BASE_DOMAIN;
 const sharedHosts = [
   BASE_DOMAIN,
   MAIN_HOST,
-  "member.trustcoopapp.com",
-  "cooperative.trustcoopapp.com",
-  "admin.trustcoopapp.com",
+  "member." + BASE_DOMAIN,
+  "cooperative." + BASE_DOMAIN,
+  "admin." + BASE_DOMAIN,
 ];
 export function trustedHostname(host: string) {
   const h = host.toLowerCase();
@@ -153,7 +153,7 @@ export function domainRouting(
 }
 export function sharedCookieOptions(host: string) {
   return trustedHostname(host)
-    ? { domain: ".trustcoopapp.com", secure: true, path: "/" }
+    ? { domain: "." + BASE_DOMAIN, secure: true, path: "/" }
     : {};
 }
 export function scopedCookieName(name: string, host: string) {
@@ -178,7 +178,7 @@ export function legacyPortalDestination(
 ): string | null {
   if (!["GET", "HEAD"].includes(method)) return null;
   if (
-    !["cooperative.trustcoopapp.com", "member.trustcoopapp.com"].includes(host)
+    !["cooperative." + BASE_DOMAIN, "member." + BASE_DOMAIN].includes(host)
   )
     return null;
   if (
