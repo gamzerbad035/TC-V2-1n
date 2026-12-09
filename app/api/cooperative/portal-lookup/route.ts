@@ -34,14 +34,14 @@ export async function GET(request: Request) {
     return NextResponse.json(
       {
         error:
-          "No active cooperative portal was found. Contact your cooperative or TrustCoop support.",
+          "No active cooperative portal was found. Contact your cooperative or CoovantaOS support.",
       },
       { status: 404 },
     );
   return NextResponse.json(
     {
       name: data.name,
-      url: `https://${data.portal_subdomain}.trustcoopapp.com`,
+      url: `https://${data.portal_subdomain}.coovantaos.com.ng`,
     },
     { headers: { "Cache-Control": "private, no-store" } },
   );

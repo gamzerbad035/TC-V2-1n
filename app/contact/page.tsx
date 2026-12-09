@@ -10,7 +10,6 @@ import {
   Mail,
   MapPin,
   MessageSquare,
-  Phone,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -24,21 +23,14 @@ const channels = [
   {
     icon: Mail,
     title: "Email us",
-    lines: ["support@trustcoopapp.com"],
+    lines: ["info@coovantaos.com.ng"],
     note: "For general inquiries and support",
-    href: "mailto:support@trustcoopapp.com",
-  },
-  {
-    icon: Phone,
-    title: "Call us",
-    lines: ["+234 706 059 6914"],
-    note: "Monday to Friday, 9am to 5pm WAT",
-    href: "tel:+2347060596914",
+    href: "mailto:info@coovantaos.com.ng",
   },
   {
     icon: MapPin,
     title: "Visit us",
-    lines: ["No 1 Ogunsiji Close", "S & P Estate, Ikeja, Lagos"],
+    lines: ["Kaduna, Kaduna State"],
     note: "Serving cooperatives nationwide",
   },
   {
@@ -91,7 +83,7 @@ export default function ContactPage() {
       "",
       String(data.get("message") || ""),
     ].join("\n");
-    window.location.href = `mailto:support@trustcoopapp.com?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+    window.location.href = `mailto:info@coovantaos.com.ng?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
     setIsSubmitting(false);
     setSubmitSuccess(true);
   };
@@ -110,7 +102,7 @@ export default function ContactPage() {
               Let&apos;s talk about your cooperative
             </h1>
             <p className="mx-auto mt-5 max-w-2xl text-pretty text-lg leading-relaxed text-muted-foreground">
-              Have questions about TrustCoop or want a demo? Our team is here to
+              Have questions about CoovantaOS or want a demo? Our team is here to
               help your cooperative succeed.
             </p>
           </div>
@@ -219,7 +211,7 @@ export default function ContactPage() {
                   <AlertDescription className="text-foreground">
                     Your email draft is ready. Send it from your email app to
                     contact our team. If it did not open, email
-                    support@trustcoopapp.com directly.
+                    info@coovantaos.com.ng directly.
                   </AlertDescription>
                 </Alert>
               )}
@@ -332,7 +324,7 @@ export default function ContactPage() {
               Frequently asked questions
             </h2>
             <p className="mx-auto mt-2 max-w-2xl text-center text-muted-foreground">
-              Quick answers to common questions about TrustCoop
+              Quick answers to common questions about CoovantaOS
             </p>
 
             <ul className="mt-12 grid gap-6 md:grid-cols-3">

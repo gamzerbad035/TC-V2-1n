@@ -335,7 +335,7 @@ export function AvailableSavingsPrograms({
       {/* Header */}
       <div>
         <h2 className="text-xl font-semibold flex items-center gap-2">
-          <PiggyBank className="h-5 w-5 text-[#000080]" />
+          <PiggyBank className="h-5 w-5 text-[#0055E7]" />
           Available Savings Programs
         </h2>
         <p className="text-sm text-muted-foreground">
@@ -512,7 +512,7 @@ export function AvailableSavingsPrograms({
                   size="sm"
                   onClick={() => openEnrollDialog(program)}
                   disabled={!walletAvailable}
-                  className="flex-1 bg-[#000080] hover:bg-[#000060]"
+                  className="flex-1 bg-[#0055E7] hover:bg-[#0044B8]"
                 >
                   <Target className="h-3.5 w-3.5 mr-1" />
                   Join Program
@@ -642,7 +642,7 @@ export function AvailableSavingsPrograms({
             <Button
               onClick={handleEnroll}
               disabled={processing || !enrollmentAmount || !walletAvailable}
-              className="bg-[#000080] hover:bg-[#000060]"
+              className="bg-[#0055E7] hover:bg-[#0044B8]"
             >
               {processing ? (
                 <Loader2 className="h-4 w-4 animate-spin mr-2" />
@@ -833,7 +833,7 @@ export function AvailableSavingsPrograms({
                   openEnrollDialog(selectedProgram);
                 }}
                 disabled={!walletAvailable}
-                className="bg-[#000080] hover:bg-[#000060]"
+                className="bg-[#0055E7] hover:bg-[#0044B8]"
               >
                 <Target className="h-4 w-4 mr-2" />
                 Join This Program

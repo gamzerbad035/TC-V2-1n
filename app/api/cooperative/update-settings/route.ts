@@ -52,7 +52,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         {
           error:
-            "Cooperative profile details are locked after registration. Contact TrustCoop support for a correction.",
+            "Cooperative profile details are locked after registration. Contact CoovantaOS support for a correction.",
         },
         { status: 403 },
       );

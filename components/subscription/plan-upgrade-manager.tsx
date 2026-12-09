@@ -226,7 +226,7 @@ export function PlanUpgradeManager({
           {data && !data.configured && (
             <Alert>
               <AlertDescription>
-                Platform payment checkout is not configured. Contact TrustCoop
+                Platform payment checkout is not configured. Contact CoovantaOS
                 support; no plan will change without verified payment.
               </AlertDescription>
             </Alert>

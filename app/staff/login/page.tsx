@@ -32,7 +32,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { AuthLayout } from "@/components/auth/auth-layout";
 
 const inputClass =
-  "h-12 border-white/10 bg-white/5 pl-10 text-white placeholder:text-gray-500 focus:border-[#6366f1] focus:ring-[#6366f1]/20";
+  "h-12 border-white/10 bg-white/5 pl-10 text-white placeholder:text-gray-500 focus:border-[#00B9F2] focus:ring-[#00B9F2]/20";
 
 export default function StaffLoginPage() {
   const bot = useTurnstile("login");

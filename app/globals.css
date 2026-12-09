@@ -3,64 +3,64 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
-  /* TrustCoop brand - Navy Blue #000080 */
-  --background: oklch(0.985 0.002 247);
-  --foreground: oklch(0.13 0.028 261);
+  /* CoovantaOS brand - navy #062363, blue #0055E7, cyan #00B9F2, mist #EAF6FF */
+  --background: oklch(0.985 0.008 235);
+  --foreground: oklch(0.2 0.09 262);
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.13 0.028 261);
+  --card-foreground: oklch(0.2 0.09 262);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.13 0.028 261);
-  /* Primary color changed from emerald to navy blue (#000080) */
-  --primary: oklch(0.25 0.15 264);
+  --popover-foreground: oklch(0.2 0.09 262);
+  /* Primary color changed from emerald to navy blue (#0055E7) */
+  --primary: oklch(0.5 0.22 262);
   --primary-foreground: oklch(1 0 0);
   --secondary: oklch(0.97 0.001 247);
-  --secondary-foreground: oklch(0.13 0.028 261);
+  --secondary-foreground: oklch(0.2 0.09 262);
   --muted: oklch(0.95 0.004 247);
   --muted-foreground: oklch(0.45 0.015 261);
   /* Accent changed from green to navy */
-  --accent: oklch(0.95 0.02 264);
-  --accent-foreground: oklch(0.25 0.15 264);
+  --accent: oklch(0.97 0.02 235);
+  --accent-foreground: oklch(0.26 0.1 262);
   --destructive: oklch(0.55 0.22 25);
   --destructive-foreground: oklch(1 0 0);
   --border: oklch(0.91 0.004 247);
   --input: oklch(0.91 0.004 247);
   /* Ring color changed to navy */
-  --ring: oklch(0.25 0.15 264);
+  --ring: oklch(0.5 0.22 262);
   /* Chart colors updated to navy/blue theme */
-  --chart-1: oklch(0.25 0.15 264);
-  --chart-2: oklch(0.45 0.15 250);
-  --chart-3: oklch(0.5 0.1 260);
+  --chart-1: oklch(0.26 0.1 262);
+  --chart-2: oklch(0.5 0.22 262);
+  --chart-3: oklch(0.72 0.15 225);
   --chart-4: oklch(0.6 0.12 240);
   --chart-5: oklch(0.35 0.18 270);
   --radius: 0.75rem;
-  --brand-gold: oklch(0.82 0.15 85);
-  --brand-gold-foreground: oklch(0.2 0.04 85);
-  --sidebar: oklch(0.13 0.028 261);
+  --brand-gold: oklch(0.72 0.15 225);
+  --brand-gold-foreground: oklch(0.2 0.08 262);
+  --sidebar: oklch(0.2 0.09 262);
   --sidebar-foreground: oklch(0.95 0 0);
   /* Sidebar primary changed to navy */
-  --sidebar-primary: oklch(0.25 0.15 264);
+  --sidebar-primary: oklch(0.5 0.22 262);
   --sidebar-primary-foreground: oklch(1 0 0);
   --sidebar-accent: oklch(0.2 0.02 261);
   --sidebar-accent-foreground: oklch(0.95 0 0);
   --sidebar-border: oklch(0.25 0.015 261);
-  --sidebar-ring: oklch(0.25 0.15 264);
+  --sidebar-ring: oklch(0.72 0.15 225);
   /* Auth specific colors - navy theme */
-  --auth-bg: oklch(0.13 0.028 261);
+  --auth-bg: oklch(0.2 0.09 262);
   --auth-card: oklch(0.17 0.02 261);
   --auth-border: oklch(0.25 0.015 261);
   --auth-muted: oklch(0.35 0.01 261);
 }
 
 .dark {
-  --background: oklch(0.13 0.028 261);
+  --background: oklch(0.2 0.09 262);
   --foreground: oklch(0.95 0 0);
   --card: oklch(0.17 0.02 261);
   --card-foreground: oklch(0.95 0 0);
   --popover: oklch(0.17 0.02 261);
   --popover-foreground: oklch(0.95 0 0);
   /* Dark mode primary changed to navy */
-  --primary: oklch(0.45 0.15 264);
-  --primary-foreground: oklch(0.13 0.028 261);
+  --primary: oklch(0.62 0.2 258);
+  --primary-foreground: oklch(1 0 0);
   --secondary: oklch(0.2 0.015 261);
   --secondary-foreground: oklch(0.95 0 0);
   --muted: oklch(0.25 0.015 261);
@@ -81,7 +81,8 @@
 }
 
 @theme inline {
-  --font-sans: "Geist", "Geist Fallback", system-ui, sans-serif;
+  --font-sans: var(--font-montserrat), system-ui, sans-serif;
+  --font-heading: var(--font-poppins), system-ui, sans-serif;
   --font-mono: "Geist Mono", "Geist Mono Fallback", ui-monospace, monospace;
   --color-brand-gold: var(--brand-gold);
   --color-brand-gold-foreground: var(--brand-gold-foreground);
@@ -372,5 +373,11 @@
   }
   .landing-page footer a {
     overflow-wrap: anywhere;
+  }
+}
+
+@layer base {
+  h1, h2, h3, h4 {
+    font-family: var(--font-heading);
   }
 }

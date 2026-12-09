@@ -14,7 +14,7 @@ export async function sendAdminInvitation(email: string) {
   const result = await sendEmail({
     to: email,
     ...content,
-    subject: "Set up your TrustCoop administrator account",
+    subject: "Set up your CoovantaOS administrator account",
   })
   if (!result.success) throw new Error("Invitation email delivery failed")
 }

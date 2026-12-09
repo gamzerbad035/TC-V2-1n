@@ -55,8 +55,8 @@ export function RegistrationLinkDisplay({
     if (navigator.share) {
       navigator
         .share({
-          title: `Join ${cooperativeName} on TrustCoop`,
-          text: `Join our cooperative and manage your membership with TrustCoop`,
+          title: `Join ${cooperativeName} on CoovantaOS`,
+          text: `Join our cooperative and manage your membership with CoovantaOS`,
           url: new URL(registrationLink, window.location.origin).href,
         })
         .catch((err) => console.error("Share error:", err));

@@ -209,8 +209,8 @@ export function OrgNav({ user, organization }: OrgNavProps) {
               <SheetContent side="left" className="w-64">
                 <div className="mb-6">
                   <Image
-                    src="/trustcoop-logo.png"
-                    alt="TrustCoop Logo"
+                    src="/coovantaos-logo.png"
+                    alt="CoovantaOS Logo"
                     width={120}
                     height={32}
                   />
@@ -223,8 +223,8 @@ export function OrgNav({ user, organization }: OrgNavProps) {
 
             <Link href="/auth/cooperative" className="hidden xl:block">
               <Image
-                src="/trustcoop-logo.png"
-                alt="TrustCoop Logo"
+                src="/coovantaos-logo.png"
+                alt="CoovantaOS Logo"
                 width={120}
                 height={32}
               />

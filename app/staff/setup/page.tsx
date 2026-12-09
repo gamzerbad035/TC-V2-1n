@@ -31,13 +31,13 @@ export default function StaffSetup() {
     <main className="flex min-h-screen items-center justify-center bg-[#f6f7f3] p-6">
       <section className="w-full max-w-md rounded-3xl border bg-white p-8">
         <p className="text-xs uppercase tracking-widest text-teal-700">
-          TrustCoop staff access
+          CoovantaOS staff access
         </p>
         <h1 className="mt-4 text-2xl font-semibold">Set up your account</h1>
         <p className="mt-4 text-sm leading-6 text-slate-500">
           Continue to verify this invitation and choose your own password. This
           link is personal and can be used only once. If you already use this
-          email for TrustCoop, the new password applies to that login.
+          email for CoovantaOS, the new password applies to that login.
         </p>
         {error && (
           <p role="alert" className="mt-4 text-sm text-red-700">

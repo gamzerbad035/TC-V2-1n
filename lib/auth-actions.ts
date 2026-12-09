@@ -29,9 +29,9 @@ export async function sendMemberAction(
   const link = await memberAccountActionUrl(member.id, `/member/account-action?token=${token}&purpose=${purpose}${setup ? "&setup=1" : ""}`);
   const content = setup
     ? {
-        subject: "Set up your TrustCoop member account",
-        text: `${setup.cooperativeName} has created your TrustCoop account. Your membership is approved. Member ID: ${setup.memberId}. Choose your password and confirm your email: ${link} . This link expires in one hour and can be used once. If you did not expect this invitation, contact your cooperative.`,
-        html: `<div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;padding:32px;color:#172033"><h1 style="color:#000080;font-size:24px">Welcome to TrustCoop</h1><p>${escapeEmail(setup.cooperativeName)} has created your member account. Your membership is approved.</p><p><strong>Member ID:</strong> ${escapeEmail(setup.memberId)}</p><p>Choose your password to confirm your email and finish setting up your account.</p><p style="margin:28px 0"><a style="background:#000080;color:white;padding:14px 22px;border-radius:8px;text-decoration:none" href="${link}">Set up my account</a></p><p>This secure link expires in one hour and can be used once. If it expires, request a new verification email from the member sign-in page.</p><p>If you were not expecting this invitation, contact your cooperative. Never share your password or verification links.</p></div>`,
+        subject: "Set up your CoovantaOS member account",
+        text: `${setup.cooperativeName} has created your CoovantaOS account. Your membership is approved. Member ID: ${setup.memberId}. Choose your password and confirm your email: ${link} . This link expires in one hour and can be used once. If you did not expect this invitation, contact your cooperative.`,
+        html: `<div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;padding:32px;color:#172033"><h1 style="color:#0055E7;font-size:24px">Welcome to CoovantaOS</h1><p>${escapeEmail(setup.cooperativeName)} has created your member account. Your membership is approved.</p><p><strong>Member ID:</strong> ${escapeEmail(setup.memberId)}</p><p>Choose your password to confirm your email and finish setting up your account.</p><p style="margin:28px 0"><a style="background:#0055E7;color:white;padding:14px 22px;border-radius:8px;text-decoration:none" href="${link}">Set up my account</a></p><p>This secure link expires in one hour and can be used once. If it expires, request a new verification email from the member sign-in page.</p><p>If you were not expecting this invitation, contact your cooperative. Never share your password or verification links.</p></div>`,
       }
     : purpose === "reset"
       ? emailTemplates.passwordReset({
@@ -40,8 +40,8 @@ export async function sendMemberAction(
           expiresIn: "1 hour",
         })
       : {
-          subject: "Verify your TrustCoop email",
-          html: `<p>Confirm your email address to continue your TrustCoop registration.</p><p><a href="${link}">Verify email address</a></p><p>This link expires in 1 hour. If you did not register, ignore this email.</p>`,
+          subject: "Verify your CoovantaOS email",
+          html: `<p>Confirm your email address to continue your CoovantaOS registration.</p><p><a href="${link}">Verify email address</a></p><p>This link expires in 1 hour. If you did not register, ignore this email.</p>`,
         };
   const result = await sendEmail({ to: member.email, ...content });
   if (!result.success) {

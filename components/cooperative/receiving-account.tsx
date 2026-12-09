@@ -81,7 +81,7 @@ export function CooperativeReceivingAccount({
         setMessage(
           d.message ||
             (d.status === "waiting_gateway"
-              ? "Payment connection is not configured yet. Contact TrustCoop support."
+              ? "Payment connection is not configured yet. Contact CoovantaOS support."
               : d.status === "profile_required"
                 ? "The registered contact details need a correction. Contact support."
                 : "Account setup is awaiting review. Please contact support."),
@@ -154,7 +154,7 @@ export function CooperativeReceivingAccount({
           <div className="space-y-4 rounded-xl border p-4">
             <p className="text-sm text-slate-600">
               {setup === "waiting_gateway"
-                ? "Your receiving account is waiting for payment configuration. Contact TrustCoop support to complete setup."
+                ? "Your receiving account is waiting for payment configuration. Contact CoovantaOS support to complete setup."
                 : setup === "needs_review"
                   ? "Receiving-account setup needs a review. Retry to check the latest status, or contact support."
                   : setup === "pending"

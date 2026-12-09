@@ -286,10 +286,10 @@ export async function supportReset(request: Request, platform: boolean) {
         encodeURIComponent(link.properties.hashed_token);
       const mail = await sendEmail({
         to: target.email,
-        subject: "Reset your TrustCoop password",
+        subject: "Reset your CoovantaOS password",
         html: registrationEmail(
           "Reset your password",
-          `<p>A password reset was requested for your account through TrustCoop support.</p><p><a href="${url}">Choose a new password</a></p><p>If you did not request this, contact support.</p>`,
+          `<p>A password reset was requested for your account through CoovantaOS support.</p><p><a href="${url}">Choose a new password</a></p><p>If you did not request this, contact support.</p>`,
         ),
       });
       if (!mail.success) throw Error("Email unavailable");

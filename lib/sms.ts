@@ -1,7 +1,7 @@
 // Termii SMS utility functions
 
 const TERMII_API_KEY = process.env.TERMII_API_KEY;
-const TERMII_SENDER_ID = process.env.TERMII_SENDER_ID || "TrustCoop";
+const TERMII_SENDER_ID = process.env.TERMII_SENDER_ID || "CoovantaOS";
 
 interface SendSMSParams {
   to: string;
@@ -102,7 +102,7 @@ export async function sendOTP({
         pin_length: 6,
         pin_placeholder: "< 1234 >",
         message_text:
-          "Your TrustCoop verification code is < 1234 >. Valid for 10 minutes.",
+          "Your CoovantaOS verification code is < 1234 >. Valid for 10 minutes.",
         pin_type: "NUMERIC",
       }),
     });

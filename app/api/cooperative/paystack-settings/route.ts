@@ -57,7 +57,7 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         error:
-          "This payment connection is managed by TrustCoop. Contact support for changes.",
+          "This payment connection is managed by CoovantaOS. Contact support for changes.",
       },
       { status: 403 },
     );

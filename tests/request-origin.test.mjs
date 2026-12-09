@@ -85,7 +85,7 @@ test("browser Host matches even when Next binds to a different address; cross-si
   assert.equal(
     valid(
       req(
-        { host: "trustcoopapp.com", origin: "https://trustcoopapp.com" },
+        { host: "coovantaos.com.ng", origin: "https://coovantaos.com.ng" },
         "https://internal.vercel.app/api/member/foo",
       ),
     ),

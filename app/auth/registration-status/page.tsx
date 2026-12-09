@@ -93,7 +93,7 @@ export default function RegistrationStatus() {
         approved
           ? "Welcome to your cooperative workspace."
           : paid || trial
-            ? "Thank you for choosing TrustCoop."
+            ? "Thank you for choosing CoovantaOS."
             : "One final step to get started."
       }
     >
@@ -149,7 +149,7 @@ export default function RegistrationStatus() {
               )}
             {approved && (
               <Button asChild className="w-full">
-                <Link href={data.organization.portal_subdomain ? `https://${data.organization.portal_subdomain}.trustcoopapp.com/login` : "/find-cooperative"}>Sign in</Link>
+                <Link href={data.organization.portal_subdomain ? `https://${data.organization.portal_subdomain}.coovantaos.com.ng/login` : "/find-cooperative"}>Sign in</Link>
               </Button>
             )}
           </>
@@ -169,7 +169,7 @@ export default function RegistrationStatus() {
         </Button>
         <p className="text-xs leading-5 text-slate-400">
           Need assistance?{" "}
-          <a href="mailto:support@trustcoopapp.com" className="underline">
+          <a href="mailto:info@coovantaos.com.ng" className="underline">
             Contact support
           </a>
           .

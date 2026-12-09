@@ -54,34 +54,34 @@ test("each cooperative keeps owner/member/staff paths together and canonicalizes
     ["/staff/loan-control", "/staff/loan-control"],
   ])
     assert.equal(
-      m.applicationPathname("unity.trustcoopapp.com", path),
+      m.applicationPathname("unity.coovantaos.com.ng", path),
       internal,
     );
   assert.equal(
     m.portalHref(
       "/auth/cooperative/subscription?reference=TCPLAN-123&trxref=123",
-      "https://unity.trustcoopapp.com",
+      "https://unity.coovantaos.com.ng",
     ),
     "/subscription?reference=TCPLAN-123&trxref=123",
   );
   assert.equal(
-    m.portalHref("/member/login", "https://unity.trustcoopapp.com"),
+    m.portalHref("/member/login", "https://unity.coovantaos.com.ng"),
     "/member",
   );
   assert.equal(
-    m.portalHref("/staff/login", "https://unity.trustcoopapp.com"),
+    m.portalHref("/staff/login", "https://unity.coovantaos.com.ng"),
     "/staff",
   );
   assert.equal(
-    m.portalHref("/auth/login", "https://www.trustcoopapp.com"),
+    m.portalHref("/auth/login", "https://www.coovantaos.com.ng"),
     "/find-cooperative",
   );
   for (const host of [
     "localhost:44787",
     "127.0.0.1:44787",
     "branch.vercel.app",
-    "unity.trustcoopapp.com.evil.test",
-    "unity.trustcoopapp.com:8443",
+    "unity.coovantaos.com.ng.evil.test",
+    "unity.coovantaos.com.ng:8443",
   ])
     assert.equal(
       m.domainRouting(new URL("https://" + host + "/auth/cooperative"), host),
@@ -111,14 +111,14 @@ test("each cooperative keeps owner/member/staff paths together and canonicalizes
   ])
     assert.equal(
       m.domainRouting(
-        new URL("https://unity.trustcoopapp.com" + path),
-        "unity.trustcoopapp.com",
+        new URL("https://unity.coovantaos.com.ng" + path),
+        "unity.coovantaos.com.ng",
       ),
       null,
     );
 });
 test("shared cookies span approved first-party tenant hosts and use the same domain on logout", async () => {
-  const s = { host: "unity.trustcoopapp.com", values: new Map(), writes: [] };
+  const s = { host: "unity.coovantaos.com.ng", values: new Map(), writes: [] };
   globalThis.__portalCookies = s;
   const m = await bundle(
     "export * from './lib/auth-cookie-options';export {supabaseCookieOptions} from './lib/portal-domains'",
@@ -142,14 +142,14 @@ test("shared cookies span approved first-party tenant hosts and use the same dom
     sameSite: "lax",
   });
   assert.equal(s.writes[0][0], "member_session_shared");
-  assert.equal(s.writes[0][2].domain, ".trustcoopapp.com");
+  assert.equal(s.writes[0][2].domain, ".coovantaos.com.ng");
   assert.equal(s.writes[0][2].secure, true);
-  s.host = "another-cooperative.trustcoopapp.com";
+  s.host = "another-cooperative.coovantaos.com.ng";
   assert.equal((await m.readAuthCookie(jar, "member_session")).value, "signed");
   assert.equal(m.supabaseCookieOptions(s.host).name, "trustcoop-shared-auth");
   await m.clearAuthCookie(jar, "member_session");
   assert.equal(s.writes.at(-1)[2].maxAge, 0);
-  assert.equal(s.writes.at(-1)[2].domain, ".trustcoopapp.com");
+  assert.equal(s.writes.at(-1)[2].domain, ".coovantaos.com.ng");
   s.host = "localhost:44787";
   await m.writeAuthCookie(jar, "member_session", "local", {});
   assert.equal(s.writes.at(-1)[0], "member_session");
@@ -160,12 +160,12 @@ test("middleware denies shared old login pages/APIs, unknown and pending tenants
   const s = { paths: [], pending: false, deny: false };
   globalThis.__portalMiddleware = s;
   process.env.SUPER_ADMIN_HOST =
-    "console-0123456789abcdef0123456789abcdef.trustcoopapp.com";
+    "console-0123456789abcdef0123456789abcdef.coovantaos.com.ng";
   const m = await bundle(
     "export * from './lib/portal-middleware';export {NextRequest} from 'next/server'",
     {
-      "@/lib/tenant-host": `export class TenantHostError extends Error{constructor(m,status=404){super(m);this.status=status}}export const requiresTenantHost=h=>h.endsWith('trustcoopapp.com');export const platformHostAllowed=h=>h===process.env.SUPER_ADMIN_HOST;export const resolveHostTenant=async h=>{if(globalThis.__portalMiddleware.pending)throw new TenantHostError('Unavailable');return {id:'unity'}}`,
-      "@/lib/supabase/proxy": `import {NextResponse} from 'next/server';export async function updateSession(r){globalThis.__portalMiddleware.paths.push(r.nextUrl.pathname);if(globalThis.__portalMiddleware.deny)return NextResponse.redirect(new URL('/member/login?expired=1',r.url));const x=NextResponse.next({request:r});x.headers.set('Cache-Control','private, no-store');x.cookies.set('refreshed','token',{domain:'.trustcoopapp.com',httpOnly:true,path:'/'});return x;}`,
+      "@/lib/tenant-host": `export class TenantHostError extends Error{constructor(m,status=404){super(m);this.status=status}}export const requiresTenantHost=h=>h.endsWith('coovantaos.com.ng');export const platformHostAllowed=h=>h===process.env.SUPER_ADMIN_HOST;export const resolveHostTenant=async h=>{if(globalThis.__portalMiddleware.pending)throw new TenantHostError('Unavailable');return {id:'unity'}}`,
+      "@/lib/supabase/proxy": `import {NextResponse} from 'next/server';export async function updateSession(r){globalThis.__portalMiddleware.paths.push(r.nextUrl.pathname);if(globalThis.__portalMiddleware.deny)return NextResponse.redirect(new URL('/member/login?expired=1',r.url));const x=NextResponse.next({request:r});x.headers.set('Cache-Control','private, no-store');x.cookies.set('refreshed','token',{domain:'.coovantaos.com.ng',httpOnly:true,path:'/'});return x;}`,
     },
   );
   const req = (url, method = "GET", headers) =>
@@ -179,7 +179,7 @@ test("middleware denies shared old login pages/APIs, unknown and pending tenants
   ]) {
     const response = await m.portalMiddleware(
       req(
-        "https://" + host + ".trustcoopapp.com" + path,
+        "https://" + host + ".coovantaos.com.ng" + path,
         path.startsWith("/api/") ? "POST" : "GET",
       ),
     );
@@ -188,40 +188,40 @@ test("middleware denies shared old login pages/APIs, unknown and pending tenants
   for (const host of ["cooperative", "member"]) {
     for (const path of ["/", "/login", "/member/login", "/staff/login"]) {
       const response = await m.portalMiddleware(
-        req(`https://${host}.trustcoopapp.com${path}?token=do-not-forward`),
+        req(`https://${host}.coovantaos.com.ng${path}?token=do-not-forward`),
       );
       assert.equal(response.status, 307);
       assert.equal(
         response.headers.get("location"),
-        "https://www.trustcoopapp.com/find-cooperative",
+        "https://www.coovantaos.com.ng/find-cooperative",
       );
       assert.equal(s.paths.length, 0);
       const mutation = await m.portalMiddleware(
-        req(`https://${host}.trustcoopapp.com${path}`, "POST"),
+        req(`https://${host}.coovantaos.com.ng${path}`, "POST"),
       );
       assert.equal(mutation.status, 404);
       assert.equal(mutation.headers.has("location"), false);
     }
   }
   let r = await m.portalMiddleware(
-    req("https://unity.trustcoopapp.com/member"),
+    req("https://unity.coovantaos.com.ng/member"),
   );
   assert.equal(s.paths.at(-1), "/member/login");
   assert.match(r.headers.get("x-middleware-rewrite"), /\/member\/login$/);
-  assert.equal(r.cookies.get("refreshed").domain, ".trustcoopapp.com");
+  assert.equal(r.cookies.get("refreshed").domain, ".coovantaos.com.ng");
   s.deny = true;
   r = await m.portalMiddleware(
     req("http://localhost:44787/member/wallet", "GET", {
-      host: "unity.trustcoopapp.com",
+      host: "unity.coovantaos.com.ng",
     }),
   );
   assert.equal(
     r.headers.get("location"),
-    "https://unity.trustcoopapp.com/member?expired=1",
+    "https://unity.coovantaos.com.ng/member?expired=1",
   );
   s.deny = false;
   s.pending = true;
-  r = await m.portalMiddleware(req("https://unity.trustcoopapp.com/member"));
+  r = await m.portalMiddleware(req("https://unity.coovantaos.com.ng/member"));
   assert.equal(r.status, 404);
   s.pending = false;
   r = await m.portalMiddleware(
@@ -231,7 +231,7 @@ test("middleware denies shared old login pages/APIs, unknown and pending tenants
   assert.equal(r.headers.get("X-Robots-Tag"), "noindex, nofollow, noarchive");
   r = await m.portalMiddleware(
     req(
-      "https://console-11111111111111111111111111111111.trustcoopapp.com/login",
+      "https://console-11111111111111111111111111111111.coovantaos.com.ng/login",
     ),
   );
   assert.equal(r.status, 404);
@@ -240,7 +240,7 @@ test("middleware denies shared old login pages/APIs, unknown and pending tenants
 });
 test("SSR and browser navigation resolve the same tenant routes and keep public-home links on the public website", async () => {
   const m = await bundle(
-    `import React from 'react';import {renderToStaticMarkup} from 'react-dom/server';import {PortalHostProvider,useApplicationPathname} from './components/auth/portal-host';import PortalLink from './components/shared/portal-link';import NavigationLink from './components/shared/navigation-link';function View(){return <section data-path={useApplicationPathname()}><NavigationLink href='/auth/cooperative/wallet'>Wallet</NavigationLink><PortalLink href='/'>Home</PortalLink></section>}export function render(){return renderToStaticMarkup(<PortalHostProvider host='unity.trustcoopapp.com'><View/></PortalHostProvider>)}`,
+    `import React from 'react';import {renderToStaticMarkup} from 'react-dom/server';import {PortalHostProvider,useApplicationPathname} from './components/auth/portal-host';import PortalLink from './components/shared/portal-link';import NavigationLink from './components/shared/navigation-link';function View(){return <section data-path={useApplicationPathname()}><NavigationLink href='/auth/cooperative/wallet'>Wallet</NavigationLink><PortalLink href='/'>Home</PortalLink></section>}export function render(){return renderToStaticMarkup(<PortalHostProvider host='unity.coovantaos.com.ng'><View/></PortalHostProvider>)}`,
     {
       "next/navigation": `export const usePathname=()=>globalThis.__portalPath`,
       "next/link": `import React from 'react';export const useLinkStatus=()=>({pending:false});export default function Link({href,children,...props}){return React.createElement('a',{href,...props},children)}`,
@@ -251,6 +251,6 @@ test("SSR and browser navigation resolve the same tenant routes and keep public-
   globalThis.__portalPath = "/wallet";
   assert.equal(m.render(), server);
   assert.match(server, /href="\/wallet"/);
-  assert.match(server, /href="https:\/\/www.trustcoopapp.com"/);
+  assert.match(server, /href="https:\/\/www.coovantaos.com.ng"/);
   delete globalThis.__portalPath;
 });

@@ -1,4 +1,4 @@
-# TrustCoop (TCSystem) - System Architecture
+# CoovantaOS (TCSystem) - System Architecture
 
 Multi-tenant cooperative management platform. Each cooperative (organization) manages its members, savings programs, loans, wallets and staff. A platform owner (super admin) approves cooperatives and manages subscriptions.
 

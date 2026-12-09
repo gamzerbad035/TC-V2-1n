@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button"
 import { AuthShell } from "@/components/auth/auth-shell"
 
 const steps = [
-  "TrustCoop admin reviews your registration",
+  "CoovantaOS admin reviews your registration",
   "You receive an email notification upon approval",
   "Log in to access your dashboard",
   "Complete your organization profile and start adding members",

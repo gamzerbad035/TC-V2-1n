@@ -4,14 +4,14 @@ import { SectionHeading } from "./section-heading";
 const testimonials = [
   {
     quote:
-      "Before TrustCoop, we spent 3 days every month reconciling our books. Now it takes 3 hours. Our members finally trust the system.",
+      "Before CoovantaOS, we spent 3 days every month reconciling our books. Now it takes 3 hours. Our members finally trust the system.",
     name: "Treasurer",
     organization: "Nixon Group, Lagos",
     initials: "TR",
   },
   {
     quote:
-      "We processed 50 loan applications in one week. Before, it took us a month. TrustCoop changed everything.",
+      "We processed 50 loan applications in one week. Before, it took us a month. CoovantaOS changed everything.",
     name: "Chairman",
     organization: "Dominium University Cooperative, Abuja",
     initials: "CH",
@@ -25,7 +25,7 @@ export function Testimonials() {
         <SectionHeading
           eyebrow="Testimonials"
           title="What cooperative leaders say"
-          description="Real experiences from cooperatives using TrustCoop."
+          description="Real experiences from cooperatives using CoovantaOS."
         />
 
         <div className="mt-14 grid gap-6 md:grid-cols-2">

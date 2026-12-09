@@ -87,7 +87,7 @@ export async function getUserFromSession() {
 export async function getDashboardUrlForUser(userId: string): Promise<string | null> {
   const supabase = await createClient()
 
-  // Check if TrustCoop Admin
+  // Check if CoovantaOS Admin
   const { data: trustcoopAdmin } = await supabase.from("trustcoop_admins").select("role").eq("user_id", userId).single()
 
   if (trustcoopAdmin) {

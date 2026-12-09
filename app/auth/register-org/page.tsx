@@ -410,7 +410,7 @@ export default function RegisterOrgPage() {
             Get started
           </p>
           <h1 className="mt-2 text-balance text-3xl font-semibold tracking-tight text-foreground">
-            Set up your cooperative on TrustCoop
+            Set up your cooperative on CoovantaOS
           </h1>
         </div>
 
@@ -578,7 +578,7 @@ export default function RegisterOrgPage() {
                 <div className="space-y-4">
                   <p className="text-sm text-muted-foreground">
                     All profile fields are required. After registration, only
-                    TrustCoop administrators can make corrections.
+                    CoovantaOS administrators can make corrections.
                   </p>
                   <h3 className="font-semibold text-foreground">
                     Step 2: Cooperative Profile
@@ -608,7 +608,7 @@ export default function RegisterOrgPage() {
                           className="min-w-0 border-0 shadow-none focus-visible:ring-0"
                         />
                         <span className="shrink-0 pr-3 text-xs text-muted-foreground sm:text-sm">
-                          .trustcoopapp.com
+                          .coovantaos.com.ng
                         </span>
                       </div>
                       <p className="text-xs text-muted-foreground">
@@ -1059,7 +1059,7 @@ export default function RegisterOrgPage() {
                       }))
                     }
                   />
-                  I authorize TrustCoop to use the registered cooperative and
+                  I authorize CoovantaOS to use the registered cooperative and
                   contact details to set up its payment receiving account.
                 </label>
               )}

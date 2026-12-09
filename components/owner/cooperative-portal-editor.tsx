@@ -59,7 +59,7 @@ export function CooperativePortalEditor({
         history.
       </p>
       <p className="mt-3 break-all font-mono text-sm">
-        {savedAddress}.trustcoopapp.com
+        {savedAddress}.coovantaos.com.ng
       </p>
       <form onSubmit={save} className="mt-4 space-y-3">
         <Label htmlFor="portal-address">Subdomain</Label>
@@ -73,11 +73,11 @@ export function CooperativePortalEditor({
             maxLength={40}
           />
           <span className="text-xs text-muted-foreground">
-            .trustcoopapp.com
+            .coovantaos.com.ng
           </span>
         </div>
         <p className="break-all text-sm text-muted-foreground">
-          Proposed address: {value}.trustcoopapp.com
+          Proposed address: {value}.coovantaos.com.ng
         </p>
         <Label htmlFor="portal-change-reason">Correction reason</Label>
         <Input

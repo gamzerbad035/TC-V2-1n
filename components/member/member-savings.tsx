@@ -418,7 +418,7 @@ export function MemberSavings({
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
           <h2 className="text-xl font-semibold flex items-center gap-2">
-            <PiggyBank className="h-5 w-5 text-[#000080]" />
+            <PiggyBank className="h-5 w-5 text-[#0055E7]" />
             My Savings
           </h2>
           <p className="text-sm text-muted-foreground">
@@ -433,7 +433,7 @@ export function MemberSavings({
       </div>
 
       {/* Total Savings Card */}
-      <Card className="bg-gradient-to-br from-[#000080] to-[#1a0c5b] text-white">
+      <Card className="bg-gradient-to-br from-[#0055E7] to-[#1a0c5b] text-white">
         <CardHeader className="pb-2">
           <CardDescription className="text-blue-200">
             Total Savings
@@ -724,7 +724,7 @@ export function MemberSavings({
                 !depositAmount ||
                 Number(depositAmount) > walletBalance
               }
-              className="bg-[#000080] hover:bg-[#000060]"
+              className="bg-[#0055E7] hover:bg-[#0044B8]"
             >
               {processing ? (
                 <Loader2 className="h-4 w-4 animate-spin mr-2" />
@@ -791,7 +791,7 @@ export function MemberSavings({
                 !withdrawAmount ||
                 Number(withdrawAmount) > (selectedPlan?.current_amount || 0)
               }
-              className="bg-[#000080] hover:bg-[#000060]"
+              className="bg-[#0055E7] hover:bg-[#0044B8]"
             >
               {processing ? (
                 <Loader2 className="h-4 w-4 animate-spin mr-2" />

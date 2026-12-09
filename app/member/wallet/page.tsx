@@ -242,7 +242,7 @@ export default function MemberWalletPage() {
 
         {/* Balance Cards */}
         <div className="grid grid-cols-1 gap-4 mb-6 md:grid-cols-4 md:gap-6 md:mb-8">
-          <Card className="bg-gradient-to-br from-[#000080] to-[#1a0c5b] text-white">
+          <Card className="bg-gradient-to-br from-[#0055E7] to-[#1a0c5b] text-white">
             <CardHeader className="pb-2">
               <CardDescription className="text-blue-200">
                 Available Balance
@@ -309,7 +309,7 @@ export default function MemberWalletPage() {
                         type="button"
                         disabled={startingPayment}
                         onClick={startPayment}
-                        className="w-full bg-[#000080] hover:bg-[#000060]"
+                        className="w-full bg-[#0055E7] hover:bg-[#0044B8]"
                       >
                         {startingPayment
                           ? "Preparing payment…"
@@ -318,7 +318,7 @@ export default function MemberWalletPage() {
                     ) : (
                       <Button
                         disabled
-                        className="w-full bg-[#000080] hover:bg-[#000060]"
+                        className="w-full bg-[#0055E7] hover:bg-[#0044B8]"
                       >
                         {!paymentsEnabled
                           ? "Payment not configured"

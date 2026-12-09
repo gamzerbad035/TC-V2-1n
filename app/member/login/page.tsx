@@ -133,14 +133,14 @@ export default function MemberLoginPage() {
           <TabsList className="grid w-full grid-cols-2 bg-white/5 border border-white/10">
             <TabsTrigger
               value="email"
-              className="data-[state=active]:bg-[#000080] data-[state=active]:text-white text-gray-400"
+              className="data-[state=active]:bg-[#0055E7] data-[state=active]:text-white text-gray-400"
             >
               <Mail className="h-4 w-4 mr-2" />
               Email
             </TabsTrigger>
             <TabsTrigger
               value="memberId"
-              className="data-[state=active]:bg-[#000080] data-[state=active]:text-white text-gray-400"
+              className="data-[state=active]:bg-[#0055E7] data-[state=active]:text-white text-gray-400"
             >
               <IdCard className="h-4 w-4 mr-2" />
               Member ID
@@ -163,7 +163,7 @@ export default function MemberLoginPage() {
               onChange={(e) =>
                 setFormData({ ...formData, email: e.target.value })
               }
-              className="bg-white/5 border-white/10 text-white placeholder:text-gray-500 focus:border-[#000080] focus:ring-[#000080]/20 h-12"
+              className="bg-white/5 border-white/10 text-white placeholder:text-gray-500 focus:border-[#0055E7] focus:ring-[#0055E7]/20 h-12"
             />
             <p className="text-xs text-gray-500">
               Enter the email address registered with your cooperative
@@ -185,7 +185,7 @@ export default function MemberLoginPage() {
               onChange={(e) =>
                 setFormData({ ...formData, memberId: e.target.value })
               }
-              className="bg-white/5 border-white/10 text-white placeholder:text-gray-500 focus:border-[#000080] focus:ring-[#000080]/20 h-12 uppercase"
+              className="bg-white/5 border-white/10 text-white placeholder:text-gray-500 focus:border-[#0055E7] focus:ring-[#0055E7]/20 h-12 uppercase"
             />
             <p className="text-xs text-gray-500">
               Your unique member identification number
@@ -219,7 +219,7 @@ export default function MemberLoginPage() {
                 setFormData({ ...formData, password: e.target.value })
               }
               required
-              className="bg-white/5 border-white/10 text-white placeholder:text-gray-500 focus:border-[#000080] focus:ring-[#000080]/20 h-12 pr-12"
+              className="bg-white/5 border-white/10 text-white placeholder:text-gray-500 focus:border-[#0055E7] focus:ring-[#0055E7]/20 h-12 pr-12"
             />
             <button
               type="button"
@@ -239,7 +239,7 @@ export default function MemberLoginPage() {
         <Button
           type="submit"
           disabled={loading || !bot.ready}
-          className="w-full h-12 bg-[#000080] hover:bg-[#000060] text-white font-semibold"
+          className="w-full h-12 bg-[#0055E7] hover:bg-[#0044B8] text-white font-semibold"
         >
           {loading ? (
             <>

@@ -520,7 +520,7 @@ export function CooperativeStaffManagement({
               </select>
             </div>
             <p className="text-xs text-slate-500">
-              The setup link can also reset an existing TrustCoop login for this
+              The setup link can also reset an existing CoovantaOS login for this
               email. Only its recipient can complete setup.
             </p>
             {error && (

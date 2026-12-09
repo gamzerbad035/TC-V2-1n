@@ -49,8 +49,8 @@ export async function sendRegistrationDecision(
     const email = await primaryRegistrationEmail(org.id);
     if (!email) return false;
     const title = approve
-      ? "TrustCoop registration approved"
-      : "TrustCoop registration decision";
+      ? "CoovantaOS registration approved"
+      : "CoovantaOS registration decision";
     const loginUrl = approve ? await cooperativePortalUrl(org.id,"/auth/login") : "";
     const paragraphs = [
       org.name,
@@ -62,11 +62,11 @@ export async function sendRegistrationDecision(
         ? `Sign in with your Cooperative ID and password: ${loginUrl}`
         : refundReviewRequired
           ? "Your payment requires a separate refund review. No automatic refund has been issued."
-          : "Contact TrustCoop support if you need help with this decision.",
+          : "Contact CoovantaOS support if you need help with this decision.",
     ];
     const html = registrationEmail(
       approve ? "Your account is ready" : "Application update",
-      `<p>${escape(org.name)}</p><p>${escape(paragraphs[2])}</p><p>Cooperative ID: <strong>${escape(org.cooperative_id)}</strong></p>${approve ? `<p><a href="${loginUrl}">Sign in to TrustCoop</a></p>` : `<p>${escape(paragraphs[3])}</p>`}`,
+      `<p>${escape(org.name)}</p><p>${escape(paragraphs[2])}</p><p>Cooperative ID: <strong>${escape(org.cooperative_id)}</strong></p>${approve ? `<p><a href="${loginUrl}">Sign in to CoovantaOS</a></p>` : `<p>${escape(paragraphs[3])}</p>`}`,
     );
     return await sendTrackedNotification({
       key: `registration.${approve ? "approved" : "rejected"}:${org.id}:${(approve ? org.approved_at : org.rejected_at) || "recorded"}${attempt ? ":resend:" + attempt : ""}`,

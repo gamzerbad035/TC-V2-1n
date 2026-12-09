@@ -92,7 +92,7 @@ export default async function SubscriptionPage() {
             <AlertTitle>Subscription Expired</AlertTitle>
             <AlertDescription>
               Your subscription has expired. Please renew to continue using
-              TrustCoop.
+              CoovantaOS.
             </AlertDescription>
           </Alert>
         )}

@@ -7,7 +7,7 @@ export function Logo({ className, tone = "default" }: { className?: string; tone
     <span className={cn("flex items-center gap-2.5", className)}>
       <span className="relative block h-9 w-14 shrink-0 overflow-hidden">
         <Image
-          src="/trustcoop-logo.png"
+          src="/coovantaos-logo.png"
           alt=""
           fill
           sizes="56px"
@@ -21,7 +21,7 @@ export function Logo({ className, tone = "default" }: { className?: string; tone
           light ? "text-primary-foreground" : "text-primary",
         )}
       >
-        TrustCoop
+        CoovantaOS
       </span>
     </span>
   )

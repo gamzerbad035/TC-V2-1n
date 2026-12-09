@@ -25,20 +25,20 @@ export default function PrivacyPage() {
             <div>
               <p className="text-sm font-medium uppercase tracking-wider text-primary">Legal</p>
               <h1 className="mt-1 text-balance text-3xl font-semibold tracking-tight text-foreground lg:text-4xl">Privacy Policy</h1>
-              <p className="mt-3 max-w-xl text-pretty leading-relaxed text-muted-foreground">How TrustCoop collects, uses and protects your cooperative's data.</p>
+              <p className="mt-3 max-w-xl text-pretty leading-relaxed text-muted-foreground">How CoovantaOS collects, uses and protects your cooperative's data.</p>
               <p className="mt-3 text-sm text-muted-foreground">Last updated: 05 January 2025</p>
             </div>
           </div>
         </div>
       </section>
 
-      {/* Content - Updated all Coopeasy references to TrustCoop */}
+      {/* Content - Updated all Coopeasy references to CoovantaOS */}
       <section className="mx-auto max-w-4xl px-4 py-12 sm:px-6 lg:px-8">
         <Card className="shadow-sm">
           <CardContent className="prose prose-neutral dark:prose-invert max-w-none p-6 sm:p-10">
             <h2 className="text-xl font-semibold text-foreground">1. Introduction</h2>
             <p className="text-muted-foreground">
-              TrustCoop respects your privacy and is committed to protecting your personal data. This Privacy Policy
+              CoovantaOS respects your privacy and is committed to protecting your personal data. This Privacy Policy
               explains how we collect, use, store, and protect information when you use our Platform.
             </p>
 
@@ -121,7 +121,7 @@ export default function PrivacyPage() {
             <p className="text-muted-foreground">Requests can be made via our official contact channels.</p>
 
             <h2 className="mt-8 text-xl font-semibold text-foreground">8. Cookies and Tracking</h2>
-            <p className="text-muted-foreground">TrustCoop may use cookies and similar technologies to:</p>
+            <p className="text-muted-foreground">CoovantaOS may use cookies and similar technologies to:</p>
             <ul className="list-disc space-y-2 pl-6 text-muted-foreground">
               <li>Maintain sessions</li>
               <li>Improve user experience</li>
@@ -137,12 +137,12 @@ export default function PrivacyPage() {
 
             <h2 className="mt-8 text-xl font-semibold text-foreground">10. Children's Privacy</h2>
             <p className="text-muted-foreground">
-              TrustCoop is not intended for individuals under 18. We do not knowingly collect data from minors.
+              CoovantaOS is not intended for individuals under 18. We do not knowingly collect data from minors.
             </p>
 
-            <h2 className="mt-8 text-xl font-semibold text-foreground">11. TrustCoop Statutory Compliance Statement</h2>
+            <h2 className="mt-8 text-xl font-semibold text-foreground">11. CoovantaOS Statutory Compliance Statement</h2>
             <p className="text-muted-foreground">
-              TrustCoop is engineered to be the digital custodian for Nigerian Cooperative Societies, ensuring that
+              CoovantaOS is engineered to be the digital custodian for Nigerian Cooperative Societies, ensuring that
               automation strengthens rather than bypasses statutory requirements. Our system is built to satisfy the
               following legal frameworks:
             </p>
@@ -150,7 +150,7 @@ export default function PrivacyPage() {
             <h3 className="mt-4 text-lg font-medium text-foreground">Nigerian Cooperative Societies Act (Cap N98, LFN 2004)</h3>
             <ul className="list-disc space-y-2 pl-6 text-muted-foreground">
               <li>
-                <strong>Admissibility of Digital Records (Section 9):</strong> TrustCoop maintains high-integrity
+                <strong>Admissibility of Digital Records (Section 9):</strong> CoovantaOS maintains high-integrity
                 transaction logs. Under Section 9(1) of the Act, digital entries "regularly kept in the course of
                 business" are admissible as prima facie evidence in legal proceedings.
               </li>
@@ -164,7 +164,7 @@ export default function PrivacyPage() {
                 requirement to maintain accurate dates of entry and cessation of membership for every individual.
               </li>
               <li>
-                <strong>Bye-Law Enforcement (Section 11):</strong> TrustCoop's core logic including interest rates, loan
+                <strong>Bye-Law Enforcement (Section 11):</strong> CoovantaOS's core logic including interest rates, loan
                 ceilings, and contribution frequencies is customizable to mirror the specific Registered Bye-laws of each
                 society.
               </li>
@@ -173,12 +173,12 @@ export default function PrivacyPage() {
             <h3 className="mt-4 text-lg font-medium text-foreground">Nigeria Data Protection Act (NDPA) 2023</h3>
             <ul className="list-disc space-y-2 pl-6 text-muted-foreground">
               <li>
-                <strong>Data Sovereignty:</strong> As an automated processor, TrustCoop adheres to the Data Minimization
+                <strong>Data Sovereignty:</strong> As an automated processor, CoovantaOS adheres to the Data Minimization
                 and Security principles of the NDPA. We ensure that sensitive financial data is encrypted and only
                 processed on a lawful basis (performance of the cooperative contract).
               </li>
               <li>
-                <strong>Compliance Audits:</strong> TrustCoop supports the annual Data Protection Compliance Audit (DPCA)
+                <strong>Compliance Audits:</strong> CoovantaOS supports the annual Data Protection Compliance Audit (DPCA)
                 required for organizations processing significant volumes of personal data in Nigeria.
               </li>
             </ul>
@@ -191,8 +191,8 @@ export default function PrivacyPage() {
             <h2 className="mt-8 text-xl font-semibold text-foreground">13. Contact Us</h2>
             <p className="text-muted-foreground">For privacy-related concerns or requests:</p>
             <ul className="list-disc space-y-2 pl-6 text-muted-foreground">
-              <li>Email: support@trustcoopapp.com</li>
-              <li>Platform: TrustCoop</li>
+              <li>Email: info@coovantaos.com.ng</li>
+              <li>Platform: CoovantaOS</li>
             </ul>
           </CardContent>
         </Card>

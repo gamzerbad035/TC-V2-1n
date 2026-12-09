@@ -42,7 +42,7 @@ export function useSignOutConfirmation() {
     >
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Sign out of TrustCoop?</AlertDialogTitle>
+          <AlertDialogTitle>Sign out of CoovantaOS?</AlertDialogTitle>
           <AlertDialogDescription>
             You’ll need to sign in again to access your account. Any unsaved
             changes may be lost.

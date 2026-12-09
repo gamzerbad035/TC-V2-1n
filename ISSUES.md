@@ -125,8 +125,8 @@ It is unclear which is the source of truth for each:
 | # | Sev | Issue |
 |---|---|---|
 | 7.1 | Low | `[v0]` debug `console.log` calls remain in 99 files (auth, session and email paths included). |
-| 7.2 | Low | Hardcoded `https://trustcoopapp.com` and `support@trustcoopapp.com` fallbacks in about 20 places. `NEXT_PUBLIC_SITE_URL` is set, but the fallback hides a missing value. |
-| 7.3 | Low | Branding is mixed: `coopeasy` (tables, redirect), `TrustCoop`, `TCSystem`. |
+| 7.2 | Low | Hardcoded `https://coovantaos.com.ng` and `info@coovantaos.com.ng` fallbacks in about 20 places. `NEXT_PUBLIC_SITE_URL` is set, but the fallback hides a missing value. |
+| 7.3 | Low | Branding is mixed: `coopeasy` (tables, redirect), `CoovantaOS`, `TCSystem`. |
 | 7.4 | Low | Several near-duplicate dashboard components: `auditor-dashboard`, `auditor-dashboard-view`, `enhanced-auditor-dashboard`, `loan-officer-dashboard`, `loan-officer-dashboard-view`, `enhanced-loan-officer-dashboard`, and two `generate-account-section` components. |
 | 7.5 | Low | `IMPLEMENTATION_SUMMARY.txt` is still in the repo root (not a `.md` file, so it was left in place). |
 

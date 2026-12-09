@@ -4,11 +4,11 @@ Each approved cooperative uses one domain for all roles:
 
 | Role | Example sign-in | Example workspace |
 | --- | --- | --- |
-| Cooperative administrator | `https://unity.trustcoopapp.com/login` | `https://unity.trustcoopapp.com/` |
-| Member | `https://unity.trustcoopapp.com/member` | `https://unity.trustcoopapp.com/member/dashboard` |
-| Staff | `https://unity.trustcoopapp.com/staff` | `https://unity.trustcoopapp.com/staff/dashboard` |
+| Cooperative administrator | `https://unity.coovantaos.com.ng/login` | `https://unity.coovantaos.com.ng/` |
+| Member | `https://unity.coovantaos.com.ng/member` | `https://unity.coovantaos.com.ng/member/dashboard` |
+| Staff | `https://unity.coovantaos.com.ng/staff` | `https://unity.coovantaos.com.ng/staff/dashboard` |
 
-The public website remains `https://www.trustcoopapp.com`, with the apex redirect maintained. The public site offers `/find-cooperative`: users enter their Cooperative ID and receive links to that cooperative's active portal. It never accepts an account password.
+The public website remains `https://www.coovantaos.com.ng`, with the apex redirect maintained. The public site offers `/find-cooperative`: users enter their Cooperative ID and receive links to that cooperative's active portal. It never accepts an account password.
 
 ## Registration, approval and existing accounts
 
@@ -34,7 +34,7 @@ The middleware resolves the actual Host to a saved approved cooperative before s
 
 Clean role paths rewrite to existing Next.js pages and existing role, MFA, tenant, staff-seat and subscription checks run against the logical path. Owner sign-in must match the host's Cooperative ID. Member email and Member ID queries filter by the host organization before issuing a session. Staff sign-in, setup, member signup, recovery and verification are similarly bound. Signed member, staff and owner authorization helpers independently check the host tenant, so the middleware is not the sole boundary. Browser identity discovery may describe a different verified account solely to enforce the existing one-account-per-browser rule; it does not authorize another tenant's data.
 
-Native Supabase and signed portal cookies retain the shared `.trustcoopapp.com` scope and fresh shared-cookie namespace introduced previously. Sign-out uses matching scope, and the existing twelve-hour absolute lifetime remains enforced. The parent domain and all delegated subdomains must remain trusted first-party applications. No wildcard CORS permission was added.
+Native Supabase and signed portal cookies retain the shared `.coovantaos.com.ng` scope and fresh shared-cookie namespace introduced previously. Sign-out uses matching scope, and the existing twelve-hour absolute lifetime remains enforced. The parent domain and all delegated subdomains must remain trusted first-party applications. No wildcard CORS permission was added.
 
 Production shared owner, member and staff login pages and sign-in APIs are retired. Public and preview Vercel addresses cannot be used to bypass the cooperative host or private administrator host. Localhost still supports the existing development paths and random port command:
 
@@ -63,13 +63,13 @@ Both migrations are applied to Supabase project `fzswbikhdezlydblsqkl`:
 - `20261106094725_cooperative_tenant_portals.sql`
 - `20261106101636_cooperative_domain_reservations.sql`
 
-Vercel project `prj_HUvzdQA3BrHBy9iDImOZICsYK2Dh` now has verified `*.trustcoopapp.com`, using its existing Vercel-managed DNS. No email DNS records were changed. Production `NEXT_PUBLIC_SITE_URL` remains `https://www.trustcoopapp.com`; `SUPER_ADMIN_HOST` is configured server-side. Future cooperative registrations do not require a separate domain attachment.
+Vercel project `prj_HUvzdQA3BrHBy9iDImOZICsYK2Dh` now has verified `*.coovantaos.com.ng`, using its existing Vercel-managed DNS. No email DNS records were changed. Production `NEXT_PUBLIC_SITE_URL` remains `https://www.coovantaos.com.ng`; `SUPER_ADMIN_HOST` is configured server-side. Future cooperative registrations do not require a separate domain attachment.
 
 Deploy this branch to activate the new routing and public forms. The infrastructure/database preparation alone does not replace the currently deployed application. No production deployment was performed while preparing this change.
 
 ## Turnstile status
 
-The live widget was inspected without submitting credentials or solving a CAPTCHA. Cloudflare reported **110200: domain not authorised** on the cooperative login host. Fix this in the Cloudflare Turnstile widget's hostname settings by authorizing `trustcoopapp.com`; Cloudflare documents that a root entry covers its subdomains. Preserve any other still-needed development hosts and do not include a URL scheme, path or wildcard in the hostname field.
+The live widget was inspected without submitting credentials or solving a CAPTCHA. Cloudflare reported **110200: domain not authorised** on the cooperative login host. Fix this in the Cloudflare Turnstile widget's hostname settings by authorizing `coovantaos.com.ng`; Cloudflare documents that a root entry covers its subdomains. Preserve any other still-needed development hosts and do not include a URL scheme, path or wildcard in the hostname field.
 
 The app now distinguishes permanent hostname/key errors from retryable network/timeouts, clears stale tokens, handles script reuse/remount/cleanup and keeps submission disabled until a valid token exists. The server verifies the actual request Host, expected action and successful provider result. Neither verification nor CAPTCHA protection was disabled.
 
@@ -87,4 +87,4 @@ TypeScript passed. The production build is checked before publishing the branch.
 
 The public desktop/mobile header and footer use “Find your cooperative” instead of separate shared sign-in links. The finder presents member, staff and administrator destinations under the saved approved cooperative hostname. Verified signed-in visitors retain their Account shortcut.
 
-GET/HEAD requests to entry pages on the legacy `cooperative.trustcoopapp.com` and `member.trustcoopapp.com` hosts redirect to the public finder. Query strings are discarded; POST requests, APIs, recovery/setup routes and dashboards are not redirected. The old operator host remains unavailable.
+GET/HEAD requests to entry pages on the legacy `cooperative.coovantaos.com.ng` and `member.coovantaos.com.ng` hosts redirect to the public finder. Query strings are discarded; POST requests, APIs, recovery/setup routes and dashboards are not redirected. The old operator host remains unavailable.

@@ -37,7 +37,7 @@ export async function POST(request: Request) {
           throw new Error("Verification link unavailable");
         const delivery = await sendEmail({
           to: email,
-          subject: "Verify your TrustCoop email",
+          subject: "Verify your CoovantaOS email",
           html: `<p><a href="${siteUrl()}/auth/confirm?token_hash=${encodeURIComponent(link.properties.hashed_token)}">Verify your email address</a></p>`,
         });
         if (!delivery.success) throw new Error("Email delivery unavailable");

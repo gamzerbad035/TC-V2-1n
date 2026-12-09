@@ -102,7 +102,7 @@ export function LoanOfficerDashboard({ organizationId, staffSession }: LoanOffic
           </p>
         </div>
         <Link href="/staff/loan-control">
-          <Button className="bg-[#000080] hover:bg-[#000080]/90">
+          <Button className="bg-[#0055E7] hover:bg-[#0055E7]/90">
             <Banknote className="w-4 h-4 mr-2" />
             Go to Loan Control
             <ArrowRight className="w-4 h-4 ml-2" />
@@ -163,14 +163,14 @@ export function LoanOfficerDashboard({ organizationId, staffSession }: LoanOffic
 
       {/* Secondary Stats */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <Card className="bg-gradient-to-br from-[#000080]/5 to-[#000080]/10 border-[#000080]/20">
+        <Card className="bg-gradient-to-br from-[#0055E7]/5 to-[#0055E7]/10 border-[#0055E7]/20">
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm font-medium text-[#000080]">Cooperative Wallet</p>
-                <p className="text-xl font-bold text-[#000080]">{formatCurrency(stats?.walletBalance || 0)}</p>
+                <p className="text-sm font-medium text-[#0055E7]">Cooperative Wallet</p>
+                <p className="text-xl font-bold text-[#0055E7]">{formatCurrency(stats?.walletBalance || 0)}</p>
               </div>
-              <Wallet className="w-8 h-8 text-[#000080]" />
+              <Wallet className="w-8 h-8 text-[#0055E7]" />
             </div>
           </CardContent>
         </Card>
@@ -204,7 +204,7 @@ export function LoanOfficerDashboard({ organizationId, staffSession }: LoanOffic
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <AlertCircle className="w-5 h-5 text-[#000080]" />
+            <AlertCircle className="w-5 h-5 text-[#0055E7]" />
             Quick Actions
           </CardTitle>
         </CardHeader>
@@ -212,7 +212,7 @@ export function LoanOfficerDashboard({ organizationId, staffSession }: LoanOffic
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
             <Link href="/staff/loan-control" className="block">
               <Button variant="outline" className="w-full h-auto py-4 flex flex-col items-center gap-2 bg-transparent">
-                <Banknote className="w-6 h-6 text-[#000080]" />
+                <Banknote className="w-6 h-6 text-[#0055E7]" />
                 <span>Manage Loans</span>
                 {(stats?.pendingLoans || 0) > 0 && (
                   <Badge className="bg-yellow-500">{stats?.pendingLoans} pending</Badge>
@@ -222,21 +222,21 @@ export function LoanOfficerDashboard({ organizationId, staffSession }: LoanOffic
 
             <Link href="/staff/members" className="block">
               <Button variant="outline" className="w-full h-auto py-4 flex flex-col items-center gap-2 bg-transparent">
-                <Users className="w-6 h-6 text-[#000080]" />
+                <Users className="w-6 h-6 text-[#0055E7]" />
                 <span>View Members</span>
               </Button>
             </Link>
 
             <Link href="/staff/transactions" className="block">
               <Button variant="outline" className="w-full h-auto py-4 flex flex-col items-center gap-2 bg-transparent">
-                <Wallet className="w-6 h-6 text-[#000080]" />
+                <Wallet className="w-6 h-6 text-[#0055E7]" />
                 <span>Transactions</span>
               </Button>
             </Link>
 
             <Link href="/staff/reports" className="block">
               <Button variant="outline" className="w-full h-auto py-4 flex flex-col items-center gap-2 bg-transparent">
-                <FileText className="w-6 h-6 text-[#000080]" />
+                <FileText className="w-6 h-6 text-[#0055E7]" />
                 <span>Reports</span>
               </Button>
             </Link>

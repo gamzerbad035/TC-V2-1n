@@ -2,7 +2,7 @@
 
 ## Workspaces
 
-- Cooperative → TrustCoop: floating **Live help** button on cooperative pages. A greeting opens the conversation. General questions go to the preset Quick help replies; **Speak to an agent**, sensitive questions, unanswered questions or requests for an agent place it in the waiting queue.
+- Cooperative → CoovantaOS: floating **Live help** button on cooperative pages. A greeting opens the conversation. General questions go to the preset Quick help replies; **Speak to an agent**, sensitive questions, unanswered questions or requests for an agent place it in the waiting queue.
 - Platform: `/auth/super_admin/live-support` with waiting/active/assistant/resolved filters, named assignment, join, replies and resolution. The dashboard launcher shows waiting count and a new-waiting toast while the browser is open.
 - Member → cooperative: floating **Live help** button and `/member/live-support`. The conversation goes directly to their cooperative team.
 - Cooperative inbox: `/auth/cooperative/live-support`. Owners can join, assign active eligible Operations administrators or another owner, reply and resolve.
@@ -12,7 +12,7 @@ Only the assigned agent sends agent replies. A second agent cannot claim someone
 
 ## Preset questions and answers
 
-No OpenAI key, model configuration or external AI service is required. `SUPPORT_QUESTIONS` in `lib/support-policy.ts` defines the questions shown as buttons and the approved answers. `supportAnswer` matches those questions, including case/punctuation variations. Unrecognized messages and requests for an agent enter the human queue. Replies are labelled automated, not AI. Preset help applies to cooperative → TrustCoop chats; member chats still go directly to their cooperative team.
+No OpenAI key, model configuration or external AI service is required. `SUPPORT_QUESTIONS` in `lib/support-policy.ts` defines the questions shown as buttons and the approved answers. `supportAnswer` matches those questions, including case/punctuation variations. Unrecognized messages and requests for an agent enter the human queue. Replies are labelled automated, not AI. Preset help applies to cooperative → CoovantaOS chats; member chats still go directly to their cooperative team.
 
 Super administrators use `/auth/super_admin/live-support` to view the waiting queue, select an active platform agent by name, join, reply and resolve. Their dashboard launcher shows waiting notices. They do not need any AI configuration to operate support.
 

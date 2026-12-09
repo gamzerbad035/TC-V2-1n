@@ -220,7 +220,7 @@ export async function announcementsApi(
         emails.slice(i, i + 100).map((to) => ({
           from:
             process.env.BROADCAST_FROM_EMAIL ||
-            "TrustCoop <notifications@trustcoopapp.com>",
+            "CoovantaOS <info@coovantaos.com.ng>",
           to: [to],
           reply_to: settings.support_email,
           ...template,

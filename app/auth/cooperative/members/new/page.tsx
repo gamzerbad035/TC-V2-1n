@@ -6,7 +6,7 @@ import { createAdminClient } from "@/lib/supabase/server";
 import { CooperativeNav } from "@/components/cooperative/cooperative-nav";
 import { NewMemberForm } from "@/components/cooperative/new-member-form";
 export const metadata: Metadata = {
-  title: "Add member | TrustCoop",
+  title: "Add member | CoovantaOS",
   description: "Create and review a cooperative membership",
 };
 export default async function NewMemberPage() {

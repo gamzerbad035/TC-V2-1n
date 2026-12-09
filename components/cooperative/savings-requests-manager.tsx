@@ -513,7 +513,7 @@ export function SavingsRequestsManager({ organizationId }: SavingsRequestsManage
                 <div className="grid grid-cols-2 gap-4">
                   <div>
                     <Label className="text-muted-foreground">Requested Amount</Label>
-                    <p className="text-2xl font-bold text-[#000080]">
+                    <p className="text-2xl font-bold text-[#0055E7]">
                       {formatCurrency(selectedRequest.amount)}
                     </p>
                   </div>

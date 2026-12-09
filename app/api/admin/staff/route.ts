@@ -62,10 +62,10 @@ export async function POST(request: NextRequest) {
 
     // Send email notification to the new super admin
     try {
-      const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://trustcoopapp.com"
+      const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://coovantaos.com.ng"
       const emailContent = emailTemplates.cooperativeCredentials({
         adminName: full_name,
-        cooperativeName: "TrustCoop Platform",
+        cooperativeName: "CoovantaOS Platform",
         cooperativeId: "PLATFORM_ADMIN",
         email: email,
         temporaryPassword: password,
@@ -74,7 +74,7 @@ export async function POST(request: NextRequest) {
 
       await sendEmail({
         to: email,
-        subject: `[TrustCoop] Super Admin Account Created - ${full_name}`,
+        subject: `[CoovantaOS] Super Admin Account Created - ${full_name}`,
         html: emailContent.html,
         tags: [
           { name: "type", value: "admin_creation" },

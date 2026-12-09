@@ -85,7 +85,7 @@ export default function CooperativeMfa() {
         </Button>
       </form>
       <p className="mt-5 text-sm text-slate-400">
-        Lost your authenticator? Contact TrustCoop support for identity-verified
+        Lost your authenticator? Contact CoovantaOS support for identity-verified
         recovery.
       </p>
       <Link href="/auth/login" className="mt-4 block text-sm text-indigo-300">

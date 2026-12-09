@@ -149,7 +149,7 @@ export function StaffNav({
             </span>
             <span>
               <strong className="block text-lg tracking-tight">
-                TrustCoop
+                CoovantaOS
               </strong>
               <span className="block text-[10px] uppercase tracking-[.18em] text-slate-500">
                 Staff workspace

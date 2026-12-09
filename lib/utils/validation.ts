@@ -1,5 +1,5 @@
 /**
- * Validation utilities for form inputs across the TrustCoop system
+ * Validation utilities for form inputs across the CoovantaOS system
  */
 
 /**

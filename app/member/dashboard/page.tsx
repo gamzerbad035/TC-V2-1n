@@ -447,7 +447,7 @@ export default function MemberDashboardPage() {
           </aside>
         </div>
         <footer className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-5 text-[10px] text-slate-400">
-          <span>TrustCoop · Member workspace</span>
+          <span>CoovantaOS · Member workspace</span>
           <Link href="/member/profile" className="flex items-center gap-1">
             <UserRound className="h-3 w-3" />
             Manage your membership

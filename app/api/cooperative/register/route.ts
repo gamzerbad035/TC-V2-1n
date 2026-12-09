@@ -374,7 +374,7 @@ export async function POST(request: Request) {
       checkoutError,
       confirmationEmailSent,
       cooperativeId: coopId,
-      portalAddress: `https://${orgData.portal_subdomain}.trustcoopapp.com`,
+      portalAddress: `https://${orgData.portal_subdomain}.coovantaos.com.ng`,
       email: adminEmail,
       plan: selectedPlan,
       planName: planDetails.name,

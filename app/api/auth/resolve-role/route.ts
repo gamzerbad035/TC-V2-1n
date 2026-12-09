@@ -151,7 +151,7 @@ export async function POST(request: NextRequest) {
           {
             type: "pending",
             message:
-              "Your cooperative registration is pending approval by TrustCoop admin.",
+              "Your cooperative registration is pending approval by CoovantaOS admin.",
           },
           { status: 403 },
         );
@@ -165,7 +165,7 @@ export async function POST(request: NextRequest) {
             message: "Your cooperative registration was rejected.",
             reason:
               org.rejection_reason ||
-              "Please contact support@trustcoopapp.com for more information.",
+              "Please contact info@coovantaos.com.ng for more information.",
           },
           { status: 403 },
         );
@@ -177,7 +177,7 @@ export async function POST(request: NextRequest) {
           {
             type: "suspended",
             message:
-              "Your cooperative account has been suspended. Contact TrustCoop support.",
+              "Your cooperative account has been suspended. Contact CoovantaOS support.",
           },
           { status: 403 },
         );

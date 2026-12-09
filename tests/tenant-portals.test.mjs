@@ -153,7 +153,7 @@ test("cooperative addresses are unique, reserved safely during pending registrat
 });
 test("real host resolver accepts approved tenants only, ignores forwarded host and denies cross-cooperative access independently of middleware", async () => {
   const s = {
-    host: "unity.trustcoopapp.com",
+    host: "unity.coovantaos.com.ng",
     status: "active",
     error: null,
     queries: [],
@@ -161,7 +161,7 @@ test("real host resolver accepts approved tenants only, ignores forwarded host a
   globalThis.__tenantResolver = s;
   const m = await bundle("export * from './lib/tenant-host'", {
     react: `export const cache=f=>f`,
-    "next/headers": `export const headers=async()=>new Headers({host:globalThis.__tenantResolver.host,'x-forwarded-host':'other.trustcoopapp.com'})`,
+    "next/headers": `export const headers=async()=>new Headers({host:globalThis.__tenantResolver.host,'x-forwarded-host':'other.coovantaos.com.ng'})`,
     "@/lib/supabase/server": `export function createAdminClient(){const s=globalThis.__tenantResolver;const q={select:()=>q,eq:(k,v)=>{s.queries.push([k,v]);return q},maybeSingle:async()=>({data:s.status?{id:'org-unity',name:'Unity',cooperative_id:'COOPONE',portal_subdomain:'unity',status:s.status}:null,error:s.error})};return {from:()=>q}}`,
   });
   assert.equal((await m.requestTenant()).id, "org-unity");
@@ -179,9 +179,9 @@ test("real host resolver accepts approved tenants only, ignores forwarded host a
   s.error = null;
   s.status = "active";
   for (const h of [
-    "www.trustcoopapp.com",
-    "cooperative.trustcoopapp.com",
-    "admin.trustcoopapp.com",
+    "www.coovantaos.com.ng",
+    "cooperative.coovantaos.com.ng",
+    "admin.coovantaos.com.ng",
   ]) {
     s.host = h;
     await assert.rejects(m.requestTenant, /cooperative.*website/);
@@ -215,7 +215,7 @@ test("registration refuses a missing/reserved address before creating an Auth id
     "bad.name",
   ]) {
     const r = await m.POST(
-      new Request("https://www.trustcoopapp.com/api/cooperative/register", {
+      new Request("https://www.coovantaos.com.ng/api/cooperative/register", {
         method: "POST",
         body: JSON.stringify({ portalSubdomain }),
       }),
@@ -247,7 +247,7 @@ test("member login applies the host tenant to both email and Member ID lookup, b
   ]) {
     s.filters = [];
     const r = await m.POST(
-      new Request("https://unity.trustcoopapp.com/api/member/auth/login", {
+      new Request("https://unity.coovantaos.com.ng/api/member/auth/login", {
         method: "POST",
         body: JSON.stringify(body),
       }),
@@ -278,13 +278,13 @@ test("Turnstile hostname failures never enable submission, and server verificati
       json: async () => ({
         success: true,
         action: "login",
-        hostname: "unity.trustcoopapp.com",
+        hostname: "unity.coovantaos.com.ng",
       }),
     });
     assert.equal(
       await m.guardTurnstile(
         new Request("http://localhost:44787/api/member/auth/login", {
-          headers: { host: "unity.trustcoopapp.com" },
+          headers: { host: "unity.coovantaos.com.ng" },
         }),
         "fixture-token",
         "login",
@@ -292,7 +292,7 @@ test("Turnstile hostname failures never enable submission, and server verificati
       null,
     );
     const r = await m.guardTurnstile(
-      new Request("https://other.trustcoopapp.com/api/member/auth/login"),
+      new Request("https://other.coovantaos.com.ng/api/member/auth/login"),
       "fixture-token",
       "login",
     );
