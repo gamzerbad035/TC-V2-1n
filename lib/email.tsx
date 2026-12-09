@@ -1,7 +1,15 @@
 import { Resend } from "resend";
 import * as React from "react";
 
-const resend = new Resend(process.env.RESEND_API_KEY);
+let resendClient: Resend | null = null;
+const resend = {
+  emails: {
+    send: (...args: Parameters<Resend["emails"]["send"]>) => {
+      resendClient ??= new Resend(process.env.RESEND_API_KEY);
+      return resendClient.emails.send(...args);
+    },
+  },
+};
 
 const BRAND_COLOR = "#000080"; // Navy blue
 const BRAND_NAME = "TrustCoop";
