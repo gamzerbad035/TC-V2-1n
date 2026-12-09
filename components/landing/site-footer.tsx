@@ -81,11 +81,11 @@ export function SiteFooter() {
 
         <div className="mt-12 grid gap-4 border-t border-border pt-8 text-sm text-muted-foreground md:grid-cols-3">
           <a
-            href="mailto:support@trustcoopapp.com"
+            href="mailto:info@coovantaos.com.ng"
             className="flex items-center gap-2 hover:text-primary"
           >
             <Mail className="size-4 shrink-0" aria-hidden="true" />
-            support@trustcoopapp.com
+            info@coovantaos.com.ng
           </a>
           <a
             href="tel:+2347060596914"
@@ -101,7 +101,7 @@ export function SiteFooter() {
         </div>
 
         <p className="mt-8 border-t border-border pt-6 text-center text-sm text-muted-foreground">
-          &copy; {new Date().getFullYear()} TrustCoop. All rights reserved.
+          &copy; {new Date().getFullYear()} CoovantaOS. All rights reserved.
           Built for Nigerian Cooperatives.
         </p>
       </div>

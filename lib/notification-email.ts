@@ -9,8 +9,8 @@ const escape = (v: unknown) =>
       ]!,
   );
 export function notificationEmail(title: string, paragraphs: string[]) {
-  const text = [title, ...paragraphs, "TrustCoop"].join("\n\n");
-  const html = `<!doctype html><html><body style="margin:0;background:#f3f5fa;font-family:Arial,sans-serif;color:#18243b"><main style="max-width:600px;margin:32px auto;background:white;border-radius:16px;overflow:hidden"><header style="padding:24px 32px;background:#000080;color:white;font-weight:bold;font-size:22px">TrustCoop</header><section style="padding:32px"><h1 style="font-size:22px;margin-top:0">${escape(title)}</h1>${paragraphs.map((p) => `<p style="line-height:1.7;white-space:pre-wrap">${escape(p)}</p>`).join("")}</section><footer style="padding:20px 32px;background:#f8f9fc;color:#657187;font-size:12px">Account notification · TrustCoop</footer></main></body></html>`;
+  const text = [title, ...paragraphs, "CoovantaOS"].join("\n\n");
+  const html = `<!doctype html><html><body style="margin:0;background:#f3f5fa;font-family:Arial,sans-serif;color:#18243b"><main style="max-width:600px;margin:32px auto;background:white;border-radius:16px;overflow:hidden"><header style="padding:24px 32px;background:#0055E7;color:white;font-weight:bold;font-size:22px">CoovantaOS</header><section style="padding:32px"><h1 style="font-size:22px;margin-top:0">${escape(title)}</h1>${paragraphs.map((p) => `<p style="line-height:1.7;white-space:pre-wrap">${escape(p)}</p>`).join("")}</section><footer style="padding:20px 32px;background:#f8f9fc;color:#657187;font-size:12px">Account notification · CoovantaOS</footer></main></body></html>`;
   return { text, html };
 }
 /** Claim before delivery. An ambiguous provider response is never blindly resent. */
@@ -106,11 +106,11 @@ export async function sendLoginEmail(
     event,
     org: actor.organizationId,
     email: actor.email,
-    title: "New sign-in to your TrustCoop account",
+    title: "New sign-in to your CoovantaOS account",
     paragraphs: [
       "Your account was signed in successfully.",
       `Time: ${time}\nBrowser: ${device.browser}\nDevice: ${device.device} · ${device.os}\nIP address: ${trusted && isIP(ip) ? ip : "Unavailable"}`,
-      "If this was you, no action is needed. If you do not recognize this sign-in, reset your password through the TrustCoop sign-in page and contact your administrator or support immediately.",
+      "If this was you, no action is needed. If you do not recognize this sign-in, reset your password through the CoovantaOS sign-in page and contact your administrator or support immediately.",
     ],
   });
 }

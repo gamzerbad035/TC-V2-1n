@@ -205,7 +205,7 @@ function MemberSignupContent() {
         subtitle="Please wait while we verify your registration link"
       >
         <div className="flex items-center justify-center py-12">
-          <Loader2 className="h-8 w-8 animate-spin text-[#000080]" />
+          <Loader2 className="h-8 w-8 animate-spin text-[#0055E7]" />
         </div>
       </AuthLayout>
     );
@@ -231,7 +231,7 @@ function MemberSignupContent() {
           </p>
           <Button
             asChild
-            className="w-full h-12 bg-[#000080] hover:bg-[#000060] text-white font-semibold"
+            className="w-full h-12 bg-[#0055E7] hover:bg-[#0044B8] text-white font-semibold"
           >
             <Link href="/member/login">
               Go to Login
@@ -277,7 +277,7 @@ function MemberSignupContent() {
         )}
 
         {cooperative && (
-          <div className="p-4 bg-[#000080]/10 border border-[#000080]/30 rounded-xl mb-2">
+          <div className="p-4 bg-[#0055E7]/10 border border-[#0055E7]/30 rounded-xl mb-2">
             <div className="flex items-center gap-3">
               <Building2 className="h-5 w-5 text-[#4169E1]" />
               <div>
@@ -307,7 +307,7 @@ function MemberSignupContent() {
                 setFormData({ ...formData, firstName: e.target.value })
               }
               required
-              className="bg-white/5 border-white/10 text-white placeholder:text-gray-500 focus:border-[#000080] focus:ring-[#000080]/20 h-12"
+              className="bg-white/5 border-white/10 text-white placeholder:text-gray-500 focus:border-[#0055E7] focus:ring-[#0055E7]/20 h-12"
             />
           </div>
           <div className="space-y-2">
@@ -322,7 +322,7 @@ function MemberSignupContent() {
                 setFormData({ ...formData, lastName: e.target.value })
               }
               required
-              className="bg-white/5 border-white/10 text-white placeholder:text-gray-500 focus:border-[#000080] focus:ring-[#000080]/20 h-12"
+              className="bg-white/5 border-white/10 text-white placeholder:text-gray-500 focus:border-[#0055E7] focus:ring-[#0055E7]/20 h-12"
             />
           </div>
         </div>
@@ -344,7 +344,7 @@ function MemberSignupContent() {
               setFormData({ ...formData, email: e.target.value })
             }
             required
-            className="bg-white/5 border-white/10 text-white placeholder:text-gray-500 focus:border-[#000080] focus:ring-[#000080]/20 h-12"
+            className="bg-white/5 border-white/10 text-white placeholder:text-gray-500 focus:border-[#0055E7] focus:ring-[#0055E7]/20 h-12"
           />
         </div>
 
@@ -365,7 +365,7 @@ function MemberSignupContent() {
               setFormData({ ...formData, phone: e.target.value })
             }
             required
-            className="bg-white/5 border-white/10 text-white placeholder:text-gray-500 focus:border-[#000080] focus:ring-[#000080]/20 h-12"
+            className="bg-white/5 border-white/10 text-white placeholder:text-gray-500 focus:border-[#0055E7] focus:ring-[#0055E7]/20 h-12"
           />
         </div>
 
@@ -387,7 +387,7 @@ function MemberSignupContent() {
                 setFormData({ ...formData, password: e.target.value })
               }
               required
-              className="bg-white/5 border-white/10 text-white placeholder:text-gray-500 focus:border-[#000080] focus:ring-[#000080]/20 h-12 pr-12"
+              className="bg-white/5 border-white/10 text-white placeholder:text-gray-500 focus:border-[#0055E7] focus:ring-[#0055E7]/20 h-12 pr-12"
             />
             <button
               type="button"
@@ -420,7 +420,7 @@ function MemberSignupContent() {
               setFormData({ ...formData, confirmPassword: e.target.value })
             }
             required
-            className="bg-white/5 border-white/10 text-white placeholder:text-gray-500 focus:border-[#000080] focus:ring-[#000080]/20 h-12"
+            className="bg-white/5 border-white/10 text-white placeholder:text-gray-500 focus:border-[#0055E7] focus:ring-[#0055E7]/20 h-12"
           />
         </div>
 
@@ -428,7 +428,7 @@ function MemberSignupContent() {
         <Button
           type="submit"
           disabled={loading || !bot.ready}
-          className="w-full h-12 bg-[#000080] hover:bg-[#000060] text-white font-semibold"
+          className="w-full h-12 bg-[#0055E7] hover:bg-[#0044B8] text-white font-semibold"
         >
           {loading ? (
             <>
@@ -462,7 +462,7 @@ export default function MemberSignupPage() {
       fallback={
         <AuthLayout title="Loading..." subtitle="Please wait">
           <div className="flex items-center justify-center py-12">
-            <Loader2 className="h-8 w-8 animate-spin text-[#000080]" />
+            <Loader2 className="h-8 w-8 animate-spin text-[#0055E7]" />
           </div>
         </AuthLayout>
       }

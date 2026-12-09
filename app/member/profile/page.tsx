@@ -252,7 +252,7 @@ export default function MemberProfilePage() {
         <Card className="mb-6">
           <CardContent className="p-6">
             <div className="flex items-center gap-4">
-              <div className="w-16 h-16 bg-[#000080] rounded-full flex items-center justify-center text-2xl font-bold text-white">
+              <div className="w-16 h-16 bg-[#0055E7] rounded-full flex items-center justify-center text-2xl font-bold text-white">
                 {member.first_name?.charAt(0) || member.full_name?.charAt(0) || "M"}
               </div>
               <div>

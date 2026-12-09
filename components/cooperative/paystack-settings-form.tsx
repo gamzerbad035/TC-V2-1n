@@ -90,7 +90,7 @@ export function PaystackSettingsForm({
       <Card>
         <CardHeader>
           <CardTitle>Payment connection</CardTitle>
-          <CardDescription>Managed by TrustCoop</CardDescription>
+          <CardDescription>Managed by CoovantaOS</CardDescription>
         </CardHeader>
         <CardContent>
           <p className="text-sm">

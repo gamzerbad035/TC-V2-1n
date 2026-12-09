@@ -146,7 +146,7 @@ export function UpgradePrompt({
         </div>
 
         <p className="text-xs text-center text-muted-foreground">
-          Questions about upgrading? Contact <strong>support@trustcoopapp.com</strong>
+          Questions about upgrading? Contact <strong>info@coovantaos.com.ng</strong>
         </p>
       </CardContent>
     </Card>

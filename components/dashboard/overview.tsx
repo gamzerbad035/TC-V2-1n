@@ -170,7 +170,7 @@ export function PlatformOverview({
       <header className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
         <div>
           <p className="mb-2 text-xs font-semibold uppercase tracking-[0.2em] text-indigo-500">
-            TrustCoop / Platform
+            CoovantaOS / Platform
           </p>
           <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
             A clear view of your cooperatives.
@@ -181,7 +181,7 @@ export function PlatformOverview({
         </div>
         <Link
           href="/auth/super_admin/create-cooperative"
-          className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-[#000080] px-5 py-3 text-sm font-medium text-white hover:bg-indigo-900"
+          className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-[#0055E7] px-5 py-3 text-sm font-medium text-white hover:bg-indigo-900"
         >
           <Plus className="size-4" />
           Create cooperative
@@ -397,7 +397,7 @@ export function CooperativeOverview({
         </div>
         <Link
           href="/auth/cooperative/members/new"
-          className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-[#000080] px-5 py-3 text-sm font-medium text-white hover:bg-indigo-900"
+          className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-[#0055E7] px-5 py-3 text-sm font-medium text-white hover:bg-indigo-900"
         >
           <Plus className="size-4" />
           Add member

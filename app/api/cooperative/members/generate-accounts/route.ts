@@ -71,7 +71,7 @@ export async function POST() {
         .from("members")
         .update({
           virtual_account_number: accountNumber,
-          virtual_account_bank: "TrustCoop Bank",
+          virtual_account_bank: "CoovantaOS Bank",
           virtual_account_name: member.full_name,
         })
         .eq("id", member.id)

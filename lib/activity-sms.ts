@@ -58,7 +58,7 @@ export function activitySMSText(
     amount !== undefined && Number.isFinite(amount) && amount > 0
       ? `: NGN ${amount.toLocaleString("en-NG", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
       : "";
-  return `${name}: ${labels[event]}${money}. Ref: ${ref}. Open your TrustCoop account for details.`;
+  return `${name}: ${labels[event]}${money}. Ref: ${ref}. Open your CoovantaOS account for details.`;
 }
 // Compatibility name retained for existing action handlers. Automatic activity alerts
 // now use email only; explicit cooperative SMS broadcasts keep their separate flow.
@@ -108,7 +108,7 @@ export async function sendActivityNotification(input: {
       email,
       org: input.org,
       member: input.member,
-      title: `TrustCoop · ${labels[input.event].split(".")[0]}`,
+      title: `CoovantaOS · ${labels[input.event].split(".")[0]}`,
       paragraphs: [
         org.name,
         activitySMSText(input.event, org.name, input.reference, input.amount),

@@ -55,7 +55,7 @@ export function FocusStats() {
         </div>
       </section>
 
-      <section className="bg-primary text-primary-foreground" aria-label="TrustCoop in numbers">
+      <section className="bg-primary text-primary-foreground" aria-label="CoovantaOS in numbers">
         <div className="mx-auto grid max-w-7xl divide-y divide-primary-foreground/15 px-4 sm:px-6 md:grid-cols-3 md:divide-x md:divide-y-0 lg:px-8">
           {stats.map((stat) => (
             <div key={stat.label} className="px-6 py-10 text-center md:py-14">

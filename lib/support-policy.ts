@@ -54,7 +54,7 @@ export const SUPPORT_QUESTIONS = [
   {
     question: "How does registration approval work?",
     answer:
-      "Verify your email and complete the registration payment. TrustCoop reviews your cooperative before activating dashboard access. A support agent can help with an account-specific update.",
+      "Verify your email and complete the registration payment. CoovantaOS reviews your cooperative before activating dashboard access. A support agent can help with an account-specific update.",
   },
   {
     question: "How do staff help members?",

@@ -285,7 +285,7 @@ test("registration welcome and approval mail use the saved primary administrator
   assert.equal(state.sent[1].email, "primary@example.invalid");
   assert.match(state.sent[0].key, /registration.opened:/);
   assert.match(state.sent[1].key, /registration.approved:/);
-  assert.match(state.sent[1].html, /Sign in to TrustCoop/);
+  assert.match(state.sent[1].html, /Sign in to CoovantaOS/);
   assert.match(state.sent[0].html, /&lt;Coop &amp; partners&gt;/);
   assert.doesNotMatch(state.sent[1].html, /<Coop|password.*:/);
   state.owners = [{ email: "legacy@example.invalid", is_primary: false }];

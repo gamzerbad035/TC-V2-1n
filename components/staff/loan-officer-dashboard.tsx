@@ -226,7 +226,7 @@ export function LoanOfficerDashboard({
           {loan.status === "approved" && (
             <Button
               size="sm"
-              className="bg-[#000080] hover:bg-[#000080]/90"
+              className="bg-[#0055E7] hover:bg-[#0055E7]/90"
               onClick={() => {
                 setSelectedLoan(loan)
                 setActionType("disburse")
@@ -256,7 +256,7 @@ export function LoanOfficerDashboard({
           </div>
           <div>
             <p className="text-sm text-gray-500 mb-1">Loan Amount</p>
-            <p className="font-bold text-lg text-[#000080]">{formatCurrency(loan.loan_amount)}</p>
+            <p className="font-bold text-lg text-[#0055E7]">{formatCurrency(loan.loan_amount)}</p>
             <p className="text-xs text-gray-500">
               {loan.duration_months} months @ {loan.interest_rate}%
             </p>
@@ -323,20 +323,20 @@ export function LoanOfficerDashboard({
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm font-medium text-red-700">Rejected</p>
-                <p className="text-2xl font-bold text-red-900">{rejectedLoans.length}</p>
+                <p className="text-2xl font-bold text-[#062363]">{rejectedLoans.length}</p>
               </div>
               <XCircle className="w-8 h-8 text-red-500" />
             </div>
           </CardContent>
         </Card>
-        <Card className="bg-gradient-to-br from-[#000080]/10 to-[#000080]/20 border-[#000080]/30">
+        <Card className="bg-gradient-to-br from-[#0055E7]/10 to-[#0055E7]/20 border-[#0055E7]/30">
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm font-medium text-[#000080]">Wallet</p>
-                <p className="text-lg font-bold text-[#000080]">{formatCurrency(walletBalance)}</p>
+                <p className="text-sm font-medium text-[#0055E7]">Wallet</p>
+                <p className="text-lg font-bold text-[#0055E7]">{formatCurrency(walletBalance)}</p>
               </div>
-              <Wallet className="w-8 h-8 text-[#000080]" />
+              <Wallet className="w-8 h-8 text-[#0055E7]" />
             </div>
           </CardContent>
         </Card>
@@ -501,7 +501,7 @@ export function LoanOfficerDashboard({
                   ? "bg-green-600 hover:bg-green-700"
                   : actionType === "reject"
                     ? "bg-red-600 hover:bg-red-700"
-                    : "bg-[#000080] hover:bg-[#000080]/90"
+                    : "bg-[#0055E7] hover:bg-[#0055E7]/90"
               }
             >
               {isProcessing ? (

@@ -139,7 +139,7 @@ export function OwnerNav({
               href="/auth/super_admin"
               className="text-xl font-semibold tracking-tight text-white"
             >
-              TrustCoop
+              CoovantaOS
               <span className="mt-1 block text-[10px] uppercase tracking-[.22em] text-slate-400">
                 Platform console
               </span>

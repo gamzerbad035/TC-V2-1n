@@ -87,7 +87,7 @@ export async function POST(request: Request) {
           await supabase.auth.mfa.unenroll({ factorId: pending.id });
         const { data: enrollment, error } = await supabase.auth.mfa.enroll({
           factorType: "totp",
-          friendlyName: "TrustCoop administrator",
+          friendlyName: "CoovantaOS administrator",
         });
         if (error) throw error;
         factor = enrollment as unknown as typeof factor;

@@ -43,8 +43,8 @@ export async function GET(request: Request) {
           email: row.email,
           title:
             row.plan === "trial"
-              ? "Your TrustCoop trial has ended"
-              : "Your TrustCoop subscription has ended",
+              ? "Your CoovantaOS trial has ended"
+              : "Your CoovantaOS subscription has ended",
           paragraphs: [
             row.name,
             "Choose a paid plan from Subscription in your cooperative account to continue. Your existing records remain saved.",

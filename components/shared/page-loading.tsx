@@ -22,7 +22,7 @@ export function PageLoading({
             <span className="size-1.5 rounded-full bg-primary" />
           </span>
           <div>
-            <p className="text-sm font-semibold text-foreground">TrustCoop</p>
+            <p className="text-sm font-semibold text-foreground">CoovantaOS</p>
             <p className="text-xs text-muted-foreground">{label}</p>
           </div>
         </div>
@@ -83,7 +83,7 @@ export function AppLoading() {
           <span className="absolute size-11 rounded-full border-2 border-primary/15 border-t-primary motion-safe:animate-spin" />
           <span className="text-lg font-bold text-primary">T</span>
         </div>
-        <p className="text-sm font-semibold text-foreground">TrustCoop</p>
+        <p className="text-sm font-semibold text-foreground">CoovantaOS</p>
         <p className="mt-1 text-xs text-muted-foreground">
           Preparing your page
         </p>

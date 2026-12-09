@@ -530,10 +530,10 @@ export default function CompleteProfilePage() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-[#000080]/10 via-white to-blue-50 flex items-center justify-center p-4">
+    <div className="min-h-screen bg-gradient-to-br from-[#0055E7]/10 via-white to-blue-50 flex items-center justify-center p-4">
       <div className="w-full max-w-2xl">
         <div className="text-center mb-8">
-          <Image src="/trustcoop-logo.png" alt="TrustCoop" width={140} height={40} className="mx-auto" />
+          <Image src="/coovantaos-logo.png" alt="CoovantaOS" width={140} height={40} className="mx-auto" />
           <h1 className="mt-6 text-2xl font-bold text-foreground">Complete Your Profile</h1>
           <p className="mt-2 text-sm text-muted-foreground">
             Complete all required fields to access your dashboard
@@ -552,22 +552,22 @@ export default function CompleteProfilePage() {
                   <div
                     className={`flex items-center justify-center w-10 h-10 rounded-full border-2 transition-colors ${
                       isActive
-                        ? "border-[#000080] bg-[#000080] text-white"
+                        ? "border-[#0055E7] bg-[#0055E7] text-white"
                         : isCompleted
-                          ? "border-[#000080] bg-[#000080] text-white"
+                          ? "border-[#0055E7] bg-[#0055E7] text-white"
                           : "border-muted bg-background text-muted-foreground"
                     }`}
                   >
                     {isCompleted ? <CheckCircle2 className="h-5 w-5" /> : <StepIcon className="h-5 w-5" />}
                   </div>
                   <span
-                    className={`text-xs mt-1 text-center ${isActive || isCompleted ? "text-[#000080] font-medium" : "text-muted-foreground"}`}
+                    className={`text-xs mt-1 text-center ${isActive || isCompleted ? "text-[#0055E7] font-medium" : "text-muted-foreground"}`}
                   >
                     {step.title}
                   </span>
                 </div>
                 {index < steps.length - 1 && (
-                  <div className={`w-8 h-0.5 mx-1 ${currentStep > step.id ? "bg-[#000080]" : "bg-muted"}`} />
+                  <div className={`w-8 h-0.5 mx-1 ${currentStep > step.id ? "bg-[#0055E7]" : "bg-muted"}`} />
                 )}
               </div>
             )
@@ -614,12 +614,12 @@ export default function CompleteProfilePage() {
                 </Button>
               )}
               {currentStep < 5 ? (
-                <Button onClick={handleNext} className="flex-1 bg-[#000080] hover:bg-[#000060]">
+                <Button onClick={handleNext} className="flex-1 bg-[#0055E7] hover:bg-[#0044B8]">
                   Next
                   <ArrowRight className="ml-2 h-4 w-4" />
                 </Button>
               ) : (
-                <Button onClick={handleSubmit} className="flex-1 bg-[#000080] hover:bg-[#000060]" disabled={loading}>
+                <Button onClick={handleSubmit} className="flex-1 bg-[#0055E7] hover:bg-[#0044B8]" disabled={loading}>
                   {loading ? (
                     <>
                       <Loader2 className="mr-2 h-4 w-4 animate-spin" />

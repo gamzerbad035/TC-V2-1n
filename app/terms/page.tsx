@@ -25,24 +25,24 @@ export default function TermsPage() {
             <div>
               <p className="text-sm font-medium uppercase tracking-wider text-primary">Legal</p>
               <h1 className="mt-1 text-balance text-3xl font-semibold tracking-tight text-foreground lg:text-4xl">Terms of Service</h1>
-              <p className="mt-3 max-w-xl text-pretty leading-relaxed text-muted-foreground">The rules that apply when your cooperative uses the TrustCoop platform.</p>
+              <p className="mt-3 max-w-xl text-pretty leading-relaxed text-muted-foreground">The rules that apply when your cooperative uses the CoovantaOS platform.</p>
               <p className="mt-3 text-sm text-muted-foreground">Last updated: 05 January 2025</p>
             </div>
           </div>
         </div>
       </section>
 
-      {/* Content - Updated all Coopeasy references to TrustCoop */}
+      {/* Content - Updated all Coopeasy references to CoovantaOS */}
       <section className="mx-auto max-w-4xl px-4 py-12 sm:px-6 lg:px-8">
         <Card className="shadow-sm">
           <CardContent className="prose prose-neutral dark:prose-invert max-w-none p-6 sm:p-10">
             <h2 className="text-xl font-semibold text-foreground">1. Introduction</h2>
             <p className="text-muted-foreground">
-              Welcome to TrustCoop ("Platform", "we", "our", "us"). TrustCoop is a digital platform designed to help
+              Welcome to CoovantaOS ("Platform", "we", "our", "us"). CoovantaOS is a digital platform designed to help
               cooperatives manage members, savings, loans, and related administrative activities.
             </p>
             <p className="text-muted-foreground">
-              By accessing or using TrustCoop, you agree to be bound by these Terms of Service ("Terms"). If you do not
+              By accessing or using CoovantaOS, you agree to be bound by these Terms of Service ("Terms"). If you do not
               agree, you must not use the Platform.
             </p>
 
@@ -58,7 +58,7 @@ export default function TermsPage() {
             </ul>
 
             <h2 className="mt-8 text-xl font-semibold text-foreground">3. Account Types</h2>
-            <p className="text-muted-foreground">TrustCoop supports multiple account roles, including:</p>
+            <p className="text-muted-foreground">CoovantaOS supports multiple account roles, including:</p>
             <ul className="list-disc space-y-2 pl-6 text-muted-foreground">
               <li>Cooperative Administrators</li>
               <li>Cooperative Staff</li>
@@ -77,7 +77,7 @@ export default function TermsPage() {
               <li>Accept responsibility for all actions taken through your account.</li>
             </ul>
             <p className="text-muted-foreground">
-              TrustCoop is not liable for losses caused by compromised accounts due to user negligence.
+              CoovantaOS is not liable for losses caused by compromised accounts due to user negligence.
             </p>
 
             <h2 className="mt-8 text-xl font-semibold text-foreground">5. Use of the Platform</h2>
@@ -93,7 +93,7 @@ export default function TermsPage() {
             </p>
 
             <h2 className="mt-8 text-xl font-semibold text-foreground">6. Cooperative Operations</h2>
-            <p className="text-muted-foreground">TrustCoop provides technology infrastructure only. We:</p>
+            <p className="text-muted-foreground">CoovantaOS provides technology infrastructure only. We:</p>
             <ul className="list-disc space-y-2 pl-6 text-muted-foreground">
               <li>Do not control cooperative decisions.</li>
               <li>Do not guarantee loan approvals, repayments, or financial outcomes.</li>
@@ -117,12 +117,12 @@ export default function TermsPage() {
               is accurate and lawful.
             </p>
             <p className="text-muted-foreground">
-              TrustCoop is not liable for errors resulting from incorrect data provided by users.
+              CoovantaOS is not liable for errors resulting from incorrect data provided by users.
             </p>
 
             <h2 className="mt-8 text-xl font-semibold text-foreground">9. Intellectual Property</h2>
             <p className="text-muted-foreground">
-              All content, software, logos, and designs on TrustCoop are owned by or licensed to us.
+              All content, software, logos, and designs on CoovantaOS are owned by or licensed to us.
             </p>
             <p className="text-muted-foreground">You may not:</p>
             <ul className="list-disc space-y-2 pl-6 text-muted-foreground">
@@ -141,13 +141,13 @@ export default function TermsPage() {
 
             <h2 className="mt-8 text-xl font-semibold text-foreground">11. Disclaimer of Warranties</h2>
             <p className="text-muted-foreground">
-              TrustCoop is provided "as is" and "as available." We do not guarantee uninterrupted or error-free service.
+              CoovantaOS is provided "as is" and "as available." We do not guarantee uninterrupted or error-free service.
             </p>
 
             <h2 className="mt-8 text-xl font-semibold text-foreground">12. Limitation of Liability</h2>
             <p className="text-muted-foreground">To the maximum extent permitted by law:</p>
             <ul className="list-disc space-y-2 pl-6 text-muted-foreground">
-              <li>TrustCoop shall not be liable for indirect, incidental, or consequential damages.</li>
+              <li>CoovantaOS shall not be liable for indirect, incidental, or consequential damages.</li>
               <li>Our total liability shall not exceed the fees paid (if any) in the last 12 months.</li>
             </ul>
 
@@ -166,8 +166,8 @@ export default function TermsPage() {
             <h2 className="mt-8 text-xl font-semibold text-foreground">15. Contact</h2>
             <p className="text-muted-foreground">For questions regarding these Terms:</p>
             <ul className="list-disc space-y-2 pl-6 text-muted-foreground">
-              <li>Email: support@trustcoopapp.com</li>
-              <li>Platform: TrustCoop</li>
+              <li>Email: info@coovantaos.com.ng</li>
+              <li>Platform: CoovantaOS</li>
             </ul>
           </CardContent>
         </Card>

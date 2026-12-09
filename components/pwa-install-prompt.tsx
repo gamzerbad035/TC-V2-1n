@@ -47,10 +47,10 @@ export function PWAInstallPrompt() {
       const { outcome } = await deferredPrompt.userChoice;
 
       if (outcome === "accepted") {
-        console.log("[v0] TrustCoop PWA installed successfully");
+        console.log("[v0] CoovantaOS PWA installed successfully");
         localStorage.removeItem("trustcoop-pwa-dismissed");
       } else {
-        console.log("[v0] TrustCoop PWA installation dismissed");
+        console.log("[v0] CoovantaOS PWA installation dismissed");
       }
     } catch (error) {
       console.error("[v0] PWA installation error:", error);
@@ -73,30 +73,30 @@ export function PWAInstallPrompt() {
 
   return (
     <div className="fixed bottom-4 left-4 z-50 max-w-sm animate-slide-up">
-      <Card className="border-[#000080]/20 shadow-lg">
+      <Card className="border-[#0055E7]/20 shadow-lg">
         <CardHeader className="pb-3">
           <div className="flex items-start justify-between">
-            <CardTitle className="text-base text-[#000080]">
-              Install TrustCoop
+            <CardTitle className="text-base text-[#0055E7]">
+              Install CoovantaOS
             </CardTitle>
             <Button
               variant="ghost"
               size="icon"
-              className="h-6 w-6 hover:bg-[#000080]/10"
+              className="h-6 w-6 hover:bg-[#0055E7]/10"
               onClick={handleDismiss}
             >
               <X className="h-4 w-4" />
             </Button>
           </div>
           <CardDescription className="text-sm">
-            Install TrustCoop for quick access from your home screen
+            Install CoovantaOS for quick access from your home screen
           </CardDescription>
         </CardHeader>
         <CardContent className="flex gap-2">
           <Button
             onClick={handleInstall}
             size="sm"
-            className="flex-1 bg-[#000080] hover:bg-[#000066] text-white"
+            className="flex-1 bg-[#0055E7] hover:bg-[#0044B8] text-white"
           >
             <Download className="mr-2 h-4 w-4" />
             Install App
@@ -105,7 +105,7 @@ export function PWAInstallPrompt() {
             onClick={handleDismiss}
             variant="outline"
             size="sm"
-            className="bg-transparent border-[#000080]/20"
+            className="bg-transparent border-[#0055E7]/20"
           >
             Later
           </Button>

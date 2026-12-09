@@ -36,7 +36,7 @@ export async function supportIdentity(
   if (portal === "platform") {
     const a = await platformActor();
     return a
-      ? { id: a.userId, name: a.name || "TrustCoop support", org: null, portal }
+      ? { id: a.userId, name: a.name || "CoovantaOS support", org: null, portal }
       : null;
   }
   const a = await cooperativeActor();
@@ -72,7 +72,7 @@ async function agents(actor: SupportIdentity, inbox: boolean) {
     if (r.error) throw Error("Agents unavailable");
     return (r.data || []).map((x) => ({
       id: x.user_id,
-      name: x.full_name || "TrustCoop support",
+      name: x.full_name || "CoovantaOS support",
     }));
   }
   const [owners, staff, organization] = await Promise.all([

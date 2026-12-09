@@ -75,19 +75,19 @@ export function CooperativeDashboardContent({ organization, stats }: DashboardCo
 
       {/* Quick Access Cards - Updated colors from green to navy theme */}
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-        <Card className="border-[#000080] bg-gradient-to-br from-[#000080]/5 to-[#000080]/10">
+        <Card className="border-[#0055E7] bg-gradient-to-br from-[#0055E7]/5 to-[#0055E7]/10">
           <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-[#000080]">
-              <Wallet className="h-6 w-6 text-[#000080]" />
+            <CardTitle className="flex items-center gap-2 text-[#0055E7]">
+              <Wallet className="h-6 w-6 text-[#0055E7]" />
               Cooperative Wallet
             </CardTitle>
-            <CardDescription className="text-[#000080]/70">
+            <CardDescription className="text-[#0055E7]/70">
               Manage deposits, withdrawals, and view balance
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
             <Link href="/auth/cooperative/wallet">
-              <Button className="w-full bg-[#000080] hover:bg-[#000060]">Manage Wallet</Button>
+              <Button className="w-full bg-[#0055E7] hover:bg-[#0044B8]">Manage Wallet</Button>
             </Link>
           </CardContent>
         </Card>

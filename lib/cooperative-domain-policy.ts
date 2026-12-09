@@ -1,4 +1,4 @@
-export const BASE_DOMAIN = (process.env.NEXT_PUBLIC_BASE_DOMAIN || "trustcoopapp.com").toLowerCase();
+export const BASE_DOMAIN = (process.env.NEXT_PUBLIC_BASE_DOMAIN || "coovantaos.com.ng").toLowerCase();
 export const RESERVED_SUBDOMAINS = [
   "www",
   "admin",

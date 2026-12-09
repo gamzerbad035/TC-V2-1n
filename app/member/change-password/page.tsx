@@ -79,15 +79,15 @@ export default function ChangePasswordPage() {
 
   if (success) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-[#000080]/10 via-white to-blue-50 flex items-center justify-center p-4">
+      <div className="min-h-screen bg-gradient-to-br from-[#0055E7]/10 via-white to-blue-50 flex items-center justify-center p-4">
         <Card className="w-full max-w-md shadow-lg border-0">
           <CardContent className="pt-8 pb-8 text-center">
-            <div className="mx-auto w-16 h-16 bg-[#000080]/10 rounded-full flex items-center justify-center mb-4">
-              <CheckCircle className="h-8 w-8 text-[#000080]" />
+            <div className="mx-auto w-16 h-16 bg-[#0055E7]/10 rounded-full flex items-center justify-center mb-4">
+              <CheckCircle className="h-8 w-8 text-[#0055E7]" />
             </div>
             <h2 className="text-xl font-semibold mb-2">Password Changed Successfully!</h2>
             <p className="text-muted-foreground mb-4">Redirecting you to continue...</p>
-            <Loader2 className="h-5 w-5 animate-spin mx-auto text-[#000080]" />
+            <Loader2 className="h-5 w-5 animate-spin mx-auto text-[#0055E7]" />
           </CardContent>
         </Card>
       </div>
@@ -95,11 +95,11 @@ export default function ChangePasswordPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-[#000080]/10 via-white to-blue-50 flex items-center justify-center p-4">
+    <div className="min-h-screen bg-gradient-to-br from-[#0055E7]/10 via-white to-blue-50 flex items-center justify-center p-4">
       <div className="w-full max-w-md">
         <div className="text-center mb-8">
           <Link href="/" className="inline-block">
-            <Image src="/trustcoop-logo.png" alt="TrustCoop" width={140} height={40} className="mx-auto" />
+            <Image src="/coovantaos-logo.png" alt="CoovantaOS" width={140} height={40} className="mx-auto" />
           </Link>
         </div>
 
@@ -186,7 +186,7 @@ export default function ChangePasswordPage() {
                 />
               </div>
 
-              <Button type="submit" className="w-full bg-[#000080] hover:bg-[#000060]" disabled={loading}>
+              <Button type="submit" className="w-full bg-[#0055E7] hover:bg-[#0044B8]" disabled={loading}>
                 {loading ? (
                   <>
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -202,7 +202,7 @@ export default function ChangePasswordPage() {
 
         <p className="text-center text-sm text-muted-foreground mt-4">
           Need help?{" "}
-          <Link href="/contact" className="text-[#000080] hover:underline">
+          <Link href="/contact" className="text-[#0055E7] hover:underline">
             Contact Support
           </Link>
         </p>

@@ -2,7 +2,7 @@
 
 ## Cooperative subscription checkout
 
-The subscription page now uses hosted Paystack checkout. It no longer asks a cooperative to transfer money to a TrustCoop bank account or wait for manual confirmation. Subscription payments use the platform's server-only `PAYSTACK_SECRET_KEY`; they are separate from each cooperative's Paystack merchant, receiving account, operating wallet and member wallets.
+The subscription page now uses hosted Paystack checkout. It no longer asks a cooperative to transfer money to a CoovantaOS bank account or wait for manual confirmation. Subscription payments use the platform's server-only `PAYSTACK_SECRET_KEY`; they are separate from each cooperative's Paystack merchant, receiving account, operating wallet and member wallets.
 
 Choosing a plan first creates an immutable, server-owned quote. It uses the published plan catalog in `lib/utils/subscription.ts`, the signed-in cooperative, current subscription snapshot, member count and administrator count. The confirmation displays the actual price, capacity limits, features, timing, and features removed by a downgrade. A quote does not change access or charge a payment.
 

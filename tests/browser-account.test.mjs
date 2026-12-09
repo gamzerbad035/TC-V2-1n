@@ -258,7 +258,7 @@ test("home navigation renders Account for desktop/mobile and signup for anonymou
   const htmlMocks = {
     "next/link": `import React from 'react';export default function Link({children,href,...p}){return React.createElement('a',{href},children)}`,
     "@/lib/utils": `export const cn=(...a)=>a.filter(Boolean).join(' ')`,
-    "./logo": `import React from 'react';export function Logo(){return React.createElement('span',null,'TrustCoop')}`,
+    "./logo": `import React from 'react';export function Logo(){return React.createElement('span',null,'CoovantaOS')}`,
     "@/components/ui/button": `export function Button({children}){return children}`,
   };
   for (const [path, names] of [
@@ -510,7 +510,7 @@ test("workspace and initial page loaders provide accessible branded placeholders
   );
   for (const component of [PageLoading, AppLoading]) {
     const html = renderToStaticMarkup(React.createElement(component));
-    assert.match(html, /TrustCoop/);
+    assert.match(html, /CoovantaOS/);
     assert.match(html, /aria-busy="true"/);
     assert.match(html, /role="status"/);
     assert.match(html, /motion-safe:animate-spin/);

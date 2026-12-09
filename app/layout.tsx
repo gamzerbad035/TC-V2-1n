@@ -8,20 +8,24 @@ import { AuthFeedback } from "@/components/auth/auth-feedback";
 import type React from "react";
 import type { Metadata, Viewport } from "next";
 import { Analytics } from "@vercel/analytics/next";
+import { Montserrat, Poppins } from "next/font/google";
 import "./globals.css";
+
+const montserrat = Montserrat({ subsets: ["latin"], variable: "--font-montserrat" });
+const poppins = Poppins({ subsets: ["latin"], weight: ["400", "500", "600", "700"], variable: "--font-poppins" });
 import { PWAInstallPrompt } from "@/components/pwa-install-prompt";
 import { Toaster } from "sonner";
 
 export const metadata: Metadata = {
-  title: "TrustCoop - Cooperative Management System",
+  title: "CoovantaOS - Cooperative Management System",
   description:
-    "Digital cooperative management for Nigerian staff multipurpose cooperative societies",
+    "CoovantaOS: Manage, Operate, Grow. Your business and cooperative partner.",
   generator: "v0.app",
   manifest: "/manifest.json",
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
-    title: "TrustCoop",
+    title: "CoovantaOS",
   },
   icons: {
     icon: [
@@ -36,7 +40,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#1a0c5b",
+  themeColor: "#062363",
   width: "device-width",
   initialScale: 1,
 };
@@ -50,7 +54,7 @@ export default async function RootLayout({
   const tenant = tenantSubdomain(host) ? await resolveHostTenant(host) : null;
   return (
     <html lang="en">
-      <body className={`font-sans antialiased`}>
+      <body className={`${montserrat.variable} ${poppins.variable} font-sans antialiased`}>
         <PortalHostProvider
           host={host}
           cooperative={

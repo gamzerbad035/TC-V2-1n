@@ -190,7 +190,7 @@ export function EnrollmentsManager() {
   if (loading) {
     return (
       <div className="flex items-center justify-center py-12">
-        <Loader2 className="h-8 w-8 animate-spin text-[#000080]" />
+        <Loader2 className="h-8 w-8 animate-spin text-[#0055E7]" />
       </div>
     );
   }

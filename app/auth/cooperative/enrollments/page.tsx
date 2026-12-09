@@ -5,7 +5,7 @@ import { EnrollmentsManager } from "@/components/cooperative/enrollments-manager
 import { CooperativeNav } from "@/components/cooperative/cooperative-nav"
 
 export const metadata: Metadata = {
-  title: "Member Enrollments - TrustCoop",
+  title: "Member Enrollments - CoovantaOS",
   description: "View and manage member savings program enrollments",
 }
 

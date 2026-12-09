@@ -144,7 +144,7 @@ INSERT INTO subscription_plans (
 (
     'annual',
     'Annual Subscription',
-    'Full access to TrustCoop platform for 1 year. Perfect for established cooperatives.',
+    'Full access to CoovantaOS platform for 1 year. Perfect for established cooperatives.',
     300000000,  -- N3,000,000 in kobo
     12,
     '[
@@ -169,7 +169,7 @@ INSERT INTO subscription_plans (
 (
     'trial',
     'Free Trial',
-    '14-day free trial to explore TrustCoop features.',
+    '14-day free trial to explore CoovantaOS features.',
     0,
     0,  -- 14 days, handled separately
     '[
@@ -498,7 +498,7 @@ INSERT INTO super_admins (user_id, full_name, email, phone, role, status)
 VALUES (
     'YOUR_USER_ID_HERE'::uuid,  -- Replace with actual user_id from auth.users
     'System Administrator',
-    'admin@trustcoopapp.com',
+    'admin@coovantaos.com.ng',
     '+2348012345678',
     'super_admin',
     'active'

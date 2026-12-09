@@ -64,7 +64,7 @@ export async function provider(
       path.split(/[/?]/)[0],
       r.status,
       r.status === 401 || r.status === 403
-        ? "The payment connection needs administrator review. Contact TrustCoop support."
+        ? "The payment connection needs administrator review. Contact CoovantaOS support."
         : path.startsWith("dedicated_account")
           ? "The payment provider could not issue a receiving account. Platform support must check account eligibility and identity requirements."
           : "The payment provider could not complete this request. Retry or contact platform support.",

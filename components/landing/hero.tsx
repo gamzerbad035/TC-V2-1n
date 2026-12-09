@@ -36,7 +36,7 @@ export function Hero({ accountUrl }: { accountUrl?: string } = {}) {
           </h1>
 
           <p className="mt-6 max-w-xl text-pretty text-base leading-relaxed text-muted-foreground sm:text-lg">
-            TrustCoop digitizes member management, savings tracking, loan
+            CoovantaOS digitizes member management, savings tracking, loan
             processing and financial operations, with compliance at its core.
           </p>
 

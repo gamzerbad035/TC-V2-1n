@@ -346,14 +346,14 @@ export function LoanControlDashboard({
           </CardContent>
         </Card>
 
-        <Card className="bg-gradient-to-br from-[#000080]/5 to-[#000080]/10 border-[#000080]/20">
+        <Card className="bg-gradient-to-br from-[#0055E7]/5 to-[#0055E7]/10 border-[#0055E7]/20">
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm font-medium text-[#000080]">Wallet</p>
-                <p className="text-lg font-bold text-[#000080]">{formatCurrency(walletBalance)}</p>
+                <p className="text-sm font-medium text-[#0055E7]">Wallet</p>
+                <p className="text-lg font-bold text-[#0055E7]">{formatCurrency(walletBalance)}</p>
               </div>
-              <Wallet className="w-8 h-8 text-[#000080]" />
+              <Wallet className="w-8 h-8 text-[#0055E7]" />
             </div>
           </CardContent>
         </Card>
@@ -443,8 +443,8 @@ export function LoanControlDashboard({
                   <CardContent className="p-4">
                     <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                       <div className="flex items-start gap-4 flex-1">
-                        <div className="w-12 h-12 rounded-full bg-[#000080]/10 flex items-center justify-center flex-shrink-0">
-                          <User className="w-6 h-6 text-[#000080]" />
+                        <div className="w-12 h-12 rounded-full bg-[#0055E7]/10 flex items-center justify-center flex-shrink-0">
+                          <User className="w-6 h-6 text-[#0055E7]" />
                         </div>
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-2 flex-wrap">
@@ -468,7 +468,7 @@ export function LoanControlDashboard({
 
                       <div className="flex items-center gap-6">
                         <div className="text-right">
-                          <p className="text-2xl font-bold text-[#000080]">{formatCurrency(loan.loan_amount)}</p>
+                          <p className="text-2xl font-bold text-[#0055E7]">{formatCurrency(loan.loan_amount)}</p>
                           <p className="text-sm text-gray-500">
                             {loan.duration_months} months @ {loan.interest_rate}%
                           </p>
@@ -552,7 +552,7 @@ export function LoanControlDashboard({
 
                       <div className="flex items-center gap-6">
                         <div className="text-right">
-                          <p className="text-2xl font-bold text-[#000080]">{formatCurrency(loan.loan_amount)}</p>
+                          <p className="text-2xl font-bold text-[#0055E7]">{formatCurrency(loan.loan_amount)}</p>
                           <p className="text-sm text-gray-500">
                             Total: {formatCurrency(loan.total_amount || loan.loan_amount)}
                           </p>
@@ -565,7 +565,7 @@ export function LoanControlDashboard({
                           </Button>
                           <Button
                             size="sm"
-                            className="bg-[#000080] hover:bg-[#000080]/90"
+                            className="bg-[#0055E7] hover:bg-[#0055E7]/90"
                             onClick={() => {
                               setSelectedLoan(loan)
                               setActionDialog("disburse")
@@ -580,8 +580,8 @@ export function LoanControlDashboard({
                     </div>
 
                     {loan.member?.virtual_account_number && (
-                      <div className="mt-3 p-3 bg-[#000080]/5 rounded-lg border border-[#000080]/10">
-                        <p className="text-xs font-medium text-[#000080] mb-1">
+                      <div className="mt-3 p-3 bg-[#0055E7]/5 rounded-lg border border-[#0055E7]/10">
+                        <p className="text-xs font-medium text-[#0055E7] mb-1">
                           Member Virtual Account (funds will be credited here)
                         </p>
                         <div className="flex items-center gap-4">
@@ -690,7 +690,7 @@ export function LoanControlDashboard({
 
                       <div className="flex items-center gap-6">
                         <div className="text-right">
-                          <p className="text-xl font-bold text-[#000080]">{formatCurrency(app.service?.price || 0)}</p>
+                          <p className="text-xl font-bold text-[#0055E7]">{formatCurrency(app.service?.price || 0)}</p>
                         </div>
 
                         <div className="flex items-center gap-2">
@@ -794,9 +794,9 @@ export function LoanControlDashboard({
           {selectedLoan && (
             <div className="mt-6 space-y-6">
               {/* Loan Summary */}
-              <Card className="bg-[#000080]/5 border-[#000080]/20">
+              <Card className="bg-[#0055E7]/5 border-[#0055E7]/20">
                 <CardHeader className="pb-2">
-                  <CardTitle className="text-lg text-[#000080]">Loan Summary</CardTitle>
+                  <CardTitle className="text-lg text-[#0055E7]">Loan Summary</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-2">
                   <div className="flex justify-between">
@@ -820,7 +820,7 @@ export function LoanControlDashboard({
                   {selectedLoan.total_amount > 0 && (
                     <div className="flex justify-between pt-2 border-t">
                       <span className="text-gray-600 font-medium">Total Repayment</span>
-                      <span className="font-bold text-[#000080]">{formatCurrency(selectedLoan.total_amount)}</span>
+                      <span className="font-bold text-[#0055E7]">{formatCurrency(selectedLoan.total_amount)}</span>
                     </div>
                   )}
                   {selectedLoan.purpose && (
@@ -843,8 +843,8 @@ export function LoanControlDashboard({
                   </CardHeader>
                   <CardContent className="space-y-4">
                     <div className="flex items-center gap-3">
-                      <div className="w-14 h-14 rounded-full bg-[#000080]/10 flex items-center justify-center">
-                        <User className="w-7 h-7 text-[#000080]" />
+                      <div className="w-14 h-14 rounded-full bg-[#0055E7]/10 flex items-center justify-center">
+                        <User className="w-7 h-7 text-[#0055E7]" />
                       </div>
                       <div>
                         <h3 className="font-semibold text-lg">{selectedLoan.member.full_name}</h3>
@@ -903,7 +903,7 @@ export function LoanControlDashboard({
                         <div className="space-y-2">
                           <Label className="text-xs text-gray-500">Disbursement Account</Label>
                           {selectedLoan.member.virtual_account_number ? (
-                            <div className="p-3 bg-[#000080]/5 rounded-lg">
+                            <div className="p-3 bg-[#0055E7]/5 rounded-lg">
                               <p className="font-mono font-semibold">{selectedLoan.member.virtual_account_number}</p>
                               <p className="text-sm text-gray-600">{selectedLoan.member.virtual_account_bank}</p>
                               <Badge variant="outline" className="mt-1 text-xs">
@@ -943,7 +943,7 @@ export function LoanControlDashboard({
 
               {selectedLoan.status === "approved" && (
                 <Button
-                  className="w-full bg-[#000080] hover:bg-[#000080]/90"
+                  className="w-full bg-[#0055E7] hover:bg-[#0055E7]/90"
                   onClick={() => setActionDialog("disburse")}
                   disabled={walletBalance < selectedLoan.loan_amount}
                 >
@@ -990,7 +990,7 @@ export function LoanControlDashboard({
 
           {actionDialog === "disburse" && selectedLoan && (
             <div className="py-4 space-y-4">
-              <div className="p-4 bg-[#000080]/5 rounded-lg">
+              <div className="p-4 bg-[#0055E7]/5 rounded-lg">
                 <div className="flex justify-between mb-2">
                   <span className="text-gray-600">Loan Amount</span>
                   <span className="font-bold">{formatCurrency(selectedLoan.loan_amount)}</span>
@@ -1037,7 +1037,7 @@ export function LoanControlDashboard({
                   ? "bg-green-600 hover:bg-green-700"
                   : actionDialog === "reject"
                     ? "bg-red-600 hover:bg-red-700"
-                    : "bg-[#000080] hover:bg-[#000080]/90"
+                    : "bg-[#0055E7] hover:bg-[#0055E7]/90"
               }
             >
               {isProcessing ? (

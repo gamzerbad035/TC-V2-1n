@@ -222,10 +222,10 @@ export default function SuperAdminLoginPage() {
       {/* Left Panel - Branding */}
       <div className="hidden lg:flex lg:w-1/2 xl:w-[55%] relative overflow-hidden">
         {/* Background gradient effects */}
-        <div className="absolute inset-0 bg-gradient-to-br from-[#000080]/20 via-[#0a0f1c] to-[#4c0519]/20" />
-        <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-[#000080]/10 rounded-full blur-3xl animate-pulse" />
+        <div className="absolute inset-0 bg-gradient-to-br from-[#0055E7]/20 via-[#0a0f1c] to-[#4c0519]/20" />
+        <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-[#0055E7]/10 rounded-full blur-3xl animate-pulse" />
         <div
-          className="absolute bottom-1/4 right-1/4 w-80 h-80 bg-red-900/10 rounded-full blur-3xl animate-pulse"
+          className="absolute bottom-1/4 right-1/4 w-80 h-80 bg-[#062363]/10 rounded-full blur-3xl animate-pulse"
           style={{ animationDelay: "1.5s" }}
         />
 
@@ -244,8 +244,8 @@ export default function SuperAdminLoginPage() {
           <div>
             <Link href="/" className="inline-flex items-center gap-3">
               <Image
-                src="/trustcoop-logo.png"
-                alt="TrustCoop"
+                src="/coovantaos-logo.png"
+                alt="CoovantaOS"
                 width={180}
                 height={50}
                 className="brightness-0 invert"
@@ -255,7 +255,7 @@ export default function SuperAdminLoginPage() {
 
           {/* Main content */}
           <div className="flex-1 flex flex-col justify-center max-w-lg">
-            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-red-900/10 border border-red-900/20 text-red-400 text-sm font-medium mb-6 w-fit">
+            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#062363]/10 border border-[#062363]/20 text-red-400 text-sm font-medium mb-6 w-fit">
               <Shield className="h-4 w-4" />
               Super Admin Portal
             </div>
@@ -266,15 +266,15 @@ export default function SuperAdminLoginPage() {
               </span>
             </h1>
             <p className="text-lg text-gray-400 mb-12 leading-relaxed">
-              Secure access to the TrustCoop platform administration dashboard.
+              Secure access to the CoovantaOS platform administration dashboard.
               Manage cooperatives, subscriptions, and system-wide settings.
             </p>
 
             {/* Security Features */}
             <div className="space-y-4">
               <div className="flex items-center gap-4 p-4 rounded-xl bg-white/[0.03] border border-white/[0.06]">
-                <div className="h-10 w-10 rounded-lg bg-[#000080]/20 flex items-center justify-center">
-                  <Shield className="h-5 w-5 text-[#6366f1]" />
+                <div className="h-10 w-10 rounded-lg bg-[#0055E7]/20 flex items-center justify-center">
+                  <Shield className="h-5 w-5 text-[#00B9F2]" />
                 </div>
                 <div>
                   <h3 className="text-white font-semibold">
@@ -286,7 +286,7 @@ export default function SuperAdminLoginPage() {
                 </div>
               </div>
               <div className="flex items-center gap-4 p-4 rounded-xl bg-white/[0.03] border border-white/[0.06]">
-                <div className="h-10 w-10 rounded-lg bg-red-900/20 flex items-center justify-center">
+                <div className="h-10 w-10 rounded-lg bg-[#062363]/20 flex items-center justify-center">
                   <Lock className="h-5 w-5 text-red-400" />
                 </div>
                 <div>
@@ -302,7 +302,7 @@ export default function SuperAdminLoginPage() {
           {/* Bottom */}
           <div className="pt-8 border-t border-white/[0.06]">
             <p className="text-sm text-gray-500">
-              TrustCoop Platform v2.0 - Secure Administration Portal
+              CoovantaOS Platform v2.0 - Secure Administration Portal
             </p>
           </div>
         </div>
@@ -314,8 +314,8 @@ export default function SuperAdminLoginPage() {
         <div className="lg:hidden p-6">
           <Link href="/">
             <Image
-              src="/trustcoop-logo.png"
-              alt="TrustCoop"
+              src="/coovantaos-logo.png"
+              alt="CoovantaOS"
               width={140}
               height={40}
               className="brightness-0 invert"
@@ -330,7 +330,7 @@ export default function SuperAdminLoginPage() {
                 {/* Header */}
                 <div className="mb-8">
                   <div className="flex items-center gap-3 mb-4">
-                    <div className="h-12 w-12 rounded-xl bg-gradient-to-br from-[#000080] to-red-900 flex items-center justify-center">
+                    <div className="h-12 w-12 rounded-xl bg-gradient-to-br from-[#0055E7] to-[#062363] flex items-center justify-center">
                       <Shield className="h-6 w-6 text-white" />
                     </div>
                     <div>
@@ -367,7 +367,7 @@ export default function SuperAdminLoginPage() {
                       <Input
                         id="email"
                         type="email"
-                        placeholder="admin@trustcoopapp.com"
+                        placeholder="admin@coovantaos.com.ng"
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
                         required
@@ -414,7 +414,7 @@ export default function SuperAdminLoginPage() {
                   <Button
                     type="submit"
                     disabled={isLoading || !bot.ready}
-                    className="w-full h-12 bg-gradient-to-r from-[#000080] to-red-900 hover:from-[#000060] hover:to-red-800 text-white font-semibold"
+                    className="w-full h-12 bg-gradient-to-r from-[#0055E7] to-[#062363] hover:from-[#0044B8] hover:to-red-800 text-white font-semibold"
                   >
                     {isLoading ? (
                       <span className="flex items-center gap-2">
@@ -454,7 +454,7 @@ export default function SuperAdminLoginPage() {
                 <Card className="border-white/10 bg-white/[0.03]">
                   <CardHeader>
                     <div className="flex items-center gap-3 mb-2">
-                      <div className="h-12 w-12 rounded-xl bg-gradient-to-br from-[#000080] to-[#6366f1] flex items-center justify-center">
+                      <div className="h-12 w-12 rounded-xl bg-gradient-to-br from-[#0055E7] to-[#00B9F2] flex items-center justify-center">
                         <Smartphone className="h-6 w-6 text-white" />
                       </div>
                       <div>
@@ -498,7 +498,7 @@ export default function SuperAdminLoginPage() {
                           }
                           required
                           autoFocus
-                          className="h-14 text-center text-2xl tracking-widest font-mono bg-white/[0.05] border-white/10 text-white placeholder:text-gray-500 focus:border-[#6366f1] focus:ring-[#6366f1]/20"
+                          className="h-14 text-center text-2xl tracking-widest font-mono bg-white/[0.05] border-white/10 text-white placeholder:text-gray-500 focus:border-[#00B9F2] focus:ring-[#00B9F2]/20"
                         />
                         <p className="text-xs text-gray-500">
                           Check your authenticator app or email
@@ -508,7 +508,7 @@ export default function SuperAdminLoginPage() {
                       <Button
                         type="submit"
                         disabled={isLoading || mfaCode.length !== 6}
-                        className="w-full h-12 bg-gradient-to-r from-[#000080] to-[#6366f1] hover:from-[#000060] hover:to-[#4f46e5] text-white font-semibold"
+                        className="w-full h-12 bg-gradient-to-r from-[#0055E7] to-[#00B9F2] hover:from-[#0044B8] hover:to-[#4f46e5] text-white font-semibold"
                       >
                         {isLoading ? (
                           <span className="flex items-center gap-2">
@@ -561,7 +561,7 @@ export default function SuperAdminLoginPage() {
 
             {/* Security Notice */}
             {!requiresMFA && (
-              <div className="mt-8 p-4 rounded-xl bg-red-900/10 border border-red-900/20">
+              <div className="mt-8 p-4 rounded-xl bg-[#062363]/10 border border-[#062363]/20">
                 <div className="flex items-start gap-3">
                   <AlertCircle className="h-5 w-5 text-red-400 mt-0.5" />
                   <div>
@@ -579,7 +579,7 @@ export default function SuperAdminLoginPage() {
               <div className="mt-6 text-center text-sm">
                 <Link
                   href="/find-cooperative"
-                  className="text-gray-400 hover:text-[#6366f1]"
+                  className="text-gray-400 hover:text-[#00B9F2]"
                 >
                   Find your cooperative portal
                 </Link>

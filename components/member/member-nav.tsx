@@ -117,7 +117,7 @@ export function MemberNav({
             </Button>
             <Link
               href="/member/dashboard"
-              aria-label="TrustCoop member overview"
+              aria-label="CoovantaOS member overview"
               className="flex items-center gap-2.5"
             >
               <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#173c3b] text-white">

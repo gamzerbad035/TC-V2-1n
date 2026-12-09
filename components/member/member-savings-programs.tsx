@@ -99,7 +99,7 @@ export function MemberSavingsPrograms() {
   if (loading) {
     return (
       <div className="flex items-center justify-center py-12">
-        <Loader2 className="h-8 w-8 animate-spin text-[#000080]" />
+        <Loader2 className="h-8 w-8 animate-spin text-[#0055E7]" />
       </div>
     )
   }
@@ -123,7 +123,7 @@ export function MemberSavingsPrograms() {
               <div className="flex items-start justify-between">
                 <div className="flex-1">
                   <CardTitle className="flex items-center gap-2">
-                    <PiggyBank className="h-5 w-5 text-[#000080]" />
+                    <PiggyBank className="h-5 w-5 text-[#0055E7]" />
                     {program.name}
                   </CardTitle>
                   <CardDescription className="mt-2">{program.description}</CardDescription>
@@ -203,7 +203,7 @@ export function MemberSavingsPrograms() {
                 </div>
               ) : (
                 <Button
-                  className="w-full bg-[#000080] hover:bg-[#000060]"
+                  className="w-full bg-[#0055E7] hover:bg-[#0044B8]"
                   onClick={() => handleEnrollClick(program)}
                 >
                   <TrendingUp className="h-4 w-4 mr-2" />

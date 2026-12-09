@@ -68,7 +68,7 @@ export function Faq() {
             align="left"
             eyebrow="FAQ"
             title="Frequently asked questions"
-            description="Can't find what you're looking for? Our team is happy to walk you through TrustCoop."
+            description="Can't find what you're looking for? Our team is happy to walk you through CoovantaOS."
           />
           <Button asChild variant="outline" size="lg" className="mt-8">
             <Link href="/contact">Talk to our team</Link>

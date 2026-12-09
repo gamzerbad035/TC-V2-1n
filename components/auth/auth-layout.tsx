@@ -53,7 +53,7 @@ export function AuthLayout({ children, title, subtitle, showFeatures = true, bad
           <div className="absolute inset-0 bg-gradient-to-t from-primary via-primary/80 to-primary/50" />
 
           <div className="relative z-10 flex w-full flex-col justify-between p-12 xl:p-16">
-            <Link href="/" aria-label="TrustCoop home" className="w-fit">
+            <Link href="/" aria-label="CoovantaOS home" className="w-fit">
               <Logo tone="light" />
             </Link>
 
@@ -104,7 +104,7 @@ export function AuthLayout({ children, title, subtitle, showFeatures = true, bad
 
       <div className={cn("flex flex-1 flex-col", showFeatures && "lg:w-1/2 xl:w-[45%]")}>
         <div className="flex items-center justify-between px-6 pt-6 lg:px-12">
-          <Link href="/" aria-label="TrustCoop home" className={cn(showFeatures && "lg:invisible")}>
+          <Link href="/" aria-label="CoovantaOS home" className={cn(showFeatures && "lg:invisible")}>
             <Logo tone="light" />
           </Link>
           <Link

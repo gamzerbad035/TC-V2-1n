@@ -12,7 +12,7 @@ export function platformBillingKey() {
   const key = process.env.PAYSTACK_SECRET_KEY;
   if (!key || !/^sk_(live|test)_[a-zA-Z0-9]+$/.test(key))
     throw Error(
-      "Platform subscription checkout is not configured. Contact TrustCoop support.",
+      "Platform subscription checkout is not configured. Contact CoovantaOS support.",
     );
   return key;
 }
@@ -58,7 +58,7 @@ export async function createSubscriptionQuote(
   if (error || !org) throw Error("Subscription could not be loaded");
   if (["paused", "suspended", "cancelled"].includes(org.subscription_status))
     throw Error(
-      "Contact TrustCoop support to restore this subscription before making payment.",
+      "Contact CoovantaOS support to restore this subscription before making payment.",
     );
   if (org.scheduled_subscription_plan)
     throw Error(

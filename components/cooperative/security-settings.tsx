@@ -59,8 +59,8 @@ export function CooperativeSecuritySettings({
           factorType: "totp",
           friendlyName:
             audience === "staff"
-              ? "TrustCoop staff account"
-              : "TrustCoop cooperative administrator",
+              ? "CoovantaOS staff account"
+              : "CoovantaOS cooperative administrator",
         });
         if (error) throw error;
         setPending({

@@ -39,15 +39,15 @@ export function MemberDashboardClient({ data }: { data: any }) {
 
         {/* Stats Cards */}
         <div className="mb-6 grid grid-cols-2 gap-3 md:mb-8 md:gap-6 lg:grid-cols-4">
-          <Card className="border-l-4 border-l-[#000080]">
+          <Card className="border-l-4 border-l-[#0055E7]">
             <CardHeader className="flex flex-row items-center justify-between p-3 pb-1 md:p-6 md:pb-2">
               <CardTitle className="text-xs font-medium text-muted-foreground md:text-sm">Wallet Balance</CardTitle>
-              <Wallet className="h-4 w-4 text-[#000080] md:h-5 md:w-5" />
+              <Wallet className="h-4 w-4 text-[#0055E7] md:h-5 md:w-5" />
             </CardHeader>
             <CardContent className="p-3 pt-0 md:p-6 md:pt-0">
               <div className="text-lg font-bold text-foreground md:text-3xl">₦{walletBalance.toLocaleString()}</div>
               <Link href="/member/wallet">
-                <Button variant="link" className="h-auto p-0 text-xs text-[#000080]">
+                <Button variant="link" className="h-auto p-0 text-xs text-[#0055E7]">
                   View Wallet
                 </Button>
               </Link>

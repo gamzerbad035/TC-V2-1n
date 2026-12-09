@@ -223,7 +223,7 @@ export function OrganizationsList({
       <div className="space-y-4">
         {filteredOrganizations.map((org) => {
           const portalHost = validCooperativeSubdomain(org.portal_subdomain)
-            ? `${org.portal_subdomain}.trustcoopapp.com`
+            ? `${org.portal_subdomain}.coovantaos.com.ng`
             : null;
 
           return (

@@ -56,7 +56,7 @@ export function PlanSelector({ selectedPlan, onPlanChange, showTrial = false, cl
                   <Badge variant="secondary" className="bg-blue-100 text-blue-700">7 Days</Badge>
                 </div>
                 <p className="text-sm text-muted-foreground mt-1">
-                  Try TrustCoop with limited features before committing
+                  Try CoovantaOS with limited features before committing
                 </p>
               </div>
               <div className="text-right">

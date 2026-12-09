@@ -114,7 +114,7 @@ export function GenerateAccountSection({ onAccountGenerated }: GenerateAccountSe
   return (
     <div className="text-center py-6 px-4">
       <div className="inline-flex items-center justify-center w-16 h-16 bg-blue-100 rounded-full mb-4">
-        <Wallet className="h-8 w-8 text-[#000080]" />
+        <Wallet className="h-8 w-8 text-[#0055E7]" />
       </div>
       <h3 className="text-lg font-semibold mb-2">Generate Your Virtual Account</h3>
       <p className="text-sm text-muted-foreground mb-4 max-w-md mx-auto">
@@ -145,7 +145,7 @@ export function GenerateAccountSection({ onAccountGenerated }: GenerateAccountSe
       <Button
         onClick={handleGenerateAccount}
         disabled={generating || requiresSetup}
-        className="bg-[#000080] hover:bg-[#000060]"
+        className="bg-[#0055E7] hover:bg-[#0044B8]"
         size="lg"
       >
         {generating ? (

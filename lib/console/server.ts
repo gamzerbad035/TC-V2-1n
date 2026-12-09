@@ -82,8 +82,8 @@ export async function cooperativeActor() {
     : null;
 }
 export const defaultConsoleSettings = {
-  platform_name: "TrustCoop",
-  support_email: "support@trustcoopapp.com",
+  platform_name: "CoovantaOS",
+  support_email: "info@coovantaos.com.ng",
   email_broadcasts_enabled: true,
   member_broadcasts_enabled: true,
   maintenance_notice: "",

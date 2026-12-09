@@ -218,7 +218,7 @@ export function CooperativeNav({
                 href="/auth/cooperative"
                 className="text-lg font-semibold text-white"
               >
-                TrustCoop
+                CoovantaOS
               </Link>
               <button
                 className="ml-auto lg:hidden"

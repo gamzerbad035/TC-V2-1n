@@ -18,7 +18,7 @@ export function AuthShell({ title, description, icon, iconClassName, children }:
     <div className="flex min-h-screen flex-col bg-muted/40">
       <header className="border-b border-border bg-background">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
-          <Link href="/" aria-label="TrustCoop home">
+          <Link href="/" aria-label="CoovantaOS home">
             <Logo />
           </Link>
           <Link
@@ -55,8 +55,8 @@ export function AuthShell({ title, description, icon, iconClassName, children }:
 
           <p className="mt-6 text-center text-xs text-muted-foreground">
             Need help? Email{" "}
-            <a href="mailto:support@trustcoopapp.com" className="font-medium text-primary hover:underline">
-              support@trustcoopapp.com
+            <a href="mailto:info@coovantaos.com.ng" className="font-medium text-primary hover:underline">
+              info@coovantaos.com.ng
             </a>
           </p>
         </div>

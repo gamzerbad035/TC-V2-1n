@@ -226,7 +226,7 @@ export function LiveSupport({
                 ? "Support inbox"
                 : portal === "member"
                   ? "Your cooperative support"
-                  : "TrustCoop live help"}
+                  : "CoovantaOS live help"}
             </h2>
             <p className="text-xs text-slate-300">
               {agent

@@ -54,13 +54,13 @@ export default function MemberPortalPage() {
       <header className="border-b bg-white/80 backdrop-blur-sm sticky top-0 z-50">
         <div className="container mx-auto px-4 py-4 flex items-center justify-between">
           <Link href="/" className="flex items-center gap-2">
-            <Image src="/trustcoop-logo.png" alt="TrustCoop" width={120} height={35} />
+            <Image src="/coovantaos-logo.png" alt="CoovantaOS" width={120} height={35} />
           </Link>
           <div className="flex items-center gap-3">
             <Button variant="ghost" asChild>
               <Link href="/member/login">Sign In</Link>
             </Button>
-            <Button asChild className="bg-[#000080] hover:bg-[#000066]">
+            <Button asChild className="bg-[#0055E7] hover:bg-[#0044B8]">
               <Link href="/member/signup">Join Now</Link>
             </Button>
           </div>
@@ -78,14 +78,14 @@ export default function MemberPortalPage() {
               </div>
               <h1 className="text-4xl md:text-5xl font-bold text-foreground mb-6 leading-tight">
                 Your Cooperative <br />
-                <span className="text-[#000080]">Membership Hub</span>
+                <span className="text-[#0055E7]">Membership Hub</span>
               </h1>
               <p className="text-lg text-muted-foreground mb-8 leading-relaxed">
                 Access your cooperative account, manage your wallet, apply for loans, track contributions, and enjoy all
                 membership benefits from one secure platform.
               </p>
               <div className="flex flex-col sm:flex-row gap-4">
-                <Button size="lg" asChild className="bg-[#000080] hover:bg-[#000066]">
+                <Button size="lg" asChild className="bg-[#0055E7] hover:bg-[#0044B8]">
                   <Link href="/member/login">
                     Sign In to Dashboard
                     <ArrowRight className="ml-2 h-5 w-5" />
@@ -97,7 +97,7 @@ export default function MemberPortalPage() {
               </div>
             </div>
             <div className="relative">
-              <div className="bg-gradient-to-br from-[#000080] to-indigo-600 rounded-2xl p-8 text-white shadow-2xl">
+              <div className="bg-gradient-to-br from-[#0055E7] to-indigo-600 rounded-2xl p-8 text-white shadow-2xl">
                 <div className="flex items-center gap-3 mb-6">
                   <div className="w-12 h-12 bg-white/20 rounded-xl flex items-center justify-center">
                     <Smartphone className="h-6 w-6" />
@@ -146,7 +146,7 @@ export default function MemberPortalPage() {
               <Card key={index} className="border-0 shadow-lg hover:shadow-xl transition-shadow">
                 <CardHeader>
                   <div className="w-12 h-12 bg-indigo-100 rounded-xl flex items-center justify-center mb-4">
-                    <feature.icon className="h-6 w-6 text-[#000080]" />
+                    <feature.icon className="h-6 w-6 text-[#0055E7]" />
                   </div>
                   <CardTitle className="text-lg">{feature.title}</CardTitle>
                 </CardHeader>
@@ -166,13 +166,13 @@ export default function MemberPortalPage() {
             <div>
               <h2 className="text-3xl font-bold mb-6">Member Benefits</h2>
               <p className="text-muted-foreground mb-8">
-                Join thousands of cooperative members enjoying seamless financial management with TrustCoop.
+                Join thousands of cooperative members enjoying seamless financial management with CoovantaOS.
               </p>
               <ul className="space-y-4">
                 {benefits.map((benefit, index) => (
                   <li key={index} className="flex items-center gap-3">
                     <div className="w-6 h-6 bg-indigo-100 rounded-full flex items-center justify-center flex-shrink-0">
-                      <CheckCircle className="h-4 w-4 text-[#000080]" />
+                      <CheckCircle className="h-4 w-4 text-[#0055E7]" />
                     </div>
                     <span>{benefit}</span>
                   </li>
@@ -222,11 +222,11 @@ export default function MemberPortalPage() {
       </section>
 
       {/* CTA */}
-      <section className="py-16 bg-[#000080]">
+      <section className="py-16 bg-[#0055E7]">
         <div className="container mx-auto px-4 text-center">
           <h2 className="text-3xl font-bold text-white mb-4">Ready to Get Started?</h2>
           <p className="text-indigo-100 mb-8 max-w-2xl mx-auto">
-            Join your cooperative on TrustCoop today and enjoy seamless access to all your membership benefits.
+            Join your cooperative on CoovantaOS today and enjoy seamless access to all your membership benefits.
           </p>
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
             <Button size="lg" variant="secondary" asChild>
@@ -239,7 +239,7 @@ export default function MemberPortalPage() {
               size="lg"
               variant="outline"
               asChild
-              className="bg-transparent text-white border-white hover:bg-white hover:text-[#000080]"
+              className="bg-transparent text-white border-white hover:bg-white hover:text-[#0055E7]"
             >
               <Link href="/member/login">Sign In</Link>
             </Button>
@@ -253,14 +253,14 @@ export default function MemberPortalPage() {
           <div className="flex flex-col md:flex-row items-center justify-between gap-4">
             <div className="flex items-center gap-2">
               <Image
-                src="/trustcoop-logo.png"
-                alt="TrustCoop"
+                src="/coovantaos-logo.png"
+                alt="CoovantaOS"
                 width={100}
                 height={30}
                 className="brightness-0 invert"
               />
             </div>
-            <p className="text-sm">&copy; {new Date().getFullYear()} TrustCoop. All rights reserved.</p>
+            <p className="text-sm">&copy; {new Date().getFullYear()} CoovantaOS. All rights reserved.</p>
             <div className="flex items-center gap-6 text-sm">
               <Link href="/terms" className="hover:text-white transition-colors">
                 Terms

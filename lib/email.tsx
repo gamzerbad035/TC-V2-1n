@@ -11,9 +11,9 @@ const resend = {
   },
 };
 
-const BRAND_COLOR = "#000080"; // Navy blue
-const BRAND_NAME = "TrustCoop";
-const BRAND_DOMAIN = "trustcoopapp.com";
+const BRAND_COLOR = "#0055E7"; // Navy blue
+const BRAND_NAME = "CoovantaOS";
+const BRAND_DOMAIN = "coovantaos.com.ng";
 
 interface SendEmailParams {
   to: string;
@@ -94,8 +94,8 @@ function emailWrapper(
       <title>${title}</title>
     </head>
     <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px; background-color: #f5f5f5;">
-      <div style="background: linear-gradient(135deg, ${BRAND_COLOR} 0%, #1a1a6b 100%); padding: 30px; border-radius: 12px 12px 0 0; text-align: center;">
-        <img src="https://trustcoopapp.com/trustcoop-logo.png" alt="${BRAND_NAME}" style="height: 50px; margin-bottom: 15px;" />
+      <div style="background: linear-gradient(135deg, ${BRAND_COLOR} 0%, #062363 100%); padding: 30px; border-radius: 12px 12px 0 0; text-align: center;">
+        <img src="https://coovantaos.com.ng/coovantaos-logo.png" alt="${BRAND_NAME}" style="height: 50px; margin-bottom: 15px;" />
         <h1 style="color: white; margin: 0; font-size: 24px;">${title}</h1>
         ${subtitle ? `<p style="color: rgba(255,255,255,0.9); margin: 10px 0 0 0;">${subtitle}</p>` : ""}
       </div>
@@ -565,7 +565,7 @@ export const emailTemplates = {
         <a href="${data.loginUrl}" style="display: inline-block; background: ${BRAND_COLOR}; color: white; padding: 14px 28px; text-decoration: none; border-radius: 8px; font-weight: 600;">Login to Dashboard</a>
       </div>
     `,
-      "Welcome to TrustCoop! 🎉",
+      "Welcome to CoovantaOS! 🎉",
       `Your cooperative is now active`,
     ),
   }),

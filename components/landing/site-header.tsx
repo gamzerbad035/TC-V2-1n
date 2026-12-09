@@ -68,7 +68,7 @@ export function SiteHeader({
     <>
       <div className="bg-primary text-primary-foreground">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-center text-center gap-x-3 gap-y-1 px-4 py-2 text-xs sm:text-sm">
-          <span>Try TrustCoop free for 7 days. No payment required.</span>
+          <span>Try CoovantaOS free for 7 days. No payment required.</span>
           <Link
             href={account?.href || "/auth/register-org?plan=trial"}
             className="inline-flex items-center gap-1 font-medium text-brand-gold hover:underline"
@@ -88,7 +88,7 @@ export function SiteHeader({
         )}
       >
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
-          <Link href="/" aria-label="TrustCoop home" className="shrink-0">
+          <Link href="/" aria-label="CoovantaOS home" className="shrink-0">
             <Logo />
           </Link>
 

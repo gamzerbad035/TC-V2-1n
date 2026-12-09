@@ -1,5 +1,5 @@
 -- =====================================================
--- TCSystem (TrustCoop) - Complete & Improved Database Schema
+-- TCSystem (CoovantaOS) - Complete & Improved Database Schema
 -- =====================================================
 -- Version: 2.0.0
 -- Created: 2026-01-18

@@ -175,7 +175,7 @@ export function CooperativeSettingsForm({
               <CardTitle>Cooperative profile</CardTitle>
               <CardDescription>
                 These details were recorded during registration. Contact
-                TrustCoop support if a correction is needed; only a platform
+                CoovantaOS support if a correction is needed; only a platform
                 administrator can update them.
               </CardDescription>
             </CardHeader>

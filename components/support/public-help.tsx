@@ -20,7 +20,7 @@ const questions = [
   {
     question: "How do I register my cooperative?",
     answer:
-      "Select Register cooperative, choose your plan and complete your cooperative details. Verify your email with the code sent to you, then continue to Paystack to complete payment. Dashboard access begins after TrustCoop approves your cooperative.",
+      "Select Register cooperative, choose your plan and complete your cooperative details. Verify your email with the code sent to you, then continue to Paystack to complete payment. Dashboard access begins after CoovantaOS approves your cooperative.",
   },
   {
     question: "How do members join?",
@@ -50,12 +50,12 @@ const questions = [
   {
     question: "How do I recover access to my account?",
     answer:
-      "Use the password recovery option on your sign-in page. Members can also contact their cooperative administrator. For cooperative account access issues, contact TrustCoop support. Do not send passwords, verification codes or payment secret keys.",
+      "Use the password recovery option on your sign-in page. Members can also contact their cooperative administrator. For cooperative account access issues, contact CoovantaOS support. Do not send passwords, verification codes or payment secret keys.",
   },
   {
     question: "How can I speak to support?",
     answer:
-      "Sign in to open your support conversation. Cooperatives can contact TrustCoop, and members can contact their own cooperative. If you cannot sign in, use the Contact page to reach our team.",
+      "Sign in to open your support conversation. Cooperatives can contact CoovantaOS, and members can contact their own cooperative. If you cannot sign in, use the Contact page to reach our team.",
   },
 ];
 
@@ -76,13 +76,13 @@ export function PublicHelp() {
           side="top"
           align="end"
           sideOffset={12}
-          aria-label="TrustCoop help"
+          aria-label="CoovantaOS help"
           className="w-[min(390px,calc(100vw-32px))] overflow-hidden rounded-2xl p-0 shadow-2xl"
         >
           <div className="flex items-start justify-between gap-3 bg-slate-950 p-5 text-white">
             <div>
               <p className="text-xs font-medium text-emerald-300">
-                TRUSTCOOP HELP
+                COOVANTAOS HELP
               </p>
               <h2 className="mt-1 text-lg font-semibold">
                 Hello. How can we help?

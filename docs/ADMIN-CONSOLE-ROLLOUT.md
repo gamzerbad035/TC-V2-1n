@@ -25,7 +25,7 @@ IP addresses are request metadata, not proof of identity. Vercel's forwarded hea
 
 ## Database and local update
 
-`20261018120121_professional_admin_communications.sql` was installed on the connected TrustCoop Supabase project. It adds four server-only tables and three server-only functions. It does not apply the pending broad tenant-policy migration. The original authentication verification/recovery migration is also already installed.
+`20261018120121_professional_admin_communications.sql` was installed on the connected CoovantaOS Supabase project. It adds four server-only tables and three server-only functions. It does not apply the pending broad tenant-policy migration. The original authentication verification/recovery migration is also already installed.
 
 ```bash
 cd ~/projects/trustcoop
@@ -44,7 +44,7 @@ NEXT_PUBLIC_SITE_URL="http://127.0.0.1:$TRUSTCOOP_PORT" \
 pnpm exec next dev --hostname 127.0.0.1 --port "$TRUSTCOOP_PORT"
 ```
 
-Broadcast email requires the existing `RESEND_API_KEY` and a verified sender domain. Optional `BROADCAST_FROM_EMAIL` overrides `TrustCoop <notifications@trustcoopapp.com>`. The platform/support identity and communication switches are in Platform settings. Integration indicators only confirm that environment variables exist; they are not connectivity tests.
+Broadcast email requires the existing `RESEND_API_KEY` and a verified sender domain. Optional `BROADCAST_FROM_EMAIL` overrides `CoovantaOS <info@coovantaos.com.ng>`. The platform/support identity and communication switches are in Platform settings. Integration indicators only confirm that environment variables exist; they are not connectivity tests.
 
 Operational notices use the existing transactional email provider. No marketing subscription or newsletter automation is added. Recipient selection deliberately fails if the contact query is truncated; it never silently sends to only the first REST page. Failed/review-required batches must be checked against the provider account. Campaign payloads and access events contain personal data; retention/deletion policy remains an operational decision, not an unused UI toggle.
 

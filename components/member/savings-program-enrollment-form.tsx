@@ -198,7 +198,7 @@ export function SavingsProgramEnrollmentForm({ program, onClose, onSuccess }: Sa
           <Button type="button" variant="outline" onClick={onClose} disabled={loading}>
             Cancel
           </Button>
-          <Button type="submit" disabled={loading} className="flex-1 bg-[#000080] hover:bg-[#000060]">
+          <Button type="submit" disabled={loading} className="flex-1 bg-[#0055E7] hover:bg-[#0044B8]">
             {loading ? (
               <>
                 <Loader2 className="h-4 w-4 mr-2 animate-spin" />

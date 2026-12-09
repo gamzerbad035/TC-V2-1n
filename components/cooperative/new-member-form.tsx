@@ -201,7 +201,7 @@ export function NewMemberForm({ organizationId }: { organizationId: string }) {
                 <Copy className="mr-2 size-4" />
                 Copy access details
               </Button>
-              <Button asChild className="bg-[#000080] hover:bg-indigo-900">
+              <Button asChild className="bg-[#0055E7] hover:bg-indigo-900">
                 <Link href="/auth/cooperative/members">
                   Go to members
                   <ArrowRight className="ml-2 size-4" />
@@ -347,7 +347,7 @@ export function NewMemberForm({ organizationId }: { organizationId: string }) {
               <Button
                 type="submit"
                 disabled={busy}
-                className="bg-[#000080] hover:bg-indigo-900"
+                className="bg-[#0055E7] hover:bg-indigo-900"
               >
                 {busy ? (
                   <>
