@@ -1,6 +1,7 @@
 import { createAdminClient } from "@/lib/supabase/server";
 import { siteUrl } from "@/lib/auth-input";
 import {
+  BASE_DOMAIN,
   productionHost,
   validCooperativeSubdomain,
 } from "@/lib/cooperative-domain-policy";
@@ -18,7 +19,7 @@ export async function cooperativePortalUrl(
     .maybeSingle();
   if (error || !validCooperativeSubdomain(data?.portal_subdomain))
     throw Error("Cooperative website address unavailable. Please retry.");
-  const origin = "https://" + data.portal_subdomain + ".trustcoopapp.com";
+  const origin = "https://" + data.portal_subdomain + "." + BASE_DOMAIN;
   return new URL(portalHref(path, origin), origin).href;
 }
 export async function memberAccountActionUrl(memberId: string, path: string) {

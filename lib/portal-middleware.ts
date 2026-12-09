@@ -5,6 +5,7 @@ import {
   TenantHostError,
 } from "@/lib/tenant-host";
 import {
+  BASE_DOMAIN,
   tenantSubdomain,
   privateAdminHostShape,
   productionHost,
@@ -48,9 +49,9 @@ export async function portalMiddleware(request: NextRequest) {
       "/api/cooperative/reset-password",
     ].includes(path);
   const retiredPortalHost = [
-    "member.trustcoopapp.com",
-    "cooperative.trustcoopapp.com",
-    "admin.trustcoopapp.com",
+    "member." + BASE_DOMAIN,
+    "cooperative." + BASE_DOMAIN,
+    "admin." + BASE_DOMAIN,
   ].includes(host);
   const legacyDestination = legacyPortalDestination(host, path, request.method);
   if (strict && legacyDestination)
