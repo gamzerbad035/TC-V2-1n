@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { businessAccess } from "@/lib/business/server";
+import { BusinessForm } from "@/components/business/forms";
 import { PrintReceipt } from "@/components/business/print";
 
 export default async function Receipt({
@@ -12,7 +13,7 @@ export default async function Receipt({
   const access = await businessAccess();
   if (!access) notFound();
   const { db, org } = access;
-  const [sale, items, payments] = await Promise.all([
+  const [sale, items, payments, refunds] = await Promise.all([
     db
       .from("business_sales")
       .select("id,total,created_at,receipt_header,cashier")
@@ -30,8 +31,13 @@ export default async function Receipt({
       .eq("organization_id", org)
       .eq("sale_id", id)
       .order("position"),
+    db
+      .from("business_refunds")
+      .select("id,amount,quantity,reason,method")
+      .eq("organization_id", org)
+      .eq("sale_id", id),
   ]);
-  if ([sale, items, payments].some((r) => r.error))
+  if ([sale, items, payments, refunds].some((r) => r.error))
     throw Error("Receipt unavailable");
   if (!sale.data) notFound();
   const header = sale.data.receipt_header;
@@ -75,7 +81,47 @@ export default async function Receipt({
         </p>
       ))}
       <p>{header.footer}</p>
+      {refunds.data?.map((r) => (
+        <p key={r.id}>
+          Refund · ₦{r.amount} · {r.method} · {r.reason}
+        </p>
+      ))}
       <PrintReceipt />
+      <details className="print:hidden">
+        <summary>Record a refund</summary>
+        <BusinessForm action="refund" label="Record refund">
+          <input type="hidden" name="sale" value={id} />
+          <label>
+            Item
+            <select name="product">
+              {items.data?.map((x) => (
+                <option key={x.product_id} value={x.product_id}>
+                  {x.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Quantity
+            <input type="number" name="quantity" min="1" required />
+          </label>
+          <label>
+            Reason
+            <input name="reason" required />
+          </label>
+          <label>
+            Refund method
+            <select name="method">
+              {["cash", "transfer", "card"].map((m) => (
+                <option key={m}>{m}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            <input type="checkbox" name="restock" /> Return goods to stock
+          </label>
+        </BusinessForm>
+      </details>
     </main>
   );
 }

@@ -2,12 +2,13 @@
 import { revalidatePath } from "next/cache";
 import { businessAccess } from "@/lib/business/server";
 
-export async function configure(action: string, form: FormData) {
+export async function configure(action: string, form: FormData, id: string) {
   const access = await businessAccess();
   if (!access) return { error: "Business access is required." };
-  const { error } = await access.db.rpc("business_configure", {
+  const { error } = await access.db.rpc("business_command", {
     p_org: access.org,
     p_actor: access.actor.userId,
+    p_id: id,
     p_action: action,
     p_data: Object.fromEntries(form),
   });
@@ -18,7 +19,7 @@ export async function configure(action: string, form: FormData) {
           ? error.message
           : "Check the values, stock level and unique names or codes.",
     };
-  revalidatePath("/business");
+  revalidatePath("/business", "layout");
   return { error: "" };
 }
 
@@ -45,6 +46,6 @@ export async function checkout(
           ? error.message
           : "Checkout could not be confirmed. Keep the cart and retry.",
     };
-  revalidatePath("/business");
+  revalidatePath("/business", "layout");
   return { error: "" };
 }

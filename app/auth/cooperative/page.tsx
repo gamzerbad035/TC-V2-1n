@@ -2,6 +2,7 @@ import { cooperativeWalletSnapshot } from "@/lib/cooperative-wallet-snapshot";
 import { loadCooperativeNotices } from "@/lib/cooperative-notices";
 import { ServiceNotices } from "@/components/cooperative/service-notices";
 import { RegistrationLinkDisplay } from "@/components/cooperative/registration-link-display";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient, createAdminClient } from "@/lib/supabase/server";
 import { getAdminSession } from "@/lib/admin-auth";
@@ -58,6 +59,12 @@ export default async function CooperativeDashboardPage() {
         .limit(5),
     ]);
   const initialNotices = await loadCooperativeNotices();
+  const [businessGrant, businessOwner] = await Promise.all([
+    admin.from("business_entitlements").select("plan").eq("organization_id", org.id)
+      .gt("valid_until", new Date().toISOString()).maybeSingle(),
+    admin.from("organization_admins").select("user_id").eq("organization_id", org.id)
+      .eq("user_id", user.id).eq("status", "active").maybeSingle(),
+  ]);
 
   return (
     <div className="min-h-screen bg-muted/30">
@@ -67,6 +74,11 @@ export default async function CooperativeDashboardPage() {
         pendingCount={pending.count || 0}
       />
       <section className="mx-auto max-w-7xl px-4 pt-6 sm:px-6">
+        {businessGrant.data && businessOwner.data && (
+          <Link className="mb-4 inline-block rounded-md bg-primary px-4 py-2 text-primary-foreground" href="/business">
+            Open Business Operations
+          </Link>
+        )}
         <ServiceNotices organizationId={org.id} initialData={initialNotices} />
       </section>
       <CooperativeOverview

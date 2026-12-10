@@ -83,7 +83,24 @@ export default async function Business() {
         <>
           <section className={panel}>
             <h2 className="text-xl font-semibold">Point of sale</h2>
-            <a className="text-primary underline" href="/business-terminal/index.html">Open offline cash till</a>
+            <a
+              className="text-primary underline"
+              href="/business-terminal/index.html"
+            >
+              Open offline cash till
+            </a>
+            <Link
+              className="ml-4 text-primary underline"
+              href="/business/operations"
+            >
+              Purchasing, contacts and expenses
+            </Link>
+            <Link
+              className="ml-4 text-primary underline"
+              href="/business/reports"
+            >
+              Reports
+            </Link>
             <Register
               branches={branches.data ?? []}
               products={products.data ?? []}

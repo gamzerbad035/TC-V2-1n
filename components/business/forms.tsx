@@ -1,5 +1,5 @@
 "use client";
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { configure } from "@/app/business/actions";
 import { Button } from "@/components/ui/button";
 
@@ -13,6 +13,7 @@ export function BusinessForm({
   label: string;
 }) {
   const [error, setError] = useState("");
+  const attempt = useRef("");
   const [busy, setBusy] = useState(false);
   return (
     <form
@@ -22,7 +23,13 @@ export function BusinessForm({
         const form = e.currentTarget;
         setBusy(true);
         try {
-          const result = await configure(action, new FormData(form));
+          attempt.current ||= crypto.randomUUID();
+          const result = await configure(
+            action,
+            new FormData(form),
+            attempt.current,
+          );
+          if (!result.error) attempt.current = "";
           setError(result.error);
           if (!result.error && action !== "profile") form.reset();
         } catch {

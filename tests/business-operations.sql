@@ -2,7 +2,8 @@
 begin;
 do $$
 declare org uuid:=gen_random_uuid(); other_org uuid:=gen_random_uuid(); owner_id uuid:=gen_random_uuid();
- branch uuid; product uuid; service uuid; sale uuid:=gen_random_uuid(); items jsonb; payments jsonb; rejected boolean;
+ branch uuid; product uuid; service uuid; sale uuid:=gen_random_uuid(); items jsonb; payments jsonb; rejected boolean; req uuid:=gen_random_uuid(); supplier uuid; purchase uuid; off_id uuid:=gen_random_uuid();
+ sync_date timestamptz:=now(); offline jsonb; report jsonb;
 begin
  insert into auth.users(id,email) values(owner_id,owner_id||'@example.invalid');
  insert into public.organizations(id,name,email,cooperative_id,slug,status,subscription_plan,subscription_status)
@@ -34,6 +35,22 @@ begin
  begin perform public.business_checkout(org,owner_id,branch,gen_random_uuid(),items,'[{"method":"cash","amount":"1"}]'); exception when raise_exception then rejected:=true; end;
  if not rejected or (select count(*) from public.business_sales where organization_id=org)<>1 or
  (select quantity from public.business_stock where organization_id=org and product_id=product)<>3 then raise exception 'Payment rollback failed'; end if;
+ perform public.business_command(org,owner_id,req,'contact','{"kind":"supplier","name":"Supplier","phone":"","email":"","address":"","notes":""}');
+ perform public.business_command(org,owner_id,req,'contact','{"kind":"supplier","name":"Supplier","phone":"","email":"","address":"","notes":""}');
+ select id into strict supplier from public.business_contacts where organization_id=org;
+ perform public.business_operate(org,owner_id,'order',jsonb_build_object('branch',branch,'product',product,'supplier',supplier,'quantity',20,'cost',4));
+ select id into strict purchase from public.business_orders where organization_id=org;
+ perform public.business_operate(org,owner_id,'receive',jsonb_build_object('order',purchase,'quantity',3));
+ if (select quantity from public.business_stock where organization_id=org and product_id=product)<>6 then raise exception 'Partial receipt failed';end if;
+ perform public.business_refund(org,owner_id,gen_random_uuid(),sale,product,1,true,'cash','Returned sealed');
+ offline:=public.business_sync_cash(org,owner_id,branch,off_id,sync_date,jsonb_build_array(jsonb_build_object('id',product,'quantity',10,'price',12.34)),123.4);
+ if not offline ? 'error' or not exists(select from public.business_offline_intake where id=off_id and conflict is not null and sale_id is null) then raise exception 'Offline conflict lost';end if;
+ perform public.business_operate(org,owner_id,'receive',jsonb_build_object('order',purchase,'quantity',4));
+ offline:=public.business_sync_cash(org,owner_id,branch,off_id,sync_date,jsonb_build_array(jsonb_build_object('id',product,'quantity',10,'price',12.34)),123.4);
+ if offline->>'id'<>off_id::text or not exists(select from public.business_offline_intake where id=off_id and sale_id=off_id and conflict is null) then raise exception 'Offline retry failed';end if;
+ perform public.business_operate(org,owner_id,'expense',jsonb_build_object('branch',branch,'category','Utilities','description','Power','amount',20,'method','cash','incurred',(now() at time zone 'Africa/Lagos')::date));
+ report:=public.business_summary(org,owner_id,current_date-1,current_date+1);
+ if (report->>'sales')::numeric<>149.08 or (report->>'refunds')::numeric<>12.34 or (report->>'expenses')::numeric<>20 or report->>'net' is not null then raise exception 'Report arithmetic or missing-cost handling failed: %',report;end if;
  if has_table_privilege('authenticated','public.business_sales','select') or has_function_privilege('anon','public.business_checkout(uuid,uuid,uuid,uuid,jsonb,jsonb)','execute') then raise exception 'Direct browser access granted'; end if;
 end $$;
 rollback;

@@ -1,2 +1,47 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Offline till · CoovantaOS</title><link rel="stylesheet" href="./terminal.css"><script src="./terminal.js" type="module"></script></head><body><main><header><a href="/business">CoovantaOS</a><h1>Offline cash till</h1><p id="status" role="status"></p></header><form id="unlock"><label>Device passphrase<input required type="password" minlength="12" autocomplete="off" id="password"></label><button>Unlock till</button><p>On first use, connect to the internet and choose a device passphrase of at least 12 characters. Keep it available until all sales sync.</p></form>
-<section id="till" hidden><h2 id="company"></h2><label>Branch<select id="branches"></select></label><label>Search or scan<input id="search"></label><div id="products"></div><h2>Cart</h2><div id="cart"></div><button id="sell">Record cash sale</button><h2>Local transactions</h2><div id="queue"></div><button id="sync">Sync and refresh catalogue</button><button id="lock">Lock till</button></section><section id="receipt" hidden></section></main></body></html>
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Offline till · CoovantaOS</title>
+    <link rel="stylesheet" href="./terminal.css" />
+    <script src="./terminal.js" type="module"></script>
+  </head>
+  <body>
+    <main>
+      <header>
+        <a href="/business">CoovantaOS</a>
+        <h1>Offline cash till</h1>
+        <p id="status" role="status"></p>
+      </header>
+      <form id="unlock">
+        <label
+          >Device passphrase<input
+            required
+            type="password"
+            minlength="12"
+            autocomplete="off"
+            id="password" /></label
+        ><button>Unlock till</button>
+        <p>
+          On first use, connect to the internet and choose a device passphrase
+          of at least 12 characters. Keep it available until all sales sync.
+        </p>
+      </form>
+      <section id="till" hidden>
+        <h2 id="company"></h2>
+        <label>Branch<select id="branches"></select></label
+        ><label>Search or scan<input id="search" /></label>
+        <div id="products"></div>
+        <h2>Cart</h2>
+        <div id="cart"></div>
+        <button id="sell">Record cash sale</button>
+        <h2>Local transactions</h2>
+        <div id="queue"></div>
+        <button id="sync">Sync and refresh catalogue</button
+        ><button id="lock">Lock till</button>
+      </section>
+      <section id="receipt" hidden></section>
+    </main>
+  </body>
+</html>
