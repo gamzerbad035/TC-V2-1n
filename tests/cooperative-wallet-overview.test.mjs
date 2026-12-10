@@ -158,6 +158,7 @@ test("overview page passes the shared balance through and preserves wallet failu
     const { default: Page } = await bundle(
       'export {default} from "./app/auth/cooperative/page"',
       {
+        "@/lib/business/database": "export const businessDatabaseConfigured=()=>false;export function businessDatabase(){throw Error('Unexpected business database access')}",
         "@/lib/cooperative-wallet-snapshot": `export async function cooperativeWalletSnapshot(id){if(id!=='org-a')throw Error('Wrong tenant');if(globalThis.__overviewBalance.failed)throw Error('Database unavailable');return {wallet:{balance:globalThis.__overviewBalance.amount}}}`,
         "@/lib/admin-auth": `export async function getAdminSession(){return {organizationId:'org-a'}}`,
         "@/lib/supabase/server": `export async function createClient(){return {auth:{getUser:async()=>({data:{user:{id:'owner'}}})}}}export function createAdminClient(){return {from(table){globalThis.__overviewBalance.tables.push(table);const q={select:()=>q,eq:()=>q,in:()=>q,order:()=>q,limit:()=>q,maybeSingle:async()=>({data:{id:'org-a',name:'Cooperative'},error:null}),then:resolve=>resolve({data:[],count:3,error:null})};return q}}}`,
