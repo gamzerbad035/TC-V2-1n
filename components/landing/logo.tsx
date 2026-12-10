@@ -4,24 +4,18 @@ import { cn } from "@/lib/utils"
 export function Logo({ className, tone = "default" }: { className?: string; tone?: "default" | "light" }) {
   const light = tone === "light"
   return (
-    <span className={cn("flex items-center gap-2.5", className)}>
-      <span className="relative block h-9 w-14 shrink-0 overflow-hidden">
-        <Image
-          src="/coovantaos-logo.png"
-          alt=""
-          fill
-          sizes="56px"
-          className={cn("object-cover object-top", light && "brightness-0 invert")}
-          priority
-        />
-      </span>
-      <span
-        className={cn(
-          "text-lg font-semibold tracking-tight",
-          light ? "text-primary-foreground" : "text-primary",
-        )}
-      >
-        CoovantaOS
+    <span className={cn("flex items-center gap-2", className)}>
+      <Image
+        src="/coovantaos-mark.png"
+        alt=""
+        width={36}
+        height={36}
+        className={cn("h-9 w-9 shrink-0", light && "brightness-0 invert")}
+        priority
+      />
+      <span className="font-heading text-xl font-bold leading-none tracking-tight">
+        <span className={light ? "text-primary-foreground" : "text-foreground"}>Coovanta</span>
+        <span className={light ? "text-primary-foreground/80" : "text-primary"}>OS</span>
       </span>
     </span>
   )
