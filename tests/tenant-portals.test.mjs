@@ -303,3 +303,21 @@ test("Turnstile hostname failures never enable submission, and server verificati
     delete process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
   }
 });
+
+test("standalone business and cooperative signup share one permanent address namespace", async () => {
+  const db = new PGlite();
+  try {
+    await db.exec(readFileSync(root+"tests/fixtures/schema.sql","utf8"));
+    await db.exec(readFileSync(root+"tests/fixtures/triggers.sql","utf8"));
+    for(const f of readdirSync(root+"supabase/migrations").sort())await db.exec(readFileSync(root+"supabase/migrations/"+f,"utf8"));
+    const owner=crypto.randomUUID(),other=crypto.randomUUID();
+    await db.query("insert into auth.users(id,email) values($1,'owner@example.invalid'),($2,'other@example.invalid')",[owner,other]);
+    const register=(user,slug)=>db.query("select * from register_business_portal($1,'Shop',$2)",[user,slug]);
+    const first=await register(owner,"hamed");
+    assert.equal((await register(owner,"hamed")).rows[0].id,first.rows[0].id);
+    await assert.rejects(register(other,"hamed"));
+    await assert.rejects(register(other,"www"));
+    await assert.rejects(db.query("insert into organizations(id,name,email,cooperative_id,slug,portal_subdomain,status,subscription_plan) values($1,'Hamed','c@example.invalid','C123','hamed-coop','hamed','active','trial')",[crypto.randomUUID()]));
+    assert.equal((await register(other,"kadumart")).rows[0].portal_subdomain,"kadumart");
+  } finally { await db.close(); }
+});

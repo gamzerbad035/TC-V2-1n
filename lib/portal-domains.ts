@@ -45,6 +45,7 @@ export function isInfrastructurePath(path: string) {
 export function applicationPathname(host: string, path: string): string {
   if (isInfrastructurePath(path) || path === "/account") return path;
   if (tenantSubdomain(host)) {
+    if (path === "/business" || path.startsWith("/business/")) return path;
     if (path === "/member") return "/member/login";
     if (path === "/staff") return "/staff/login";
     if (
@@ -70,6 +71,7 @@ export function applicationPathname(host: string, path: string): string {
   return path;
 }
 const publicPages = new Set([
+  "/start-business",
   "/about",
   "/contact",
   "/privacy",

@@ -61,9 +61,16 @@ export const resolveHostTenant = cache(async (host: string) => {
       "Cooperative access is temporarily unavailable. Please retry.",
       503,
     );
+  if (!data) {
+    const business = await createAdminClient().from("business_portals")
+      .select("id,name,portal_subdomain,owner_id").eq("portal_subdomain",subdomain).maybeSingle();
+    if (business.error) throw new TenantHostError("Business portal lookup unavailable.",503);
+    if (business.data) return {...business.data,kind:"business" as const,cooperative_id:"",member_registration_id:undefined,status:"active"};
+  }
   if (!data || !["active", "approved"].includes(data.status))
     throw new TenantHostError("This cooperative portal is not available.");
-  return data as {
+  return {...data,kind:"cooperative" as const} as {
+    kind:"cooperative";
     id: string;
     name: string;
     cooperative_id: string;

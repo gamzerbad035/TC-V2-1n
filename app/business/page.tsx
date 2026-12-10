@@ -1,5 +1,6 @@
+import {requestTenant} from "@/lib/tenant-host";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { redirect } from "next/navigation";
 import { businessAccess } from "@/lib/business/server";
 import { BusinessForm } from "@/components/business/forms";
 import { Register } from "@/components/business/register";
@@ -35,8 +36,9 @@ function Field({
 }
 export default async function Business() {
   const access = await businessAccess();
-  if (!access) notFound();
+  if (!access) redirect("/business/login");
   const { db, org } = access;
+  const standalone=(await requestTenant())?.kind==="business";
   const [profile, branches, products, stock, sales] = await Promise.all([
     db
       .from("business_profiles")
@@ -73,12 +75,13 @@ export default async function Business() {
   return (
     <main className="mx-auto max-w-6xl space-y-6 p-4 md:p-8">
       <header>
-        <Link className="text-primary" href="/auth/cooperative">
+        <Link className="text-primary" href="/">
           CoovantaOS
         </Link>
         <h1 className="text-3xl font-bold">Business Operations</h1>
         <p>{p?.name || access.actor.organization.name}</p>
       </header>
+      {p && standalone && <details className={panel}><summary>Cashier access</summary><BusinessForm action="cashier" label="Save cashier access"><label>Cashier email<Input type="email" name="email" required/></label><label>Assigned branch<select name="branch"><option value="">Revoke access</option>{branches.data?.map(b=><option value={b.id} key={b.id}>{b.name}</option>)}</select></label></BusinessForm></details>}
       {p && (
         <>
           <section className={panel}>

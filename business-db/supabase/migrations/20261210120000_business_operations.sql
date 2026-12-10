@@ -146,12 +146,20 @@ begin
  end case;
 end $$;
 
+create function private.business_register_access(p_org uuid,p_actor uuid,p_branch uuid)
+returns void language plpgsql set search_path='' as $$
+begin
+ perform private.business_owner(p_org,p_actor);
+end $$;
+revoke all on function private.business_register_access(uuid,uuid,uuid) from public,anon,authenticated;
+grant execute on function private.business_register_access(uuid,uuid,uuid) to service_role;
+
 create function public.business_checkout(p_org uuid,p_actor uuid,p_branch uuid,p_id uuid,p_items jsonb,p_payments jsonb)
 returns uuid language plpgsql set search_path='' as $$
 declare prior public.business_sales; header jsonb; payload jsonb; item jsonb; product public.business_products;
  qty integer; sale_total numeric:=0; paid numeric:=0; amount numeric; pos integer:=0;
 begin
- perform private.business_owner(p_org,p_actor);
+ perform private.business_register_access(p_org,p_actor,p_branch);
  payload:=jsonb_build_object('items',p_items,'payments',p_payments);
  select * into prior from public.business_sales where organization_id=p_org and id=p_id;
  if found then
