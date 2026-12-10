@@ -5,11 +5,8 @@ declare org uuid:=gen_random_uuid(); other_org uuid:=gen_random_uuid(); owner_id
  branch uuid; product uuid; service uuid; sale uuid:=gen_random_uuid(); items jsonb; payments jsonb; rejected boolean; req uuid:=gen_random_uuid(); supplier uuid; purchase uuid; off_id uuid:=gen_random_uuid();
  sync_date timestamptz:=now(); offline jsonb; report jsonb;
 begin
- insert into auth.users(id,email) values(owner_id,owner_id||'@example.invalid');
- insert into public.organizations(id,name,email,cooperative_id,slug,status,subscription_plan,subscription_status)
- select id,'Business test',id||'@example.invalid',id::text,id::text,'active','trial','trial' from unnest(array[org,other_org]) as id;
- insert into public.organization_admins(organization_id,user_id,email,full_name,status) values(org,owner_id,owner_id||'@example.invalid','Test owner','active');
  insert into public.business_entitlements values(org,'starter',now()+interval '1 day'),(other_org,'starter',now()+interval '1 day');
+ insert into public.business_owner_grants values(org,owner_id);
  perform public.business_configure(org,owner_id,'profile','{"name":"Shop","category":"Retail","address":"","phone":"","email":"","footer":""}');
  perform public.business_configure(org,owner_id,'branch','{"name":"Main","address":"","phone":""}');
  select id into strict branch from public.business_branches where organization_id=org;

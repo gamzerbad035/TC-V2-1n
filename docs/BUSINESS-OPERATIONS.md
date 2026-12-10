@@ -2,15 +2,15 @@
 
 ## Runtime and access
 
-The Next.js App Router serves the cooperative consoles, API handlers and the new business workspace. Supabase Postgres stores business records alongside the existing organisation and identity tables. The owner console already verifies the Supabase user, MFA where enabled, the signed organisation scope, account status and tenant host. Business pages and actions reuse that verification. Business Operations also requires an active organisation owner and an unexpired business entitlement. The existing cooperative wallet, savings and loan ledgers remain independent.
+The Next.js App Router serves the cooperative consoles, API handlers and the new business workspace. A dedicated Supabase project stores business records. The existing cooperative project remains authoritative for organisation status, membership and authentication. Both projects sit behind the same Next.js server. The owner console already verifies the Supabase user, MFA where enabled, the signed organisation scope, account status and tenant host. Business pages and actions reuse that verification. Business Operations also requires an active organisation owner in the cooperative project and an unexpired entitlement and owner grant in the business project. The existing cooperative wallet, savings and loan ledgers remain independent.
 
 ## Preview setup
 
-1. Prepare an isolated Supabase staging branch with the existing cooperative schema, authentication and prior migrations. Configure a Vercel preview to use this branch and the project's existing authentication and tenant host variables.
-2. Apply the timestamped business migrations from 20261210120000 onwards in order. Run tests/business-operations.sql in staging. Its fixture rolls back on completion.
-3. Provision a business_entitlements row for the test organisation with its organisation ID, plan and access expiry. Plans are configured in business_plans. Granting trial access is an explicit staging operation. Billing activation from verified Paystack payments is pending.
+1. Create a separate Business Operations Supabase project in the same Supabase organisation. In the Vercel preview, keep the cooperative URL, keys and tenant host settings as configured. Add BUSINESS_SUPABASE_URL and BUSINESS_SUPABASE_SECRET_KEY for the new project as server-only variables. Use a staging business project for acceptance tests.
+2. Apply only the SQL files in business-db/supabase/migrations, in timestamp order, to the business project. The default cooperative migration directory excludes them. Run tests/business-operations.sql in staging. Its fixture rolls back on completion.
+3. Provision a business_entitlements row for the test organisation with its organisation ID, plan and access expiry. Add the existing cooperative owner user UUID and organisation UUID to business_owner_grants. Provision both records in one transaction after verifying the IDs in the cooperative project. Plans are configured in business_plans. Granting trial access is an explicit staging operation. Billing activation from verified Paystack payments is pending.
 4. Sign in on the organisation's tenant portal as its active owner. Open Business Operations from the cooperative dashboard. Save the business profile, add a branch and enter catalogue items. Receive a priced purchase order for stock with a known cost, or record a physical adjustment with a reason.
-5. Exercise checkout and compare the receipt, movements, financial report and refund records. Run pnpm run typecheck, pnpm run test:security and pnpm run build before releasing. The default build fetches Google Fonts. Business Operations introduces no additional environment variables.
+5. Exercise checkout and compare the receipt, movements, financial report and refund records. Run pnpm run typecheck, pnpm run test:security and pnpm run build before releasing. The default build fetches Google Fonts. Keep the business secret key exclusively in server-side configuration.
 
 ## Implemented routes and persistence
 
@@ -23,7 +23,7 @@ The Next.js App Router serves the cooperative consoles, API handlers and the new
 | /business-terminal/index.html | Passphrase-protected offline cash till and local provisional receipts |
 | GET and POST /api/business/terminal | Catalogue synchronisation and idempotent upload of individual offline cash transactions |
 
-The migration adds business plans, entitlements, profiles, branches, products, branch stock, movements, sales, sale items, payments, offline intake, contacts, orders, expenses, refunds and a command log. Foreign keys include organisation IDs. Browser database roles have no direct access. Server handlers scope reads and derive the actor and organisation. SQL commands recheck ownership and entitlement and serialise mutations on the organisation entitlement row. This ordering favours correctness. High-volume checkout contention requires load testing.
+The migration adds business plans, entitlements, owner grants, profiles, branches, products, branch stock, movements, sales, sale items, payments, offline intake, contacts, orders, expenses, refunds and a command log. Foreign keys include organisation IDs. Browser database roles have no direct access. Server handlers scope reads and derive the actor and organisation. SQL commands recheck ownership and entitlement and serialise mutations on the organisation entitlement row. This ordering favours correctness. High-volume checkout contention requires load testing.
 
 Goods receipts increase stock and update weighted cost. Missing historic cost produces an unavailable profit figure. Orders alone do not increase stock. Refunds retain the original sale and optionally return goods to stock.
 
@@ -38,3 +38,5 @@ Use the receipt's Print / Save PDF control. Set paper width to 58 mm or 80 mm fo
 ## Release gaps
 
 This branch is a development preview. Release gates include independent business signup and billing, broader staff roles and shifts, high-volume and concurrent terminal testing, configurable tax/discounts, variants and bulk imports, returns reconciliation, customer credit, advanced supplier and industry workflows, hardware printing and cooperative regression checks on a full staging clone. Catalogue and operational lists currently have bounded display sizes. Offline conflicts are visible to the owner, with manual retry at the originating till. Receipt sharing, automatic verified payments and background sync while the browser is closed are pending.
+
+Organisation and actor UUIDs are external identifiers in the business database. SQL foreign keys protect relationships inside the business project. Each online request first authenticates against the cooperative project. Business sales, payments and inventory commit in a single transaction inside the business project.

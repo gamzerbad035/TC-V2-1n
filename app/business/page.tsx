@@ -101,6 +101,12 @@ export default async function Business() {
             >
               Reports
             </Link>
+            <Link
+              className="ml-4 text-primary underline"
+              href="/business/inventory"
+            >
+              Catalogue and inventory
+            </Link>
             <Register
               branches={branches.data ?? []}
               products={products.data ?? []}

@@ -3,7 +3,7 @@ create table public.business_refunds(
  organization_id uuid not null, id uuid not null, sale_id uuid not null, product_id uuid not null,
  quantity integer not null check(quantity>0), amount numeric(15,2) not null check(amount>=0), restock boolean not null,
  reason text not null check(length(trim(reason))>0),method text not null check(method in ('cash','transfer','card')),
- actor uuid not null references auth.users(id),created_at timestamptz not null default now(),
+ actor uuid not null,created_at timestamptz not null default now(),
  primary key(organization_id,id),foreign key(organization_id,sale_id,product_id) references public.business_sale_items
 );
 create index business_refund_item on public.business_refunds(organization_id,sale_id,product_id);

@@ -5,13 +5,18 @@ import { businessAccess } from "@/lib/business/server";
 export async function configure(action: string, form: FormData, id: string) {
   const access = await businessAccess();
   if (!access) return { error: "Business access is required." };
-  const { error } = await access.db.rpc("business_command", {
-    p_org: access.org,
-    p_actor: access.actor.userId,
-    p_id: id,
-    p_action: action,
-    p_data: Object.fromEntries(form),
-  });
+  const { error } = await access.db.rpc(
+    ["edit", "archive", "transfer"].includes(action)
+      ? "business_catalogue"
+      : "business_command",
+    {
+      p_org: access.org,
+      p_actor: access.actor.userId,
+      p_id: id,
+      p_action: action,
+      p_data: Object.fromEntries(form),
+    },
+  );
   if (error)
     return {
       error:

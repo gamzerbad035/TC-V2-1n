@@ -10,7 +10,7 @@ create table public.business_orders(
  supplier uuid not null, product_id uuid not null, quantity integer not null check(quantity>0),
  received integer not null default 0 check(received between 0 and quantity),
  unit_cost numeric(15,2) not null check(unit_cost>=0 and unit_cost<>'NaN'),
- created_at timestamptz not null default now(), actor uuid not null references auth.users(id),
+ created_at timestamptz not null default now(), actor uuid not null,
  primary key(organization_id,id),foreign key(organization_id,branch_id) references public.business_branches,
  foreign key(organization_id,product_id) references public.business_products,foreign key(organization_id,supplier) references public.business_contacts
 );
@@ -18,7 +18,7 @@ create table public.business_expenses(
  organization_id uuid not null, id uuid not null default gen_random_uuid(),branch_id uuid not null,
  category text not null check(length(trim(category))>0),description text not null check(length(trim(description))>0),
  amount numeric(15,2) not null check(amount>0 and amount<>'NaN'),incurred date not null,
- method text not null check(method in ('cash','card','transfer')), actor uuid not null references auth.users(id),
+ method text not null check(method in ('cash','card','transfer')), actor uuid not null,
  primary key(organization_id,id),foreign key(organization_id,branch_id) references public.business_branches
 );
 alter table public.business_stock add column average_cost numeric(18,6);

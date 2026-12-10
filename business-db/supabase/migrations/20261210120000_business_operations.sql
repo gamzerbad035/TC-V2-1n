@@ -1,4 +1,7 @@
 begin;
+create schema if not exists private;
+revoke all on schema private from public,anon,authenticated;
+grant usage on schema private to service_role;
 
 -- Provision these through the subscription backend. Existing organisations do not opt in implicitly.
 create table public.business_plans (
@@ -9,9 +12,17 @@ create table public.business_plans (
 insert into public.business_plans values ('starter',1,500),('growth',3,3000),('business',10,null);
 
 create table public.business_entitlements (
-  organization_id uuid primary key references public.organizations(id),
+  organization_id uuid primary key,
   plan text not null references public.business_plans(code),
   valid_until timestamptz not null
+);
+
+-- External identifiers originate in the cooperative identity project.
+-- A module access grant is narrower than ownership of a cooperative account.
+create table public.business_owner_grants (
+  organization_id uuid not null references public.business_entitlements,
+  user_id uuid not null,
+  primary key (organization_id,user_id)
 );
 
 create table public.business_profiles (
@@ -53,7 +64,7 @@ create table public.business_stock (
 
 create table public.business_sales (
   organization_id uuid not null, id uuid not null, branch_id uuid not null,
-  cashier uuid not null references auth.users(id), created_at timestamptz not null default now(),
+  cashier uuid not null, created_at timestamptz not null default now(),
   total numeric(15,2) not null default 0,
   request jsonb not null, receipt_header jsonb not null,
   primary key (organization_id,id), foreign key (organization_id,branch_id) references public.business_branches
@@ -79,7 +90,7 @@ create table public.business_movements (
   id bigint generated always as identity primary key, organization_id uuid not null,
   branch_id uuid not null, product_id uuid not null, sale_id uuid,
   delta integer not null check(delta<>0), reason text not null check(length(trim(reason))>0),
-  actor uuid not null references auth.users(id), created_at timestamptz not null default now(),
+  actor uuid not null, created_at timestamptz not null default now(),
   foreign key(organization_id,branch_id,product_id) references public.business_stock,
   foreign key(organization_id,sale_id) references public.business_sales
 );
@@ -87,7 +98,7 @@ create index business_movements_history on public.business_movements(organizatio
 
 -- Only application handlers with a verified tenant session can invoke mutations.
 do $$ declare t text; begin
- foreach t in array array['plans','entitlements','profiles','branches','products','stock','sales','sale_items','payments','movements'] loop
+ foreach t in array array['plans','entitlements','owner_grants','profiles','branches','products','stock','sales','sale_items','payments','movements'] loop
   execute format('alter table public.business_%I enable row level security',t);
   execute format('revoke all on public.business_%I from public,anon,authenticated',t);
   execute format('grant all on public.business_%I to service_role',t);
@@ -100,9 +111,8 @@ declare plan public.business_plans;
 begin
  select p.* into strict plan from public.business_entitlements e
  join public.business_plans p on p.code=e.plan
- join public.organizations o on o.id=e.organization_id
- join public.organization_admins a on a.organization_id=o.id
- where o.id=p_org and o.status in ('active','approved') and a.status='active'
+ join public.business_owner_grants a on a.organization_id=e.organization_id
+ where e.organization_id=p_org
  and a.user_id=p_actor and e.valid_until>now() for update of e;
  return plan;
 exception when no_data_found then raise exception 'Business access unavailable';

@@ -1,7 +1,7 @@
 begin;
 create table public.business_offline_intake (
  organization_id uuid not null, id uuid not null, branch_id uuid not null,
- cashier uuid not null references auth.users(id), occurred_at timestamptz not null,
+ cashier uuid not null, occurred_at timestamptz not null,
  received_at timestamptz not null default now(), payload jsonb not null,
  sale_id uuid, conflict text,
  primary key(organization_id,id),

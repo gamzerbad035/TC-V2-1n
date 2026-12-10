@@ -1,7 +1,7 @@
 begin;
 create table public.business_commands(
  organization_id uuid not null references public.business_entitlements, id uuid not null,
- actor uuid not null references auth.users(id), action text not null,payload jsonb not null,
+ actor uuid not null, action text not null,payload jsonb not null,
  created_at timestamptz not null default now(),primary key(organization_id,id)
 );
 alter table public.business_commands enable row level security;
