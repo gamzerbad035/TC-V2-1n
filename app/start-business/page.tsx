@@ -7,14 +7,17 @@ import {
   localHost,
 } from "@/lib/cooperative-domain-policy";
 import { currentHost } from "@/lib/tenant-host";
-import {
-  businessDatabase,
-  businessDatabaseConfigured,
-} from "@/lib/business/database";
+import { businessDatabaseConfigured } from "@/lib/business/database";
 import { BusinessEmail } from "@/components/business/access";
 import Link from "next/link";
 import { Logo } from "@/components/landing/logo";
+import { PaymentStatus } from "@/components/business/payment-status";
 import { WorkspaceForm } from "@/components/business/workspace-form";
+import {
+  liveKey,
+  settlePosPayment,
+  startPosPayment,
+} from "@/lib/business/signup-payment";
 import { BusinessMfa } from "@/components/business/mfa";
 
 async function identity() {
@@ -39,26 +42,76 @@ async function register(_state: string, form: FormData): Promise<string> {
       .toLowerCase();
   if (!name || name.length > 160 || !validCooperativeSubdomain(slug))
     return "Enter a business name and valid workspace address.";
-  const { data, error } = await createAdminClient().rpc(
-    "register_business_portal",
-    { p_owner: owner.user.id, p_name: name, p_slug: slug },
+  const plan = String(form.get("plan")),
+    annual = form.get("period") === "annual";
+  if (!["starter", "growth"].includes(plan)) return "Choose a plan.";
+  let next: string;
+  try {
+    liveKey();
+    const { data, error } = await createAdminClient().rpc("prepare_pos_order", {
+      p_owner: owner.user.id,
+      p_email: owner.user.email,
+      p_name: name,
+      p_slug: slug,
+      p_plan: plan,
+      p_annual: annual,
+    });
+    if (error)
+      return error.code === "23505"
+        ? "That address was just reserved. Choose another."
+        : "Unable to prepare the order. Please retry.";
+    next = data.paid_at
+      ? await settlePosPayment("POS-" + data.reference, owner.user.id)
+      : await startPosPayment(data);
+  } catch {
+    return "Checkout could not finish. Refresh this page to resume your order.";
+  }
+  redirect(
+    next.startsWith("https://") ? next : "/start-business?issue=" + next,
   );
-  if (error || !data)
-    return error?.code === "23505"
-      ? "That address was just reserved. Please choose another."
-      : "Setup could not finish. Try again with the same account.";
-  const activation = await businessDatabase().rpc("activate_business_trial", {
-    p_org: data.id,
-    p_owner: owner.user.id,
-    p_started: data.created_at,
-  });
-  if (activation.error) redirect("/start-business?issue=setup");
-  redirect("https://" + data.portal_subdomain + "." + BASE_DOMAIN + "/");
+}
+async function refreshPayment() {
+  "use server";
+  const owner = await identity();
+  if (!owner?.mfa) redirect("/start-business");
+  const { data } = await createAdminClient()
+    .from("pos_signup_orders")
+    .select("reference")
+    .eq("owner_id", owner.user.id)
+    .single();
+  let result = "pending";
+  try {
+    if (data)
+      result = await settlePosPayment("POS-" + data.reference, owner.user.id);
+  } catch {}
+  redirect(
+    result.startsWith("https://") ? result : "/start-business?issue=" + result,
+  );
+}
+async function resumeCheckout() {
+  "use server";
+  const owner = await identity();
+  if (!owner?.mfa) redirect("/start-business");
+  const { data } = await createAdminClient()
+    .from("pos_signup_orders")
+    .select("*")
+    .eq("owner_id", owner.user.id)
+    .single();
+  let url = "/start-business?issue=pending";
+  if (data && !data.paid_at)
+    try {
+      url = await startPosPayment(data);
+    } catch {}
+  redirect(url);
 }
 export default async function Start({
   searchParams,
 }: {
-  searchParams: Promise<{ issue?: string; expired?: string }>;
+  searchParams: Promise<{
+    issue?: string;
+    expired?: string;
+    reference?: string;
+  }>;
 }) {
   const owner = await identity(),
     q = await searchParams;
@@ -69,7 +122,21 @@ export default async function Start({
         .eq("owner_id", owner.user.id)
         .maybeSingle()
     : null;
+  const orderResult = owner?.mfa
+    ? await createAdminClient()
+        .from("pos_signup_orders")
+        .select("reference,name,slug,plan,annual,amount,paid_at,activated")
+        .eq("owner_id", owner.user.id)
+        .maybeSingle()
+    : null;
+  const order = orderResult?.data;
+  const replaceAddress =
+    !!order?.paid_at && q.issue === "address" && !previous?.data;
   const errors: Record<string, string> = {
+    address:
+      "Your payment is confirmed. Choose another available address to activate your workspace at no additional charge.",
+    pending:
+      "Payment or activation is awaiting confirmation. Check the status again.",
     taken: "That address is already reserved. Choose another.",
     name: "Use a business name and a valid address of 3–40 letters, digits or hyphens.",
     setup: "Setup could not finish. Retry with the same account.",
@@ -96,8 +163,9 @@ export default async function Start({
                 1. Verify your email
               </li>
               <li aria-current={owner?.mfa ? "step" : undefined}>
-                2. Choose your workspace address
+                2. Enter business details and choose a plan
               </li>
+              <li>3. Review your address and pay</li>
             </ol>
           </aside>
           <section className="min-w-0 p-7 sm:p-10">
@@ -133,11 +201,51 @@ export default async function Start({
               <BusinessEmail signup />
             ) : !owner.mfa ? (
               <BusinessMfa />
+            ) : previous?.error || orderResult?.error ? (
+              <p>Workspace details could not be loaded. Please refresh.</p>
+            ) : previous?.data && (!order || order.activated) ? (
+              <Link
+                className="underline"
+                href={
+                  "https://" +
+                  previous.data.portal_subdomain +
+                  "." +
+                  BASE_DOMAIN
+                }
+              >
+                Open {previous.data.name}
+              </Link>
+            ) : order && !replaceAddress ? (
+              <div className="grid gap-4">
+                <h3 className="font-semibold">
+                  {order.paid_at
+                    ? "Confirming workspace activation"
+                    : "Your payment status"}
+                </h3>
+                <p>
+                  {order.name} · {order.plan} ·{" "}
+                  {order.annual ? "Annual" : "Monthly"} · ₦
+                  {(order.amount / 100).toLocaleString("en-NG")}
+                </p>
+                <p>
+                  {order.slug}.{BASE_DOMAIN}
+                </p>
+                <PaymentStatus
+                  action={refreshPayment}
+                  returned={q.reference === "POS-" + order.reference}
+                />
+                {!order.paid_at && (
+                  <form action={resumeCheckout}>
+                    <button className="underline">Resume checkout</button>
+                  </form>
+                )}
+              </div>
             ) : (
               <WorkspaceForm
                 action={register}
                 domain={BASE_DOMAIN}
-                existing={previous?.data}
+                paidOrder={replaceAddress ? order : null}
+                ownerId={owner.user.id}
               />
             )}
           </section>
