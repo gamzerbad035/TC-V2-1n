@@ -4,11 +4,14 @@ import {
   localHost,
   tenantSubdomain,
 } from "@/lib/cooperative-domain-policy";
-import { createClient } from "@/lib/supabase/server";
+import { createAdminClient, createClient } from "@/lib/supabase/server";
 import { businessDatabase } from "@/lib/business/database";
 import { requestTenant } from "@/lib/tenant-host";
 import { allowAuthRequest } from "@/lib/auth-actions";
 import { guardTurnstile } from "@/lib/turnstile";
+
+import { sendEmail } from "@/lib/email";
+import { businessCodeEmail } from "@/lib/business/code-email";
 
 export async function POST(request: Request) {
   const host = request.headers.get("host")?.toLowerCase() ?? "";
@@ -17,6 +20,12 @@ export async function POST(request: Request) {
   if (!signup && !tenantSubdomain(host))
     return NextResponse.json(
       { error: "Use your business website." },
+      { status: 403 },
+    );
+  const origin = request.headers.get("origin");
+  if (origin && origin !== (localHost(host) ? "http://" : "https://") + host)
+    return NextResponse.json(
+      { error: "Use this website to continue." },
       { status: 403 },
     );
   const body = await request.json().catch(() => ({}));
@@ -34,14 +43,21 @@ export async function POST(request: Request) {
     signup ? "signup" : "login",
   );
   if (challenge) return challenge;
-  if (!signup && (await requestTenant(request))?.kind !== "business")
+  const tenant = signup ? null : await requestTenant(request);
+  if (!signup && tenant?.kind !== "business")
     return NextResponse.json(
       { error: "Use the cooperative sign-in." },
       { status: 403 },
     );
-  if (!(await allowAuthRequest("business-email:" + email, 4)))
+  const verify = body.code !== undefined;
+  if (
+    !(await allowAuthRequest(
+      (verify ? "business-verify:" : "business-email:") + email,
+      verify ? 6 : 4,
+    ))
+  )
     return NextResponse.json(
-      { error: "Please wait before requesting another link." },
+      { error: "Too many attempts. Please try again later." },
       { status: 429 },
     );
   const auth = await createClient();
@@ -53,30 +69,65 @@ export async function POST(request: Request) {
       { error: "You already have an active session. Reload to continue." },
       { status: 409 },
     );
-  const origin = (localHost(host) ? "http://" : "https://") + host;
-  const tenant = signup ? null : await requestTenant(request);
-  const invited =
-    tenant?.kind === "business"
-      ? await businessDatabase()
-          .from("business_cashiers")
-          .select("email")
-          .eq("organization_id", tenant.id)
-          .eq("email", email)
-          .maybeSingle()
-      : null;
-  const { error } = await auth.auth.signInWithOtp({
+  if (verify) {
+    if (typeof body.code !== "string" || !/^\d{6,10}$/.test(body.code))
+      return NextResponse.json(
+        { error: "Enter the numeric code from your email." },
+        { status: 400 },
+      );
+    const { error } = await auth.auth.verifyOtp({
+      email,
+      token: body.code,
+      type: "email",
+    });
+    if (error)
+      return NextResponse.json(
+        {
+          error:
+            "This code is invalid or expired. Check your latest email or request a new code.",
+        },
+        { status: 400 },
+      );
+    return NextResponse.json({ verified: true });
+  }
+  const admin = createAdminClient();
+  const accepted = { message: "Check your inbox for your Business POS code." };
+  if (tenant?.kind === "business") {
+    const [cashier, owner] = await Promise.all([
+      businessDatabase()
+        .from("business_cashiers")
+        .select("email")
+        .eq("organization_id", tenant.id)
+        .eq("email", email)
+        .maybeSingle(),
+      admin.auth.admin.getUserById(tenant.owner_id),
+    ]);
+    if (cashier.error || owner.error)
+      return NextResponse.json(
+        { error: "Sign-in is temporarily unavailable." },
+        { status: 503 },
+      );
+    if (!cashier.data && owner.data.user?.email?.toLowerCase() !== email)
+      return NextResponse.json(accepted);
+  }
+  const link = await admin.auth.admin.generateLink({
+    type: "magiclink",
     email,
-    options: {
-      shouldCreateUser: signup || !!invited?.data,
-      emailRedirectTo: origin + "/api/business/session/callback",
-    },
   });
-  if (error && signup)
+  const code = link.data.properties?.email_otp;
+  if (link.error || !code || !/^\d{6,10}$/.test(code))
     return NextResponse.json(
-      { error: "The sign-in email could not be sent. Please retry." },
+      { error: "We couldn’t prepare your code. Please try again." },
       { status: 503 },
     );
-  return NextResponse.json({
-    message: "Check your email for a sign-in link. Open it in this browser.",
+  const sent = await sendEmail({
+    to: email,
+    ...businessCodeEmail(code, signup),
   });
+  if (!sent.success)
+    return NextResponse.json(
+      { error: "We couldn’t send your code. Please try again." },
+      { status: 503 },
+    );
+  return NextResponse.json(accepted);
 }
