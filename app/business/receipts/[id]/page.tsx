@@ -49,7 +49,7 @@ export default async function Receipt({
       className="mx-auto max-w-lg space-y-3 bg-white p-6 text-black"
     >
       <nav>
-        <Link href="/business">Back to register</Link>
+        <Link href="/business/register">Start another sale</Link>
       </nav>
       <h1 className="text-2xl font-bold">{header.name}</h1>
       <p>

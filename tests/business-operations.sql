@@ -61,6 +61,15 @@ begin
  rejected:=false;
  begin perform private.business_register_access(org,other_org,branch);exception when raise_exception then rejected:=true;end;
  if not rejected then raise exception 'Revoked cashier retained access';end if;
+ perform public.manage_pos_workspace(org,owner_id,'rename','Updated shop');
+ if not exists(select from public.business_profiles where organization_id=org and name='Updated shop') then raise exception 'Rename failed'; end if;
+ perform public.manage_pos_workspace(org,owner_id,'remove','');
+ rejected:=false;
+ begin perform private.business_owner(org,owner_id); exception when raise_exception then rejected:=true; end;
+ if not rejected or not exists(select from public.business_sales where organization_id=org and id=sale) then raise exception 'Workspace removal failed'; end if;
+ perform public.set_business_subscription(org,owner_id,owner_id,'starter',current_date+1);
+ perform private.business_owner(org,owner_id);
+ if has_function_privilege('authenticated','public.manage_pos_workspace(uuid,uuid,text,text)','execute') then raise exception 'Administration exposed'; end if;
  if has_table_privilege('authenticated','public.business_sales','select') or has_function_privilege('anon','public.business_checkout(uuid,uuid,uuid,uuid,jsonb,jsonb)','execute') then raise exception 'Direct browser access granted'; end if;
 end $$;
 rollback;

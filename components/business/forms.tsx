@@ -30,7 +30,7 @@ export function BusinessForm({
             attempt.current,
           );
           if (!result.error) attempt.current = "";
-          setError(result.error);
+          setError(result.error || "Saved.");
           if (!result.error && action !== "profile") form.reset();
         } catch {
           setError(

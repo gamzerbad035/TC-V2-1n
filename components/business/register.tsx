@@ -46,7 +46,18 @@ export function Register({
       v?.toLowerCase().includes(search.toLowerCase()),
     ),
   );
+  const quantities = new Map(
+    stock
+      .filter((s) => s.branch_id === branch)
+      .map((s) => [s.product_id, s.quantity]),
+  );
+  function remaining(p: Product) {
+    return p.kind === "service"
+      ? Infinity
+      : (quantities.get(p.id) ?? 0) - (cart[p.id] ?? 0);
+  }
   function add(p: Product) {
+    if (remaining(p) <= 0) return;
     setCart((c) => ({ ...c, [p.id]: (c[p.id] || 0) + 1 }));
   }
   async function pay() {
@@ -98,7 +109,10 @@ export function Register({
         </select>
       </label>
       <div className="grid gap-5 md:grid-cols-[3fr_2fr]">
-        <div>
+        <div className="rounded-2xl border bg-card p-5">
+          <h2 className="mb-4 text-xl font-semibold">
+            Products &amp; services
+          </h2>
           <Input
             aria-label="Search catalogue or scan barcode"
             placeholder="Search name, category, SKU or scan barcode"
@@ -116,27 +130,36 @@ export function Register({
               }
             }}
           />
-          <div className="mt-3 grid max-h-96 grid-cols-2 gap-2 overflow-auto">
+          <div className="mt-3 grid max-h-[62vh] grid-cols-2 gap-3 overflow-auto">
+            {!match.length && (
+              <p className="col-span-2 text-muted-foreground">
+                No items match this search.
+              </p>
+            )}
             {match.map((p) => (
               <button
                 type="button"
                 key={p.id}
+                disabled={remaining(p) <= 0}
                 onClick={() => add(p)}
-                className="rounded-md border p-3 text-left"
+                className="disabled:opacity-50 rounded-xl border bg-muted/30 p-4 text-left hover:border-primary focus-visible:ring-2"
               >
                 <strong>{p.name}</strong>
                 <br />₦{Number(p.price).toFixed(2)} ·{" "}
                 {p.kind === "service"
                   ? "Service"
-                  : (stock.find(
-                      (s) => s.branch_id === branch && s.product_id === p.id,
-                    )?.quantity ?? 0) + " in stock"}
+                  : (quantities.get(p.id) ?? 0) + " in stock"}
               </button>
             ))}
           </div>
         </div>
-        <div className="space-y-3">
-          <h3 className="font-semibold">Current sale</h3>
+        <div className="h-fit space-y-4 rounded-2xl border bg-card p-5 shadow-sm">
+          <h2 className="text-xl font-semibold">Current sale</h2>
+          {!lines.length && (
+            <p className="rounded-lg bg-muted p-4 text-sm">
+              Choose an item or scan its barcode to start a sale.
+            </p>
+          )}
           {lines.map((p) => (
             <label
               className="flex items-center justify-between gap-3"
@@ -146,18 +169,28 @@ export function Register({
               <Input
                 type="number"
                 min="0"
+                max={
+                  p.kind === "stock" ? (quantities.get(p.id) ?? 0) : undefined
+                }
                 className="w-20"
                 value={cart[p.id]}
                 onChange={(e) =>
                   setCart({
                     ...cart,
-                    [p.id]: Math.max(0, Math.floor(Number(e.target.value))),
+                    [p.id]: Math.min(
+                      p.kind === "stock"
+                        ? (quantities.get(p.id) ?? 0)
+                        : Infinity,
+                      Math.max(0, Math.floor(Number(e.target.value))),
+                    ),
                   })
                 }
               />
             </label>
           ))}
-          <strong>Total ₦{(cents / 100).toFixed(2)}</strong>
+          <strong className="block border-t pt-4 text-2xl">
+            Total ₦{(cents / 100).toFixed(2)}
+          </strong>
           {payments.map((p, i) => (
             <div key={i} className="grid gap-2 rounded border p-2">
               <label>
@@ -229,7 +262,11 @@ export function Register({
           <p className="text-sm text-muted-foreground">
             Cash, transfers and card payments are recorded manually.
           </p>
-          <Button disabled={!lines.length || busy} onClick={pay}>
+          <Button
+            className="w-full"
+            disabled={!lines.length || busy}
+            onClick={pay}
+          >
             Complete sale
           </Button>
           <p role="status">{error}</p>
