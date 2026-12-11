@@ -26,17 +26,17 @@ export function Hero({ accountUrl }: { accountUrl?: string } = {}) {
               aria-hidden="true"
             />
             <span className="min-w-0 leading-relaxed">
-              For Nigerian cooperatives and businesses
+              For Nigerian cooperative societies
             </span>
           </p>
 
           <h1 className="mt-6 text-balance text-4xl font-semibold leading-[1.1] tracking-tight text-foreground sm:text-5xl lg:text-6xl">
-            Manage your cooperative.{" "}
-            <span className="text-primary">Run your business.</span>
+            Manage your members,{" "}
+            <span className="text-primary">savings and loans.</span>
           </h1>
 
           <p className="mt-6 max-w-xl text-pretty text-base leading-relaxed text-muted-foreground sm:text-lg">
-            Choose Cooperative Management for members, savings and loans, or Business POS for sales, inventory and receipts.
+            Bring member contributions, loan applications and repayments together in your cooperative’s own portal.
           </p>
 
           <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
@@ -52,7 +52,7 @@ export function Hero({ accountUrl }: { accountUrl?: string } = {}) {
               variant="outline"
               className="h-12 px-6 text-base"
             >
-              <Link href="/start-business">Set up Business POS</Link>
+              <Link href="#pricing">View cooperative plans</Link>
             </Button>
           </div>
           <p className="mt-4 text-sm text-muted-foreground">

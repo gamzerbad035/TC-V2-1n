@@ -2,7 +2,7 @@
 
 import Link from "@/components/shared/portal-link";
 import { useEffect, useState } from "react";
-import { ArrowRight, Menu } from "lucide-react";
+import { Menu } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -17,11 +17,8 @@ import { cn } from "@/lib/utils";
 import { Logo } from "./logo";
 
 const navLinks = [
+  { label: "Cooperative Management", href: "/cooperatives" },
   { label: "Business POS", href: "/start-business" },
-  { label: "Cooperative features", href: "/#features" },
-  { label: "How It Works", href: "/#how-it-works" },
-  { label: "Pricing", href: "/#pricing" },
-  { label: "FAQ", href: "/#faq" },
   { label: "Contact", href: "/contact" },
 ];
 
@@ -67,19 +64,6 @@ export function SiteHeader({
 
   return (
     <>
-      <div className="bg-primary text-primary-foreground">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-center text-center gap-x-3 gap-y-1 px-4 py-2 text-xs sm:text-sm">
-          <span>Try Cooperative Management free for 7 days. No payment required.</span>
-          <Link
-            href={account?.href || "/auth/register-org?plan=trial"}
-            className="inline-flex items-center gap-1 font-medium text-brand-gold hover:underline"
-          >
-            {account ? "Open account" : "Start free trial"}
-            <ArrowRight className="size-3.5" aria-hidden="true" />
-          </Link>
-        </div>
-      </div>
-
       <header
         className={cn(
           "sticky top-0 z-50 w-full border-b transition-all duration-200",
@@ -116,7 +100,7 @@ export function SiteHeader({
                 </Button>
               )}
               <Button asChild>
-                <Link href={account?.href || "/auth/register-org"}>
+                <Link href={account?.href || "/#products"}>
                   {account ? "Account" : "Get Started"}
                 </Link>
               </Button>
@@ -127,7 +111,7 @@ export function SiteHeader({
               size="sm"
               className="hidden sm:inline-flex xl:hidden"
             >
-              <Link href={account?.href || "/auth/register-org"}>
+              <Link href={account?.href || "/#products"}>
                 {account ? "Account" : "Get Started"}
               </Link>
             </Button>
@@ -188,7 +172,7 @@ export function SiteHeader({
                 <div className="mt-auto border-t border-border p-5">
                   <SheetClose asChild>
                     <Button asChild size="lg" className="w-full">
-                      <Link href={account?.href || "/auth/register-org"}>
+                      <Link href={account?.href || "/#products"}>
                         {account ? "Account" : "Get Started"}
                       </Link>
                     </Button>
