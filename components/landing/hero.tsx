@@ -26,24 +26,23 @@ export function Hero({ accountUrl }: { accountUrl?: string } = {}) {
               aria-hidden="true"
             />
             <span className="min-w-0 leading-relaxed">
-              Built for Nigerian cooperative societies
+              For Nigerian cooperatives and businesses
             </span>
           </p>
 
           <h1 className="mt-6 text-balance text-4xl font-semibold leading-[1.1] tracking-tight text-foreground sm:text-5xl lg:text-6xl">
-            Digital cooperative management,{" "}
-            <span className="text-primary">made simple.</span>
+            Manage your cooperative.{" "}
+            <span className="text-primary">Run your business.</span>
           </h1>
 
           <p className="mt-6 max-w-xl text-pretty text-base leading-relaxed text-muted-foreground sm:text-lg">
-            CoovantaOS digitizes member management, savings tracking, loan
-            processing and financial operations, with compliance at its core.
+            Choose Cooperative Management for members, savings and loans, or Business POS for sales, inventory and receipts.
           </p>
 
           <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
             <Button asChild size="lg" className="h-12 px-6 text-base">
               <Link href={accountUrl || "/auth/register-org?plan=trial"}>
-                {accountUrl ? "Open account" : "Start free trial"}
+                {accountUrl ? "Open account" : "Start a cooperative"}
                 <ArrowRight className="size-4" aria-hidden="true" />
               </Link>
             </Button>
@@ -53,12 +52,11 @@ export function Hero({ accountUrl }: { accountUrl?: string } = {}) {
               variant="outline"
               className="h-12 px-6 text-base"
             >
-              <Link href="#pricing">View plans</Link>
+              <Link href="/start-business">Set up Business POS</Link>
             </Button>
           </div>
           <p className="mt-4 text-sm text-muted-foreground">
-            Register online and choose your 7-day trial. No payment or demo
-            booking required.
+            Each organisation gets its own CoovantaOS web address.
           </p>
 
           <ul className="mt-10 flex flex-wrap gap-x-6 gap-y-3 border-t border-border pt-6">

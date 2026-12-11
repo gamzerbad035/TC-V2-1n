@@ -17,7 +17,8 @@ import { cn } from "@/lib/utils";
 import { Logo } from "./logo";
 
 const navLinks = [
-  { label: "Features", href: "/#features" },
+  { label: "Business POS", href: "/start-business" },
+  { label: "Cooperative features", href: "/#features" },
   { label: "How It Works", href: "/#how-it-works" },
   { label: "Pricing", href: "/#pricing" },
   { label: "FAQ", href: "/#faq" },
@@ -68,7 +69,7 @@ export function SiteHeader({
     <>
       <div className="bg-primary text-primary-foreground">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-center text-center gap-x-3 gap-y-1 px-4 py-2 text-xs sm:text-sm">
-          <span>Try CoovantaOS free for 7 days. No payment required.</span>
+          <span>Try Cooperative Management free for 7 days. No payment required.</span>
           <Link
             href={account?.href || "/auth/register-org?plan=trial"}
             className="inline-flex items-center gap-1 font-medium text-brand-gold hover:underline"

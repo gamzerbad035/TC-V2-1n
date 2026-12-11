@@ -2,6 +2,11 @@ import { cooperativeWalletSnapshot } from "@/lib/cooperative-wallet-snapshot";
 import { loadCooperativeNotices } from "@/lib/cooperative-notices";
 import { ServiceNotices } from "@/components/cooperative/service-notices";
 import { RegistrationLinkDisplay } from "@/components/cooperative/registration-link-display";
+import {
+  businessDatabase,
+  businessDatabaseConfigured,
+} from "@/lib/business/database";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient, createAdminClient } from "@/lib/supabase/server";
 import { getAdminSession } from "@/lib/admin-auth";
@@ -58,7 +63,37 @@ export default async function CooperativeDashboardPage() {
         .limit(5),
     ]);
   const initialNotices = await loadCooperativeNotices();
-
+  const businessAvailable =
+    businessDatabaseConfigured() &&
+    (await (async () => {
+      try {
+        const business = businessDatabase();
+        const [entitlement, grant, owner] = await Promise.all([
+          business
+            .from("business_entitlements")
+            .select("plan")
+            .eq("organization_id", org.id)
+            .gt("valid_until", new Date().toISOString())
+            .maybeSingle(),
+          business
+            .from("business_owner_grants")
+            .select("user_id")
+            .eq("organization_id", org.id)
+            .eq("user_id", user.id)
+            .maybeSingle(),
+          admin
+            .from("organization_admins")
+            .select("user_id")
+            .eq("organization_id", org.id)
+            .eq("user_id", user.id)
+            .eq("status", "active")
+            .maybeSingle(),
+        ]);
+        return !!(entitlement.data && grant.data && owner.data);
+      } catch {
+        return false;
+      }
+    })());
   return (
     <div className="min-h-screen bg-muted/30">
       <CooperativeNav
@@ -67,6 +102,14 @@ export default async function CooperativeDashboardPage() {
         pendingCount={pending.count || 0}
       />
       <section className="mx-auto max-w-7xl px-4 pt-6 sm:px-6">
+        {businessAvailable && (
+          <Link
+            className="mb-4 inline-block rounded-md bg-primary px-4 py-2 text-primary-foreground"
+            href="/business"
+          >
+            Open Business Operations
+          </Link>
+        )}
         <ServiceNotices organizationId={org.id} initialData={initialNotices} />
       </section>
       <CooperativeOverview

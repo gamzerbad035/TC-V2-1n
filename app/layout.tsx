@@ -17,7 +17,7 @@ import { PWAInstallPrompt } from "@/components/pwa-install-prompt";
 import { Toaster } from "sonner";
 
 export const metadata: Metadata = {
-  title: "CoovantaOS - Cooperative Management System",
+  title: "CoovantaOS | Cooperative Management and Business POS",
   description:
     "CoovantaOS: Manage, Operate, Grow. Your business and cooperative partner.",
   generator: "v0.app",
@@ -58,7 +58,7 @@ export default async function RootLayout({
         <PortalHostProvider
           host={host}
           cooperative={
-            tenant
+            tenant && tenant.kind !== "business"
               ? {
                   name: tenant.name,
                   cooperativeId: tenant.cooperative_id,
