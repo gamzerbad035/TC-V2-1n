@@ -6,9 +6,9 @@ const columns = [
   {
     title: "Product",
     links: [
-      { label: "Features", href: "/#features" },
-      { label: "How It Works", href: "/#how-it-works" },
-      { label: "Pricing", href: "/#pricing" },
+      { label: "Cooperative Management", href: "/cooperatives" },
+      { label: "Business POS", href: "/start-business" },
+      { label: "Cooperative pricing", href: "/cooperatives#pricing" },
       { label: "Request Demo", href: "/contact" },
     ],
   },
@@ -37,9 +37,7 @@ export function SiteFooter() {
           <div>
             <Logo />
             <p className="mt-5 max-w-sm text-sm leading-relaxed text-muted-foreground">
-              Digital cooperative management designed specifically for Nigerian
-              staff multipurpose cooperative societies. Streamline operations,
-              increase transparency and grow your membership.
+              Member services for Nigerian cooperatives and point-of-sale software for retail businesses.
             </p>
             <ul className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-xs font-medium text-foreground">
               <li className="flex items-center gap-2">
