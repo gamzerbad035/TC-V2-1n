@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { Field } from "@/components/business/field";
 import Link from "next/link";
 import { BusinessForm } from "@/components/business/forms";
 import { businessAccess } from "@/lib/business/server";
@@ -30,7 +31,8 @@ export default async function Inventory({
       .order("name"),
   ]);
   if (products.error || branches.error) throw Error("Inventory unavailable");
-  const id = query.item ?? products.data[0]?.id;
+  const id =
+    query.item === "new" ? undefined : (query.item ?? products.data[0]?.id);
   const detail = id
     ? await db
         .from("business_products")
@@ -84,7 +86,35 @@ export default async function Inventory({
   return (
     <main className="mx-auto max-w-5xl space-y-5 p-6">
       <Link href="/business">← Business Operations</Link>
-      <h1 className="text-2xl font-bold">Catalogue and inventory</h1>
+      <h1 className="text-2xl font-bold">Products &amp; services</h1>
+      <details
+        id="add-item"
+        className="rounded-2xl border bg-card p-5"
+        open={query.item === "new"}
+      >
+        <summary className="cursor-pointer font-semibold">
+          Add a product or service
+        </summary>{" "}
+        <BusinessForm action="product" label="Add item">
+          <Field name="name" title="Item name" required />
+          <Field name="sku" title="SKU" required />
+          <Field name="barcode" title="Barcode" />
+          <Field name="category" title="Category" />
+          <Field
+            name="price"
+            title="Selling price (₦)"
+            type="number"
+            required
+          />
+          <label>
+            Item type
+            <select name="kind">
+              <option value="stock">Stock item</option>
+              <option value="service">Service</option>
+            </select>
+          </label>
+        </BusinessForm>
+      </details>
       <form>
         <input
           aria-label="Find item by name"
@@ -94,9 +124,9 @@ export default async function Inventory({
         />
         <button>Search</button>
       </form>
-      <ul>
+      <ul className="divide-y rounded-xl border bg-card px-4">
         {products.data.map((x) => (
-          <li key={x.id}>
+          <li className="py-3" key={x.id}>
             <Link className="underline" href={path(page, x.id)}>
               {x.name} · {x.sku} {x.variation} · ₦{x.price}
             </Link>
@@ -131,6 +161,22 @@ export default async function Inventory({
           {p.kind === "stock" && (
             <>
               <h3>Branch stock</h3>
+              <BusinessForm action="stock" label="Adjust stock">
+                <input type="hidden" name="product" value={p.id} />
+                <label>
+                  Branch
+                  <select name="branch" required>
+                    {listOptions}
+                  </select>
+                </label>
+                <Field
+                  name="delta"
+                  title="Quantity change (+ or −)"
+                  type="number"
+                  required
+                />
+                <Field name="reason" title="Reason for adjustment" required />
+              </BusinessForm>
               {branches.data.map((b) => {
                 const level = stock?.data?.find((s) => s.branch_id === b.id);
                 return (

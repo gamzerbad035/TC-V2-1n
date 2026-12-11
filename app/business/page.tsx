@@ -1,240 +1,136 @@
-import {requestTenant} from "@/lib/tenant-host";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import {
+  ShoppingBasket,
+  Package,
+  BarChart3,
+  Settings,
+  ClipboardList,
+  ArrowUpRight,
+} from "lucide-react";
 import { businessAccess } from "@/lib/business/server";
-import { BusinessForm } from "@/components/business/forms";
-import { Register } from "@/components/business/register";
-import { Input } from "@/components/ui/input";
 
 export const dynamic = "force-dynamic";
-const panel = "rounded-xl border bg-card p-5 shadow-sm space-y-4";
-function Field({
-  name,
-  title,
-  value = "",
-  required = false,
-  type = "text",
-}: {
-  name: string;
-  title: string;
-  value?: string;
-  required?: boolean;
-  type?: string;
-}) {
-  return (
-    <label>
-      {title}
-      <Input
-        name={name}
-        defaultValue={value}
-        required={required}
-        type={type}
-        step={type === "number" ? "any" : undefined}
-      />
-    </label>
-  );
-}
 export default async function Business() {
   const access = await businessAccess();
   if (!access) redirect("/business/login");
   const { db, org } = access;
-  const standalone=(await requestTenant())?.kind==="business";
-  const [profile, branches, products, stock, sales] = await Promise.all([
+  const [profile, branches, products, sales] = await Promise.all([
     db
       .from("business_profiles")
-      .select("*")
+      .select("name")
       .eq("organization_id", org)
       .maybeSingle(),
     db
       .from("business_branches")
-      .select("id,name,address")
-      .eq("organization_id", org)
-      .order("name"),
+      .select("id", { count: "exact", head: true })
+      .eq("organization_id", org),
     db
       .from("business_products")
-      .select("id,name,sku,barcode,category,kind,price")
+      .select("id", { count: "exact", head: true })
       .eq("organization_id", org)
-      .eq("archived", false)
-      .order("name")
-      .limit(1000),
-    db
-      .from("business_stock")
-      .select("branch_id,product_id,quantity")
-      .eq("organization_id", org)
-      .limit(1000),
+      .eq("archived", false),
     db
       .from("business_sales")
       .select("id,total,created_at")
       .eq("organization_id", org)
       .order("created_at", { ascending: false })
-      .limit(50),
+      .limit(6),
   ]);
-  if ([profile, branches, products, stock, sales].some((r) => r.error))
-    throw Error("Business workspace could not be loaded.");
-  const p = profile.data;
+  if ([profile, branches, products, sales].some((r) => r.error))
+    throw Error("Workspace unavailable.");
+  const tasks = [
+    {
+      name: "Products & services",
+      info: (products.count ?? 0) + " catalogue items",
+      url: "/business/inventory",
+      icon: Package,
+    },
+    {
+      name: "Purchasing & expenses",
+      info: "Suppliers, purchases and costs",
+      url: "/business/operations",
+      icon: ClipboardList,
+    },
+    {
+      name: "Sales reports",
+      info: "Revenue, refunds and profit",
+      url: "/business/reports",
+      icon: BarChart3,
+    },
+    {
+      name: "Workspace settings",
+      info: (branches.count ?? 0) + " branches · Profile and team",
+      url: "/business/settings",
+      icon: Settings,
+    },
+  ];
+  const first = !profile.data
+    ? ["Complete business profile", "/business/settings"]
+    : !branches.count
+      ? ["Add your first branch", "/business/settings"]
+      : !products.count
+        ? ["Add your first product or service", "/business/inventory?item=new"]
+        : null;
   return (
-    <main className="mx-auto max-w-6xl space-y-6 p-4 md:p-8">
-      <header>
-        <Link className="text-primary" href="/">
-          CoovantaOS
+    <main className="mx-auto max-w-6xl space-y-7 px-4 py-8 sm:px-8">
+      <header className="flex flex-wrap items-center justify-between gap-5 rounded-3xl bg-teal-950 p-7 text-white sm:p-10">
+        <div>
+          <p className="text-sm text-teal-200">Business overview</p>
+          <h1 className="mt-2 text-3xl font-semibold">
+            {profile.data?.name || access.actor.organization.name}
+          </h1>
+        </div>
+        <Link
+          className="inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3 font-semibold text-teal-950"
+          href={first?.[1] ?? "/business/register"}
+        >
+          <ShoppingBasket size={20} />
+          {first?.[0] ?? "Open sales register"}
         </Link>
-        <h1 className="text-3xl font-bold">Business Operations</h1>
-        <p>{p?.name || access.actor.organization.name}</p>
       </header>
-      {p && standalone && <details className={panel}><summary>Cashier access</summary><BusinessForm action="cashier" label="Save cashier access"><label>Cashier email<Input type="email" name="email" required/></label><label>Assigned branch<select name="branch"><option value="">Revoke access</option>{branches.data?.map(b=><option value={b.id} key={b.id}>{b.name}</option>)}</select></label></BusinessForm></details>}
-      {p && (
-        <>
-          <section className={panel}>
-            <h2 className="text-xl font-semibold">Point of sale</h2>
-            <a
-              className="text-primary underline"
-              href="/business-terminal/index.html"
-            >
-              Open offline cash till
-            </a>
+      <nav
+        aria-label="Workspace tools"
+        className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
+      >
+        {tasks.map((t) => (
+          <Link
+            key={t.url}
+            href={t.url}
+            className="rounded-2xl border bg-card p-5 transition hover:border-teal-600"
+          >
+            <t.icon className="mb-5 text-teal-700" />
+            <span className="block font-semibold">{t.name}</span>
+            <span className="text-sm text-muted-foreground">{t.info}</span>
+          </Link>
+        ))}
+      </nav>
+      <section className="rounded-2xl border bg-card p-6">
+        <h2 className="mb-4 text-xl font-semibold">Recent sales</h2>
+        {sales.data?.length ? (
+          sales.data.map((s) => (
             <Link
-              className="ml-4 text-primary underline"
-              href="/business/operations"
+              key={s.id}
+              href={"/business/receipts/" + s.id}
+              className="flex items-center gap-3 border-t py-4"
             >
-              Purchasing, contacts and expenses
-            </Link>
-            <Link
-              className="ml-4 text-primary underline"
-              href="/business/reports"
-            >
-              Reports
-            </Link>
-            <Link
-              className="ml-4 text-primary underline"
-              href="/business/inventory"
-            >
-              Catalogue and inventory
-            </Link>
-            <Register
-              branches={branches.data ?? []}
-              products={products.data ?? []}
-              stock={stock.data ?? []}
-            />
-          </section>
-          <section className={panel}>
-            <h2>Recent sales</h2>
-            {sales.data?.length ? (
-              sales.data.map((s) => (
-                <Link
-                  className="block underline"
-                  key={s.id}
-                  href={"/business/receipts/" + s.id}
-                >
+              <span className="flex-1">
+                Receipt {s.id.slice(0, 8)}
+                <small className="block text-muted-foreground">
                   {new Date(s.created_at).toLocaleString("en-NG", {
                     timeZone: "Africa/Lagos",
-                  })}{" "}
-                  · ₦{s.total} · {s.id.slice(0, 8)}
-                </Link>
-              ))
-            ) : (
-              <p>Completed sales will appear here.</p>
-            )}
-          </section>
-          <section className={panel}>
-            <h2>Branches</h2>
-            {branches.data?.map((b) => (
-              <p key={b.id}>
-                {b.name} · {b.address}
-              </p>
-            ))}
-            <BusinessForm action="branch" label="Add branch">
-              <Field name="name" title="Branch name" required />
-              <Field name="address" title="Address" />
-              <Field name="phone" title="Phone" />
-            </BusinessForm>
-          </section>
-          <section className={panel}>
-            <h2>Catalogue</h2>
-            <BusinessForm action="product" label="Add item">
-              <Field name="name" title="Item name" required />
-              <Field name="sku" title="SKU" required />
-              <Field name="barcode" title="Barcode" />
-              <Field name="category" title="Category" />
-              <Field
-                name="price"
-                title="Selling price (₦)"
-                type="number"
-                required
-              />
-              <label>
-                Item type
-                <select name="kind">
-                  <option value="stock">Stock item</option>
-                  <option value="service">Service</option>
-                </select>
-              </label>
-            </BusinessForm>
-          </section>
-          <section className={panel}>
-            <h2>Adjust stock</h2>
-            <BusinessForm action="stock" label="Record movement">
-              <label>
-                Branch
-                <select required name="branch">
-                  {branches.data?.map((b) => (
-                    <option key={b.id} value={b.id}>
-                      {b.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                Product
-                <select required name="product">
-                  {products.data
-                    ?.filter((x) => x.kind === "stock")
-                    .map((x) => (
-                      <option key={x.id} value={x.id}>
-                        {x.name} · {x.sku}
-                      </option>
-                    ))}
-                </select>
-              </label>
-              <Field
-                name="delta"
-                title="Quantity change (+ or −)"
-                type="number"
-                required
-              />
-              <Field name="reason" title="Reason" required />
-            </BusinessForm>
-          </section>
-        </>
-      )}
-      <section className={panel}>
-        <h2>Business profile</h2>
-        <BusinessForm action="profile" label="Save profile">
-          <Field
-            name="name"
-            title="Business name"
-            value={p?.name ?? access.actor.organization.name}
-            required
-          />
-          <label>
-            Business category
-            <select name="category" defaultValue={p?.category}>
-              {[
-                "Retail",
-                "Supermarket",
-                "Restaurant",
-                "Pharmacy",
-                "Fashion",
-                "Services",
-              ].map((x) => (
-                <option key={x}>{x}</option>
-              ))}
-            </select>
-          </label>
-          <Field name="phone" title="Phone" value={p?.phone} />
-          <Field name="email" title="Email" type="email" value={p?.email} />
-          <Field name="address" title="Address" value={p?.address} />
-          <Field name="footer" title="Receipt footer" value={p?.footer} />
-        </BusinessForm>
+                  })}
+                </small>
+              </span>
+              <strong>₦{Number(s.total).toLocaleString("en-NG")}</strong>
+              <ArrowUpRight size={16} />
+            </Link>
+          ))
+        ) : (
+          <p className="text-muted-foreground">
+            Your first completed sale will appear here with its receipt.
+          </p>
+        )}
       </section>
     </main>
   );
