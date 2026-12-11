@@ -318,6 +318,7 @@ test("subscription webhook requires the platform signature and old activation en
     "export {subscriptionWebhook} from './lib/subscription-webhook'",
     {
       "next/server": "export const NextResponse={json:Response.json}",
+      "@/lib/business/signup-payment": "export const settlePosPayment=async(ref)=>globalThis.__subscriptionHook.calls.push(ref)",
       "@/lib/subscription-billing": `export const platformBillingKey=()=> '${key}';export const verifySubscriptionPayment=async(ref)=>{globalThis.__subscriptionHook.calls.push(ref)}`,
     },
   );
