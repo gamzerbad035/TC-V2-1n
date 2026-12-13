@@ -74,7 +74,7 @@ export async function POST(request: NextRequest) {
 
       await sendEmail({
         to: email,
-        subject: `[CoovantaOS] Super Admin Account Created - ${full_name}`,
+        subject: `[CoovantaOS] Administrative Account Created - ${full_name}`,
         html: emailContent.html,
         tags: [
           { name: "type", value: "admin_creation" },
@@ -82,9 +82,9 @@ export async function POST(request: NextRequest) {
         ],
       })
 
-      console.log("[v0] Super admin notification email sent to:", email)
+      console.log("[v0] Administrative notification email sent to:", email)
     } catch (emailError) {
-      console.error("[v0] Failed to send super admin notification email:", emailError)
+      console.error("[v0] Failed to send administrative notification email:", emailError)
     }
 
     return NextResponse.json({ staff })

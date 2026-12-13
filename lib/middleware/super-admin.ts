@@ -5,7 +5,7 @@ export async function requireSuperAdmin(request: NextRequest): Promise<NextRespo
   const session = await getSuperAdminSession()
 
   if (!session) {
-    console.log("[v0] Unauthorized super admin access attempt")
+    console.log("[v0] Unauthorized administrative access attempt")
     return NextResponse.json({ error: "Unauthorized. Please login." }, { status: 401 })
   }
 

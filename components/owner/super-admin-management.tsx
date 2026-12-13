@@ -76,7 +76,7 @@ interface SuperAdminManagementProps {
 const fetcher = async (url: string) => {
   const res = await fetch(url);
   const data = await res.json();
-  if (!res.ok) throw new Error(data.error || "Unable to load administrators");
+  if (!res.ok) throw new Error(data.error || "Unable to load administrative accounts");
   return data;
 };
 
@@ -136,13 +136,13 @@ export function SuperAdminManagement({
       const result = await response.json();
 
       if (!response.ok) {
-        throw new Error(result.error || "Failed to create super admin");
+        throw new Error(result.error || "Unable to create the administrative account.");
       }
 
       setSuccess(
         result.invitationEmailSent
-          ? "Administrator created. A password setup invitation was sent."
-          : "Administrator created, but the invitation email failed. Contact support to resend the setup link.",
+          ? "Administrative account created. A password setup invitation was sent."
+          : "Administrative account created, but the invitation email failed. Contact support to resend the setup link.",
       );
       setShowDialog(false);
       setFormData({
@@ -175,10 +175,10 @@ export function SuperAdminManagement({
       const result = await response.json();
 
       if (!response.ok) {
-        throw new Error(result.error || "Failed to delete super admin");
+        throw new Error(result.error || "Unable to delete the administrative account.");
       }
 
-      setSuccess("Super admin deleted successfully");
+      setSuccess("Administrative account deleted.");
       setDeleteConfirmId(null);
       mutate("/api/admin/super-admins");
     } catch (err: any) {
@@ -204,28 +204,28 @@ export function SuperAdminManagement({
   return (
     <Card>
       <CardHeader>
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <CardTitle className="flex items-center gap-2">
               <Shield className="h-5 w-5" />
-              Super Admin Management
+              Administrative Accounts
             </CardTitle>
             <CardDescription>
-              Manage super admin accounts with full platform control
+              Manage accounts with full access to the platform.
             </CardDescription>
           </div>
           <Dialog open={showDialog} onOpenChange={setShowDialog}>
             <DialogTrigger asChild>
               <Button>
                 <UserPlus className="mr-2 h-4 w-4" />
-                Create Super Admin
+                Create Account
               </Button>
             </DialogTrigger>
             <DialogContent className="sm:max-w-[500px]">
               <DialogHeader>
-                <DialogTitle>Create New Super Admin</DialogTitle>
+                <DialogTitle>Create Administrative Account</DialogTitle>
                 <DialogDescription>
-                  Add a new super admin with full platform control privileges.
+                  This account will have full administrative access to CoovantaOS.
                 </DialogDescription>
               </DialogHeader>
               <form onSubmit={handleCreate}>
@@ -326,7 +326,7 @@ export function SuperAdminManagement({
                     Cancel
                   </Button>
                   <Button type="submit" disabled={isCreating}>
-                    {isCreating ? "Creating..." : "Create Super Admin"}
+                    {isCreating ? "Creating..." : "Create Account"}
                   </Button>
                 </DialogFooter>
               </form>
@@ -348,7 +348,7 @@ export function SuperAdminManagement({
           <Alert variant="destructive">
             <AlertCircle className="h-4 w-4" />
             <AlertDescription>
-              {error || "Unable to load administrators. Refresh to retry."}
+              {error || "Unable to load administrative accounts. Refresh to retry."}
             </AlertDescription>
           </Alert>
         )}
@@ -372,7 +372,7 @@ export function SuperAdminManagement({
                     colSpan={6}
                     className="text-center py-8 text-muted-foreground"
                   >
-                    Loading super admins...
+                    Loading administrative accounts…
                   </TableCell>
                 </TableRow>
               ) : superAdmins.length === 0 ? (
@@ -381,7 +381,7 @@ export function SuperAdminManagement({
                     colSpan={6}
                     className="text-center py-8 text-muted-foreground"
                   >
-                    No super admins found
+                    No administrative accounts found.
                   </TableCell>
                 </TableRow>
               ) : (
@@ -462,7 +462,7 @@ export function SuperAdminManagement({
             <DialogHeader>
               <DialogTitle>Confirm Deletion</DialogTitle>
               <DialogDescription>
-                Are you sure you want to delete this super admin? This action
+                Permanently delete this administrative account? This action
                 cannot be undone.
               </DialogDescription>
             </DialogHeader>
@@ -477,7 +477,7 @@ export function SuperAdminManagement({
                 variant="destructive"
                 onClick={() => deleteConfirmId && handleDelete(deleteConfirmId)}
               >
-                Delete Super Admin
+                Delete Account
               </Button>
             </DialogFooter>
           </DialogContent>

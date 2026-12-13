@@ -32,7 +32,7 @@ export async function POST(request: Request) {
 
     if (!superAdmin) {
       return NextResponse.json(
-        { error: "Unauthorized - Super admin access required" },
+        { error: "Administrative access is required." },
         { status: 403 },
       );
     }
@@ -55,7 +55,7 @@ export async function POST(request: Request) {
       );
     }
 
-    console.log("[v0] Super admin upgrading subscription:", {
+    console.log("[v0] Administrative account upgrading subscription:", {
       organizationId,
       newPlan,
     });

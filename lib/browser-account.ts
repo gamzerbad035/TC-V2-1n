@@ -68,7 +68,7 @@ export const getBrowserAccount = cache(
       const ready = !!user.email_confirmed_at && data?.currentLevel === "aal2" && grant?.payload.userId === user.id;
       return {
         portal: "platform",
-        label: "super administrator",
+        label: "administrative",
         email,
         ready,
         href: requiresTenantHost(await currentHost()) ? (normalizedAdminHost() ? `https://${normalizedAdminHost()}${ready ? "/" : "/login"}` : "/account") : (ready ? "/auth/super_admin" : "/auth/super_admin/login"),

@@ -1,5 +1,6 @@
 "use client"
 
+import { displayRole } from "@/lib/display-role";
 import { useState } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
@@ -120,7 +121,7 @@ export function StaffMonitoringDashboard({ staff, activityLogs }: StaffMonitorin
                         <XCircle className="h-4 w-4 text-red-600" />
                       )}
                       <span className="text-sm font-semibold">{log.staff_name}</span>
-                      <span className="text-xs text-muted-foreground">({log.staff_role})</span>
+                      <span className="text-xs text-muted-foreground">({displayRole(log.staff_role)})</span>
                     </div>
                     <p className="text-sm text-foreground font-medium">{log.action}</p>
                     {log.details?.loan_code && (
@@ -198,7 +199,7 @@ export function StaffMonitoringDashboard({ staff, activityLogs }: StaffMonitorin
                   </TableCell>
                   <TableCell>
                     <Badge variant="outline" className="capitalize">
-                      {member.role.replace("_", " ")}
+                      {displayRole(member.role).replace("_", " ")}
                     </Badge>
                   </TableCell>
                   <TableCell>
@@ -291,7 +292,7 @@ export function StaffMonitoringDashboard({ staff, activityLogs }: StaffMonitorin
                       {log.action_category.replace("_", " ")}
                     </Badge>
                     <span className="text-sm font-medium">{log.staff_name}</span>
-                    <span className="text-xs text-muted-foreground">({log.staff_role})</span>
+                    <span className="text-xs text-muted-foreground">({displayRole(log.staff_role)})</span>
                   </div>
                   <p className="mt-1 text-sm text-foreground">{log.action}</p>
                   {log.details?.loan_code && (

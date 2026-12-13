@@ -1,5 +1,6 @@
 "use client"
 
+import { displayRole } from "@/lib/display-role";
 import { useState } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -153,7 +154,7 @@ export function AuditorDashboard({ activityLogs, contributions, loans, repayment
                           <TableCell className="text-xs">{new Date(log.created_at).toLocaleString()}</TableCell>
                           <TableCell className="font-medium">{log.staff_name}</TableCell>
                           <TableCell>
-                            <Badge variant="outline">{log.staff_role}</Badge>
+                            <Badge variant="outline">{displayRole(log.staff_role)}</Badge>
                           </TableCell>
                           <TableCell>{log.action}</TableCell>
                           <TableCell>

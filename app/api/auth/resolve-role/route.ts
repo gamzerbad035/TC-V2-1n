@@ -58,7 +58,7 @@ export async function POST(request: NextRequest) {
       .eq("user_id", userId)
       .maybeSingle();
 
-    console.log("[v0] resolve-role: Super admin lookup", {
+    console.log("[v0] resolve-role: Administrative account lookup", {
       found: !!superAdmin,
       error: superAdminError?.message,
       status: superAdmin?.status,
@@ -67,13 +67,13 @@ export async function POST(request: NextRequest) {
     if (superAdmin) {
       if (superAdmin.status !== "active") {
         console.log(
-          "[v0] resolve-role: Super admin inactive, status:",
+          "[v0] resolve-role: Administrative account inactive, status:",
           superAdmin.status,
         );
         return NextResponse.json(
           {
             type: "inactive",
-            message: `Your super admin account is ${superAdmin.status}. Contact the system administrator.`,
+            message: `Your administrative account is ${superAdmin.status}. Contact the system administrator.`,
           },
           { status: 403 },
         );
