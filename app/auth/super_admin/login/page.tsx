@@ -54,41 +54,27 @@ export default function SuperAdminLoginPage() {
   const [factorId, setFactorId] = useState("");
 
   const [qrCode, setQrCode] = useState("");
-  const [lockedUntil, setLockedUntil] = useState(0);
+  const [verificationBlocked, setVerificationBlocked] = useState(false);
   const codeInput = React.useRef<HTMLInputElement>(null);
-  React.useEffect(() => {
-    if (!lockedUntil) return;
-    const timeout = setTimeout(
-      () => {
-        setLockedUntil(0);
-        setErrorMessage("");
-      },
-      Math.max(0, lockedUntil - Date.now()),
-    );
-    return () => clearTimeout(timeout);
-  }, [lockedUntil]);
+
   function showFailure(
-    data: { code?: string; retryAfter?: number; error?: string },
+    data: { code?: string; error?: string },
     fallback: string,
   ) {
-    if (data.code === "SIGN_IN_LOCKED" && data.retryAfter) {
-      const until = Date.now() + data.retryAfter * 1000;
-      setLockedUntil(until);
-      setErrorMessage(
-        "Sign-in is locked after three failed attempts. Try again on " +
-          new Date(until).toLocaleString(undefined, {
-            dateStyle: "medium",
-            timeStyle: "short",
-          }) +
-          ".",
-      );
+    if (data.code === "SIGN_IN_LOCKED") {
       setPassword("");
-    } else setErrorMessage(data.error || fallback);
+      setVerificationBlocked(requiresMFA);
+      setErrorMessage(
+        "Sign-in is temporarily unavailable. Please try again later.",
+      );
+      return;
+    }
+    setErrorMessage(data.error || fallback);
   }
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (isLoading || lockedUntil) return;
+    if (isLoading) return;
     setErrorMessage("");
     setIsLoading(true);
 
@@ -149,7 +135,7 @@ export default function SuperAdminLoginPage() {
 
   const handleMFAVerification = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (isLoading || lockedUntil) return;
+    if (isLoading || verificationBlocked) return;
     setErrorMessage("");
     setIsLoading(true);
 
@@ -234,7 +220,7 @@ export default function SuperAdminLoginPage() {
                   pasteTransformer={(text) =>
                     text.replace(/\D/g, "").slice(0, 6)
                   }
-                  disabled={isLoading || !!lockedUntil}
+                  disabled={isLoading || verificationBlocked}
                   required
                   containerClassName="w-full justify-center"
                 >
@@ -250,7 +236,9 @@ export default function SuperAdminLoginPage() {
                 </InputOTP>
               </div>
               <Button
-                disabled={isLoading || !!lockedUntil || mfaCode.length !== 6}
+                disabled={
+                  isLoading || verificationBlocked || mfaCode.length !== 6
+                }
                 className="w-full"
               >
                 {isLoading ? "Verifying…" : "Verify and continue"}
@@ -261,6 +249,7 @@ export default function SuperAdminLoginPage() {
                 disabled={isLoading}
                 onClick={() => {
                   setRequiresMFA(false);
+                  setVerificationBlocked(false);
                   setMfaCode("");
                 }}
               >
@@ -465,7 +454,7 @@ export default function SuperAdminLoginPage() {
                   {bot.field}
                   <Button
                     type="submit"
-                    disabled={isLoading || !!lockedUntil || !bot.ready}
+                    disabled={isLoading || !bot.ready}
                     className="w-full h-12 bg-gradient-to-r from-[#0055E7] to-[#062363] hover:from-[#0044B8] hover:to-red-800 text-white font-semibold"
                   >
                     {isLoading ? (
@@ -500,22 +489,6 @@ export default function SuperAdminLoginPage() {
                   </Button>
                 </form>
               </>
-            )}
-
-            {/* Security Notice */}
-            {!requiresMFA && (
-              <div className="mt-8 p-4 rounded-xl bg-[#062363]/10 border border-[#062363]/20">
-                <div className="flex items-start gap-3">
-                  <AlertCircle className="h-5 w-5 text-red-400 mt-0.5" />
-                  <div>
-                    <p className="text-sm text-gray-300">
-                      <strong className="text-white">Security Notice:</strong>{" "}
-                      Three failed password or authenticator attempts lock
-                      sign-in for 24 hours.
-                    </p>
-                  </div>
-                </div>
-              </div>
             )}
 
             {!requiresMFA && (

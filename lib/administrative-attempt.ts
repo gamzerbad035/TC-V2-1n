@@ -28,18 +28,16 @@ export function administrativeAttempt(email: string | undefined) {
     held = action === "begin" && data === 0;
     if (data === 0) return null;
     const busy = data === -1;
-    const retry = busy ? 2 : data;
     return NextResponse.json(
       {
         code: busy ? "SIGN_IN_BUSY" : "SIGN_IN_LOCKED",
         error: busy
           ? "A sign-in attempt is already in progress. Please wait."
-          : `Sign-in is locked for 24 hours after three failed attempts.`,
-        retryAfter: retry,
+          : "Sign-in is temporarily unavailable. Please try again later.",
       },
       {
         status: 429,
-        headers: { "Retry-After": String(retry), "Cache-Control": "no-store" },
+        headers: { "Cache-Control": "no-store" },
       },
     );
   }
