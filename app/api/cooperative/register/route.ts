@@ -158,7 +158,7 @@ export async function POST(request: Request) {
 
     const supabase = createAdminClient();
 
-    // Every new registration requires background review. Trials have no payment.
+    // Only the verified registration path can start a trial. Paid plans remain gated.
     const isTrial = selectedPlan === "trial";
 
     const orgSlug = body.portalSubdomain;
@@ -230,8 +230,10 @@ export async function POST(request: Request) {
     // Generate cooperative ID
     const coopId = `COOP${Date.now().toString().slice(-8)}`;
 
-    // Create organization
-    // Registration and payment never grant access before background approval.
+    // Use one server timestamp for the full seven-day term. Never trust client dates.
+    const start = Date.now();
+    const trialStart = new Date(start).toISOString();
+    const trialEnd = new Date(start + 7 * 24 * 60 * 60 * 1000).toISOString();
     const { data: orgData, error: orgError } = await supabase
       .from("organizations")
       .insert({
@@ -241,11 +243,11 @@ export async function POST(request: Request) {
         portal_subdomain: body.portalSubdomain,
         ...profileAliases(profile.data),
         subscription_plan: selectedPlan,
-        subscription_status: "pending_payment",
-        subscription_start_date: null,
-        subscription_end_date: null,
-        // Access to paid features remains gated by subscription_status.
-        status: "pending",
+        subscription_status: isTrial ? "trial" : "pending_payment",
+        subscription_start_date: isTrial ? trialStart : null,
+        subscription_end_date: isTrial ? trialEnd : null,
+        status: isTrial ? "active" : "pending",
+        ...(isTrial && { approved_at: trialStart, approved_by: "system_auto_trial" }),
       })
       .select()
       .single();
@@ -253,7 +255,7 @@ export async function POST(request: Request) {
     if (orgError) {
       // Rollback: delete auth user
       await supabase.auth.admin.deleteUser(authData.user.id);
-      console.error("[v0] Org creation error:", orgError);
+      console.error("Organization creation failed", { code: orgError.code });
 
       // Handle specific constraint violations with user-friendly messages
       const userFriendlyMessage = getConstraintViolationMessage(
@@ -262,7 +264,7 @@ export async function POST(request: Request) {
 
       return NextResponse.json(
         {
-          error: orgError.code === "23505" && /portal_subdomain|slug/.test(orgError.message) ? "That cooperative address was just reserved. Choose another." : userFriendlyMessage,
+          error: orgError.code === "23505" && /portal_subdomain|slug|cooperative address.*reserved/i.test(orgError.message) ? "That cooperative address was just reserved. Choose another." : userFriendlyMessage,
           code: orgError.code || "ORG_CREATE_ERROR",
           details:
             process.env.NODE_ENV === "development"
@@ -339,7 +341,13 @@ export async function POST(request: Request) {
     let confirmationEmailSent = false;
     try {
       confirmationEmailSent = await sendRegistrationOpened(
-        { id: orgData.id, name: orgName, cooperative_id: coopId },
+        {
+          id: orgData.id,
+          name: orgName,
+          cooperative_id: coopId,
+          portal_subdomain: orgData.portal_subdomain,
+          status: orgData.status,
+        },
         adminEmail,
         isTrial,
       );
@@ -380,8 +388,8 @@ export async function POST(request: Request) {
       planName: planDetails.name,
       priceNaira: planDetails.priceNaira,
       isTrial,
-      status: "pending",
-      trialEndDate: undefined,
+      status: orgData.status,
+      trialEndDate: isTrial ? orgData.subscription_end_date : undefined,
     });
   } catch (error) {
     console.error("[v0] Registration error:", error);

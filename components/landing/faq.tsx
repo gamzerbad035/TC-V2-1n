@@ -12,7 +12,7 @@ const faqs = [
   {
     question: "Can I start for free?",
     answer:
-      "Yes. Register online and choose the 7-day free trial. No payment or demo booking is required. Your trial starts after account approval and includes up to 10 members and one administrator. Choose a paid plan whenever you are ready.",
+      "Yes. Register online and choose the 7-day free trial. No payment or demo booking is required. Your trial starts when you verify your email and includes up to 10 members and one administrator. Choose a paid plan whenever you are ready.",
   },
   {
     question: "What payment methods do you accept?",

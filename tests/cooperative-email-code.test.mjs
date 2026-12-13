@@ -152,4 +152,8 @@ test("registration emails escape applicant content and describe review without v
   assert.ok(d.html.includes("24–48"));
   assert.ok(d.html.includes("after payment"));
   assert.ok(!d.html.includes("/auth/confirm"));
+  const trial = registrationOpenedEmail("Unity", "COOP321", true, "https://unity.coovantaos.com.ng/login");
+  assert.match(trial.html, /seven-day trial is active/);
+  assert.match(trial.html, /unity\.coovantaos\.com\.ng\/login/);
+  assert.doesNotMatch(trial.html, /awaiting review|24–48/);
 });

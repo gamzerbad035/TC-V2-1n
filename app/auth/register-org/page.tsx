@@ -293,6 +293,11 @@ export default function RegisterOrgPage() {
         }
         if (!/^\d{6}$/.test(emailCode))
           throw Error("Enter the six-digit verification code.");
+        if (formData.selectedPlan === "trial") {
+          if (!formData.receivingAccountConsent)
+            throw Error("Authorize receiving-account setup to start your trial.");
+          if (!bot.ready) throw Error("Complete the security check to continue.");
+        }
         const response = await fetch("/api/cooperative/registration-email", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -303,7 +308,7 @@ export default function RegisterOrgPage() {
           throw Error(value.error || "The code could not be verified.");
         setVerifiedEmail(email);
         setEmailCode("");
-        return;
+        if (formData.selectedPlan !== "trial") return;
       }
       if (!formData.receivingAccountConsent)
         throw Error("Authorize receiving-account setup to continue.");
@@ -335,9 +340,7 @@ export default function RegisterOrgPage() {
           subscriptionPlan: formData.selectedPlan,
           address: fullAddress,
         }),
-      });
-
-      bot.reset();
+      }).finally(bot.reset);
       const data = await response.json();
 
       if (!response.ok) {
@@ -468,7 +471,9 @@ export default function RegisterOrgPage() {
                         : codeSentTo ===
                             formData.adminEmail.trim().toLowerCase()
                           ? `We sent a six-digit code to ${codeSentTo}.`
-                          : `Complete the security check, then request a verification code for ${formData.adminEmail}.`}
+                          : bot.field
+                            ? `Complete the security check, then request a verification code for ${formData.adminEmail}.`
+                            : `Request a verification code for ${formData.adminEmail}.`}
                     </p>
                   </div>
                   {verifiedEmail !==
@@ -564,9 +569,8 @@ export default function RegisterOrgPage() {
                     <Alert className="border-blue-200 bg-blue-50">
                       <AlertCircle className="h-4 w-4 text-blue-600" />
                       <AlertDescription className="text-sm text-blue-800">
-                        {formData.selectedPlan === "trial"
-                          ? "Start your seven-day trial after account approval. No payment required."
-                          : ""}
+                        Your seven-day trial starts as soon as you verify your email.
+                        No payment required.
                       </AlertDescription>
                     </Alert>
                   )}
@@ -613,7 +617,7 @@ export default function RegisterOrgPage() {
                       </div>
                       <p className="text-xs text-muted-foreground">
                         Your administrator, members and staff will use this
-                        address after approval.
+                        address when your account is active.
                       </p>
                     </div>
                     <div className="grid gap-2">
@@ -1065,7 +1069,7 @@ export default function RegisterOrgPage() {
               )}
               {currentStep === 5 && bot.field}
               {/* Navigation Buttons */}
-              <div className="mt-6 flex justify-between">
+              <div className="mt-6 flex flex-wrap justify-between gap-2">
                 {currentStep > 1 ? (
                   <Button
                     type="button"
@@ -1079,8 +1083,10 @@ export default function RegisterOrgPage() {
                   <div />
                 )}
 
+                {/* Avoid turning the same DOM button into a submit during the Next click. */}
                 {currentStep < 5 ? (
                   <Button
+                    key="next"
                     type="button"
                     disabled={isLoading}
                     onClick={handleNext}
@@ -1090,10 +1096,12 @@ export default function RegisterOrgPage() {
                   </Button>
                 ) : (
                   <Button
+                    key="verify"
                     type="submit"
                     disabled={
                       isLoading ||
-                      ((codeSentTo !==
+                      ((formData.selectedPlan === "trial" ||
+                        codeSentTo !==
                         formData.adminEmail.trim().toLowerCase() ||
                         verifiedEmail ===
                           formData.adminEmail.trim().toLowerCase()) &&
@@ -1110,9 +1118,9 @@ export default function RegisterOrgPage() {
                       "Send verification code"
                     ) : verifiedEmail !==
                       formData.adminEmail.trim().toLowerCase() ? (
-                      "Verify email"
+                      formData.selectedPlan === "trial" ? "Verify & start trial" : "Verify email"
                     ) : formData.selectedPlan === "trial" ? (
-                      "Complete registration"
+                      "Start trial"
                     ) : (
                       "Proceed to payment"
                     )}

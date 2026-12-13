@@ -22,7 +22,17 @@ export function registrationOpenedEmail(
   name: string,
   id: string,
   trial: boolean,
+  loginUrl?: string,
 ) {
+  if (trial && loginUrl) {
+    return {
+      subject: "Your CoovantaOS seven-day trial is active",
+      html: registrationEmail(
+        "Your seven-day trial is active",
+        `<p>Welcome to CoovantaOS, <strong>${escape(name)}</strong>.</p><p>No payment is required. You can add up to 10 members.</p><p>Cooperative ID: <strong>${escape(id)}</strong></p><p><a href="${escape(loginUrl)}">Sign in to your cooperative</a> with your Cooperative ID and password.</p>`,
+      ),
+    };
+  }
   return {
     subject: "Welcome to CoovantaOS — account created",
     html: registrationEmail(

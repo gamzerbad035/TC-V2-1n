@@ -116,7 +116,7 @@ test("every cooperative profile field is required, preserved and frozen separate
   );
 });
 
-test("registration prepares checkout without granting access or starting paid/trial time before background approval", async () => {
+test("verified registration gates paid access and starts a seven-day trial without checkout", async () => {
   const s = { rows: [], authCalls: 0 };
   globalThis.__profileRegistration = s;
   const { POST } = await bundle(
@@ -145,6 +145,7 @@ test("registration prepares checkout without granting access or starting paid/tr
     assert.equal(s.authCalls, 0);
     s.verified = false;
     assert.equal((await POST(request(registration))).status, 403);
+    assert.equal((await POST(request({ ...registration, subscriptionPlan: "trial" }))).status, 403);
     assert.equal(s.authCalls, 0);
     s.verified = true;
     let response = await POST(request(registration));
@@ -163,12 +164,18 @@ test("registration prepares checkout without granting access or starting paid/tr
     assert.equal(org.organization_type, "staff");
     s.rows = [];
     response = await POST(
-      request({ ...registration, subscriptionPlan: "trial" }),
+      request({ ...registration, subscriptionPlan: "trial", subscription_end_date: "2099-01-01" }),
     );
     assert.equal(response.status, 200);
     org = s.rows.find((x) => x.table === "organizations").row;
-    assert.equal(org.subscription_status, "pending_payment");
-    assert.equal(org.subscription_end_date, null);
+    result = await response.json();
+    assert.equal(result.checkoutUrl, undefined);
+    assert.equal(result.status, "active");
+    assert.equal(result.trialEndDate, org.subscription_end_date);
+    assert.equal(org.subscription_status, "trial");
+    assert.equal(org.approved_at, org.subscription_start_date);
+    assert.ok(Math.abs(Date.now() - Date.parse(org.subscription_start_date)) < 60000);
+    assert.equal(Date.parse(org.subscription_end_date) - Date.parse(org.subscription_start_date), 604800000);
     assert.equal(
       s.rows.find((x) => x.table === "cooperative_wallets").row.balance,
       0,
