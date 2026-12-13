@@ -16,7 +16,6 @@ const BRAND_NAME = "CoovantaOS";
 const BRAND_DOMAIN = "coovantaos.com.ng";
 
 interface SendEmailParams {
-  idempotencyKey?: string;
   to: string;
   subject: string;
   html: string;
@@ -34,7 +33,6 @@ function generateMessageId(prefix = "msg"): string {
 
 export async function sendEmail({
   to,
-  idempotencyKey,
   subject,
   html,
   text,
@@ -68,7 +66,7 @@ export async function sendEmail({
       replyTo: replyTo || `support@${BRAND_DOMAIN}`,
       headers,
       tags: tags || [{ name: "brand", value: BRAND_NAME.toLowerCase() }],
-    }, idempotencyKey ? { idempotencyKey } : undefined);
+    });
 
     if (error || !data?.id) {
       console.error("Email send error:", error);
