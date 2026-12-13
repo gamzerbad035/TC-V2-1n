@@ -1,231 +1,129 @@
+import { randomInt } from "node:crypto";
+import { NextResponse } from "next/server";
 import { platformActor, recordAdminEvent } from "@/lib/console/server";
 import { sendAdminInvitation } from "@/lib/admin-invitation";
-import { type NextRequest, NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import {
-  SUBSCRIPTION_PLANS,
-  type SubscriptionPlan,
-  calculateSubscriptionEndDate,
-} from "@/lib/utils/subscription";
-import { sendEmail, emailTemplates } from "@/lib/email";
+import { removeOrphanedAuthUser } from "@/lib/remove-orphaned-auth-user";
+import { normalizeEmail, validPassword } from "@/lib/auth-input";
+import { SUBSCRIPTION_PLANS } from "@/lib/utils/subscription";
+import { validateCooperativeForm } from "@/lib/validation/cooperative-form";
+import { BASE_DOMAIN } from "@/lib/cooperative-domain-policy";
 
-// Generate unique cooperative ID
-function generateCooperativeId(): string {
-  // Format: COOP + 8 random digits
-  const randomDigits = Math.floor(10000000 + Math.random() * 90000000);
-  return `COOP${randomDigits}`;
-}
+const fail = (error: string, status: number) =>
+  NextResponse.json({ error }, { status });
 
-export async function POST(request: NextRequest) {
+export async function POST(request: Request) {
   try {
-    const consoleActor = await platformActor();
-    if (!consoleActor)
-      return NextResponse.json(
-        { error: "Active platform administrator with MFA required" },
-        { status: 403 },
+    const actor = await platformActor();
+    if (!actor)
+      return fail("Active administrative access with MFA is required.", 403);
+    const body = await request.json().catch(() => null);
+    const field = (key: string) =>
+      typeof body?.[key] === "string" ? body[key].trim() : "";
+    const name = field("name");
+    const email = normalizeEmail(body?.email);
+    const phone = field("phone");
+    const address = field("address");
+    const adminName = field("adminName");
+    const plan = field("subscriptionPlan");
+    const password = body?.password;
+    if (!Object.hasOwn(SUBSCRIPTION_PLANS, plan))
+      return fail("Choose a valid subscription plan.", 400);
+    if (!validPassword(password))
+      return fail(
+        "Use 8–72 characters with uppercase, lowercase, a number and a symbol.",
+        400,
       );
-    const supabase = await createClient();
-
-    // Verify super admin
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    if (!user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    const { data: superAdmin } = await supabase
-      .from("super_admins")
-      .select("*")
-      .eq("user_id", user.id)
-      .single();
-
-    if (!superAdmin) {
-      return NextResponse.json(
-        { error: "Administrative access is required." },
-        { status: 403 },
-      );
-    }
-
-    const body = await request.json();
-    const {
+    const errors = validateCooperativeForm({
       name,
       email,
       phone,
       address,
       adminName,
       password,
-      subscriptionPlan = "standard_annual",
-    } = body;
+      planType: plan,
+    });
+    if (errors.length) return fail(errors[0].message, 400);
 
-    // Validate the subscription plan
-    const validPlans = Object.keys(SUBSCRIPTION_PLANS) as SubscriptionPlan[];
-    const selectedPlan: SubscriptionPlan = validPlans.includes(subscriptionPlan)
-      ? subscriptionPlan
-      : "standard_annual";
-    const planDetails = SUBSCRIPTION_PLANS[selectedPlan];
-
-    // Generate unique cooperative ID
-    let cooperativeId = generateCooperativeId();
-    let isUnique = false;
-
-    // Ensure uniqueness
-    while (!isUnique) {
-      const { data: existing } = await supabase
-        .from("organizations")
-        .select("id")
-        .eq("cooperative_id", cooperativeId)
-        .maybeSingle();
-
-      if (!existing) {
-        isUnique = true;
-      } else {
-        cooperativeId = generateCooperativeId();
-      }
-    }
-
-    // Generate slug from name
-    const slug =
-      name
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, "-")
-        .replace(/^-|-$/g, "") +
-      "-" +
-      Math.random().toString(36).substring(2, 6);
-
-    const cooperativePassword = password;
-
-    const adminClient = createAdminClient();
-
-    const { data: authData, error: authError } =
-      await adminClient.auth.admin.createUser({
-        email,
-        password: cooperativePassword,
-        email_confirm: true, // Auto-confirm email
-        user_metadata: {
-          full_name: adminName,
-          role: "cooperative_admin",
-        },
-      });
-
-    if (authError || !authData.user) {
-      console.error("[v0] Auth error:", authError);
-      throw new Error(`Failed to create user account: ${authError?.message}`);
-    }
-
-    console.log("[v0] User created successfully:", authData.user.id);
-
-    // Calculate subscription dates based on selected plan
-    const subscriptionStartDate = new Date();
-    const subscriptionEndDate = calculateSubscriptionEndDate(
-      subscriptionStartDate,
-      selectedPlan,
-    );
-
-    // Determine initial subscription status based on plan
-    const initialSubscriptionStatus =
-      selectedPlan === "trial" ? "trial" : "active";
-
-    const { data: org, error: orgError } = await adminClient
-      .from("organizations")
-      .insert({
-        name,
-        email,
-        phone,
-        address,
-        slug,
-        cooperative_id: cooperativeId,
-        subscription_plan: selectedPlan,
-        subscription_end_date: subscriptionEndDate.toISOString(),
-        subscription_start_date: subscriptionStartDate.toISOString(),
-        status: "active",
-        subscription_status: initialSubscriptionStatus,
-        admin_created: true,
-        approved_by: user.id,
-        approved_at: new Date().toISOString(),
-      })
-      .select()
-      .single();
-
-    if (orgError || !org) {
-      await adminClient.auth.admin.deleteUser(authData.user.id);
-      console.error("[v0] Org creation error:", orgError);
-      throw new Error(`Failed to create organization: ${orgError?.message}`);
-    }
-
-    console.log("[v0] Organization created:", org.id);
-
-    const { error: adminLinkError } = await adminClient
-      .from("organization_admins")
-      .insert({
-        user_id: authData.user.id,
-        organization_id: org.id,
-        full_name: adminName,
-        email: email,
-        role: "cooperative_admin",
-        is_primary: true,
-      });
-
-    if (adminLinkError) {
-      await adminClient.from("organizations").delete().eq("id", org.id);
-      await adminClient.auth.admin.deleteUser(authData.user.id);
-      console.error("[v0] Admin link error:", adminLinkError);
-      throw new Error(`Failed to link admin: ${adminLinkError.message}`);
-    }
-
-    console.log("[v0] Admin linked to organization_admins successfully");
-
-    const { error: coopUserError } = await adminClient
-      .from("cooperative_users")
-      .insert({
-        user_id: authData.user.id,
-        organization_id: org.id,
-        full_name: adminName,
-        email: email,
-        role: "admin",
-        status: "active",
-      });
-
-    if (coopUserError) {
-      console.error(
-        "[v0] Warning - Failed to add to cooperative_users:",
-        coopUserError,
+    const db = createAdminClient();
+    const { data: auth, error: authError } = await db.auth.admin.createUser({
+      email,
+      password,
+      email_confirm: true,
+      user_metadata: { full_name: adminName, role: "cooperative_admin" },
+    });
+    if (authError || !auth.user) {
+      if (
+        authError?.code === "email_exists" ||
+        /already.*(registered|exists)/i.test(authError?.message || "")
+      )
+        return fail("An account already uses this email address.", 409);
+      return fail(
+        "Unable to create the administrator login. Check the email and password and retry.",
+        400,
       );
-    } else {
-      console.log("[v0] Admin added to cooperative_users successfully");
     }
-
+    const owner = auth.user.id;
+    let org;
+    try {
+      const { data, error } = await db.rpc(
+        "create_administrative_cooperative",
+        {
+          p_actor: actor.userId,
+          p_owner: owner,
+          p_name: name,
+          p_email: email,
+          p_phone: phone,
+          p_address: address,
+          p_contact: adminName,
+          p_plan: plan,
+          p_code: `COOP${randomInt(10000000, 100000000)}`,
+        },
+      );
+      if (error || !data?.id || !data.portal_subdomain)
+        throw error ?? Error("Missing cooperative");
+      org = data;
+    } catch (error) {
+      // The RPC rolls back all application rows on failure. A lost response
+      // can also mean a committed transaction. Never remove a linked identity.
+      const removed = await removeOrphanedAuthUser(owner).catch(() => false);
+      if (!removed)
+        return fail(
+          "Setup could not be confirmed. Check the cooperative list before retrying.",
+          503,
+        );
+      if ((error as { code?: string })?.code === "23505")
+        return fail(
+          "This email or cooperative ID is already in use. Check the cooperative list.",
+          409,
+        );
+      return fail("The cooperative could not be created. Please retry.", 503);
+    }
     let invitationEmailSent = false;
     try {
-      await sendAdminInvitation(email);
+      await sendAdminInvitation(email, org);
       invitationEmailSent = true;
     } catch {
-      console.error("Administrator invitation could not be delivered");
+      console.error("Cooperative account invitation unavailable", {
+        organizationId: org.id,
+      });
     }
-
-    await recordAdminEvent(
-      request,
-      consoleActor,
-      "cooperative.created",
-      "success",
-      { organizationId: org.id },
-    );
-
+    await recordAdminEvent(request, actor, "cooperative.created", "success", {
+      organizationId: org.id,
+      invitationEmailSent,
+    });
     return NextResponse.json({
       success: true,
       invitationEmailSent,
-      cooperativeId,
+      cooperativeId: org.cooperative_id,
       email,
+      portalAddress: `https://${org.portal_subdomain}.${BASE_DOMAIN}/login`,
       message: "Cooperative created successfully",
     });
-  } catch (error) {
-    console.error("Error creating cooperative:", error);
-    return NextResponse.json(
-      {
-        error: error instanceof Error ? error.message : "Internal server error",
-      },
-      { status: 500 },
+  } catch {
+    return fail(
+      "Unable to confirm cooperative creation. Check the cooperative list before retrying.",
+      503,
     );
   }
 }

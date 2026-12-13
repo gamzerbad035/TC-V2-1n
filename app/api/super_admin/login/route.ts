@@ -1,13 +1,14 @@
+import { administrativeAttempt } from "@/lib/administrative-attempt";
 import { requirePlatformHost } from "@/lib/tenant-host";
 import { guardTurnstile } from "@/lib/turnstile";
 import { signInDetails } from "@/lib/sign-in-location";
 import { recordAdminEvent } from "@/lib/console/server";
 import { NextResponse } from "next/server";
 import { createClient, createAdminClient } from "@/lib/supabase/server";
-import { createSuperAdminSession } from "@/lib/super-admin-auth";
 import { allowAuthRequest } from "@/lib/auth-actions";
 import { normalizeEmail } from "@/lib/auth-input";
 export async function POST(request: Request) {
+  let attempt: ReturnType<typeof administrativeAttempt> | undefined;
   try {
     await requirePlatformHost(request);
     const body = await request.json();
@@ -29,12 +30,25 @@ export async function POST(request: Request) {
         { error: "Too many attempts. Try again later." },
         { status: 429 },
       );
+    attempt = administrativeAttempt(email);
+    const blocked = await attempt.run("begin");
+    if (blocked) return blocked;
     const supabase = await createClient();
     const { data, error } = await supabase.auth.signInWithPassword({
       email,
       password: body.password,
     });
     if (error || !data.user) {
+      if (
+        error?.code !== "invalid_credentials" &&
+        !(
+          error?.status === 400 &&
+          /invalid login credentials/i.test(error.message)
+        )
+      ) {
+        throw Error("Authentication provider unavailable");
+      }
+      const locked = await attempt.run("failure");
       await recordAdminEvent(
         request,
         null,
@@ -42,9 +56,9 @@ export async function POST(request: Request) {
         "failure",
         loginDetails,
       );
-      return NextResponse.json(
-        { error: "Invalid credentials" },
-        { status: 401 },
+      return (
+        locked ??
+        NextResponse.json({ error: "Invalid credentials" }, { status: 401 })
       );
     }
     const { data: owner } = await createAdminClient()
@@ -60,6 +74,7 @@ export async function POST(request: Request) {
         { status: 403 },
       );
     }
+    await attempt.run("release");
     await recordAdminEvent(
       request,
       {
@@ -94,15 +109,10 @@ export async function POST(request: Request) {
         qrCode = enrollment.totp.qr_code;
       }
       if (!factor) throw new Error("MFA setup failed");
-      const { data: challenge, error: challengeError } =
-        await supabase.auth.mfa.challenge({
-          factorId: factor.id,
-        });
-      if (challengeError) throw challengeError;
+      // A fresh MFA challenge is created when the code is submitted.
       return NextResponse.json({
         requiresMFA: true,
         factorId: factor.id,
-        challengeId: challenge.id,
         qrCode,
       });
     }
@@ -111,5 +121,7 @@ export async function POST(request: Request) {
       { error: "Unable to sign in. Try again later." },
       { status: 503 },
     );
+  } finally {
+    await attempt?.release();
   }
 }

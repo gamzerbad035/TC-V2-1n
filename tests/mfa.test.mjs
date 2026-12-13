@@ -12,13 +12,13 @@ test("MFA submissions ignore expired browser challenges and require native AAL2"
     "@/lib/super-admin-auth": `export const createSuperAdminSession = async () => {globalThis.__mfaRegression.sessions++}`,
     "@/lib/supabase/server": `
       export const createClient = async () => ({auth:{
-        getUser: async () => ({data:{user:{id:'owner'}}}),
+        getUser: async () => ({data:{user:{id:'owner',email:'owner@example.invalid'}}}),
         mfa: {
           challengeAndVerify: async (args) => {const s=globalThis.__mfaRegression;s.calls.push(args);return {error:s.error}},
           getAuthenticatorAssuranceLevel: async () => ({data:{currentLevel:globalThis.__mfaRegression.aal}})
         }
       }});
-      export function createAdminClient(){const q={select:()=>q,eq:()=>q,maybeSingle:async()=>({data:{id:'owner'}})};return {from:()=>q}}
+      export function createAdminClient(){const q={select:()=>q,eq:()=>q,maybeSingle:async()=>({data:{id:'owner'}})};return {from:()=>q,rpc:async()=>({data:0})}}
     `,
   };
   const result = await build({
