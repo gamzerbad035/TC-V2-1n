@@ -1,3 +1,4 @@
+import { CacReview } from "@/components/owner/cac-review";
 import { CooperativePortalEditor } from "@/components/owner/cooperative-portal-editor";
 import { notFound } from "next/navigation";
 import { requirePlatformActor } from "@/lib/console/page-access";
@@ -57,6 +58,7 @@ export default async function CooperativeAdministration({
           </p>
         </header>
         <CooperativePortalEditor id={id} subdomain={org.data.portal_subdomain} status={org.data.status}/>
+        <CacReview organization={org.data} />
         <CooperativeProfileEditor organization={org.data} />
         <Link
           className="inline-block text-sm underline"

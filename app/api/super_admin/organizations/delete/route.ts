@@ -1,3 +1,5 @@
+import { cacType } from "@/lib/cac-registration";
+import { removeDocuments } from "@/lib/cac-storage";
 import { removeOrphanedAuthUser } from "@/lib/remove-orphaned-auth-user";
 import { platformActor, recordAdminEvent } from "@/lib/console/server";
 import { createClient } from "@/lib/supabase/server";
@@ -259,6 +261,13 @@ export async function POST(request: Request) {
       );
     }
 
+    const type = cacType(organization.registration_type);
+    const documentsRemoved =
+      !type ||
+      (await removeDocuments(
+        adminClient,
+        type.documents.map(({ kind }) => `${organization.id}/${kind}`),
+      ));
     let authCleanupIncomplete = false;
     for (const id of nativeUserIds) {
       try {
@@ -285,16 +294,18 @@ export async function POST(request: Request) {
       consoleActor,
       "cooperative.deleted",
       "success",
-      { organizationId: organizationId },
+      { organizationId, documentsRemoved },
     );
 
     return NextResponse.json({
       success: true,
       authCleanupIncomplete,
-      warning: authCleanupIncomplete
-        ? "Cooperative deleted, but some authentication accounts need cleanup by support before their emails can be reused."
-        : undefined,
-      message: `Cooperative "${organization.name}" and all related data have been permanently deleted`,
+      warning: !documentsRemoved
+        ? "Cooperative deleted. Contact support to finish private document cleanup."
+        : authCleanupIncomplete
+          ? "Cooperative deleted, but some authentication accounts need cleanup by support before their emails can be reused."
+          : undefined,
+      message: `Cooperative "${organization.name}" has been deleted.`,
       deletedRecords: {
         members: memberCount,
         staff: staffCount,

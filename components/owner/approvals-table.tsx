@@ -1,4 +1,6 @@
 "use client";
+import { cacType } from "@/lib/cac-registration";
+import { CacReview } from "@/components/owner/cac-review";
 
 import type { Organization } from "@/lib/types";
 import { Badge } from "@/components/ui/badge";
@@ -54,6 +56,9 @@ export function ApprovalsTable({
   const [selectedOrgId, setSelectedOrgId] = useState<string | null>(null);
   const [localOrgs, setLocalOrgs] = useState(organizations);
   const [approvalOrgId, setApprovalOrgId] = useState<string | null>(null);
+  const reviewingCac = cacType(
+    localOrgs.find((org) => org.id === approvalOrgId)?.registration_type,
+  );
   const [reviewNotes, setReviewNotes] = useState("");
   const router = useRouter();
 
@@ -284,6 +289,7 @@ export function ApprovalsTable({
                   })()}
                 </div>
 
+                <CacReview organization={org} />
                 <p className="text-sm font-mono text-muted-foreground mb-2">
                   ID: {org.cooperative_id || org.slug}
                 </p>
@@ -400,6 +406,13 @@ export function ApprovalsTable({
               access. Approval starts the subscription term.
             </DialogDescription>
           </DialogHeader>
+          {reviewingCac && (
+            <p className="text-sm text-muted-foreground">
+              Include the result of your CAC search and document comparison. If
+              the name or {reviewingCac.prefix} number differs, resolve the
+              discrepancy before approving.
+            </p>
+          )}
           <Label htmlFor="review-notes">Background-check findings</Label>
           <Textarea
             id="review-notes"

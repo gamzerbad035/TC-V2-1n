@@ -1,4 +1,5 @@
 "use client";
+import { cacType } from "@/lib/cac-registration";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -107,7 +108,16 @@ export function CooperativeProfileEditor({
                             ? "email"
                             : "text"
                     }
-                    value={profile[key] || ""}
+                    readOnly={
+                      !!cacType(organization.registration_type) &&
+                      ["registration_type", "issuing_authority"].includes(key)
+                    }
+                    value={
+                      (key === "registration_type" &&
+                        cacType(organization.registration_type)?.label) ||
+                      profile[key] ||
+                      ""
+                    }
                     onChange={(event) =>
                       setProfile((previous) => ({
                         ...previous,
