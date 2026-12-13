@@ -364,3 +364,178 @@ test("a new unpaid cooperative activates once only after live verified settlemen
   }
 });
 
+
+test("CAC registration requires distinct private documents for the selected entity and rolls back failed uploads", async () => {
+  const state = {
+    files: new Map(),
+    authCalls: 0,
+    rows: [],
+    verified: false,
+    bucket: null,
+  };
+  const storage = {
+    getBucket: async () => ({ data: state.bucket, error: !state.bucket }),
+    createBucket: async (_, options) => {
+      state.bucket = options;
+    },
+    from: () => ({
+      upload: async (key, data, options) => {
+        if (key.endsWith(state.failKind)) return { error: true };
+        state.files.set(key, new Blob([data], { type: options.contentType }));
+        return { error: null };
+      },
+      remove: async (paths) => {
+        paths.forEach((p) => state.files.delete(p));
+        return { error: null };
+      },
+      download: async (key) => ({ data: state.files.get(key) }),
+    }),
+  };
+  globalThis.__cac = {
+    state,
+    client: {
+      storage,
+      rpc: async () => ({ data: true }),
+      auth: {
+        admin: {
+          createUser: async () => {
+            state.authCalls++;
+            return state.failAuth
+              ? { error: { message: "unavailable" } }
+              : { data: { user: { id: "owner" } } };
+          },
+        },
+      },
+      from: (table) => {
+        let row;
+        const q = {
+          select: () => q,
+          eq: () => q,
+          maybeSingle: async () => ({ data: state.reviewOrg }),
+          insert: (value) => {
+            row = value;
+            if (table === "organizations") state.rows.push(row);
+            return q;
+          },
+          single: async () => ({ data: row }),
+          then: (resolve) => resolve({ error: null }),
+        };
+        return q;
+      },
+    },
+  };
+  const mocks = {
+    "next/server":
+      "export const after=()=>{}; export const NextResponse=Response;",
+    "@/lib/turnstile": "export const guardTurnstile=async()=>null",
+    "@/lib/cooperative-account-setup":
+      "export const ensureCooperativeAccount=async()=>{}",
+    "@/lib/cooperative-registration-notifications":
+      "export const sendRegistrationOpened=async()=>true",
+    "@/lib/cooperative-onboarding":
+      "export const beginCooperativeOnboarding=async()=>({})",
+    "@/lib/cooperative-email-code":
+      "export const registrationEmailVerified=async()=>globalThis.__cac.state.verified;export const clearRegistrationEmail=async()=>{}",
+    "@/lib/auth-actions": "export const allowAuthRequest=async()=>true",
+    "@/lib/supabase/admin":
+      "export const createAdminClient=()=>globalThis.__cac.client",
+    "@/lib/supabase/server":
+      "export const createAdminClient=()=>globalThis.__cac.client",
+    "@/lib/console/server":
+      "export const platformActor=async()=>globalThis.__cac.state.actor;export const recordAdminEvent=async()=>globalThis.__cac.state.audit",
+  };
+  try {
+    const { POST, GET } = await bundle(
+      'export { POST } from "./app/api/cooperative/register/route"; export { GET } from "./app/api/super_admin/organizations/[id]/documents/[kind]/route";',
+      mocks,
+    );
+    const submit = (type, number, kinds, content = {}) => {
+      const payload = JSON.stringify({
+        ...registration,
+        registrationType: type,
+        registrationNumber: number,
+      });
+      const form = new FormData();
+      form.set("payload", payload);
+      for (const key of kinds || [])
+        form.append(
+          key,
+          new Blob([content[key] ?? `%PDF-1.4\n${key}\n%%EOF`], {
+            type: "application/pdf",
+          }),
+          "untrusted.pdf",
+        );
+      return POST(
+        new Request("https://example.invalid/api/cooperative/register", {
+          method: "POST",
+          body: kinds ? form : payload,
+        }),
+      );
+    };
+    const bn = ["certificate"],
+      ltd = [...bn, "statusReport", "memart"];
+    assert.equal((await submit("cac_bn", "12345", bn)).status, 403);
+    assert.equal(state.bucket, null);
+    state.verified = true;
+    for (const args of [
+      ["cac", "RC123"],
+      ["cac_ltd", "RC123"],
+      ["cac_ltd", "BN123", ltd],
+      ["cac_bn", "RC123", bn],
+      ["cac_bn", "BN0000", bn],
+      ["cac_bn", "BN1234567890123", bn],
+      ["cac_bn", "BN1e4", bn],
+      ["cac_ltd", "RC123", bn],
+      ["cac_ltd", "RC123", ltd.slice(0, 2)],
+      ["cac_bn", "123", ltd],
+      ["cac_bn", "123", bn, { certificate: "not a PDF" }],
+      ["cac_bn", "123", bn, { certificate: new Uint8Array(4000001) }],
+      ["cac_ltd", "123", ltd, { memart: "%PDF-1.4\ncertificate\n%%EOF" }],
+      ["cac_bn", "123", ["certificate", "certificate"]],
+    ])
+      assert.equal((await submit(...args)).status, 400, args[0]);
+    assert.equal(state.bucket, null);
+    state.failKind = "statusReport";
+    assert.equal((await submit("cac_ltd", "123", ltd)).status, 503);
+    assert.equal(state.files.size, 0);
+    assert.equal(state.bucket.public, false);
+    state.bucket.public = true;
+    assert.equal((await submit("cac_bn", "123", bn)).status, 503);
+    assert.equal(state.authCalls, 0);
+    state.bucket.public = false;
+    state.failKind = null;
+    state.failAuth = true;
+    assert.equal((await submit("cac_bn", "123", bn)).status, 409);
+    assert.equal(state.files.size, 0);
+    state.failAuth = false;
+    assert.equal((await submit("cac_bn", "bn-00123", bn)).status, 200);
+    assert.equal((await submit("cac_ltd", "12345", ltd)).status, 200);
+    const [business, company] = state.rows;
+    assert.equal(business.registration_number, "BN00123");
+    assert.equal(company.registration_number, "RC12345");
+    assert.equal(company.issuing_authority, "Corporate Affairs Commission");
+    assert.equal(state.files.size, 4);
+    assert.ok(state.files.has(company.id + "/memart"));
+    const download = (kind) =>
+      GET(new Request("https://example.invalid"), {
+        params: Promise.resolve({ id: state.reviewOrg.id, kind }),
+      });
+    state.reviewOrg = business;
+    assert.equal((await download("certificate")).status, 403);
+    state.actor = { userId: "owner" };
+    state.audit = true;
+    assert.equal((await download("memart")).status, 404);
+    assert.equal((await download("../certificate")).status, 404);
+    state.reviewOrg = company;
+    state.audit = false;
+    assert.equal((await download("certificate")).status, 503);
+    state.audit = true;
+    const response = await download("memart");
+    assert.equal(response.status, 200);
+    assert.match(response.headers.get("cache-control"), /no-store/);
+    assert.match(response.headers.get("content-disposition"), /^attachment;/);
+    assert.match(await response.text(), /memart/);
+  } finally {
+    delete globalThis.__cac;
+  }
+});

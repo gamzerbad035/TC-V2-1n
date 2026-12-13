@@ -1,3 +1,12 @@
+import {
+  CAC_AUTHORITY,
+  CAC_LIMIT_MESSAGE,
+  cacType,
+  cacNumber,
+  namesCacAuthority,
+  type CacFiles,
+} from "@/lib/cac-registration";
+import { readDocuments, stageDocuments } from "@/lib/cac-storage";
 import { validCooperativeSubdomain } from "@/lib/cooperative-domain-policy";
 import { ensureCooperativeAccount } from "@/lib/cooperative-account-setup";
 import { guardTurnstile } from "@/lib/turnstile";
@@ -25,8 +34,37 @@ import {
 } from "@/lib/utils/subscription-validation";
 
 export async function POST(request: Request) {
+  let staged: ReturnType<typeof stageDocuments> | undefined;
   try {
-    const body = await request.json();
+    if (Number(request.headers.get("content-length")) > 4_300_000)
+      return NextResponse.json({ error: CAC_LIMIT_MESSAGE }, { status: 413 });
+    let form: FormData | null = null;
+    let body;
+    try {
+      if (
+        request.headers.get("content-type")?.startsWith("multipart/form-data")
+      ) {
+        form = await request.formData();
+        const payload = form.get("payload");
+        if (
+          typeof payload !== "string" ||
+          form.getAll("payload").length !== 1 ||
+          payload.length > 64_000
+        )
+          throw Error();
+        body = JSON.parse(payload);
+      } else body = await request.json();
+      if (!body || typeof body !== "object" || Array.isArray(body))
+        throw Error();
+    } catch {
+      return NextResponse.json(
+        {
+          error:
+            "Invalid registration form. Please check your details and files.",
+        },
+        { status: 400 },
+      );
+    }
     const botError = await guardTurnstile(
       request,
       body.turnstileToken,
@@ -42,7 +80,37 @@ export async function POST(request: Request) {
       subscriptionPlan = "standard_annual",
     } = body;
 
-    if (!validCooperativeSubdomain(body.portalSubdomain)) return NextResponse.json({error:"Choose a cooperative address using 3–40 lowercase letters, numbers or hyphens, starting with a letter."},{status:400});
+    if (!validCooperativeSubdomain(body.portalSubdomain))
+      return NextResponse.json(
+        {
+          error:
+            "Choose a cooperative address using 3–40 lowercase letters, numbers or hyphens, starting with a letter.",
+        },
+        { status: 400 },
+      );
+    const cac = cacType(body.registrationType);
+    if (cac) {
+      const number = cacNumber(cac, body.registrationNumber);
+      if (!number)
+        return NextResponse.json(
+          { error: `Enter a valid ${cac.prefix} number from the certificate.` },
+          { status: 400 },
+        );
+      body.registrationNumber = number;
+      body.issuingAuthority = CAC_AUTHORITY;
+    } else if (
+      form ||
+      namesCacAuthority(body.issuingAuthority) ||
+      !["state", "union"].includes(body.registrationType)
+    ) {
+      return NextResponse.json(
+        {
+          error:
+            "Choose Business Name, Limited Company, State Cooperative Ministry or Union/Association.",
+        },
+        { status: 400 },
+      );
+    }
     const profile = registrationProfile(body);
     if (!profile.success)
       return NextResponse.json(
@@ -156,15 +224,42 @@ export async function POST(request: Request) {
         { status: 403 },
       );
 
+    let documents: CacFiles | undefined;
+    if (cac) {
+      const result = await readDocuments(cac, form);
+      if ("error" in result)
+        return NextResponse.json(
+          { error: result.error, code: "CAC_DOCUMENTS_INVALID" },
+          { status: 400 },
+        );
+      documents = result.files;
+    }
     const supabase = createAdminClient();
 
     // Only the verified registration path can start a trial. Paid plans remain gated.
     const isTrial = selectedPlan === "trial";
 
     const orgSlug = body.portalSubdomain;
-    const {data: addressAvailable,error: addressError} = await supabase.rpc("cooperative_subdomain_available",{p_name:body.portalSubdomain});
-    if(addressError) return NextResponse.json({error:"Cooperative address verification is unavailable. Please retry."},{status:503});
-    if(addressAvailable !== true) return NextResponse.json({error:"That cooperative address is already reserved. Choose another."},{status:409});
+    const { data: addressAvailable, error: addressError } = await supabase.rpc(
+      "cooperative_subdomain_available",
+      { p_name: body.portalSubdomain },
+    );
+    if (addressError)
+      return NextResponse.json(
+        {
+          error:
+            "Cooperative address verification is unavailable. Please retry.",
+        },
+        { status: 503 },
+      );
+    if (addressAvailable !== true)
+      return NextResponse.json(
+        {
+          error:
+            "That cooperative address is already reserved. Choose another.",
+        },
+        { status: 409 },
+      );
 
     // Check for duplicate organization email
     const { data: existingOrgEmail } = await supabase
@@ -194,6 +289,20 @@ export async function POST(request: Request) {
       );
     }
 
+    if (cac && documents) {
+      staged = stageDocuments(supabase, cac, documents);
+      try {
+        await staged.upload();
+      } catch {
+        return NextResponse.json(
+          {
+            error:
+              "CAC documents could not be saved securely. Please retry. No account was created.",
+          },
+          { status: 503 },
+        );
+      }
+    }
     // Confirm only after the server has verified the registration email code.
     const { data: authData, error: authError } =
       await supabase.auth.admin.createUser({
@@ -237,6 +346,7 @@ export async function POST(request: Request) {
     const { data: orgData, error: orgError } = await supabase
       .from("organizations")
       .insert({
+        ...(staged && { id: staged.id }),
         cooperative_id: coopId,
         receiving_account_consent: body.receivingAccountConsent === true,
         slug: orgSlug,
@@ -247,7 +357,10 @@ export async function POST(request: Request) {
         subscription_start_date: isTrial ? trialStart : null,
         subscription_end_date: isTrial ? trialEnd : null,
         status: isTrial ? "active" : "pending",
-        ...(isTrial && { approved_at: trialStart, approved_by: "system_auto_trial" }),
+        ...(isTrial && {
+          approved_at: trialStart,
+          approved_by: "system_auto_trial",
+        }),
       })
       .select()
       .single();
@@ -264,7 +377,13 @@ export async function POST(request: Request) {
 
       return NextResponse.json(
         {
-          error: orgError.code === "23505" && /portal_subdomain|slug|cooperative address.*reserved/i.test(orgError.message) ? "That cooperative address was just reserved. Choose another." : userFriendlyMessage,
+          error:
+            orgError.code === "23505" &&
+            /portal_subdomain|slug|cooperative address.*reserved/i.test(
+              orgError.message,
+            )
+              ? "That cooperative address was just reserved. Choose another."
+              : userFriendlyMessage,
           code: orgError.code || "ORG_CREATE_ERROR",
           details:
             process.env.NODE_ENV === "development"
@@ -310,6 +429,7 @@ export async function POST(request: Request) {
       );
     }
 
+    staged = undefined; // The linked organization now owns the private documents.
     // For trial plans: initialize cooperative wallet immediately so the dashboard works on first login
     {
       const { error: walletError } = await supabase
@@ -391,16 +511,15 @@ export async function POST(request: Request) {
       status: orgData.status,
       trialEndDate: isTrial ? orgData.subscription_end_date : undefined,
     });
-  } catch (error) {
-    console.error("[v0] Registration error:", error);
+  } catch {
+    console.error("Cooperative registration could not be completed");
     return NextResponse.json(
       {
-        error:
-          error instanceof Error
-            ? error.message
-            : "An error occurred during registration",
+        error: "An error occurred during registration. Please contact support.",
       },
       { status: 500 },
     );
+  } finally {
+    if (staged) await staged.discard();
   }
 }

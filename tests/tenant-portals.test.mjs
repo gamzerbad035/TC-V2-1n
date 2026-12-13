@@ -198,6 +198,7 @@ test("registration refuses a missing/reserved address before creating an Auth id
   const m = await bundle(
     "export * from './app/api/cooperative/register/route'",
     {
+      "server-only": "",
       "next/server": `export const after=()=>{};export const NextResponse={json:(b,o)=>Response.json(b,o)}`,
       "@/lib/turnstile": `export const guardTurnstile=async()=>null`,
       "@/lib/cooperative-account-setup": `export const ensureCooperativeAccount=async()=>{}`,

@@ -21,6 +21,8 @@ export interface Organization {
   email: string
   phone?: string
   address?: string
+  registration_type?: string
+  date_of_registration?: string
   registration_number?: string
   subscription_plan?: SubscriptionPlan
   subscription_start_date?: string

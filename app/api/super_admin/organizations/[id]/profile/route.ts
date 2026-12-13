@@ -1,3 +1,4 @@
+import { CAC_AUTHORITY, cacNumber, cacType } from "@/lib/cac-registration";
 import { NextResponse } from "next/server";
 import { platformActor, recordAdminEvent } from "@/lib/console/server";
 import { createAdminClient } from "@/lib/supabase/server";
@@ -52,6 +53,29 @@ export async function PATCH(
         { error: "Cooperative not found" },
         { status: 404 },
       );
+    const previous = before as unknown as Record<string, unknown>;
+    const type = cacType(previous.registration_type);
+    if (
+      (type || cacType(parsed.data.registration_type)) &&
+      previous.registration_type !== parsed.data.registration_type
+    )
+      return NextResponse.json(
+        {
+          error:
+            "The registration type must match the submitted CAC documents.",
+        },
+        { status: 400 },
+      );
+    if (type) {
+      const number = cacNumber(type, parsed.data.registration_number);
+      if (!number)
+        return NextResponse.json(
+          { error: `Enter the ${type.prefix} number on the certificate.` },
+          { status: 400 },
+        );
+      parsed.data.registration_number = number;
+      parsed.data.issuing_authority = CAC_AUTHORITY;
+    }
     const { error } = await db
       .from("organizations")
       .update({
@@ -70,9 +94,8 @@ export async function PATCH(
         reason: body.reason.trim(),
         changed_fields: Object.keys(parsed.data).filter(
           (key) =>
-            String(
-              (before as unknown as Record<string, unknown>)[key] ?? "",
-            ) !== String(parsed.data[key as keyof typeof parsed.data]),
+            String(previous[key] ?? "") !==
+            String(parsed.data[key as keyof typeof parsed.data]),
         ),
         before,
         after: parsed.data,

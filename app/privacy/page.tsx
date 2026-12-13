@@ -26,7 +26,7 @@ export default function PrivacyPage() {
               <p className="text-sm font-medium uppercase tracking-wider text-primary">Legal</p>
               <h1 className="mt-1 text-balance text-3xl font-semibold tracking-tight text-foreground lg:text-4xl">Privacy Policy</h1>
               <p className="mt-3 max-w-xl text-pretty leading-relaxed text-muted-foreground">How CoovantaOS collects, uses and protects your cooperative's data.</p>
-              <p className="mt-3 text-sm text-muted-foreground">Last updated: 05 January 2025</p>
+              <p className="mt-3 text-sm text-muted-foreground">Last updated: 13 December 2026</p>
             </div>
           </div>
         </div>
@@ -56,6 +56,7 @@ export default function PrivacyPage() {
 
             <h3 className="mt-4 text-lg font-medium text-foreground">b. Cooperative & Financial Data</h3>
             <ul className="list-disc space-y-2 pl-6 text-muted-foreground">
+              <li>Registration details and, for CAC applicants, a registration or incorporation certificate. Limited companies also provide a CAC Status Report and Memorandum and Articles of Association. We store these files privately so authorised platform administrators can check them against the CAC register. We log document downloads.</li>
               <li>Membership records</li>
               <li>Savings contributions</li>
               <li>Loan applications and repayment history</li>

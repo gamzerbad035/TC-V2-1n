@@ -1,4 +1,15 @@
 "use client";
+import {
+  CAC_AUTHORITY,
+  CAC_LIMIT_MESSAGE,
+  cacFilesError,
+  cacNumber,
+  namesCacAuthority,
+  cacType,
+  cacTypes,
+  type CacFiles,
+} from "@/lib/cac-registration";
+import { CacDocuments } from "@/components/auth/cac-documents";
 import { useTurnstile } from "@/components/auth/turnstile";
 import { registrationProfile } from "@/lib/cooperative-profile";
 
@@ -48,6 +59,7 @@ export default function RegisterOrgPage() {
   const [codeSentTo, setCodeSentTo] = useState("");
   const [emailCode, setEmailCode] = useState("");
   const [verifiedEmail, setVerifiedEmail] = useState("");
+  const [documents, setDocuments] = useState<CacFiles>({});
   const [currentStep, setCurrentStep] = useState(1);
   const [formData, setFormData] = useState({
     // Step 1: Subscription Plan Selection
@@ -104,6 +116,12 @@ export default function RegisterOrgPage() {
     setFormData((prev) => ({ ...prev, [field]: value }));
   };
 
+  const cac = cacType(formData.registrationType);
+  const number = cac && cacNumber(cac, formData.registrationNumber);
+  const numberHelp =
+    cac &&
+    `Enter up to 12 digits from your certificate, with or without ${cac.prefix}.`;
+
   const validateStep = (step: number): boolean => {
     setError(null);
 
@@ -147,6 +165,17 @@ export default function RegisterOrgPage() {
         return false;
       }
     } else if (step === 3) {
+      if (!cac && namesCacAuthority(formData.issuingAuthority)) {
+        setError(
+          "For CAC registration, select Business Name or Limited Company.",
+        );
+        return false;
+      }
+      if (cac && !number) {
+        setError(numberHelp);
+        document.getElementById("registrationNumber")?.focus();
+        return false;
+      }
       if (
         ![
           formData.registrationType,
@@ -171,6 +200,11 @@ export default function RegisterOrgPage() {
         return false;
       }
     } else if (step === 4) {
+      const issue = cac && cacFilesError(cac, documents);
+      if (issue) {
+        setError(issue);
+        return false;
+      }
       if (
         !formData.adminName ||
         !formData.adminRole ||
@@ -295,8 +329,11 @@ export default function RegisterOrgPage() {
           throw Error("Enter the six-digit verification code.");
         if (formData.selectedPlan === "trial") {
           if (!formData.receivingAccountConsent)
-            throw Error("Authorize receiving-account setup to start your trial.");
-          if (!bot.ready) throw Error("Complete the security check to continue.");
+            throw Error(
+              "Authorize receiving-account setup to start your trial.",
+            );
+          if (!bot.ready)
+            throw Error("Complete the security check to continue.");
         }
         const response = await fetch("/api/cooperative/registration-email", {
           method: "POST",
@@ -324,29 +361,37 @@ export default function RegisterOrgPage() {
         .filter(Boolean)
         .join(", ");
 
+      const payload = JSON.stringify({
+        ...formData,
+        registrationNumber: number ?? formData.registrationNumber,
+        turnstileToken: bot.token,
+        subscriptionPlan: formData.selectedPlan,
+        address: fullAddress,
+      });
+      const upload = new FormData();
+      if (cac) {
+        upload.set("payload", payload);
+        for (const { kind } of cac.documents) {
+          const file = documents[kind];
+          if (file) upload.set(kind, file, kind);
+        }
+      }
       const response = await fetch("/api/cooperative/register", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          ...formData,
-          turnstileToken: bot.token,
-          orgName: formData.orgName,
-          officialEmail: formData.officialEmail,
-          officialPhone: formData.officialPhone,
-          registrationNumber: formData.registrationNumber,
-          adminName: formData.adminName,
-          adminEmail: formData.adminEmail,
-          password: formData.password,
-          subscriptionPlan: formData.selectedPlan,
-          address: fullAddress,
-        }),
+        headers: cac ? undefined : { "Content-Type": "application/json" },
+        body: cac ? upload : payload,
       }).finally(bot.reset);
+      if (response.status === 413) {
+        setCurrentStep(4);
+        throw new Error(CAC_LIMIT_MESSAGE);
+      }
       const data = await response.json();
 
       if (!response.ok) {
         // Handle specific error codes with user-friendly messages
         let errorMessage = data.error || "Registration failed";
 
+        if (data.code === "CAC_DOCUMENTS_INVALID") setCurrentStep(4);
         if (data.code === "EMAIL_VERIFICATION_REQUIRED") {
           setVerifiedEmail("");
           setCodeSentTo("");
@@ -569,8 +614,8 @@ export default function RegisterOrgPage() {
                     <Alert className="border-blue-200 bg-blue-50">
                       <AlertCircle className="h-4 w-4 text-blue-600" />
                       <AlertDescription className="text-sm text-blue-800">
-                        Your seven-day trial starts as soon as you verify your email.
-                        No payment required.
+                        Your seven-day trial starts as soon as you verify your
+                        email. No payment required.
                       </AlertDescription>
                     </Alert>
                   )}
@@ -714,17 +759,33 @@ export default function RegisterOrgPage() {
                       </Label>
                       <Select
                         value={formData.registrationType}
-                        onValueChange={(value) =>
-                          handleChange("registrationType", value)
-                        }
+                        onValueChange={(value) => {
+                          if (!value || value === formData.registrationType)
+                            return;
+                          setError(null);
+                          setDocuments({});
+                          setFormData((prev) => ({
+                            ...prev,
+                            registrationType: value,
+                            registrationNumber: "",
+                            issuingAuthority: cacType(value)
+                              ? CAC_AUTHORITY
+                              : "",
+                          }));
+                        }}
                       >
-                        <SelectTrigger id="registrationType">
+                        <SelectTrigger
+                          id="registrationType"
+                          className="w-full whitespace-normal text-left data-[size=default]:h-auto data-[size=default]:min-h-9"
+                        >
                           <SelectValue placeholder="Select registration type" />
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="cac">
-                            CAC (Corporate Affairs Commission)
-                          </SelectItem>
+                          {Object.entries(cacTypes).map(([key, type]) => (
+                            <SelectItem key={key} value={key}>
+                              {type.label}
+                            </SelectItem>
+                          ))}
                           <SelectItem value="state">
                             State Cooperative Ministry
                           </SelectItem>
@@ -738,12 +799,21 @@ export default function RegisterOrgPage() {
                     <div className="grid gap-4 md:grid-cols-2">
                       <div className="grid gap-2">
                         <Label htmlFor="registrationNumber">
-                          Registration Number *
+                          {cac ? `${cac.prefix} Number` : "Registration Number"}{" "}
+                          *
                         </Label>
                         <Input
                           id="registrationNumber"
                           required
-                          placeholder="e.g., RC123456"
+                          placeholder={
+                            cac
+                              ? `e.g. ${cac.prefix}123456`
+                              : "As shown on the certificate"
+                          }
+                          aria-describedby={cac ? "cac-hint" : undefined}
+                          aria-invalid={
+                            !!(cac && formData.registrationNumber && !number)
+                          }
                           value={formData.registrationNumber}
                           onChange={(e) =>
                             handleChange("registrationNumber", e.target.value)
@@ -757,7 +827,8 @@ export default function RegisterOrgPage() {
                         <Input
                           id="issuingAuthority"
                           required
-                          placeholder="e.g., CAC, Ministry of Commerce"
+                          readOnly={!!cac}
+                          placeholder="e.g. Ministry of Commerce"
                           value={formData.issuingAuthority}
                           onChange={(e) =>
                             handleChange("issuingAuthority", e.target.value)
@@ -765,6 +836,32 @@ export default function RegisterOrgPage() {
                         />
                       </div>
                     </div>
+
+                    {cac && (
+                      <div
+                        id="cac-hint"
+                        className="space-y-1 rounded-lg bg-muted/50 p-3 text-sm"
+                      >
+                        <p
+                          aria-live="polite"
+                          className={
+                            formData.registrationNumber && !number
+                              ? "text-destructive"
+                              : "font-medium break-all"
+                          }
+                        >
+                          {number
+                            ? `${number} · Format accepted. Super Admin will check the registry.`
+                            : numberHelp}
+                        </p>
+                        <p className="text-muted-foreground">
+                          In Step 4, attach{" "}
+                          {cac.prefix === "BN"
+                            ? "your CAC certificate only."
+                            : "your Certificate of Incorporation, CAC Status Report and MEMART."}
+                        </p>
+                      </div>
+                    )}
 
                     <div className="grid gap-4 md:grid-cols-2">
                       <div className="grid gap-2">
@@ -883,8 +980,27 @@ export default function RegisterOrgPage() {
               {currentStep === 4 && (
                 <div className="space-y-4">
                   <h3 className="font-semibold text-foreground">
-                    Step 4: Primary Admin Details
+                    Step 4:{" "}
+                    {cac
+                      ? "CAC Documents & Primary Admin"
+                      : "Primary Admin Details"}
                   </h3>
+                  {cac && number && (
+                    <>
+                      <CacDocuments
+                        type={cac}
+                        number={number}
+                        files={documents}
+                        onChange={(files) => {
+                          setError(null);
+                          setDocuments(files);
+                        }}
+                      />
+                      <h4 className="pt-2 font-semibold">
+                        Primary Admin Details
+                      </h4>
+                    </>
+                  )}
                   <div className="grid gap-4">
                     <div className="grid gap-4 md:grid-cols-2">
                       <div className="grid gap-2">
@@ -1102,7 +1218,7 @@ export default function RegisterOrgPage() {
                       isLoading ||
                       ((formData.selectedPlan === "trial" ||
                         codeSentTo !==
-                        formData.adminEmail.trim().toLowerCase() ||
+                          formData.adminEmail.trim().toLowerCase() ||
                         verifiedEmail ===
                           formData.adminEmail.trim().toLowerCase()) &&
                         !bot.ready)
@@ -1118,7 +1234,11 @@ export default function RegisterOrgPage() {
                       "Send verification code"
                     ) : verifiedEmail !==
                       formData.adminEmail.trim().toLowerCase() ? (
-                      formData.selectedPlan === "trial" ? "Verify & start trial" : "Verify email"
+                      formData.selectedPlan === "trial" ? (
+                        "Verify & start trial"
+                      ) : (
+                        "Verify email"
+                      )
                     ) : formData.selectedPlan === "trial" ? (
                       "Start trial"
                     ) : (
