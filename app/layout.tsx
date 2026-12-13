@@ -19,7 +19,7 @@ import { Toaster } from "sonner";
 export const metadata: Metadata = {
   title: "CoovantaOS - Cooperative Management System",
   description:
-    "CoovantaOS: Manage, Operate, Grow. Your business and cooperative partner.",
+    "Manage cooperative membership, savings, loans and payments in one place with CoovantaOS.",
   generator: "v0.app",
   manifest: "/manifest.json",
   appleWebApp: {
