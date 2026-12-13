@@ -32,9 +32,9 @@ export function CacDocuments({
         </span>
       </div>
       <p id="doc-guidance" className="text-sm text-muted-foreground">
-        Attach a clear copy of each document for Super Admin review. Files are
-        stored privately after email verification. PDF, JPG or PNG, up to 4 MB
-        in total.
+        Upload a clear copy of each required document. We store your files
+        privately after email verification. Use PDF, JPG or PNG files totalling
+        no more than 4 MB.
       </p>
       {type.documents.map(({ kind, label }) => {
         const file = files[kind];
