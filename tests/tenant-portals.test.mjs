@@ -620,12 +620,18 @@ test("administrative signup, invitation, owner login and account-wide password p
     assert.equal((await post("mfa", mfa)).status, 401);
     const lock = await post("mfa", mfa);
     assert.equal(lock.status, 429);
-    assert.equal(lock.headers.get("retry-after"), "86400");
-    assert.equal(
-      (await post("login", { email, password: "Example!86" })).status,
-      429,
-    );
-    assert.equal((await post("mfa", mfa)).status, 429);
+    for (const blocked of [
+      lock,
+      await post("login", { email, password: "Example!86" }),
+      await post("mfa", mfa),
+    ]) {
+      assert.equal(blocked.status, 429);
+      assert.equal(blocked.headers.get("retry-after"), null);
+      assert.deepEqual(await blocked.json(), {
+        code: "SIGN_IN_LOCKED",
+        error: "Sign-in is temporarily unavailable. Please try again later.",
+      });
+    }
     assert.equal(state.mfaCalls, 2);
     assert.equal(state.passwordCalls, 3);
   } finally {
