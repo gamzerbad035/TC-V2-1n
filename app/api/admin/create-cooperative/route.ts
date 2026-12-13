@@ -43,7 +43,7 @@ export async function POST(request: NextRequest) {
 
     if (!superAdmin) {
       return NextResponse.json(
-        { error: "Unauthorized - Super admin only" },
+        { error: "Administrative access is required." },
         { status: 403 },
       );
     }

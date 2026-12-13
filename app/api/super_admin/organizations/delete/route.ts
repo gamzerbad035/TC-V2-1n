@@ -34,7 +34,7 @@ export async function POST(request: Request) {
 
     if (!superAdmin) {
       return NextResponse.json(
-        { error: "Unauthorized - Super admin access required" },
+        { error: "Administrative access is required." },
         { status: 403 },
       );
     }
@@ -57,7 +57,7 @@ export async function POST(request: Request) {
       );
     }
 
-    console.log("[v0] Super admin deleting organization:", organizationId);
+    console.log("[v0] Administrative account deleting organization:", organizationId);
 
     // Get organization details first
     const { data: organization, error: orgError } = await adminClient

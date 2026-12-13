@@ -26,7 +26,7 @@ export async function GET(request: NextRequest) {
 
     if (!superAdmin) {
       return NextResponse.json(
-        { error: "Unauthorized - Super admin only" },
+        { error: "Administrative access is required." },
         { status: 403 },
       );
     }
@@ -68,7 +68,7 @@ export async function POST(request: NextRequest) {
 
     if (!currentSuperAdmin) {
       return NextResponse.json(
-        { error: "Unauthorized - Super admin only" },
+        { error: "Administrative access is required." },
         { status: 403 },
       );
     }
@@ -105,7 +105,7 @@ export async function POST(request: NextRequest) {
 
     if (existingAdmin) {
       return NextResponse.json(
-        { error: "A super admin with this email already exists" },
+        { error: "An administrative account already uses this email address." },
         { status: 400 },
       );
     }
@@ -185,10 +185,10 @@ export async function POST(request: NextRequest) {
       success: true,
       invitationEmailSent,
       superAdmin: newSuperAdmin,
-      message: "Super admin account created successfully",
+      message: "Administrative account created.",
     });
   } catch (error: any) {
-    console.error("[v0] Error creating super admin:", error);
+    console.error("[v0] Error creating administrative account:", error);
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 }
@@ -214,7 +214,7 @@ export async function DELETE(request: NextRequest) {
 
     if (!currentSuperAdmin) {
       return NextResponse.json(
-        { error: "Unauthorized - Super admin only" },
+        { error: "Administrative access is required." },
         { status: 403 },
       );
     }
@@ -238,7 +238,7 @@ export async function DELETE(request: NextRequest) {
 
     if (!adminToDelete) {
       return NextResponse.json(
-        { error: "Super admin not found" },
+        { error: "Administrative account not found." },
         { status: 404 },
       );
     }
@@ -280,10 +280,10 @@ export async function DELETE(request: NextRequest) {
     );
     return NextResponse.json({
       success: true,
-      message: "Super admin deleted successfully",
+      message: "Administrative account deleted.",
     });
   } catch (error: any) {
-    console.error("[v0] Error deleting super admin:", error);
+    console.error("[v0] Error deleting administrative account:", error);
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 }

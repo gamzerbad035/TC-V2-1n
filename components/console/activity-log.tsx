@@ -1,4 +1,5 @@
 "use client";
+import { displayRole } from "@/lib/display-role";
 import { ClientDevice } from "@/components/console/client-device";
 import { isSignInEvent } from "@/lib/sign-in-location";
 import { SignInLocation } from "@/components/console/sign-in-location";
@@ -164,7 +165,7 @@ export function ActivityLog() {
                             : "System")}
                       </p>
                       <p className="mt-1 text-xs capitalize text-slate-400">
-                        {e.actor_kind}
+                        {displayRole(e.actor_kind)}
                       </p>
                     </td>
                     <td className="px-3 py-4">

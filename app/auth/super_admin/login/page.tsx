@@ -257,7 +257,7 @@ export default function SuperAdminLoginPage() {
           <div className="flex-1 flex flex-col justify-center max-w-lg">
             <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#062363]/10 border border-[#062363]/20 text-red-400 text-sm font-medium mb-6 w-fit">
               <Shield className="h-4 w-4" />
-              Super Admin Portal
+              Administrative Portal
             </div>
             <h1 className="text-4xl xl:text-5xl font-bold text-white leading-tight mb-6">
               Platform{" "}
@@ -335,15 +335,15 @@ export default function SuperAdminLoginPage() {
                     </div>
                     <div>
                       <h2 className="text-2xl font-bold text-white">
-                        Super Admin
+                        Administrative Sign-In
                       </h2>
                       <p className="text-sm text-gray-500">
-                        Platform Administration
+                        CoovantaOS
                       </p>
                     </div>
                   </div>
                   <p className="text-gray-400">
-                    Sign in to access system administration
+                    Use your administrative account to continue.
                   </p>
                 </div>
 

@@ -56,7 +56,7 @@ export async function POST(request: Request) {
     if (!owner) {
       await supabase.auth.signOut();
       return NextResponse.json(
-        { error: "Active super-admin account required" },
+        { error: "An active administrative account is required." },
         { status: 403 },
       );
     }

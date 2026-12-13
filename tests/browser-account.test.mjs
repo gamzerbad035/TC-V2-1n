@@ -146,6 +146,7 @@ test("browser account validates real portal grants, keeps pending MFA separate, 
   a.tables.super_admins = [{ id: "p", user_id: "u", status: "active" }];
   assert.equal((await getBrowserAccount()).ready, false);
   a.aal = "aal2";
+  assert.equal((await getBrowserAccount()).label, "administrative");
   assert.equal((await getBrowserAccount()).href, "/auth/super_admin");
   a.tables.super_admins = [];
   a.scope = "org";
@@ -295,7 +296,7 @@ test("home navigation renders Account for desktop/mobile and signup for anonymou
   const signed = renderToStaticMarkup(
     React.createElement(SiteHeader, {
       initialAccount: {
-        label: "super administrator",
+        label: "administrative",
         href: "/auth/super_admin",
       },
     }),
@@ -515,4 +516,12 @@ test("workspace and initial page loaders provide accessible branded placeholders
     assert.match(html, /role="status"/);
     assert.match(html, /motion-safe:animate-spin/);
   }
+});
+
+test("administrative role labels hide internal names and preserve other roles", async () => {
+  const { displayRole } = await bundle("export * from './lib/display-role'");
+  for (const role of ["super_admin", "super-admin", "Super Admin", "super administrator"])
+    assert.equal(displayRole(role), "Administrative");
+  for (const role of ["admin", "auditor", "support", "loan_officer"])
+    assert.equal(displayRole(role), role);
 });
