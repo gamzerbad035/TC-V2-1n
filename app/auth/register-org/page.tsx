@@ -850,9 +850,7 @@ export default function RegisterOrgPage() {
                               : "font-medium break-all"
                           }
                         >
-                          {number
-                            ? `${number} · Format accepted. Super Admin will check the registry.`
-                            : numberHelp}
+                          {number ? `${number} · Valid format` : numberHelp}
                         </p>
                         <p className="text-muted-foreground">
                           In Step 4, attach{" "}
