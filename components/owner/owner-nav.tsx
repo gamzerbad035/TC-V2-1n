@@ -43,7 +43,6 @@ const items = [
     icon: LayoutDashboard,
     group: "Workspace",
   },
-  {href:"/auth/super_admin/pos",label:"Business POS",icon:Building2,group:"Workspace"},
   {
     href: "/auth/super_admin/organizations",
     label: "Cooperatives",

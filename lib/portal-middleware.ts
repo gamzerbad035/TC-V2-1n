@@ -71,10 +71,9 @@ export async function portalMiddleware(request: NextRequest) {
       status: 404,
       headers: { "Cache-Control": "private, no-store" },
     });
-  let businessTenant = false;
   if (strict && tenantLabel) {
     try {
-      businessTenant = (await resolveHostTenant(host))?.kind === "business";
+      await resolveHostTenant(host);
     } catch (error) {
       return new NextResponse(
         error instanceof TenantHostError
@@ -86,12 +85,6 @@ export async function portalMiddleware(request: NextRequest) {
         },
       );
     }
-  }
-  if (businessTenant && (path === "/" || path === "/login")) {
-    return NextResponse.redirect(new URL(path === "/" ? "/business" : "/business/login",request.url),307);
-  }
-  if (businessTenant && !isInfrastructurePath(path) && !["/","/login","/business"].includes(path) && !path.startsWith("/business/")) {
-    return NextResponse.redirect(new URL("/business",request.url),307);
   }
   const routing = domainRouting(request.nextUrl, host);
   // Do not redirect mutations or API calls across origins.
