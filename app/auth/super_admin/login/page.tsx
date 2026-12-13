@@ -11,9 +11,13 @@ import {
 } from "@/lib/request-sign-in-location";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import Link from "@/components/shared/portal-link";
 import Image from "next/image";
+import {
+  InputOTP,
+  InputOTPGroup,
+  InputOTPSlot,
+} from "@/components/ui/input-otp";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
@@ -25,8 +29,6 @@ import {
   Mail,
   Lock,
   ArrowRight,
-  CheckCircle2,
-  Smartphone,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -40,7 +42,6 @@ import {
 
 export default function SuperAdminLoginPage() {
   const bot = useTurnstile("login");
-  const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -51,11 +52,43 @@ export default function SuperAdminLoginPage() {
   const [requiresMFA, setRequiresMFA] = useState(false);
   const [mfaCode, setMfaCode] = useState("");
   const [factorId, setFactorId] = useState("");
-  const [challengeId, setChallengeId] = useState("");
+
   const [qrCode, setQrCode] = useState("");
+  const [lockedUntil, setLockedUntil] = useState(0);
+  const codeInput = React.useRef<HTMLInputElement>(null);
+  React.useEffect(() => {
+    if (!lockedUntil) return;
+    const timeout = setTimeout(
+      () => {
+        setLockedUntil(0);
+        setErrorMessage("");
+      },
+      Math.max(0, lockedUntil - Date.now()),
+    );
+    return () => clearTimeout(timeout);
+  }, [lockedUntil]);
+  function showFailure(
+    data: { code?: string; retryAfter?: number; error?: string },
+    fallback: string,
+  ) {
+    if (data.code === "SIGN_IN_LOCKED" && data.retryAfter) {
+      const until = Date.now() + data.retryAfter * 1000;
+      setLockedUntil(until);
+      setErrorMessage(
+        "Sign-in is locked after three failed attempts. Try again on " +
+          new Date(until).toLocaleString(undefined, {
+            dateStyle: "medium",
+            timeStyle: "short",
+          }) +
+          ".",
+      );
+      setPassword("");
+    } else setErrorMessage(data.error || fallback);
+  }
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isLoading || lockedUntil) return;
     setErrorMessage("");
     setIsLoading(true);
 
@@ -82,8 +115,7 @@ export default function SuperAdminLoginPage() {
       bot.reset();
 
       if (!response.ok) {
-        setErrorMessage(data.error || "Login failed");
-        toast.error(data.error || "Login failed");
+        showFailure(data, "Login failed");
         setIsLoading(false);
         return;
       }
@@ -92,7 +124,7 @@ export default function SuperAdminLoginPage() {
       if (data.requiresMFA) {
         setRequiresMFA(true);
         setFactorId(data.factorId);
-        setChallengeId(data.challengeId);
+
         setQrCode(data.qrCode || "");
         toast.info("Enter the verification code", {
           description:
@@ -117,6 +149,7 @@ export default function SuperAdminLoginPage() {
 
   const handleMFAVerification = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isLoading || lockedUntil) return;
     setErrorMessage("");
     setIsLoading(true);
 
@@ -133,7 +166,6 @@ export default function SuperAdminLoginPage() {
         body: JSON.stringify({
           signInLocation: pendingSignInLocation(),
           factorId,
-          challengeId,
           code: mfaCode,
         }),
       });
@@ -141,8 +173,9 @@ export default function SuperAdminLoginPage() {
       const data = await response.json();
 
       if (!response.ok) {
-        setErrorMessage(data.error || "Invalid verification code");
-        toast.error(data.error || "Invalid verification code");
+        showFailure(data, "Invalid verification code");
+        setMfaCode("");
+        requestAnimationFrame(() => codeInput.current?.focus());
         setIsLoading(false);
         return;
       }
@@ -186,25 +219,46 @@ export default function SuperAdminLoginPage() {
                   <AlertDescription>{errorMessage}</AlertDescription>
                 </Alert>
               )}
-              <Label htmlFor="mfa-code">Authenticator code</Label>
-              <Input
-                id="mfa-code"
-                value={mfaCode}
-                onChange={(e) =>
-                  setMfaCode(e.target.value.replace(/\D/g, "").slice(0, 6))
-                }
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                required
-                minLength={6}
-                maxLength={6}
-              />
-              <Button disabled={isLoading} className="w-full">
+              <div className="space-y-3">
+                <Label htmlFor="mfa-code">Authenticator code</Label>
+                <InputOTP
+                  id="mfa-code"
+                  ref={codeInput}
+                  autoFocus
+                  value={mfaCode}
+                  onChange={setMfaCode}
+                  maxLength={6}
+                  inputMode="numeric"
+                  pattern="^[0-9]*$"
+                  autoComplete="one-time-code"
+                  pasteTransformer={(text) =>
+                    text.replace(/\D/g, "").slice(0, 6)
+                  }
+                  disabled={isLoading || !!lockedUntil}
+                  required
+                  containerClassName="w-full justify-center"
+                >
+                  <InputOTPGroup className="grid w-full max-w-xs grid-cols-6 gap-1.5 sm:gap-2">
+                    {Array.from({ length: 6 }, (_, index) => (
+                      <InputOTPSlot
+                        key={index}
+                        index={index}
+                        className="h-11 w-full rounded-lg border text-xl font-semibold tabular-nums sm:h-14"
+                      />
+                    ))}
+                  </InputOTPGroup>
+                </InputOTP>
+              </div>
+              <Button
+                disabled={isLoading || !!lockedUntil || mfaCode.length !== 6}
+                className="w-full"
+              >
                 {isLoading ? "Verifying…" : "Verify and continue"}
               </Button>
               <Button
                 type="button"
                 variant="ghost"
+                disabled={isLoading}
                 onClick={() => {
                   setRequiresMFA(false);
                   setMfaCode("");
@@ -325,7 +379,7 @@ export default function SuperAdminLoginPage() {
 
         <div className="flex-1 flex items-center justify-center p-6 lg:p-12">
           <div className="w-full max-w-md">
-            {!requiresMFA ? (
+            {!requiresMFA && (
               <>
                 {/* Header */}
                 <div className="mb-8">
@@ -337,9 +391,7 @@ export default function SuperAdminLoginPage() {
                       <h2 className="text-2xl font-bold text-white">
                         Administrative Sign-In
                       </h2>
-                      <p className="text-sm text-gray-500">
-                        CoovantaOS
-                      </p>
+                      <p className="text-sm text-gray-500">CoovantaOS</p>
                     </div>
                   </div>
                   <p className="text-gray-400">
@@ -413,7 +465,7 @@ export default function SuperAdminLoginPage() {
                   {bot.field}
                   <Button
                     type="submit"
-                    disabled={isLoading || !bot.ready}
+                    disabled={isLoading || !!lockedUntil || !bot.ready}
                     className="w-full h-12 bg-gradient-to-r from-[#0055E7] to-[#062363] hover:from-[#0044B8] hover:to-red-800 text-white font-semibold"
                   >
                     {isLoading ? (
@@ -448,115 +500,6 @@ export default function SuperAdminLoginPage() {
                   </Button>
                 </form>
               </>
-            ) : (
-              <>
-                {/* MFA Verification Form */}
-                <Card className="border-white/10 bg-white/[0.03]">
-                  <CardHeader>
-                    <div className="flex items-center gap-3 mb-2">
-                      <div className="h-12 w-12 rounded-xl bg-gradient-to-br from-[#0055E7] to-[#00B9F2] flex items-center justify-center">
-                        <Smartphone className="h-6 w-6 text-white" />
-                      </div>
-                      <div>
-                        <CardTitle className="text-white">
-                          Two-Factor Authentication
-                        </CardTitle>
-                        <CardDescription className="text-gray-400">
-                          Enter your verification code
-                        </CardDescription>
-                      </div>
-                    </div>
-                  </CardHeader>
-                  <CardContent>
-                    {errorMessage && (
-                      <Alert className="mb-4 bg-red-500/10 border-red-500/20 text-red-400">
-                        <AlertCircle className="h-4 w-4" />
-                        <AlertDescription className="ml-2">
-                          {errorMessage}
-                        </AlertDescription>
-                      </Alert>
-                    )}
-
-                    <form
-                      onSubmit={handleMFAVerification}
-                      className="space-y-4"
-                    >
-                      <div className="space-y-2">
-                        <Label htmlFor="mfaCode" className="text-gray-300">
-                          6-Digit Verification Code
-                        </Label>
-                        <Input
-                          id="mfaCode"
-                          type="text"
-                          inputMode="numeric"
-                          pattern="[0-9]*"
-                          maxLength={6}
-                          placeholder="000000"
-                          value={mfaCode}
-                          onChange={(e) =>
-                            setMfaCode(e.target.value.replace(/\D/g, ""))
-                          }
-                          required
-                          autoFocus
-                          className="h-14 text-center text-2xl tracking-widest font-mono bg-white/[0.05] border-white/10 text-white placeholder:text-gray-500 focus:border-[#00B9F2] focus:ring-[#00B9F2]/20"
-                        />
-                        <p className="text-xs text-gray-500">
-                          Check your authenticator app or email
-                        </p>
-                      </div>
-
-                      <Button
-                        type="submit"
-                        disabled={isLoading || mfaCode.length !== 6}
-                        className="w-full h-12 bg-gradient-to-r from-[#0055E7] to-[#00B9F2] hover:from-[#0044B8] hover:to-[#4f46e5] text-white font-semibold"
-                      >
-                        {isLoading ? (
-                          <span className="flex items-center gap-2">
-                            <svg
-                              className="animate-spin h-5 w-5"
-                              viewBox="0 0 24 24"
-                            >
-                              <circle
-                                className="opacity-25"
-                                cx="12"
-                                cy="12"
-                                r="10"
-                                stroke="currentColor"
-                                strokeWidth="4"
-                                fill="none"
-                              />
-                              <path
-                                className="opacity-75"
-                                fill="currentColor"
-                                d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-                              />
-                            </svg>
-                            Verifying...
-                          </span>
-                        ) : (
-                          <span className="flex items-center gap-2">
-                            Verify & Continue
-                            <CheckCircle2 className="h-5 w-5" />
-                          </span>
-                        )}
-                      </Button>
-
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        className="w-full text-gray-400 hover:text-white"
-                        onClick={() => {
-                          setRequiresMFA(false);
-                          setMfaCode("");
-                          setChallengeId("");
-                        }}
-                      >
-                        ← Back to login
-                      </Button>
-                    </form>
-                  </CardContent>
-                </Card>
-              </>
             )}
 
             {/* Security Notice */}
@@ -567,8 +510,8 @@ export default function SuperAdminLoginPage() {
                   <div>
                     <p className="text-sm text-gray-300">
                       <strong className="text-white">Security Notice:</strong>{" "}
-                      All login attempts are logged and monitored. Unauthorized
-                      access attempts will be investigated.
+                      Three failed password or authenticator attempts lock
+                      sign-in for 24 hours.
                     </p>
                   </div>
                 </div>

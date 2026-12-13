@@ -2,7 +2,7 @@
 
 import type React from "react"
 
-import { useState, useEffect } from "react"
+import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -28,7 +28,7 @@ export function CreateCooperativeForm() {
   const router = useRouter()
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [success, setSuccess] = useState<{ cooperativeId: string; email: string } | null>(null)
+  const [success, setSuccess] = useState<{ cooperativeId: string; email: string; portalAddress: string; invitationEmailSent:boolean } | null>(null)
   const [showPassword, setShowPassword] = useState(false)
   const [touched, setTouched] = useState<Record<string, boolean>>({})
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
@@ -187,7 +187,9 @@ export function CreateCooperativeForm() {
 
       setSuccess({
         cooperativeId: data.cooperativeId,
-        email: formData.email,
+        email: data.email,
+        portalAddress: data.portalAddress,
+        invitationEmailSent: data.invitationEmailSent,
       })
 
       // Reset form
@@ -203,10 +205,6 @@ export function CreateCooperativeForm() {
       setFieldErrors({})
       setTouched({})
 
-      // Refresh the page after a delay
-      setTimeout(() => {
-        router.push("/auth/super_admin/organizations")
-      }, 3000)
     } catch (err) {
       setError(err instanceof Error ? err.message : "An error occurred")
     } finally {
@@ -232,7 +230,12 @@ export function CreateCooperativeForm() {
             <br />
             Cooperative ID: <strong className="font-mono">{success.cooperativeId}</strong>
             <br />
-            Login credentials have been sent to <strong>{success.email}</strong>
+            <a className="break-all underline" href={success.portalAddress} target="_blank" rel="noreferrer">{success.portalAddress}</a>
+            <br />
+            {success.invitationEmailSent
+              ? <>A password setup link was sent to <strong>{success.email}</strong>.</>
+              : <>The invitation could not be sent. Ask the owner to use Forgot password on the sign-in page. Do not create another account.</>}
+            <Button type="button" variant="outline" className="mt-3 block" onClick={()=>router.push("/auth/super_admin/organizations")}>View cooperatives</Button>
           </AlertDescription>
         </Alert>
       )}
@@ -287,7 +290,7 @@ export function CreateCooperativeForm() {
           required
           error={touched.email ? fieldErrors.email : undefined}
           isValid={touched.email && !fieldErrors.email && formData.email.length > 0}
-          hint="Login credentials will be sent to this email address"
+          hint="The owner will receive a password setup link at this address."
         >
           <Input
             id="email"
@@ -377,7 +380,7 @@ export function CreateCooperativeForm() {
 
         {/* Password Field */}
         <FormFieldWrapper
-          label="Default Password"
+          label="Initial Password"
           required
           error={touched.password ? fieldErrors.password : undefined}
           isValid={touched.password && !fieldErrors.password && formData.password.length > 0}
@@ -405,7 +408,7 @@ export function CreateCooperativeForm() {
               {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
             </button>
           </div>
-          <p className="text-xs text-muted-foreground mt-1">This password will be sent to the cooperative administrator</p>
+          <p className="text-xs text-muted-foreground mt-1">The password stays private. The owner will receive a link to choose their own password.</p>
         </FormFieldWrapper>
       </div>
 

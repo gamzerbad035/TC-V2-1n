@@ -1,3 +1,4 @@
+import { administrativeAttempt } from "@/lib/administrative-attempt";
 import { signInDetails } from "@/lib/sign-in-location";
 import {
   validCooperativeLogin,
@@ -85,6 +86,8 @@ export async function POST(request: NextRequest) {
         if (assurance?.currentLevel !== "aal2")
           return NextResponse.json({ redirectTo: "/auth/super_admin/login" });
       }
+      const blocked=await administrativeAttempt(user.email).run("check");
+      if(blocked)return blocked;
       await createSuperAdminSession({
         superAdminId: superAdmin.id,
         userId: user.id,

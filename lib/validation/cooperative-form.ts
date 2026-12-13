@@ -110,8 +110,8 @@ export const validatePassword = (password: string): ValidationResult => {
     return { isValid: false, error: 'Password must be at least 8 characters long' }
   }
 
-  if (password.length > 128) {
-    return { isValid: false, error: 'Password must not exceed 128 characters' }
+  if (new TextEncoder().encode(password).length > 72) {
+    return { isValid: false, error: 'Password must not exceed 72 bytes' }
   }
 
   // Check for at least one uppercase letter
@@ -122,6 +122,10 @@ export const validatePassword = (password: string): ValidationResult => {
   // Check for at least one lowercase letter
   if (!/[a-z]/.test(password)) {
     return { isValid: false, error: 'Password must contain at least one lowercase letter' }
+  }
+
+  if (!/[^A-Za-z0-9]/.test(password)) {
+    return { isValid: false, error: 'Password must contain at least one symbol' }
   }
 
   // Check for at least one number

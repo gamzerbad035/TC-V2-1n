@@ -304,3 +304,334 @@ test("Turnstile hostname failures never enable submission, and server verificati
     delete process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
   }
 });
+
+test("administrative creation commits the owner, address, staff access and wallet together; lockout survives retries and expires after a day", async () => {
+  const db = new PGlite();
+  try {
+    await db.exec(readFileSync(root + "tests/fixtures/schema.sql", "utf8"));
+    await db.exec(readFileSync(root + "tests/fixtures/triggers.sql", "utf8"));
+    for (const name of readdirSync(root + "supabase/migrations").sort())
+      await db.exec(readFileSync(root + "supabase/migrations/" + name, "utf8"));
+    const actor = crypto.randomUUID(),
+      owner = crypto.randomUUID(),
+      missing = crypto.randomUUID();
+    await db.query(
+      "insert into auth.users(id,email)values($1,'op@example.invalid'),($2,'owner@example.invalid')",
+      [actor, owner],
+    );
+    await db.query(
+      "insert into super_admins(user_id,email,full_name,role,status)values($1,'op@example.invalid','Operator','super_admin','active')",
+      [actor],
+    );
+    const create = (admin, user, plan = "trial") =>
+      db.query(
+        "select create_administrative_cooperative($1,$2,'Lake Cooperative','owner@example.invalid','08012345678','Sample address','Sample Owner',$3,'COOP12345678') as org",
+        [admin, user, plan],
+      );
+    await assert.rejects(create(owner, actor), /Administrative access/);
+    await assert.rejects(
+      create(actor, owner, "invalid"),
+      /Invalid cooperative/,
+    );
+    await assert.rejects(create(actor, missing), /foreign key/);
+    assert.equal(
+      (
+        await db.query(
+          "select cooperative_subdomain_available('lake-cooperative') as free",
+        )
+      ).rows[0].free,
+      true,
+    );
+    const org = (await create(actor, owner)).rows[0].org;
+    assert.equal(org.portal_subdomain, "lake-cooperative");
+    const result = (
+      await db.query(
+        `select a.user_id,a.role,a.is_primary,o.status,o.subscription_status,
+      (o.subscription_end_date-o.subscription_start_date)=interval '7 days' as trial,
+      w.balance=0 as empty,cu.role as staff
+      from organizations o join organization_admins a on a.organization_id=o.id
+      join cooperative_wallets w on w.organization_id=o.id
+      join cooperative_users cu on cu.organization_id=o.id where o.id=$1`,
+        [org.id],
+      )
+    ).rows[0];
+    assert.deepEqual(result, {
+      user_id: owner,
+      role: "super_admin",
+      is_primary: true,
+      status: "active",
+      subscription_status: "trial",
+      trial: true,
+      empty: true,
+      staff: "admin",
+    });
+    await assert.rejects(create(actor, owner), /already registered/);
+    const key = "b".repeat(64);
+    const run = async (action, id) =>
+      (
+        await db.query(
+          "select administrative_sign_in_attempt($1,$2,$3) as retry",
+          [key, id, action],
+        )
+      ).rows[0].retry;
+    await db.exec("set role authenticated");
+    await assert.rejects(
+      run("begin", crypto.randomUUID()),
+      /permission denied/,
+    );
+    await assert.rejects(create(actor, owner), /permission denied/);
+    await db.exec("reset role; set role service_role");
+    const attempt = async (action) => {
+      const id = crypto.randomUUID();
+      assert.equal(await run("begin", id), 0);
+      assert.equal(await run("begin", crypto.randomUUID()), -1);
+      return run(action, id);
+    };
+    for (const action of [
+      "failure",
+      "failure",
+      "success",
+      "failure",
+      "release",
+      "failure",
+    ])
+      assert.equal(await attempt(action), 0);
+    assert.equal(await attempt("failure"), 86400);
+    assert.ok((await run("begin", crypto.randomUUID())) > 86390);
+    assert.ok((await run("check", crypto.randomUUID())) > 86390);
+    await db.exec(
+      "update private.administrative_sign_in set expires_at=now()-interval '1 second'",
+    );
+    assert.equal(await attempt("success"), 0);
+    assert.equal(
+      (
+        await db.query(
+          "select count(*)::int n from private.administrative_sign_in",
+        )
+      ).rows[0].n,
+      0,
+    );
+  } finally {
+    await db.close();
+  }
+});
+
+test("administrative signup, invitation, owner login and account-wide password plus MFA lock", async () => {
+  const db = new PGlite();
+  const previousURL = process.env.NEXT_PUBLIC_SITE_URL;
+  process.env.NEXT_PUBLIC_SITE_URL = "https://coovantaos.com.ng";
+  const state = (globalThis.__adminFlow = {
+    actor: null,
+    emails: [],
+    passwordCalls: 0,
+    mfaCalls: 0,
+  });
+  try {
+    await db.exec(readFileSync(root + "tests/fixtures/schema.sql", "utf8"));
+    await db.exec(readFileSync(root + "tests/fixtures/triggers.sql", "utf8"));
+    for (const name of readdirSync(root + "supabase/migrations").sort())
+      await db.exec(readFileSync(root + "supabase/migrations/" + name, "utf8"));
+    const actor = crypto.randomUUID(),
+      email = "operator@example.invalid";
+    await db.query("insert into auth.users(id,email) values($1,$2)", [
+      actor,
+      email,
+    ]);
+    await db.query(
+      "insert into super_admins(user_id,full_name,email,role)values($1,'Operator',$2,'super_admin')",
+      [actor, email],
+    );
+    const user = async (column, value) =>
+      (await db.query(`select * from auth.users where ${column}=$1`, [value]))
+        .rows[0];
+    const userPasswords = new Map([[email, "Example!86"]]);
+    state.db = {
+      auth: {
+        signInWithPassword: async ({ email, password }) => {
+          state.passwordCalls++;
+          if (userPasswords.get(email) !== password)
+            return { error: { code: "invalid_credentials" } };
+          return {
+            data: {
+              user: await user("email", email),
+              session: { access_token: "fixture" },
+            },
+          };
+        },
+        getUser: async () => ({ data: { user: await user("id", actor) } }),
+        mfa: {
+          listFactors: async () => ({
+            data: { totp: [{ id: "factor", status: "verified" }] },
+          }),
+          challenge: async () => ({ data: { id: "challenge" } }),
+          challengeAndVerify: async () => {
+            state.mfaCalls++;
+            return { error: { code: "mfa_verification_failed" } };
+          },
+        },
+        admin: {
+          createUser: async ({ email, password }) => {
+            if (userPasswords.has(email))
+              return { error: { code: "email_exists" } };
+            const id = crypto.randomUUID();
+            await db.query("insert into auth.users(id,email) values($1,$2)", [
+              id,
+              email,
+            ]);
+            userPasswords.set(email, password);
+            return { data: { user: { id } } };
+          },
+          getUserById: async (id) => ({ data: { user: await user("id", id) } }),
+          generateLink: async () => ({
+            data: { properties: { hashed_token: "fixture-link" } },
+          }),
+        },
+      },
+      rpc: async (fn, args) => {
+        const params = Object.keys(args)
+          .map((name, i) => name + "=>$" + (i + 1))
+          .join(",");
+        return {
+          data: (
+            await db.query(
+              `select ${fn}(${params}) as result`,
+              Object.values(args),
+            )
+          ).rows[0].result,
+        };
+      },
+      from(table) {
+        const keys = [],
+          args = [];
+        const rows = async () =>
+          (
+            await db.query(
+              `select * from ${table} where ${keys.join(" and ")}`,
+              args,
+            )
+          ).rows;
+        const q = {
+          select: () => q,
+          eq: (column, value) => {
+            args.push(value);
+            keys.push(column + "=$" + args.length);
+            return q;
+          },
+          maybeSingle: async () => ({ data: (await rows())[0] }),
+          order: () => q,
+          limit: async () => ({ data: await rows() }),
+        };
+        return q;
+      },
+    };
+    const server =
+      "export const createAdminClient=()=>globalThis.__adminFlow.db;export const createClient=async()=>globalThis.__adminFlow.db;";
+    const handlers = await bundle(
+      `
+      export {POST as create} from "./app/api/admin/create-cooperative/route";
+      export {POST as login} from "./app/api/super_admin/login/route";
+      export {POST as mfa} from "./app/api/super_admin/verify-mfa/route";
+      export {POST as owner} from "./app/api/auth/cooperative-login/route";
+    `,
+      {
+        "next/server": "export const NextResponse=Response",
+        "@/lib/supabase/server": server,
+        "@/lib/supabase/admin": server,
+        "@/lib/console/server":
+          "export const platformActor=async()=>globalThis.__adminFlow.actor;export const recordAdminEvent=async()=>true",
+        "@/lib/auth-actions": "export const allowAuthRequest=async()=>true",
+        "@/lib/tenant-host":
+          "export const requirePlatformHost=async()=>{};export const requestTenant=async()=>globalThis.__adminFlow.tenant",
+        "@/lib/turnstile": "export const guardTurnstile=async()=>null",
+        "@/lib/super-admin-auth":
+          'export const createSuperAdminSession=async()=>{throw Error("unexpected session")}',
+        "@/lib/cooperative-access":
+          "export const issueCooperativeLogin=async(user,org)=>{globalThis.__adminFlow.loginOrg=org};export const cooperativeMfaSatisfied=async()=>true",
+        "@/lib/email":
+          "export const emailTemplates={};export const sendEmail=async mail=>{globalThis.__adminFlow.emails.push(mail);return {success:!globalThis.__adminFlow.failSend}}",
+      },
+    );
+    const post = (route, body) =>
+      handlers[route](
+        new Request("https://example.invalid", {
+          method: "POST",
+          body: JSON.stringify(body),
+        }),
+      );
+    const data = {
+      name: "Unity Cooperative",
+      email: "owner@example.invalid",
+      password: "Example!89",
+      adminName: "Sample Manager",
+      phone: "08012345678",
+      address: "12 Test Street Kaduna",
+      subscriptionPlan: "standard_annual",
+    };
+    assert.equal((await post("create", data)).status, 403);
+    state.actor = { userId: actor };
+    assert.equal(
+      (await post("create", { ...data, subscriptionPlan: "bad" })).status,
+      400,
+    );
+    const response = await post("create", data);
+    const created = await response.json();
+    assert.equal(response.status, 200, JSON.stringify(created));
+    assert.equal(created.invitationEmailSent, true);
+    assert.equal(
+      created.portalAddress,
+      "https://unity-cooperative.coovantaos.com.ng/login",
+    );
+    const mail = state.emails[0];
+    assert.ok(
+      mail.html.includes(
+        "https://unity-cooperative.coovantaos.com.ng/auth/confirm?type=recovery",
+      ),
+    );
+    assert.ok(mail.text.includes(created.cooperativeId));
+    assert.ok(!JSON.stringify(mail).includes(data.password));
+    assert.equal((await post("create", data)).status, 409);
+    const org = (
+      await db.query("select * from organizations where cooperative_id=$1", [
+        created.cooperativeId,
+      ])
+    ).rows[0];
+    assert.equal(org.subscription_status, "active");
+    state.tenant = org;
+    const login = await post("owner", {
+      cooperativeId: created.cooperativeId,
+      password: data.password,
+    });
+    assert.equal((await login.json()).redirectTo, "/auth/cooperative");
+    assert.equal(state.loginOrg, org.id);
+    state.failSend = true;
+    const retry = await post("create", {
+      ...data,
+      email: "new@example.invalid",
+      subscriptionPlan: "trial",
+    });
+    assert.equal((await retry.json()).invitationEmailSent, false);
+    const wrong = { email: email.toUpperCase(), password: "bad" };
+    assert.equal((await post("login", wrong)).status, 401);
+    assert.equal(
+      (await post("login", { email, password: "Example!86" })).status,
+      200,
+    );
+    const mfa = { factorId: "factor", code: "000000" };
+    assert.equal((await post("mfa", mfa)).status, 401);
+    const lock = await post("mfa", mfa);
+    assert.equal(lock.status, 429);
+    assert.equal(lock.headers.get("retry-after"), "86400");
+    assert.equal(
+      (await post("login", { email, password: "Example!86" })).status,
+      429,
+    );
+    assert.equal((await post("mfa", mfa)).status, 429);
+    assert.equal(state.mfaCalls, 2);
+    assert.equal(state.passwordCalls, 3);
+  } finally {
+    await db.close();
+    delete globalThis.__adminFlow;
+    if (previousURL === undefined) delete process.env.NEXT_PUBLIC_SITE_URL;
+    else process.env.NEXT_PUBLIC_SITE_URL = previousURL;
+  }
+});

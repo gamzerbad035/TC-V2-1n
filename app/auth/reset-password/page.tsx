@@ -82,6 +82,8 @@ function ResetPasswordForm() {
         });
 
         if (updateError) throw updateError;
+        // A recovery session has no cooperative portal grant. Clear it before login.
+        await supabase.auth.signOut({scope:"local"});
       }
 
       setSuccess(true);

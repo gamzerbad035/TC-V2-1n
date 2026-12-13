@@ -1,3 +1,4 @@
+import { administrativeAttempt } from "@/lib/administrative-attempt";
 import { requirePlatformHost } from "@/lib/tenant-host";
 import { signInDetails } from "@/lib/sign-in-location";
 import { recordAdminEvent } from "@/lib/console/server";
@@ -6,6 +7,7 @@ import { createClient, createAdminClient } from "@/lib/supabase/server";
 import { createSuperAdminSession } from "@/lib/super-admin-auth";
 import { allowAuthRequest } from "@/lib/auth-actions";
 export async function POST(request: Request) {
+  let attempt: ReturnType<typeof administrativeAttempt> | undefined;
   try {
     await requirePlatformHost(request);
     const body = await request.json();
@@ -40,6 +42,9 @@ export async function POST(request: Request) {
       .maybeSingle();
     if (!owner)
       return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
+    attempt = administrativeAttempt(user.email);
+    const blocked = await attempt.run("begin");
+    if (blocked) return blocked;
     // Setup can take longer than a challenge's lifetime. Create a new challenge
     // at submission time, including on retries, rather than trusting a stale ID.
     const { error } = await supabase.auth.mfa.challengeAndVerify({
@@ -47,6 +52,14 @@ export async function POST(request: Request) {
       code,
     });
     if (error) {
+      const locked =
+        error.code === "mfa_verification_failed" ||
+        error.code === "otp_expired" ||
+        (!error.code &&
+          error.status === 400 &&
+          /invalid.*code/i.test(error.message))
+          ? await attempt.run("failure")
+          : null;
       await recordAdminEvent(
         request,
         {
@@ -59,14 +72,17 @@ export async function POST(request: Request) {
         "failure",
         loginDetails,
       );
-      return NextResponse.json(
-        {
-          error:
-            error.code === "mfa_factor_not_found"
-              ? "This authenticator setup is no longer available. Sign in again and scan the new QR code."
-              : "Code could not be verified. Use the latest code from your authenticator and check that your phone's time is set automatically.",
-        },
-        { status: 401 },
+      return (
+        locked ??
+        NextResponse.json(
+          {
+            error:
+              error.code === "mfa_factor_not_found"
+                ? "This authenticator setup is no longer available. Sign in again and scan the new QR code."
+                : "Code could not be verified. Use the latest code from your authenticator and check that your phone's time is set automatically.",
+          },
+          { status: 401 },
+        )
       );
     }
     const { data: assurance } =
@@ -76,6 +92,8 @@ export async function POST(request: Request) {
         { error: "Verification incomplete" },
         { status: 403 },
       );
+    const locked = await attempt.run("success");
+    if (locked) return locked;
     await createSuperAdminSession({
       superAdminId: owner.id,
       userId: user.id,
@@ -98,5 +116,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ success: true });
   } catch {
     return NextResponse.json({ error: "Verification failed" }, { status: 503 });
+  } finally {
+    await attempt?.release();
   }
 }
