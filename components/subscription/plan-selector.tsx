@@ -1,11 +1,11 @@
 "use client"
 
 import { useState } from "react"
-import { CheckCircle2, Info } from "lucide-react"
+import { CheckCircle2 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { SUBSCRIPTION_PLANS, type SubscriptionPlan } from "@/lib/utils/subscription"
 import { Badge } from "@/components/ui/badge"
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
+import { TooltipProvider } from "@/components/ui/tooltip"
 
 interface PlanSelectorProps {
   selectedPlan: SubscriptionPlan
@@ -15,12 +15,14 @@ interface PlanSelectorProps {
 }
 
 export function PlanSelector({ selectedPlan, onPlanChange, showTrial = false, className }: PlanSelectorProps) {
-  const [billingCycle, setBillingCycle] = useState<"monthly" | "annual">(
-    selectedPlan.includes("monthly") ? "monthly" : "annual"
-  )
+  // The registration page can select a plan from the URL after mounting.
+  const [trialCycle, setTrialCycle] = useState<"monthly" | "annual">("annual")
+  const billingCycle = selectedPlan === "trial"
+    ? trialCycle
+    : selectedPlan.endsWith("_monthly") ? "monthly" : "annual"
 
   const handleBillingCycleChange = (cycle: "monthly" | "annual") => {
-    setBillingCycle(cycle)
+    setTrialCycle(cycle)
     // Update selected plan to match new billing cycle if currently on a paid plan
     if (selectedPlan !== "trial") {
       const tier = selectedPlan.replace("_monthly", "").replace("_annual", "")
@@ -41,7 +43,7 @@ export function PlanSelector({ selectedPlan, onPlanChange, showTrial = false, cl
         {/* Trial Option */}
         {showTrial && (
           <div
-            onClick={() => onPlanChange("trial")}
+            onClick={() => { setTrialCycle(billingCycle); onPlanChange("trial") }}
             className={cn(
               "cursor-pointer rounded-lg border-2 p-4 transition-all hover:shadow-md",
               selectedPlan === "trial"
@@ -49,9 +51,9 @@ export function PlanSelector({ selectedPlan, onPlanChange, showTrial = false, cl
                 : "border-border hover:border-blue-300"
             )}
           >
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <h4 className="text-lg font-semibold text-foreground">Free Trial</h4>
                   <Badge variant="secondary" className="bg-blue-100 text-blue-700">7 Days</Badge>
                 </div>
@@ -72,6 +74,7 @@ export function PlanSelector({ selectedPlan, onPlanChange, showTrial = false, cl
           <div className="inline-flex rounded-lg border bg-muted p-1">
             <button
               type="button"
+              aria-pressed={billingCycle === "monthly"}
               onClick={() => handleBillingCycleChange("monthly")}
               className={cn(
                 "px-4 py-2 rounded-md text-sm font-medium transition-colors",
@@ -84,6 +87,7 @@ export function PlanSelector({ selectedPlan, onPlanChange, showTrial = false, cl
             </button>
             <button
               type="button"
+              aria-pressed={billingCycle === "annual"}
               onClick={() => handleBillingCycleChange("annual")}
               className={cn(
                 "px-4 py-2 rounded-md text-sm font-medium transition-colors",
@@ -93,13 +97,12 @@ export function PlanSelector({ selectedPlan, onPlanChange, showTrial = false, cl
               )}
             >
               Annual
-              <span className="ml-2 text-xs text-green-600 font-semibold">Save More</span>
             </button>
           </div>
         </div>
 
         {/* Plan Cards */}
-        <div className="grid gap-4 md:grid-cols-3">
+        <div className="grid gap-x-4 gap-y-6 pt-2 md:grid-cols-3">
           {/* Basic Plan */}
           <PlanCard
             tier="basic"
@@ -128,7 +131,7 @@ export function PlanSelector({ selectedPlan, onPlanChange, showTrial = false, cl
 
         {/* Selected Plan Summary */}
         <div className="rounded-lg border border-primary/20 bg-primary/5 p-4">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <p className="text-sm font-medium text-muted-foreground">Selected Plan</p>
               <p className="text-lg font-bold text-primary">{currentPlanDetails.name}</p>
@@ -184,37 +187,35 @@ function PlanCard({ tier, isSelected, billingCycle, onSelect, isPopular }: PlanC
   }
 
   const config = tierConfig[tier]
-  const savings = "savings" in plan ? plan.savings : null
+  const savings = SUBSCRIPTION_PLANS[`${tier}_monthly`].priceNaira * 12 - plan.priceNaira
 
   return (
     <div
       onClick={onSelect}
       className={cn(
-        "cursor-pointer rounded-lg border-2 p-6 transition-all hover:shadow-md relative",
+        "relative min-w-0 cursor-pointer rounded-lg border-2 px-4 pb-5 pt-6 transition-all hover:shadow-md",
         isSelected
           ? "border-primary bg-primary/5"
           : "border-border hover:border-primary/50"
       )}
     >
       {isPopular && (
-        <div className="absolute -top-3 left-1/2 -translate-x-1/2">
-          <span className="bg-primary text-primary-foreground px-3 py-1 rounded-full text-xs font-semibold">
-            Most Popular
-          </span>
-        </div>
+        <span className="absolute left-1/2 top-0 inline-flex w-max -translate-x-1/2 -translate-y-1/2 items-center whitespace-nowrap rounded-full bg-primary px-3 py-1 text-xs font-semibold leading-4 text-primary-foreground">
+          Most Popular
+        </span>
       )}
-      <div className={cn("mb-4", isPopular && "pt-2")}>
+      <div className="mb-4 md:min-h-[4.25rem]">
         <h4 className="text-lg font-semibold text-foreground">{config.title}</h4>
         <p className="text-sm text-muted-foreground">{config.subtitle}</p>
       </div>
       <div className="mb-4">
-        <div className="text-3xl font-bold text-foreground">
+        <div className="text-2xl font-bold tracking-tight text-foreground">
           ₦{plan.priceNaira.toLocaleString()}
         </div>
         <div className="text-sm text-muted-foreground">
           per {billingCycle === "monthly" ? "month" : "year"}
         </div>
-        {billingCycle === "annual" && savings && (
+        {billingCycle === "annual" && savings > 0 && (
           <div className="text-xs text-green-600 font-medium mt-1">
             Save ₦{savings.toLocaleString()}!
           </div>

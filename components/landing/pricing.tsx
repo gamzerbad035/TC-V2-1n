@@ -147,7 +147,7 @@ export function Pricing({ accountUrl }: { accountUrl?: string } = {}) {
               )}
             >
               {plan.featured ? (
-                <span className="absolute -top-3.5 left-1/2 -translate-x-1/2 rounded-full bg-brand-gold px-4 py-1 text-xs font-semibold text-brand-gold-foreground">
+                <span className="absolute top-0 left-1/2 w-max -translate-x-1/2 -translate-y-1/2 whitespace-nowrap rounded-full bg-brand-gold px-4 py-1 text-xs font-semibold text-brand-gold-foreground">
                   Most popular
                 </span>
               ) : null}

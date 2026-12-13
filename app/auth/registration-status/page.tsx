@@ -71,12 +71,16 @@ export default function RegistrationStatus() {
     data?.invoice?.status === "completed" && data.invoice.mode === "live";
   const trial = data?.organization?.subscription_plan === "trial";
   const approved = data?.organization?.status === "active";
+  const trialEnd = trial && approved && data.organization.subscription_end_date
+    ? new Date(data.organization.subscription_end_date)
+    : null;
+  const expired = trialEnd && trialEnd.getTime() <= Date.now();
   const rejected = data?.organization?.status === "rejected";
   return (
     <AuthLayout
       title={
         approved
-          ? "Registration approved"
+          ? trialEnd ? (expired ? "Your trial has ended" : "Your seven-day trial is active") : "Registration approved"
           : rejected
             ? "Registration decision"
             : paid
@@ -105,6 +109,16 @@ export default function RegistrationStatus() {
               <p className="mt-2 font-mono">
                 {data.organization.cooperative_id}
               </p>
+              {trialEnd && (
+                <p className="mt-2">
+                  {expired ? "Trial ended " : "Trial ends "}
+                  <time dateTime={trialEnd.toISOString()}>
+                    {trialEnd.toLocaleString("en-NG", {
+                      timeZone: "Africa/Lagos", dateStyle: "medium", timeStyle: "short",
+                    })} WAT
+                  </time>
+                </p>
+              )}
               {data.invoice && (
                 <p className="mt-2 break-all text-xs">
                   Payment reference: {data.invoice.reference}

@@ -15,12 +15,15 @@ const escape = (value: string) =>
       ]!,
   );
 export async function sendRegistrationOpened(
-  org: { id: string; name: string; cooperative_id: string },
+  org: { id: string; name: string; cooperative_id: string; status?: string; portal_subdomain?: string },
   email: string,
   trial: boolean,
   attempt?: string,
 ) {
-  const template = registrationOpenedEmail(org.name, org.cooperative_id, trial);
+  const loginUrl = trial && org.status === "active" && org.portal_subdomain
+    ? `https://${org.portal_subdomain}.coovantaos.com.ng/login`
+    : undefined;
+  const template = registrationOpenedEmail(org.name, org.cooperative_id, trial, loginUrl);
   return sendTrackedNotification({
     key: `registration.opened:${org.id}${attempt ? ":resend:" + attempt : ""}`,
     event: "registration.opened",
@@ -31,10 +34,14 @@ export async function sendRegistrationOpened(
     paragraphs: [
       `${org.name}: your account has been created.`,
       `Cooperative ID: ${org.cooperative_id}`,
-      trial
-        ? "Your seven-day trial begins after approval. No payment is required."
-        : "Complete your subscription payment. Your application will then be reviewed.",
-      "We will email you when your account is approved. Sign in with your Cooperative ID and the password you chose.",
+      ...(loginUrl ? [
+        "Your seven-day trial is active. No payment is required.",
+        `Sign in with your Cooperative ID and password at ${loginUrl}`,
+      ] : [
+        trial ? "Your application is awaiting review. No payment is required."
+          : "Complete your subscription payment. Your application will then be reviewed.",
+        "We will email you when your account is approved. Sign in with your Cooperative ID and the password you chose.",
+      ]),
     ],
   });
 }

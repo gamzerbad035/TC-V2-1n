@@ -45,11 +45,23 @@ async function bundle(entry, mocks = {}) {
     unlinkSync(file);
   }
 }
-test("trial approval starts exactly seven days without payment; capacity, expiry repair, renewed rows and scheduled paid terms are enforced atomically", async () => {
+test("legacy pending trials require explicit review and enforce capacity, expiry and renewal rules", async () => {
   const db = new PGlite();
   try {
     await db.exec(readFileSync(root + "tests/fixtures/schema.sql", "utf8"));
     await db.exec(readFileSync(root + "tests/fixtures/triggers.sql", "utf8"));
+    // Reproduce the old production-only trigger that skipped verification and omitted dates.
+    await db.exec(`
+      create function public.legacy_trial_activation() returns trigger language plpgsql as $$
+      begin
+        if new.subscription_plan='trial' and new.status='pending' then
+          new.status:='active'; new.subscription_status:='trial';
+        end if;
+        return new;
+      end $$;
+      create trigger trg_auto_approve_trial before insert on public.organizations
+      for each row execute function public.legacy_trial_activation();
+    `);
     for (const file of readdirSync(root + "supabase/migrations").sort())
       await db.exec(readFileSync(root + "supabase/migrations/" + file, "utf8"));
     const admin = crypto.randomUUID();
