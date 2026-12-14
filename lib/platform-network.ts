@@ -1,3 +1,5 @@
+import { ADMIN_INGRESS } from "@/lib/admin-gateway";
+import { validGatewayRequest } from "@/lib/cloudflare-admin";
 import { isIP } from "node:net";
 
 function address(value: string) {
@@ -12,7 +14,22 @@ function address(value: string) {
 
 // A staged deployment has no gateway variable. Once provisioned, invalid
 // configuration and missing or ambiguous client addresses deny access.
-export function platformNetworkAllowed(headers: Pick<Headers, "get">) {
+export async function platformNetworkAllowed(
+  headers: Pick<Headers, "get">,
+  host: string,
+  request?: Request,
+) {
+  if (host === ADMIN_INGRESS) {
+    return (
+      process.env.VERCEL_ENV === "production" &&
+      (await validGatewayRequest(headers, request))
+    );
+  }
+  if (
+    process.env.ADMIN_ACCESS_MODE !== undefined &&
+    process.env.ADMIN_ACCESS_MODE !== "staging"
+  )
+    return false;
   const configured = process.env.ADMIN_WIREGUARD_IPS;
   if (configured === undefined) return true;
   if (process.env.VERCEL !== "1") return false;

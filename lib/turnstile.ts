@@ -1,3 +1,4 @@
+import { ADMIN_WORKER, ADMIN_INGRESS } from "@/lib/admin-gateway";
 import { NextResponse } from "next/server";
 export async function guardTurnstile(
   request: Request,
@@ -36,7 +37,7 @@ export async function guardTurnstile(
     if (
       result.success !== true ||
       result.action !== action ||
-      result.hostname !== hostname
+      result.hostname !== (hostname === ADMIN_INGRESS ? ADMIN_WORKER : hostname)
     )
       return NextResponse.json(
         {

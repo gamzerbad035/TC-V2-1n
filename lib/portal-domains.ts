@@ -1,3 +1,4 @@
+import { isGatewayHost } from "@/lib/admin-gateway";
 import {
   BASE_DOMAIN,
   tenantSubdomain,
@@ -152,6 +153,7 @@ export function domainRouting(
     : { redirect: null, internalPath };
 }
 export function sharedCookieOptions(host: string) {
+  if (isGatewayHost(host)) return { secure: true, path: "/" };
   return trustedHostname(host)
     ? { domain: "." + BASE_DOMAIN, secure: true, path: "/" }
     : {};
@@ -160,6 +162,13 @@ export function scopedCookieName(name: string, host: string) {
   return trustedHostname(host) ? name + "_shared" : name;
 }
 export function supabaseCookieOptions(host: string) {
+  if (isGatewayHost(host))
+    return {
+      secure: true,
+      path: "/",
+      sameSite: "lax" as const,
+      name: "coovanta-console-auth",
+    };
   return trustedHostname(host)
     ? {
         ...sharedCookieOptions(host),
@@ -177,9 +186,7 @@ export function legacyPortalDestination(
   method: string,
 ): string | null {
   if (!["GET", "HEAD"].includes(method)) return null;
-  if (
-    !["cooperative." + BASE_DOMAIN, "member." + BASE_DOMAIN].includes(host)
-  )
+  if (!["cooperative." + BASE_DOMAIN, "member." + BASE_DOMAIN].includes(host))
     return null;
   if (
     ![

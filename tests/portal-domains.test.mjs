@@ -405,3 +405,139 @@ test("administrative access requires the WireGuard exit before login and on late
     delete globalThis.__networkGate;
   }
 });
+
+test("Cloudflare Worker and origin both enforce the administrative boundary", async () => {
+  const { default: worker } = await import("../cloudflare/admin-worker.mjs");
+  const { SignJWT, generateKeyPair, exportJWK } = await import("jose");
+  const { randomBytes } = await import("node:crypto");
+  const original = globalThis.fetch;
+  const env = { ...process.env };
+  const issuer = "https://coovantaos.cloudflareaccess.com";
+  const aud =
+    "0d8b6534b6fbcac2f94d54ddfe9c968ea015e8438e7672310b0ac4aa837f9878";
+  const { publicKey, privateKey } = await generateKeyPair("RS256");
+  const sign = (audience = aud, exp = "5m", iss = issuer, type = "app") =>
+    new SignJWT({ type, email: "test@example.org" })
+      .setSubject("owner")
+      .setIssuedAt()
+      .setProtectedHeader({ alg: "RS256", kid: "test" })
+      .setIssuer(iss)
+      .setAudience(audience)
+      .setExpirationTime(exp)
+      .sign(privateKey);
+  const key = randomBytes(32).toString("hex");
+  try {
+    process.env.ADMIN_PROXY_KEY = key;
+    process.env.VERCEL_ENV = "production";
+    process.env.ADMIN_ACCESS_MODE = "required";
+    process.env.SUPER_ADMIN_HOST =
+      "console-0123456789abcdef0123456789abcdef.coovantaos.com.ng";
+    const m = await bundle(
+      `export * from './lib/portal-middleware';
+    export * from './lib/tenant-host'; export * from './lib/admin-gateway';
+    export * from './lib/portal-domains';export {NextRequest} from "next/server";`,
+      {
+        react: "export const cache=f=>f",
+        "next/headers": "export const headers=async()=>new Headers()",
+        "@/lib/supabase/server": "export function createAdminClient(){}",
+        "@/lib/supabase/proxy": `import {NextResponse} from 'next/server';export const updateSession=async()=>NextResponse.next()`,
+      },
+    );
+    const site = "https://" + m.ADMIN_WORKER;
+    const origin = "https://" + m.ADMIN_INGRESS;
+    const jwt = await sign();
+    let incoming;
+    globalThis.fetch = async (url, init) => {
+      if (String(url) === issuer + "/cdn-cgi/access/certs")
+        return Response.json({
+          keys: [
+            { ...(await exportJWK(publicKey)), kid: "test", alg: "RS256" },
+          ],
+        });
+      assert.equal(new URL(url).origin, origin);
+      init.headers.set("host", m.ADMIN_INGRESS);
+      incoming = new m.NextRequest(url, init);
+      return m.portalMiddleware(incoming);
+    };
+    const send = (token = jwt, secret = key, method = "GET", source = site) =>
+      worker.fetch(
+        new Request(
+          site + (method === "GET" ? "/login" : "/api/super_admin/login"),
+          {
+            method,
+            headers: {
+              "cf-access-jwt-assertion": token,
+              origin: source,
+              cookie: "CF_Authorization=secret; example=ok",
+              "x-coovanta-proof": "client-input",
+              "x-forwarded-host": "outside.test",
+            },
+          },
+        ),
+        { ADMIN_PROXY_KEY: secret },
+      );
+    assert.equal((await send()).status, 200);
+    assert.equal(incoming.headers.get("cookie"), "example=ok");
+    assert.equal(incoming.headers.get("x-forwarded-host"), null);
+    assert.equal(incoming.headers.get("origin"), origin);
+    await m.requirePlatformHost(incoming);
+    assert.equal(
+      m.supabaseCookieOptions(m.ADMIN_WORKER).name,
+      m.supabaseCookieOptions(m.ADMIN_INGRESS).name,
+    );
+    assert.equal(m.sharedCookieOptions(m.ADMIN_INGRESS).domain, undefined);
+    assert.equal(
+      (
+        await m.portalMiddleware(
+          new m.NextRequest(origin + "/settings", {
+            headers: incoming.headers,
+          }),
+        )
+      ).status,
+      404,
+    );
+    assert.equal(
+      (await send(jwt, key, "POST", "https://evil.test")).status,
+      404,
+    );
+    assert.equal((await send(jwt, key, "POST")).status, 200);
+    assert.equal((await send(jwt, "f".repeat(64))).status, 404);
+    for (const token of [
+      "",
+      "bad",
+      await sign("other"),
+      await sign(aud, 5),
+      await sign(aud, "5m", "https://other.example"),
+      await sign(aud, "5m", issuer, "service"),
+    ])
+      assert.equal((await send(token)).status, 404);
+    for (const host of [m.ADMIN_INGRESS, process.env.SUPER_ADMIN_HOST]) {
+      const direct = new m.NextRequest("https://" + host + "/login", {
+        headers: {
+          host,
+          "cf-access-jwt-assertion": jwt,
+          "x-coovanta-assertion": jwt,
+        },
+      });
+      assert.equal((await m.portalMiddleware(direct)).status, 404);
+      await assert.rejects(m.requirePlatformHost(direct));
+    }
+    const publicRequest = new m.NextRequest(
+      "https://www.coovantaos.com.ng/auth/register-org",
+      { headers: { host: "www.coovantaos.com.ng" } },
+    );
+    assert.equal((await m.portalMiddleware(publicRequest)).status, 200);
+    delete process.env.ADMIN_PROXY_KEY;
+    assert.equal((await send()).status, 404);
+  } finally {
+    globalThis.fetch = original;
+    for (const k of [
+      "ADMIN_PROXY_KEY",
+      "VERCEL_ENV",
+      "ADMIN_ACCESS_MODE",
+      "SUPER_ADMIN_HOST",
+    ])
+      if (env[k] === undefined) delete process.env[k];
+      else process.env[k] = env[k];
+  }
+});
