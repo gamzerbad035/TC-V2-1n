@@ -1,4 +1,4 @@
-import { currentHost, platformHostAllowed } from "@/lib/tenant-host";
+import { requirePlatformHost } from "@/lib/tenant-host";
 import { readAuthCookie, writeAuthCookie, clearAuthCookie } from "@/lib/auth-cookie-options";
 import { SESSION_SECONDS, SESSION_MS, sessionWithinLimit } from "@/lib/session-lifetime";
 import { createClient, createAdminClient } from "@/lib/supabase/server"
@@ -18,6 +18,7 @@ export interface SuperAdminSession {
 }
 
 export async function createSuperAdminSession(data: Omit<SuperAdminSession, "expiresAt">): Promise<string> {
+  await requirePlatformHost();
   const expiresAt = Date.now() + SESSION_MS
 
   const token = await new SignJWT({ ...data, expiresAt })
@@ -40,7 +41,7 @@ export async function createSuperAdminSession(data: Omit<SuperAdminSession, "exp
 
 export async function getSuperAdminSession(): Promise<SuperAdminSession | null> {
   try {
-    if (!platformHostAllowed(await currentHost())) return null;
+    await requirePlatformHost();
     const cookieStore = await cookies()
     const token = (await readAuthCookie(cookieStore, "super_admin_session"))?.value
 

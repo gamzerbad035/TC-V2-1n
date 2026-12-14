@@ -1,3 +1,4 @@
+import { platformNetworkAllowed } from "@/lib/platform-network";
 import {
   resolveHostTenant,
   requiresTenantHost,
@@ -31,6 +32,13 @@ export async function portalMiddleware(request: NextRequest) {
     path.startsWith("/auth/super_admin") ||
     path.startsWith("/api/super_admin/") ||
     path.startsWith("/api/admin/");
+  // Check the whole administrative origin before redirects, rewrites,
+  // session refreshes or credential handling. Cover direct route aliases too.
+  if ((privateHost || platformPath) && !platformNetworkAllowed(request.headers))
+    return new NextResponse("Not found", {
+      status: 404,
+      headers: { "Cache-Control": "private, no-store" },
+    });
   const accountPath =
     path === "/auth/login" ||
     path.startsWith("/auth/cooperative") ||

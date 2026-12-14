@@ -1,4 +1,4 @@
-import { currentHost, platformHostAllowed } from "@/lib/tenant-host";
+import { requirePlatformHost } from "@/lib/tenant-host";
 import { portalSession } from "@/lib/portal-session";
 import type { SupabaseClient, User } from "@supabase/supabase-js";
 
@@ -27,7 +27,12 @@ export async function verifiedPlatformActor(
   admin: SupabaseClient,
   user: User | null,
 ) {
-  if (!user?.email_confirmed_at || !platformHostAllowed(await currentHost())) return null;
+  if (!user?.email_confirmed_at) return null;
+  try {
+    await requirePlatformHost();
+  } catch {
+    return null;
+  }
   const grant = await portalSession("platform");
   if (!grant || grant.payload.userId !== user.id) return null;
   const [

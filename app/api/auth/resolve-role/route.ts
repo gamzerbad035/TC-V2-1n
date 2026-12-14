@@ -1,3 +1,4 @@
+import { requirePlatformHost } from "@/lib/tenant-host";
 import { administrativeAttempt } from "@/lib/administrative-attempt";
 import { signInDetails } from "@/lib/sign-in-location";
 import {
@@ -66,6 +67,14 @@ export async function POST(request: NextRequest) {
     });
 
     if (superAdmin) {
+      try {
+        await requirePlatformHost(request);
+      } catch {
+        return new NextResponse("Not found", {
+          status: 404,
+          headers: { "Cache-Control": "private, no-store" },
+        });
+      }
       if (superAdmin.status !== "active") {
         console.log(
           "[v0] resolve-role: Administrative account inactive, status:",
