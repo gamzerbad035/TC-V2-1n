@@ -1,3 +1,4 @@
+import { platformNetworkAllowed } from "@/lib/platform-network";
 import { cache } from "react";
 import { headers } from "next/headers";
 import { createAdminClient } from "@/lib/supabase/server";
@@ -6,6 +7,7 @@ import {
   tenantSubdomain,
   productionHost,
   localHost,
+  privateAdminHostShape,
 } from "@/lib/cooperative-domain-policy";
 export class TenantHostError extends Error {
   constructor(
@@ -26,6 +28,8 @@ export function normalizedAdminHost() {
   return (process.env.SUPER_ADMIN_HOST || "").trim().replace(/^['"]|['"]$/g, "").replace(/^https?:\/\//, "").replace(/\/.*$/, "").toLowerCase();
 }
 export function platformHostAllowed(host: string) {
+  if (process.env.ADMIN_WIREGUARD_IPS !== undefined)
+    return privateAdminHostShape(host) && host === normalizedAdminHost();
   return (
     host === normalizedAdminHost() ||
     localHost(host) ||
@@ -80,7 +84,10 @@ export async function tenantMatchesOrganization(organizationId: string) {
   return !tenant || tenant.id === organizationId;
 }
 export async function requirePlatformHost(request?: Request) {
-  if (!platformHostAllowed(await currentHost(request)))
+  if (
+    !platformHostAllowed(await currentHost(request)) ||
+    !platformNetworkAllowed(request?.headers ?? (await headers()))
+  )
     throw new TenantHostError("Not found");
 }
 export async function browserAccountHref(

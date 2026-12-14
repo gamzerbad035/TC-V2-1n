@@ -1,5 +1,7 @@
 # Super-admin page authorization
 
+See [WireGuard setup for Ubuntu](./ADMIN-WIREGUARD.md) for the optional network restriction, activation checks and recovery.
+
 All nine protected super-admin pages now call `requirePlatformActor`. Middleware and console APIs use the same role/MFA verifier. Access requires a server-validated native Supabase user, confirmed email, an active `super_admins` row for that user, and native AAL2. No browser-supplied role or app-cookie-only fallback grants access.
 
 Previously Communications, Settings, Activity, Reports and Approvals treated role/MFA lookup errors as a missing session and fetched the native user again after authorization. Older pages used separate checks and redirected to the cooperative login. Subscriptions also caught Next.js redirect exceptions inside its data-loading catch.

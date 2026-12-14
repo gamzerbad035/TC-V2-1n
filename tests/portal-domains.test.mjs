@@ -254,3 +254,154 @@ test("SSR and browser navigation resolve the same tenant routes and keep public-
   assert.match(server, /href="https:\/\/www.coovantaos.com.ng"/);
   delete globalThis.__portalPath;
 });
+
+test("administrative access requires the WireGuard exit before login and on later requests", async () => {
+  const prior = { ...process.env };
+  const host = "console-0123456789abcdef0123456789abcdef.coovantaos.com.ng";
+  const gateway = "203.0.113.42";
+  const client = "198.51.100.12";
+  const state = (globalThis.__networkGate = { calls: 0, headers: {} });
+  try {
+    process.env.VERCEL = "1";
+    process.env.VERCEL_ENV = "production";
+    process.env.SUPER_ADMIN_HOST = host;
+    process.env.ADMIN_WIREGUARD_IPS = gateway;
+    const m = await bundle(
+      `export * from "./lib/portal-middleware";
+       export * from "./lib/tenant-host";
+       export * from "./lib/platform-access";
+       export {NextRequest} from "next/server";`,
+      {
+        react: "export const cache=f=>f",
+        "next/headers":
+          "export const headers=async()=>new Headers(globalThis.__networkGate.headers)",
+        "@/lib/portal-session":
+          "export const portalSession=async()=>({payload:{userId:'owner'}})",
+        "@/lib/supabase/server": `export function createAdminClient(){
+          const q={select:()=>q,eq:()=>q,maybeSingle:async()=>({data:{id:"unity",status:"active"}})};
+          return {from:()=>q}
+        }`,
+        "@/lib/supabase/proxy": `import {NextResponse} from 'next/server';
+          export async function updateSession(){globalThis.__networkGate.calls++;return NextResponse.next()}`,
+      },
+    );
+    const req = (path, ip, origin = host) =>
+      new m.NextRequest(`https://${origin}${path}`, {
+        method: path.startsWith("/api/") ? "POST" : "GET",
+        headers: {
+          host: origin,
+          ...(ip && { "x-vercel-forwarded-for": ip }),
+          "x-forwarded-for": gateway,
+          "x-real-ip": gateway,
+          "cf-connecting-ip": gateway,
+          cookie: "super_admin_session=fixture",
+        },
+      });
+    for (const path of [
+      "/",
+      "/login",
+      "/auth/super_admin/login",
+      "/settings",
+      "/api/super_admin/login",
+      "/api/super_admin/verify-mfa",
+      "/api/admin/create-cooperative",
+      "/api/auth/resolve-role",
+      "/api/super_admin/organizations/test/documents/certificate",
+    ]) {
+      for (const ip of [
+        null,
+        client,
+        client + ", " + gateway,
+        gateway + ", " + client,
+      ]) {
+        const blocked = await m.portalMiddleware(req(path, ip));
+        assert.equal(blocked.status, 404);
+        assert.match(blocked.headers.get("cache-control"), /no-store/);
+        assert.equal(blocked.headers.has("location"), false);
+        assert.equal(blocked.headers.has("set-cookie"), false);
+      }
+    }
+    assert.equal(state.calls, 0);
+    const allowed = await m.portalMiddleware(req("/login", gateway));
+    assert.match(
+      allowed.headers.get("x-middleware-rewrite"),
+      /auth\/super_admin\/login/,
+    );
+    assert.equal(state.calls, 1);
+    await m.requirePlatformHost(req("/api/super_admin/login", gateway));
+    await assert.rejects(
+      m.requirePlatformHost(req("/api/super_admin/login", client)),
+    );
+    await assert.rejects(
+      m.requirePlatformHost(req("/login", gateway, "localhost:3000")),
+    );
+    assert.equal(
+      (
+        await m.portalMiddleware(
+          req("/api/admin/staff", gateway, "www.coovantaos.com.ng"),
+        )
+      ).status,
+      404,
+    );
+    for (const [origin, path] of [
+      ["www.coovantaos.com.ng", "/auth/register-org"],
+      ["unity.coovantaos.com.ng", "/login"],
+      ["unity.coovantaos.com.ng", "/member"],
+      ["unity.coovantaos.com.ng", "/staff"],
+    ])
+      assert.equal(
+        (await m.portalMiddleware(req(path, client, origin))).status,
+        200,
+      );
+
+    const session = {
+      auth: {
+        mfa: {
+          getAuthenticatorAssuranceLevel: async () => ({
+            data: { currentLevel: "aal2" },
+          }),
+        },
+      },
+    };
+    const q = {
+      select: () => q,
+      eq: () => q,
+      maybeSingle: async () => ({ data: { full_name: "Owner" } }),
+    };
+    const verify = () =>
+      m.verifiedPlatformActor(
+        session,
+        { from: () => q },
+        { id: "owner", email_confirmed_at: "today" },
+      );
+    state.headers = req("/", gateway).headers;
+    assert.equal((await verify()).userId, "owner");
+    state.headers = req("/", client).headers;
+    assert.equal(await verify(), null);
+    for (const value of [
+      "",
+      "*",
+      "0.0.0.0/0",
+      gateway + ",",
+      gateway + ",bad",
+    ]) {
+      process.env.ADMIN_WIREGUARD_IPS = value;
+      await assert.rejects(m.requirePlatformHost(req("/login", gateway)));
+    }
+    process.env.ADMIN_WIREGUARD_IPS = gateway + ", 2001:db8::1";
+    await m.requirePlatformHost(req("/login", "2001:db8:0::1"));
+    delete process.env.VERCEL;
+    await assert.rejects(m.requirePlatformHost(req("/login", gateway)));
+  } finally {
+    for (const key of [
+      "SUPER_ADMIN_HOST",
+      "VERCEL",
+      "VERCEL_ENV",
+      "ADMIN_WIREGUARD_IPS",
+    ]) {
+      if (prior[key] === undefined) delete process.env[key];
+      else process.env[key] = prior[key];
+    }
+    delete globalThis.__networkGate;
+  }
+});
