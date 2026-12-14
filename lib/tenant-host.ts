@@ -1,3 +1,4 @@
+import { ADMIN_INGRESS } from "@/lib/admin-gateway";
 import { platformNetworkAllowed } from "@/lib/platform-network";
 import { cache } from "react";
 import { headers } from "next/headers";
@@ -28,6 +29,7 @@ export function normalizedAdminHost() {
   return (process.env.SUPER_ADMIN_HOST || "").trim().replace(/^['"]|['"]$/g, "").replace(/^https?:\/\//, "").replace(/\/.*$/, "").toLowerCase();
 }
 export function platformHostAllowed(host: string) {
+  if (host === ADMIN_INGRESS) return true;
   if (process.env.ADMIN_WIREGUARD_IPS !== undefined)
     return privateAdminHostShape(host) && host === normalizedAdminHost();
   return (
@@ -84,9 +86,10 @@ export async function tenantMatchesOrganization(organizationId: string) {
   return !tenant || tenant.id === organizationId;
 }
 export async function requirePlatformHost(request?: Request) {
+  const host = await currentHost(request);
   if (
-    !platformHostAllowed(await currentHost(request)) ||
-    !platformNetworkAllowed(request?.headers ?? (await headers()))
+    !platformHostAllowed(host) ||
+    !(await platformNetworkAllowed(request?.headers ?? (await headers()), host, request))
   )
     throw new TenantHostError("Not found");
 }

@@ -1,3 +1,4 @@
+import { ADMIN_INGRESS, ADMIN_WORKER } from "@/lib/admin-gateway";
 import { browserAccountHref, currentHost, requiresTenantHost, normalizedAdminHost } from "@/lib/tenant-host";
 import { readAuthCookie } from "@/lib/auth-cookie-options";
 import { portalSession } from "@/lib/portal-session";
@@ -66,12 +67,15 @@ export const getBrowserAccount = cache(
         throw Error("Account verification is temporarily unavailable.");
       const grant = await portalSession("platform");
       const ready = !!user.email_confirmed_at && data?.currentLevel === "aal2" && grant?.payload.userId === user.id;
+      const host = await currentHost();
+      const destination = host === ADMIN_INGRESS || process.env.ADMIN_ACCESS_MODE === "required"
+        ? ADMIN_WORKER : normalizedAdminHost();
       return {
         portal: "platform",
         label: "administrative",
         email,
         ready,
-        href: requiresTenantHost(await currentHost()) ? (normalizedAdminHost() ? `https://${normalizedAdminHost()}${ready ? "/" : "/login"}` : "/account") : (ready ? "/auth/super_admin" : "/auth/super_admin/login"),
+        href: requiresTenantHost(host) ? (destination ? `https://${destination}${ready ? "/" : "/login"}` : "/account") : (ready ? "/auth/super_admin" : "/auth/super_admin/login"),
       };
     }
     const scope = await cooperativeLoginScope(client, user, undefined, true);
