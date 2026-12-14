@@ -541,3 +541,30 @@ test("Cloudflare Worker and origin both enforce the administrative boundary", as
       else process.env[k] = env[k];
   }
 });
+
+test("administrative sign-out deletes the exact host-only cookie written through the Worker", async () => {
+  const m = await bundle(
+    "export * from './lib/auth-cookie-options'",
+    {
+      "next/headers": `import {ADMIN_INGRESS} from './lib/admin-gateway';
+        export const headers=async()=>new Headers({host:ADMIN_INGRESS})`,
+    },
+  );
+  const saved = new Map();
+  const jar = {
+    set(name, value, options) {
+      assert.equal(options.domain, undefined);
+      assert.equal(options.path, "/");
+      assert.equal(options.secure, true);
+      saved.set(name, { value });
+    },
+    get: (name) => saved.get(name),
+    delete: (name) => saved.delete(name),
+  };
+  const name = "super_admin_session";
+  await m.writeAuthCookie(jar, name, "test");
+  assert.equal((await m.readAuthCookie(jar, name)).value, "test");
+  await m.clearAuthCookie(jar, name);
+  assert.equal(await m.readAuthCookie(jar, name), undefined);
+  assert.equal(saved.size, 0);
+});

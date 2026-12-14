@@ -29,7 +29,7 @@ export async function clearAuthCookie(
 ) {
   const host = await authCookieHost();
   if (!sharedCookieOptions(host).domain) {
-    jar.delete(name);
+    jar.delete(scopedCookieName(name, host));
     return;
   }
   jar.set(scopedCookieName(name, host), "", {
