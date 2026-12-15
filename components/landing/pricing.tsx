@@ -242,7 +242,7 @@ export function Pricing({ accountUrl }: { accountUrl?: string } = {}) {
           <h3 className="text-center text-2xl font-semibold tracking-tight text-foreground">
             Detailed plan comparison
           </h3>
-          <div className="mt-8 w-full min-w-0 overflow-x-auto rounded-2xl border border-border">
+          <div className="relative mt-8 w-full min-w-0 overflow-x-auto rounded-2xl border border-border">
             <table className="w-full min-w-[640px] border-collapse text-sm">
               <caption className="sr-only">
                 Comparison of Basic, Standard and Premium plans
