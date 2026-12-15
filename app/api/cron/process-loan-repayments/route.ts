@@ -1,3 +1,4 @@
+import {sendActivitySMS} from "@/lib/activity-sms";
 import { NextResponse } from "next/server"
 import { createAdminClient } from "@/lib/supabase/server"
 
@@ -42,16 +43,7 @@ export async function GET(request: Request) {
 
         if (!memberWallet || memberWallet.balance < repaymentAmount) {
           // Insufficient balance - create notification
-          await supabase.from("notifications").insert({
-            organization_id: loan.organization_id,
-            member_id: loan.member_id,
-            notification_type: "loan_repayment_failed",
-            title: "Loan Repayment Failed",
-            message: `Your loan repayment of ₦${repaymentAmount.toLocaleString()} could not be processed due to insufficient savings balance. Please deposit funds immediately.`,
-            related_entity_type: "loan",
-            related_entity_id: loan.id,
-            is_read: false,
-          })
+          await sendActivitySMS({org:loan.organization_id,member:loan.member_id,event:"loan.repayment_failed",amount:repaymentAmount,reference:"AUTO-"+loan.id+"-"+new Date().toISOString().slice(0,10)})
           failureCount++
           results.push({ loanId: loan.id, status: "insufficient_balance" })
           continue
@@ -146,20 +138,7 @@ export async function GET(request: Request) {
         })
 
         // Create notification
-        await supabase.from("notifications").insert({
-          organization_id: loan.organization_id,
-          member_id: loan.member_id,
-          notification_type: "loan_repayment",
-          title: newStatus === "completed" ? "Loan Fully Repaid!" : "Loan Repayment Processed",
-          message:
-            newStatus === "completed"
-              ? `Congratulations! Your loan has been fully repaid. Final payment of ₦${repaymentAmount.toLocaleString()} has been deducted from your savings.`
-              : `A repayment of ₦${repaymentAmount.toLocaleString()} has been automatically deducted from your savings for loan repayment.`,
-          related_entity_type: "loan",
-          related_entity_id: loan.id,
-          is_read: false,
-        })
-
+        await sendActivitySMS({org:loan.organization_id,member:loan.member_id,event:"loan.repaid",amount:repaymentAmount,reference:"AUTO-"+loan.id+"-"+new Date().toISOString().slice(0,10)})
         successCount++
         results.push({ loanId: loan.id, status: "success" })
       } catch (error) {

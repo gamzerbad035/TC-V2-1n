@@ -11,7 +11,7 @@ import { toast } from "sonner";
 
 export default function MemberSavingsPage() {
   const router = useRouter();
-  const [tab, setTab] = useState("personal");
+  const [tab, setTab] = useState("programmes");
   const [initialProgramId, setInitialProgramId] = useState("");
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
@@ -21,7 +21,9 @@ export default function MemberSavingsPage() {
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    if (params.get("tab") === "programmes" || params.get("programme")) setTab("programmes");
+    if (params.get("tab") === "personal") setTab("personal");
+    if (params.get("tab") === "programmes" || params.get("programme"))
+      setTab("programmes");
     setInitialProgramId(params.get("programme") || "");
     fetchMemberData();
   }, []);
@@ -41,7 +43,13 @@ export default function MemberSavingsPage() {
       setMember(data.member);
       setOrganization(data.organization);
       const balance = Number(data.wallet?.balance);
-      if (!data.member || !data.organization || !data.wallet || !Number.isFinite(balance)) throw Error("Wallet unavailable");
+      if (
+        !data.member ||
+        !data.organization ||
+        !data.wallet ||
+        !Number.isFinite(balance)
+      )
+        throw Error("Wallet unavailable");
       setWalletBalance(balance);
     } catch (error) {
       console.error("Error fetching member data:", error);
@@ -82,7 +90,7 @@ export default function MemberSavingsPage() {
   return (
     <div className="min-h-screen bg-background">
       <MemberNav member={member} organization={organization} />
-      <main className="container mx-auto px-4 py-6">
+      <main data-savings-flow="" className="container mx-auto px-4 py-6">
         <div className="mb-6">
           <h1 className="text-2xl font-bold md:text-3xl">My Savings</h1>
           <p className="text-muted-foreground">
@@ -91,14 +99,17 @@ export default function MemberSavingsPage() {
         </div>
         {loadError && (
           <p role="alert" className="mb-4 text-sm text-amber-800">
-            Wallet information could not be refreshed. Retry before making a contribution.
-            <button className="ml-3 underline" onClick={fetchMemberData}>Refresh wallet</button>
+            Wallet information could not be refreshed. Retry before making a
+            contribution.
+            <button className="ml-3 underline" onClick={fetchMemberData}>
+              Refresh wallet
+            </button>
           </p>
         )}
         <Tabs value={tab} onValueChange={setTab}>
-          <TabsList className="mb-5">
+          <TabsList className="mb-5 grid h-11 w-full max-w-sm grid-cols-2">
+            <TabsTrigger value="programmes">Cooperative</TabsTrigger>
             <TabsTrigger value="personal">Personal goals</TabsTrigger>
-            <TabsTrigger value="programmes">Cooperative programmes</TabsTrigger>
           </TabsList>
           <TabsContent value="personal">
             <MemberSavings

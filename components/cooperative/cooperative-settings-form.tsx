@@ -244,7 +244,9 @@ export function CooperativeSettingsForm({
 
               <div className="grid gap-4 md:grid-cols-2">
                 <div className="space-y-2">
-                  <Label htmlFor="notification_email">Notification Email</Label>
+                  <Label htmlFor="notification_email">
+                    General contact email
+                  </Label>
                   <Input
                     id="notification_email"
                     type="email"
@@ -255,7 +257,7 @@ export function CooperativeSettingsForm({
                         notification_email: e.target.value,
                       })
                     }
-                    placeholder="Email for receiving important notifications"
+                    placeholder="Cooperative contact address"
                   />
                 </div>
                 <div className="space-y-2">
@@ -277,32 +279,13 @@ export function CooperativeSettingsForm({
 
               <div className="flex items-center justify-between rounded-lg border p-4">
                 <div className="space-y-0.5">
-                  <Label>Email Alerts</Label>
+                  <Label>Administrator alerts</Label>
                   <p className="text-sm text-muted-foreground">
-                    Receive notifications via email
+                    Activity alerts go to the primary administrator’s email and
+                    Inbox. Personal sign-in and verification messages stay with
+                    each account holder.
                   </p>
                 </div>
-                <Switch
-                  checked={formData.email_alerts_enabled}
-                  onCheckedChange={(checked) =>
-                    setFormData({ ...formData, email_alerts_enabled: checked })
-                  }
-                />
-              </div>
-
-              <div className="flex items-center justify-between rounded-lg border p-4">
-                <div className="space-y-0.5">
-                  <Label>SMS Alerts</Label>
-                  <p className="text-sm text-muted-foreground">
-                    Receive notifications via SMS
-                  </p>
-                </div>
-                <Switch
-                  checked={formData.sms_alerts_enabled}
-                  onCheckedChange={(checked) =>
-                    setFormData({ ...formData, sms_alerts_enabled: checked })
-                  }
-                />
               </div>
             </CardContent>
           </Card>

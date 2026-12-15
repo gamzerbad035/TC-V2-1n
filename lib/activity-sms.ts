@@ -2,6 +2,16 @@ import { createAdminClient } from "@/lib/supabase/server";
 import { sendTrackedNotification } from "@/lib/notification-email";
 
 export type ActivitySMS =
+  | "savings.release_requested"
+  | "savings.release_approved"
+  | "savings.release_rejected"
+  | "savings.release_disbursed"
+  | "savings.goal_release"
+  | "savings.schedule_failed"
+  | "service.applied"
+  | "service.approved"
+  | "service.rejected"
+  | "loan.repayment_failed"
   | "member.registration_review"
   | "savings.contributed"
   | "member.created"
@@ -19,8 +29,24 @@ export type ActivitySMS =
   | "loan.rejected"
   | "loan.repaid"
   | "loan.disbursed"
+  | "savings.goal_created"
+  | "savings.schedule_saved"
+  | "savings.schedule_paused"
+  | "savings.programme_created"
+  | "savings.programme_updated"
+  | "savings.programme_paused"
   | "savings.enrolled";
 const labels: Record<ActivitySMS, string> = {
+  "savings.release_requested": "Programme withdrawal requested",
+  "savings.goal_release": "Personal savings withdrawal requested",
+  "savings.release_approved": "Savings withdrawal approved",
+  "savings.release_rejected": "Savings withdrawal declined",
+  "savings.release_disbursed": "Savings withdrawal paid",
+  "savings.schedule_failed": "Scheduled savings contribution skipped",
+  "service.applied": "New service application",
+  "service.approved": "Service application approved",
+  "service.rejected": "Service application declined",
+  "loan.repayment_failed": "Scheduled repayment could not be collected",
   "member.registration_review":
     "New member registration received. Open Members to review the application",
   "savings.contributed": "Savings programme contribution completed",
@@ -44,6 +70,12 @@ const labels: Record<ActivitySMS, string> = {
   "loan.rejected": "Loan application declined. Sign in to view the decision",
   "loan.repaid": "Loan repayment completed",
   "loan.disbursed": "Loan disbursement completed",
+  "savings.goal_created": "Personal savings goal created",
+  "savings.schedule_saved": "Automatic savings authorised",
+  "savings.schedule_paused": "Automatic savings paused",
+  "savings.programme_created": "Savings programme created",
+  "savings.programme_updated": "Savings programme updated",
+  "savings.programme_paused": "Savings programme paused",
   "savings.enrolled": "Savings programme enrolment confirmed",
 };
 export function activitySMSText(
@@ -69,50 +101,78 @@ export async function sendActivityNotification(input: {
   reference: string;
   amount?: number;
   mode?: string;
+  programme?: string;
 }) {
   try {
     const db = createAdminClient();
     const { data: org, error } = await db
       .from("organizations")
-      .select("name,status,email,notification_email,email_alerts_enabled")
+      .select("name,status")
       .eq("id", input.org)
       .single();
-    if (
-      error ||
-      !org ||
-      org.email_alerts_enabled === false ||
-      !["active", "approved"].includes(org.status)
-    )
-      return;
-    let email = org.notification_email || org.email;
+    if (error || !org || !["active", "approved"].includes(org.status)) return;
+    const owner = await db
+      .from("organization_admins")
+      .select("email,user_id")
+      .eq("organization_id", input.org)
+      .eq("status", "active")
+      .eq("is_primary", true)
+      .maybeSingle();
+    if (owner.error || !owner.data?.user_id || !owner.data.email) return;
+    const email = owner.data.email.trim().toLowerCase();
+    let account = "";
     if (input.member) {
-      const member = await db
+      const m = await db
         .from("members")
-        .select("email,status")
+        .select("full_name,member_id")
         .eq("id", input.member)
         .eq("organization_id", input.org)
         .maybeSingle();
-      if (
-        member.error ||
-        !member.data ||
-        !["active", "approved", "pending"].includes(member.data.status)
-      )
-        return;
-      email = member.data.email;
+      if (m.error || !m.data) return;
+      account = [m.data.full_name, m.data.member_id]
+        .filter(Boolean)
+        .join(" · ");
     }
-    if (typeof email !== "string" || !email.includes("@")) return;
-    const key = `${input.org}:${input.mode || "live"}:${input.event}:${input.reference}:${input.member || "cooperative"}`;
+    const title =
+      (
+        {
+          "member.created": "Member account created",
+          "member.approved": "Member approved",
+          "member.registered": "Member registration received",
+          "wallet.transfer": "Wallet transfer completed",
+          "wallet.withdrawal_failed": "Wallet withdrawal failed",
+          "savings.withdraw": "Savings withdrawal completed",
+          "loan.rejected": "Loan application declined",
+        } as Partial<Record<ActivitySMS, string>>
+      )[input.event] || labels[input.event].split(".")[0];
+    const mode = input.mode === "test" ? "Test · " : "";
     await sendTrackedNotification({
-      key,
-      event: input.event,
+      key: [
+        "admin",
+        input.org,
+        input.mode || "live",
+        input.event,
+        input.reference,
+        input.member || "cooperative",
+      ].join(":"),
+      event: "activity." + input.event,
       email,
       org: input.org,
-      member: input.member,
-      title: `CoovantaOS · ${labels[input.event].split(".")[0]}`,
+      title: mode + title,
       paragraphs: [
         org.name,
-        activitySMSText(input.event, org.name, input.reference, input.amount),
-      ],
+        input.programme || "",
+        account,
+        input.amount && Number.isFinite(input.amount)
+          ? "Amount · ₦" +
+            input.amount.toLocaleString("en-NG", {
+              minimumFractionDigits: 2,
+              maximumFractionDigits: 2,
+            })
+          : "",
+        "Reference · " + input.reference,
+        "Open your cooperative dashboard for details.",
+      ].filter(Boolean),
     });
   } catch {
     console.error("Activity email unavailable", { event: input.event });

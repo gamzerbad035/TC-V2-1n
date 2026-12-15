@@ -408,6 +408,7 @@ test("expiry cron emails only committed expirations, skips renewed rows and repo
       `export {GET} from './app/api/cron/check-expired-trials/route'`,
       {
         "next/server": `export const NextResponse={json:(b,o)=>Response.json(b,o)}`,
+        "@/lib/cooperative-registration-notifications":`export async function primaryRegistrationEmail(){return 'owner@example.invalid'}`,
         "@/lib/notification-email": `export async function sendTrackedNotification(input){globalThis.__trialCron.emails.push(input)}`,
         "@/lib/supabase/server": `export function createAdminClient(){return {from(){const q={select(){return q},in(){return q},or(){return q},async limit(){return {data:[{id:'expired'},{id:'renewed'},{id:'failure'}]}}};return q},async rpc(name,args){globalThis.__trialCron.calls.push(args.p_org);return args.p_org==='failure'?{error:{code:'outage'}}:{data:args.p_org==='renewed'?null:{expired:true,fixed:true,email:'owner@example.invalid',name:'Coop',plan:'trial',end_date:'2026-01-01'}}}}}`,
       },
@@ -427,6 +428,7 @@ test("expiry cron emails only committed expirations, skips renewed rows and repo
     assert.equal(result.results.expired, 1);
     assert.equal(result.results.failed, 1);
     assert.equal(state.emails.length, 1);
+    assert.equal(state.emails[0].email,"owner@example.invalid");
     assert.match(state.emails[0].key, /expired:expired:/);
   } finally {
     if (previous === undefined) delete process.env.CRON_SECRET;

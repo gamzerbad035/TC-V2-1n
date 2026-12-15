@@ -1,3 +1,4 @@
+import { sendActivitySMS } from "@/lib/activity-sms";
 import { confirmMemberActionPassword } from "@/lib/member-action-password";
 import { NextResponse } from "next/server";
 import { getMemberSession } from "@/lib/member-auth";
@@ -38,6 +39,15 @@ export async function POST(request: Request) {
         p_key: b.requestId,
       },
     );
+    if (!error && data?.request?.id && !data.replayed)
+      await sendActivitySMS({
+        org: s.organizationId,
+        member: s.memberId,
+        event: "savings.release_requested",
+        reference: data.request.id,
+        amount: Number(data.request.amount),
+        mode: data.request.financial_mode,
+      });
     return error
       ? NextResponse.json(
           {

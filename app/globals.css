@@ -436,3 +436,13 @@ body:has([data-cookie-notice], [data-registration]) [data-install-prompt] {
 .registration-fields input[readonly] { background: #f6f8fc; color: #475569; }
 .registration-fields [aria-invalid="true"] { border-color: #ce374b; }
 .registration-fields :is(input,button) { scroll-margin-block: 6rem; }
+
+/* Let the full savings form scroll above help on small displays. */
+@media (max-width: 1023px) {
+  body:has([data-savings-flow]) [data-help-overlay] {
+    position: static;
+    margin: 1rem;
+    display: flex;
+    justify-content: flex-end;
+  }
+}

@@ -1,3 +1,4 @@
+import {sendActivitySMS} from "@/lib/activity-sms"
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/server";
 import { getMemberSession } from "@/lib/member-auth";
@@ -51,6 +52,7 @@ export async function createMemberSavingsGoal(request: Request) {
       console.error("Savings goal creation unavailable", { code: error.code });
       return NextResponse.json({ error: "Savings goal could not be saved. Retry with the same details." }, { status: 503 });
     }
+    if(data?.id)await sendActivitySMS({org:session.organizationId,member:session.memberId,event:"savings.goal_created",reference:data.id});
     return reply(data);
   } catch {
     return NextResponse.json({ error: "Savings goal creation is unavailable. Retry with the same details." }, { status: 503 });

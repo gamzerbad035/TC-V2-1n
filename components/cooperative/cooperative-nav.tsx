@@ -192,22 +192,32 @@ export function CooperativeNav({
   const name = organization?.name || organizationName || "Cooperative";
   const current = links.find((l) => pathname === "/auth/cooperative" + l.path);
   const [preview, setPreview] = useState(""),
-    [count, setCount] = useState(0);
+    [count, setCount] = useState(0),
+    [latest, setLatest] = useState<
+      { key: string; date: string; title: string }[]
+    >([]);
   useEffect(() => {
     let alive = true;
     function refresh() {
       fetch("/api/cooperative/inbox?summary=1")
         .then((r) => (r.ok ? r.json() : null))
         .then((d) => {
-          if (alive && d) setCount(d.unread);
+          if (alive) {
+            setCount(d?.unread || 0);
+            setLatest(d?.latest || []);
+          }
         })
         .catch(() => {});
     }
     refresh();
+    const timer = window.setInterval(() => {
+      if (!document.hidden) refresh();
+    }, 60000);
     window.addEventListener("inbox-change", refresh);
     window.addEventListener("focus", refresh);
     return () => {
       alive = false;
+      window.clearInterval(timer);
       window.removeEventListener("inbox-change", refresh);
       window.removeEventListener("focus", refresh);
     };
@@ -420,6 +430,49 @@ export function CooperativeNav({
             )}
           </Link>
         </header>
+        {["/auth/cooperative", "/auth/cooperative/dashboard"].includes(
+          pathname,
+        ) &&
+          latest.length > 0 && (
+            <section
+              className="mx-auto mt-5 max-w-7xl px-4 sm:px-6"
+              aria-label="Unread notifications"
+            >
+              <div className="rounded-2xl border bg-white px-5 py-4 text-sm text-slate-900">
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="font-semibold">Latest notifications</h2>
+                  <Link
+                    href="/auth/cooperative/inbox"
+                    className="font-medium text-blue-700"
+                  >
+                    View inbox ({count})
+                  </Link>
+                </div>
+                <div className="divide-y">
+                  {latest.map((m) => (
+                    <Link
+                      className="flex flex-wrap items-center justify-between gap-2 py-2 hover:text-blue-700"
+                      key={m.key}
+                      href={
+                        "/auth/cooperative/inbox?message=" +
+                        encodeURIComponent(m.key)
+                      }
+                    >
+                      <span>{m.title}</span>
+                      <time className="text-xs text-slate-500">
+                        {new Date(m.date).toLocaleString("en-GB", {
+                          dateStyle: "medium",
+                          timeStyle: "short",
+                          timeZone: "Africa/Lagos",
+                        })}{" "}
+                        WAT
+                      </time>
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            </section>
+          )}
       </>
     </>
   );

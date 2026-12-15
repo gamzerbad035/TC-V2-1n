@@ -1,7 +1,7 @@
 import { CooperativeInbox } from "@/components/cooperative/inbox";
 import { redirect } from "next/navigation";
 
-import { cooperativeActor } from "@/lib/console/server";
+import { staffOwner as cooperativeActor } from "@/lib/staff-owner";
 import { createClient, createAdminClient } from "@/lib/supabase/server";
 import { CooperativeNav } from "@/components/cooperative/cooperative-nav";
 export default async function Page() {

@@ -1,7 +1,7 @@
 import { programmeMode } from "@/lib/programme-mode";
 import { recordAdminEvent } from "@/lib/console/server";
 import { createCooperativeClient } from "@/lib/cooperative-client";
-import { createClient } from "@/lib/supabase/server";
+import { sendActivitySMS } from "@/lib/activity-sms";
 import { NextResponse } from "next/server";
 
 // GET - Fetch all members enrolled in a program
@@ -38,6 +38,7 @@ export async function GET(
       .select("*")
       .eq("organization_id", program.organization_id)
       .eq("user_id", user.id)
+      .eq("status", "active")
       .single();
 
     if (!admin) {
@@ -142,6 +143,7 @@ export async function POST(
       .select("*")
       .eq("organization_id", program.organization_id)
       .eq("user_id", user.id)
+      .eq("status", "active")
       .single();
 
     if (!admin) {
@@ -203,6 +205,14 @@ export async function POST(
       "programme.enrolled",
       "success",
     );
+    if (enrollment?.id && !result.replayed)
+      await sendActivitySMS({
+        org: program.organization_id,
+        member: body.member_id,
+        event: "savings.enrolled",
+        reference: enrollment.id,
+        mode: enrollment.financial_mode,
+      });
     return NextResponse.json(enrollment);
   } catch (error) {
     console.error("Error adding member to program:", error);

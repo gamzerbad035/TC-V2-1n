@@ -62,7 +62,7 @@ const questions = [
 export function PublicHelp({ inline = false }: { inline?: boolean }) {
   const [open, setOpen] = useState(false);
   return (
-    <div
+    <div data-help-overlay={inline?undefined:""}
       className={
         inline ? "mt-4 flex justify-center" : "fixed bottom-5 right-5 z-50"
       }

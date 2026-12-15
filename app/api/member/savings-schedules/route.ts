@@ -1,3 +1,4 @@
+import { sendActivitySMS } from "@/lib/activity-sms";
 import { confirmMemberActionPassword } from "@/lib/member-action-password";
 import { NextResponse } from "next/server";
 import { getMemberSession } from "@/lib/member-auth";
@@ -84,6 +85,12 @@ export async function POST(request: Request) {
           { error: "Schedule not found" },
           { status: 404 },
         );
+      await sendActivitySMS({
+        org: s.organizationId,
+        member: s.memberId,
+        event: "savings.schedule_paused",
+        reference: b.id + "-" + new Date().toISOString().slice(0, 10),
+      });
       return NextResponse.json({ success: true });
     }
     if (
@@ -127,6 +134,15 @@ export async function POST(request: Request) {
         },
         { status: 400 },
       );
+    if (data?.id)
+      await sendActivitySMS({
+        org: s.organizationId,
+        member: s.memberId,
+        event: "savings.schedule_saved",
+        reference: data.id + "-" + data.version,
+        mode: data.financial_mode,
+        amount: b.amount,
+      });
     return NextResponse.json({ success: true, schedule: data });
   } catch {
     return NextResponse.json(

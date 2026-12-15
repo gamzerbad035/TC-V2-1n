@@ -1,41 +1,18 @@
 import { programmeMode } from "@/lib/programme-mode";
 import { NextResponse } from "next/server";
-import { createClient, createAdminClient } from "@/lib/supabase/server";
+import { staffOwner } from "@/lib/staff-owner";
+import { createAdminClient } from "@/lib/supabase/server";
 
 export async function GET() {
   try {
-    const supabase = await createClient();
-
-    const {
-      data: { user },
-      error: authError,
-    } = await supabase.auth.getUser();
-
-    if (authError || !user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    // Get organization - use admin client to bypass RLS issues
-    const adminClient = createAdminClient();
-
-    const { data: orgAdmin, error: adminError } = await adminClient
-      .from("organization_admins")
-      .select("organization_id")
-      .eq("user_id", user.id)
-      .maybeSingle();
-
-    if (adminError) {
-      console.error("Admin lookup error:", adminError);
+    const actor = await staffOwner();
+    if (!actor)
       return NextResponse.json(
-        { error: "Failed to verify admin status" },
-        { status: 500 },
+        { error: "Administrator required" },
+        { status: 403 },
       );
-    }
-
-    if (!orgAdmin) {
-      return NextResponse.json({ error: "Not an admin" }, { status: 403 });
-    }
-
+    const orgAdmin = { organization_id: actor.organizationId },
+      adminClient = createAdminClient();
     // Get all savings requests for this organization using admin client
     const { data: requests, error } = await adminClient
       .from("savings_contribution_requests")
@@ -65,7 +42,6 @@ export async function GET() {
       return NextResponse.json(
         {
           error: "Failed to fetch requests",
-          details: error.message,
         },
         { status: 500 },
       );
@@ -81,13 +57,14 @@ export async function GET() {
     const enrollmentIds = [...new Set(requests.map((r) => r.enrollment_id))];
 
     // Get members data
-    const { data: members } = await adminClient
+    const { data: members, error: memberError } = await adminClient
       .from("members")
       .select("id, full_name, first_name, last_name, email")
+      .eq("organization_id", orgAdmin.organization_id)
       .in("id", memberIds);
 
     // Get enrollments with program data — join via program_id FK
-    const { data: enrollments } = await adminClient
+    const { data: enrollments, error: enrollmentError } = await adminClient
       .from("member_program_enrollments")
       .select(
         `
@@ -99,9 +76,12 @@ export async function GET() {
         )
       `,
       )
+      .eq("organization_id", orgAdmin.organization_id)
       .in("id", enrollmentIds)
       .eq("financial_mode", await programmeMode(orgAdmin.organization_id));
 
+    if (memberError || enrollmentError)
+      throw Error("Could not verify the withdrawal details.");
     // Create lookup maps
     const memberMap = new Map(members?.map((m) => [m.id, m]) || []);
     const enrollmentMap = new Map(enrollments?.map((e) => [e.id, e]) || []);
@@ -157,7 +137,6 @@ export async function GET() {
     return NextResponse.json(
       {
         error: "Internal server error",
-        details: error?.message || "Unknown error",
       },
       { status: 500 },
     );

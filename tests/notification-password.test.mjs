@@ -168,6 +168,7 @@ test("all financial action routes require the current password before calling an
       "savings-contributions",
       { amount: 10, program_id: id, enrollment_id: id },
     ],
+    ["savings-programs", { programId: id, contributionAmount: 10 }],
     ["savings-enrollments", { program_id: id, enrolled_amount: 10 }],
     [
       "programme-withdrawals",
@@ -259,6 +260,17 @@ function emailDB() {
         },
         async maybeSingle() {
           const s = globalThis.__mail;
+          if (table === "organization_admins")
+            return {
+              data:
+                filters.some(
+                  ([k, v]) => k === "organization_id" && v === org,
+                ) &&
+                filters.some(([k, v]) => k === "is_primary" && v === true) &&
+                filters.some(([k, v]) => k === "status" && v === "active")
+                  ? { user_id: "owner", email: "owner@example.invalid" }
+                  : null,
+            };
           if (table === "members")
             return {
               data: filters.some(
@@ -303,7 +315,7 @@ function emailState() {
   s.db = emailDB();
   return s;
 }
-test("routine activity uses email only, respects preferences and tenant ownership, deduplicates deliveries and records provider acceptance/failure", async () => {
+test("routine activity reaches only the active primary administrator and respects tenant ownership, deduplicates deliveries and records provider acceptance/failure", async () => {
   const s = emailState();
   const { sendActivitySMS: send } = await bundle(
     `export * from './lib/activity-sms'`,
@@ -319,7 +331,9 @@ test("routine activity uses email only, respects preferences and tenant ownershi
   await send(action);
   await send(action);
   assert.equal(s.sent.length, 1);
-  assert.equal(s.sent[0].to, "member@example.invalid");
+  assert.equal(s.sent[0].to, "owner@example.invalid");
+  assert.equal(s.claimRows[0].member_id, null);
+  assert.match(s.claimRows[0].inbox_message, /SAVINGS-123/);
   assert.match(s.sent[0].text, /100\.00/);
   assert.equal(s.updates[0].provider_message_id, "provider-id");
   await send({
@@ -330,13 +344,13 @@ test("routine activity uses email only, respects preferences and tenant ownershi
   assert.equal(s.sent.length, 1);
   s.enabled = false;
   await send({ ...action, reference: "disabled" });
-  assert.equal(s.sent.length, 1);
+  assert.equal(s.sent.length, 2);
   s.enabled = true;
   s.fail = true;
   await send({ ...action, reference: "failed" });
   assert.equal(s.updates.at(-1).status, "failed");
   await send({ ...action, reference: "failed" });
-  assert.equal(s.sent.length, 2);
+  assert.equal(s.sent.length, 3);
   const { notificationEmail } = await bundle(
     `export {notificationEmail} from './lib/notification-email'`,
     emailMocks,
@@ -427,4 +441,36 @@ test("private email tracking rejects duplicate claims and browser access without
   } finally {
     await db.close();
   }
+});
+
+test("cooperative inbox requires an active organisation administrator for reads and writes, even for staff with an admin role", async () => {
+  const api = await bundle(
+    "export * from './app/api/cooperative/inbox/route'",
+    {
+      "@/lib/console/server": `export const cooperativeActor=async()=>globalThis.__inboxActor;export const visibleAnnouncements=async()=>[]`,
+      "@/lib/supabase/server": `export function createAdminClient(){return {from(table){if(table!=='organization_admins')throw Error("No delivery or flags should be queried");const q={select(){return q},eq(){return q},maybeSingle:async()=>({data:null})};return q}}}`,
+    },
+  );
+  for (const actor of [
+    null,
+    { userId: "staff", organizationId: org, email: "other@example.invalid" },
+  ]) {
+    globalThis.__inboxActor = actor;
+    assert.equal(
+      (
+        await api.GET(
+          new Request(
+            "https://example.invalid/api/cooperative/inbox?summary=1",
+          ),
+        )
+      ).status,
+      401,
+    );
+    assert.equal(
+      (await api.POST(req({ field: "seen", keys: ["key"], value: true })))
+        .status,
+      401,
+    );
+  }
+  delete globalThis.__inboxActor;
 });

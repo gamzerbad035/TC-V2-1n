@@ -669,7 +669,7 @@ export function SupportLauncher() {
     return <PublicHelp key={path} />;
   if (!access || hidden) return null;
   return (
-    <div className="fixed bottom-5 right-5 z-50 flex flex-col items-end gap-3">
+    <div data-help-overlay="" className="fixed bottom-5 right-5 z-50 flex flex-col items-end gap-3">
       {open && (
         <div className="w-[min(420px,calc(100vw-32px))] max-h-[85vh] overflow-y-auto rounded-2xl shadow-2xl">
           <LiveSupport portal={access.portal} compact />

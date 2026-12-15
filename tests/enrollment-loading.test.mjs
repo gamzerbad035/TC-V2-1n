@@ -206,6 +206,7 @@ test("member programmes report canonical history failures and count deduplicated
   const { GET } = await source(
     "export {GET} from './app/api/member/savings-programs/route'",
     {
+      "server-only":"",
       "next/server": "export const NextResponse={json:Response.json}",
       "@/lib/member-auth": `export const getMemberSession=async()=>({memberId:'member',organizationId:'own'})`,
       "@/lib/supabase/server": `export function createAdminClient(){const s=globalThis.__historyMember;return {from(table){const q={select(){return q},eq(){return q},order(){return q},single:async()=>({data:{organization_id:'own'}}),then(resolve){resolve(table==='member_program_enrollments'&&s.fail?{error:{message:'failure'}}:{data:table==='savings_programs'?[{id:'p'}]:table==='member_program_enrollments'?[]:[{savings_program_id:'p',status:'active'}]})}};return q}}}`,

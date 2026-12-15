@@ -1,3 +1,4 @@
+import { sendActivitySMS } from "@/lib/activity-sms";
 import { staffOwner } from "@/lib/staff-owner";
 import { NextResponse } from "next/server";
 import { recordAdminEvent } from "@/lib/console/server";
@@ -64,21 +65,13 @@ export async function POST(request: Request) {
         },
         { status: 409 },
       );
-    await createAdminClient()
-      .from("notifications")
-      .insert({
-        organization_id: actor.organizationId,
-        member_id: data.member_id,
-        notification_type: "service_application",
-        title: "Service application " + body.status,
-        message:
-          body.status === "approved"
-            ? "Your service application has been approved. Contact your cooperative for the next steps."
-            : "Your service application was declined. View your applications for the review note.",
-        related_entity_type: "service_application",
-        related_entity_id: data.id,
-        is_read: false,
-      });
+    await sendActivitySMS({
+      org: actor.organizationId,
+      member: data.member_id,
+      event:
+        body.status === "approved" ? "service.approved" : "service.rejected",
+      reference: data.id,
+    });
     await recordAdminEvent(
       request,
       actor,

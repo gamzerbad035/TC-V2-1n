@@ -36,14 +36,16 @@ export async function sendTrackedNotification(input: {
         organization_id: input.org || null,
         member_id: input.member || null,
         status: "sending",
-        ...([
-          "login.success",
-          "subscription.expired",
-          "subscription.reminder",
-          "subscription.receipt",
-          "marketing.newsletter",
-          "marketing.update",
-        ].includes(input.event) && input.org
+        ...((input.event.startsWith("activity.") ||
+          [
+            "login.success",
+            "subscription.expired",
+            "subscription.reminder",
+            "subscription.receipt",
+            "marketing.newsletter",
+            "marketing.update",
+          ].includes(input.event)) &&
+        input.org
           ? {
               inbox_title: input.title,
               inbox_message: input.paragraphs

@@ -1,6 +1,6 @@
 import { programmeMode } from "@/lib/programme-mode";
 import { NextResponse } from "next/server";
-import { cooperativeActor } from "@/lib/console/server";
+import { staffOwner as cooperativeActor } from "@/lib/staff-owner";
 import { createAdminClient } from "@/lib/supabase/server";
 export async function GET(
   request: Request,
