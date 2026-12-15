@@ -1,4 +1,5 @@
 "use client";
+import { AppLoading } from "@/components/shared/page-loading";
 import { useCooperativePortal } from "@/components/auth/portal-host";
 import { useTurnstile } from "@/components/auth/turnstile";
 
@@ -198,18 +199,7 @@ function MemberSignupContent() {
     }
   };
 
-  if (verifying) {
-    return (
-      <AuthLayout
-        title="Verifying..."
-        subtitle="Please wait while we verify your registration link"
-      >
-        <div className="flex items-center justify-center py-12">
-          <Loader2 className="h-8 w-8 animate-spin text-[#0055E7]" />
-        </div>
-      </AuthLayout>
-    );
-  }
+  if (verifying) return <AppLoading label="Checking your registration link" />;
 
   if (!cooperative && !verifying) {
     return (
@@ -458,15 +448,7 @@ function MemberSignupContent() {
 
 export default function MemberSignupPage() {
   return (
-    <Suspense
-      fallback={
-        <AuthLayout title="Loading..." subtitle="Please wait">
-          <div className="flex items-center justify-center py-12">
-            <Loader2 className="h-8 w-8 animate-spin text-[#0055E7]" />
-          </div>
-        </AuthLayout>
-      }
-    >
+    <Suspense fallback={<AppLoading label="Opening registration" />}>
       <MemberSignupContent />
     </Suspense>
   );

@@ -381,3 +381,41 @@
     font-family: var(--font-heading);
   }
 }
+
+.brand-splash {
+  background-image: radial-gradient(ellipse at center, #fff 0%, transparent 68%),
+    linear-gradient(135deg, #eaf6ff, #f6faff 54%, #e5f3ff);
+}
+.dark .brand-splash {
+  background-image: radial-gradient(ellipse at center, #123675, transparent 70%);
+}
+.brand-orbit {
+  background: conic-gradient(transparent 8%, #00b9f2 63%, #0055e7 96%, transparent 96%);
+  mask: radial-gradient(closest-side, transparent calc(100% - 3px), black calc(100% - 2px));
+  animation-duration: 1.45s;
+}
+.navigation-progress {
+  background: linear-gradient(90deg, #0055e7, #00b9f2, #0055e7);
+}
+.brand-placeholder {
+  position: relative;
+  overflow: hidden;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .brand-placeholder::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(105deg, transparent 30%, #76bafa12 50%, transparent 70%);
+    animation: placeholder-sweep 1.8s ease-in-out infinite;
+  }
+}
+@keyframes placeholder-sweep {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(100%); }
+}
+
+/* Defer the optional install prompt until the visitor has made a choice. */
+body:has([data-cookie-notice]) [data-install-prompt] {
+  display: none;
+}

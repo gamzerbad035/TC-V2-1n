@@ -1,4 +1,5 @@
 "use client"
+import { SectionLoading } from "@/components/shared/page-loading";
 
 import { useState, useEffect } from "react"
 import { Button } from "@/components/ui/button"
@@ -10,7 +11,6 @@ import {
 } from "@/components/ui/dialog"
 import {
   PiggyBank,
-  Loader2,
   AlertCircle,
   CheckCircle2,
   Pause,
@@ -96,13 +96,7 @@ export function MemberSavingsPrograms() {
     }
   }
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center py-12">
-        <Loader2 className="h-8 w-8 animate-spin text-[#0055E7]" />
-      </div>
-    )
-  }
+  if (loading) return <SectionLoading label="Loading your savings programmes" />;
 
   return (
     <div className="space-y-6">

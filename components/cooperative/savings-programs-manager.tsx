@@ -1,4 +1,5 @@
 "use client";
+import { SectionLoading } from "@/components/shared/page-loading";
 import { programmeDate } from "@/lib/programme-terms";
 
 import { useState, useEffect } from "react";
@@ -338,13 +339,7 @@ export function SavingsProgramsManager({
     return colors[type] || "bg-gray-100 text-gray-800";
   };
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center p-8">
-        <div className="text-muted-foreground">Loading savings programs...</div>
-      </div>
-    );
-  }
+  if (loading) return <SectionLoading label="Loading savings programmes" />;
 
   // Show detail view if a program is selected
   if (selectedProgramId) {

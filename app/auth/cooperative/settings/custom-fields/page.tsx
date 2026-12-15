@@ -1,3 +1,4 @@
+import { SectionLoading } from "@/components/shared/page-loading";
 import { Suspense } from "react"
 import { createServerClient, createAdminClient } from "@/lib/supabase/server"
 import { redirect } from "next/navigation"
@@ -46,7 +47,7 @@ export default async function CustomFieldsPage() {
         </p>
       </div>
 
-      <Suspense fallback={<div>Loading...</div>}>
+      <Suspense fallback={<SectionLoading label="Loading custom fields" />}>
         <CustomFieldsManager organizationId={organization.id} initialFields={customFields || []} />
       </Suspense>
     </div>

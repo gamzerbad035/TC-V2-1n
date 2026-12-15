@@ -1,4 +1,5 @@
 "use client"
+import { SectionLoading } from "@/components/shared/page-loading";
 
 import { useState, useEffect } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -139,13 +140,7 @@ export function SavingsProgramDetail({ programId, onBack }: ProgramDetailProps) 
     return colors[status] || "bg-gray-100 text-gray-800"
   }
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center p-8">
-        <div className="text-muted-foreground">Loading program details...</div>
-      </div>
-    )
-  }
+  if (loading) return <SectionLoading label="Loading programme details" />;
 
   if (!analytics) {
     return (

@@ -1,4 +1,5 @@
 "use client";
+import { AppLoading } from "@/components/shared/page-loading";
 import { validPassword } from "@/lib/auth-input";
 
 import type React from "react";
@@ -179,20 +180,9 @@ function ResetPasswordForm() {
   );
 }
 
-function ResetPasswordFallback() {
-  return (
-    <div className="flex min-h-screen w-full items-center justify-center bg-muted/40 p-6">
-      <div className="flex flex-col items-center gap-3">
-        <Loader2 className="size-8 animate-spin text-muted-foreground" />
-        <p className="text-sm text-muted-foreground">Loading...</p>
-      </div>
-    </div>
-  );
-}
-
 export default function ResetPasswordPage() {
   return (
-    <Suspense fallback={<ResetPasswordFallback />}>
+    <Suspense fallback={<AppLoading label="Opening password reset" />}>
       <ResetPasswordForm />
     </Suspense>
   );

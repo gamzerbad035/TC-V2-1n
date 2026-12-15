@@ -1,4 +1,5 @@
 "use client";
+import { SectionLoading } from "@/components/shared/page-loading";
 import { useEffect, useState, useRef } from "react";
 import {
   Mail,
@@ -369,9 +370,7 @@ export function Communications({ scope }: { scope: "platform" | "members" }) {
           </CardHeader>
           <CardContent className="space-y-4">
             {loading ? (
-              <p className="py-8 text-center text-sm text-slate-500">
-                Loading communications…
-              </p>
+              <SectionLoading label="Loading communications" />
             ) : !items.length ? (
               <div className="rounded-xl border border-dashed p-10 text-center">
                 <Mail className="mx-auto mb-3 h-7 w-7 text-slate-300" />

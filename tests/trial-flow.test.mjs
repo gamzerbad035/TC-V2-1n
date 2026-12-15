@@ -380,7 +380,7 @@ test("member subscription expiry blocks business requests with a clear renewal r
 });
 test("public trial calls to action lead directly to registration, while signed-in accounts open their existing workspace", async () => {
   const mocks = {
-    "next/link": `import React from 'react';export default function Link({children,...props}){return React.createElement('a',props,children)}`,
+    "next/link": `import React from 'react';export const useLinkStatus=()=>({pending:false});export default function Link({children,...props}){return React.createElement('a',props,children)}`,
     "next/image": `import React from 'react';export default function Image({fill,priority,...props}){return React.createElement('img',props)}`,
     "@/components/ui/button": `import React from 'react';export function Button({children,asChild,...props}){return asChild?children:React.createElement('button',props,children)}`,
   };

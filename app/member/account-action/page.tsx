@@ -1,4 +1,5 @@
 "use client";
+import { AppLoading } from "@/components/shared/page-loading";
 import { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
@@ -130,7 +131,7 @@ function AccountAction() {
 }
 export default function Page() {
   return (
-    <Suspense fallback={<p className="p-8">Loading…</p>}>
+    <Suspense fallback={<AppLoading label="Opening account" />}>
       <AccountAction />
     </Suspense>
   );

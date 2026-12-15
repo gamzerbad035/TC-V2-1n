@@ -1,4 +1,5 @@
-import Link from "next/link";
+import { CookiePreferences } from "./cookie-preferences";
+import Link from "@/components/shared/navigation-link";
 import { Database, Mail, MapPin, Phone, ShieldCheck } from "lucide-react";
 import { Logo } from "./logo";
 
@@ -73,6 +74,9 @@ export function SiteFooter() {
                       </Link>
                     </li>
                   ))}
+                  {column.title === "Support & Legal" && (
+                    <li><CookiePreferences /></li>
+                  )}
                 </ul>
               </div>
             ))}

@@ -1,4 +1,5 @@
 "use client";
+import { SectionLoading } from "@/components/shared/page-loading";
 import { useActionPassword } from "./use-action-password";
 
 import { useState, useEffect, useRef } from "react";
@@ -281,13 +282,7 @@ export function AvailableSavingsPrograms({
     }
   };
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center py-12">
-        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-      </div>
-    );
-  }
+  if (loading) return <SectionLoading label="Loading savings programmes" />;
 
   if (loadError)
     return (

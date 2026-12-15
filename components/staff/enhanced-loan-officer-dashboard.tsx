@@ -1,4 +1,5 @@
 "use client"
+import { SectionLoading } from "@/components/shared/page-loading";
 
 import { useEffect, useState, useRef } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -230,16 +231,7 @@ export function EnhancedLoanOfficerDashboard() {
     })
   }
 
-  if (loading && loans.length === 0) {
-    return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <div className="text-center">
-          <RefreshCw className="w-8 h-8 animate-spin mx-auto mb-2" />
-          <p>Loading dashboard...</p>
-        </div>
-      </div>
-    )
-  }
+  if (loading && loans.length === 0) return <SectionLoading label="Loading dashboard" />;
 
   return (
     <div className="space-y-6">

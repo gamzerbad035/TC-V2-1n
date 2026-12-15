@@ -1,4 +1,5 @@
 "use client";
+import { SectionLoading } from "@/components/shared/page-loading";
 import { displayRole } from "@/lib/display-role";
 import { ClientDevice } from "@/components/console/client-device";
 import { isSignInEvent } from "@/lib/sign-in-location";
@@ -117,9 +118,7 @@ export function ActivityLog() {
             {error}
           </p>
         ) : loading ? (
-          <p className="py-12 text-center text-sm text-slate-500">
-            Loading activity…
-          </p>
+          <SectionLoading label="Loading activity" />
         ) : !events.length ? (
           <div className="rounded-xl border border-dashed py-14 text-center">
             <ShieldCheck className="mx-auto mb-3 h-8 w-8 text-slate-300" />

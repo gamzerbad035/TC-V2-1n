@@ -1,4 +1,5 @@
 "use client";
+import { SectionLoading } from "@/components/shared/page-loading";
 import { ClientDevice } from "@/components/console/client-device";
 import { SignInLocation } from "@/components/console/sign-in-location";
 import { isSignInEvent } from "@/lib/sign-in-location";
@@ -130,7 +131,7 @@ export function CooperativeActivityLog({
             {error.message}
           </p>
         ) : !data ? (
-          <p className="p-8 text-sm text-slate-500">Loading activity…</p>
+          <SectionLoading label="Loading activity" />
         ) : !data.events.length ? (
           <div className="p-12 text-center">
             <Activity className="mx-auto mb-3 h-7 w-7 text-slate-300" />

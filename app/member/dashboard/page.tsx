@@ -1,4 +1,5 @@
 "use client";
+import { PageLoading } from "@/components/shared/page-loading";
 import { useEffect } from "react";
 import useSWR from "swr";
 import Link from "next/link";
@@ -96,20 +97,17 @@ export default function MemberDashboardPage() {
   useEffect(() => {
     if (error?.status === 401) router.replace("/member/login");
   }, [error, router]);
+  if (!data && isLoading) return <PageLoading label="Opening member dashboard" />;
   if (!data)
     return (
       <main className="flex min-h-screen items-center justify-center bg-[#f6f7f3] p-6">
         <div className="w-full max-w-sm rounded-3xl border bg-white p-9 text-center">
           <Layers className="mx-auto mb-5 h-9 w-9 text-teal-800" />
           <h1 className="text-lg font-semibold">
-            {isLoading
-              ? "Preparing your workspace…"
-              : "Unable to load your overview"}
+            Unable to load your overview
           </h1>
           <p className="mt-3 text-sm leading-6 text-slate-500">
-            {isLoading
-              ? "Your balances, requests and cooperative updates."
-              : "Please retry. If your session has expired, sign in again."}
+            Please retry. If your session has expired, sign in again.
           </p>
           {error && (
             <Button className="mt-5" onClick={() => mutate()}>

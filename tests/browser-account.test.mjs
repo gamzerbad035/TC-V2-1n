@@ -257,7 +257,7 @@ test("HTTP middleware refuses login/registration overwrites and cross-portal acc
 });
 test("home navigation renders Account for desktop/mobile and signup for anonymous visitors without a hydration branch", async () => {
   const htmlMocks = {
-    "next/link": `import React from 'react';export default function Link({children,href,...p}){return React.createElement('a',{href},children)}`,
+    "next/link": `import React from 'react';export const useLinkStatus=()=>({pending:false});export default function Link({children,href,...p}){return React.createElement('a',{href},children)}`,
     "@/lib/utils": `export const cn=(...a)=>a.filter(Boolean).join(' ')`,
     "./logo": `import React from 'react';export function Logo(){return React.createElement('span',null,'CoovantaOS')}`,
     "@/components/ui/button": `export function Button({children}){return children}`,
@@ -515,6 +515,8 @@ test("workspace and initial page loaders provide accessible branded placeholders
     assert.match(html, /aria-busy="true"/);
     assert.match(html, /role="status"/);
     assert.match(html, /motion-safe:animate-spin/);
+    assert.match(html, /coovantaos-mark\.png/);
+    assert.doesNotMatch(html, />Loading|>Preparing|>T</);
   }
 });
 
@@ -524,4 +526,80 @@ test("administrative role labels hide internal names and preserve other roles", 
     assert.equal(displayRole(role), "Administrative");
   for (const role of ["admin", "auditor", "support", "loan_officer"])
     assert.equal(displayRole(role), role);
+});
+
+test("public analytics require a current opt-in and strip private URL details", async () => {
+  const { readChoice, saveChoice, filterPageView } = await bundle(
+    "export * from './lib/website-preferences'",
+  );
+  const oldDoc = globalThis.document,
+    oldUrl = globalThis.location;
+  const root = "https://www.coovantaos.com.ng";
+  const setPage = (url) => {
+    globalThis.location = new URL(url);
+  };
+  const event = () => ({ type: "pageview", url: location.href });
+  try {
+    setPage(root + "/contact?email=private#message");
+    let raw = "session=existing";
+    globalThis.document = {
+      get cookie() {
+        return raw;
+      },
+      set cookie(value) {
+        raw = value;
+      },
+    };
+    assert.equal(readChoice(), null);
+    assert.equal(filterPageView(event()), null);
+    assert.equal(saveChoice("essential"), true);
+    assert.equal(filterPageView(event()), null);
+    assert.equal(saveChoice("analytics"), true);
+    assert.match(
+      raw,
+      /^__Host-coovanta_privacy_v1=analytics; Path=\/; Max-Age=15552000; SameSite=Lax; Secure$/,
+    );
+    assert.deepEqual(filterPageView(event()), {
+      type: "pageview",
+      url: root + "/contact",
+    });
+    assert.equal(filterPageView({ ...event(), type: "event" }), null);
+    assert.equal(
+      filterPageView({ ...event(), url: "https://example.org/contact" }),
+      null,
+    );
+    for (const address of [
+      root + "/auth/register-org",
+      root + "/auth/login",
+      root + "/member/dashboard",
+      root + "/staff/login",
+      root + "/account",
+      root + "/api/admin",
+      "https://example.coovantaos.com.ng/",
+      "https://coovantaos-access.coovantaos.workers.dev/",
+    ]) {
+      setPage(address);
+      assert.equal(filterPageView(event()), null, address);
+    }
+    setPage(root + "/");
+    assert.ok(filterPageView(event()));
+    saveChoice("essential");
+    assert.equal(filterPageView(event()), null);
+    raw = "__Host-coovanta_privacy_v1=unknown";
+    assert.equal(readChoice(), null);
+    raw =
+      "__Host-coovanta_privacy_v1=analytics; __Host-coovanta_privacy_v1=essential";
+    assert.equal(filterPageView(event()), null);
+    globalThis.document = {
+      get cookie() {
+        throw Error("disabled");
+      },
+    };
+    assert.equal(readChoice(), null);
+    assert.equal(saveChoice("analytics"), false);
+    assert.equal(filterPageView(event()), null);
+  } finally {
+    globalThis.document = oldDoc;
+    globalThis.location = oldUrl;
+  }
 });

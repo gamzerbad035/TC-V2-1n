@@ -72,7 +72,7 @@ export function PWAInstallPrompt() {
   if (!showPrompt) return null;
 
   return (
-    <div className="fixed bottom-4 left-4 z-50 max-w-sm animate-slide-up">
+    <div data-install-prompt="" className="fixed bottom-4 left-4 z-50 max-w-sm animate-slide-up">
       <Card className="border-[#0055E7]/20 shadow-lg">
         <CardHeader className="pb-3">
           <div className="flex items-start justify-between">
