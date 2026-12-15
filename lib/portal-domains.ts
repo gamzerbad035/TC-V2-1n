@@ -47,6 +47,7 @@ export function applicationPathname(host: string, path: string): string {
   if (isInfrastructurePath(path) || path === "/account") return path;
   if (tenantSubdomain(host)) {
     if (path === "/member") return "/member/login";
+    if (path === "/staff-roles") return "/auth/cooperative/staff";
     if (path === "/staff") return "/staff/login";
     if (
       path.startsWith("/member/") ||
@@ -100,6 +101,7 @@ export function portalHref(href: string, origin: string): string {
   const path = url.pathname;
   if (tenantSubdomain(url.hostname)) {
     if (path === "/member/login") url.pathname = "/member";
+    else if (path === "/auth/cooperative/staff") url.pathname = "/staff-roles";
     else if (path === "/staff/login") url.pathname = "/staff";
     else if (
       path === "/auth/cooperative" ||

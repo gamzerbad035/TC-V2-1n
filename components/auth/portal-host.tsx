@@ -42,28 +42,21 @@ export function useCooperativePortal() {
 export function CooperativePortalIdentity() {
   const cooperative = useCooperativePortal();
   return cooperative ? (
-    <div className="mb-5 rounded-lg border border-primary/20 bg-primary/5 px-4 py-3">
-      <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-        Cooperative portal
-      </p>
-      <p className="mt-1 font-semibold">{cooperative.name}</p>
-      <p className="font-mono text-xs text-muted-foreground">
-        {cooperative.cooperativeId}
-      </p>
-      <nav
-        aria-label="Cooperative portals"
-        className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-sm font-medium"
+    <div className="mb-5 flex items-center gap-3 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-left">
+      <span
+        aria-hidden
+        className="grid size-10 shrink-0 place-items-center rounded-lg bg-blue-700 font-semibold text-white"
       >
-        <a className="underline-offset-4 hover:underline" href="/member">
-          Members
-        </a>
-        <a className="underline-offset-4 hover:underline" href="/staff">
-          Staff
-        </a>
-        <a className="underline-offset-4 hover:underline" href="/login">
-          Administrator
-        </a>
-      </nav>
+        {cooperative.name.trim().slice(0, 1).toUpperCase()}
+      </span>
+      <div className="min-w-0">
+        <p className="text-[11px] font-semibold uppercase tracking-widest text-blue-700">
+          Cooperative
+        </p>
+        <p className="break-words text-sm font-semibold text-slate-950">
+          {cooperative.name}
+        </p>
+      </div>
     </div>
   ) : null;
 }

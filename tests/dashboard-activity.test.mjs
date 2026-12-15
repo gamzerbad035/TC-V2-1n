@@ -241,7 +241,7 @@ test("SMS history reflects provider responses, rejects balance-only success, and
     'export { POST } from "./app/api/cooperative/sms/send/route";',
     {
       "next/server": `export const NextResponse={json:(data,init)=>new Response(JSON.stringify(data),{...init,headers:{"content-type":"application/json"}})}`,
-      "@/lib/staff-owner": `export async function staffOwner(){return {userId:'owner',organizationId:'org-a',organization:{name:'A',subscription_plan:'premium_monthly'}}}`,
+      "@/lib/staff-owner": `export async function staffOwner(){return {userId:'owner',organizationId:'org-a',organization:{name:'A',status:'active',subscription_status:'active',subscription_end_date:'2099-01-01',subscription_plan:'premium_monthly'}}}`,
       "@/lib/utils/subscription-access": `export function getSubscriptionLimits(){return {hasSMSNotifications:true}}`,
       "@/lib/supabase/server": `export function createAdminClient(){return {from(){throw Error('Unexpected broadcast write')}}}`,
       "@/lib/console/server": `export async function recordAdminEvent(request,actor,event,outcome,details){globalThis.__smsActivity.events.push({actor,event,outcome,details});return true}`,

@@ -12,7 +12,7 @@ export async function PATCH(
 ) {
   try {
     const actor = await staffOwner();
-    if (!actor)
+    if (!actor || !staffSubscriptionActive(actor.organization))
       return NextResponse.json(
         { error: "Cooperative owner required." },
         { status: 403 },
@@ -130,7 +130,7 @@ export async function DELETE(
 ) {
   try {
     const actor = await staffOwner();
-    if (!actor)
+    if (!actor || !staffSubscriptionActive(actor.organization))
       return NextResponse.json(
         { error: "Cooperative owner required." },
         { status: 403 },

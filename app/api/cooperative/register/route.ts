@@ -238,6 +238,25 @@ export async function POST(request: Request) {
 
     // Only the verified registration path can start a trial. Paid plans remain gated.
     const isTrial = selectedPlan === "trial";
+    if (!isTrial && (body.promoCode || body.expectedPrice !== undefined)) {
+      try {
+        const { offerPrice } = await import("@/lib/offer-price");
+        const price = await offerPrice(
+          selectedPlan,
+          "registration",
+          body.promoCode,
+        );
+        if (price.amount_kobo !== body.expectedPrice) throw Error();
+      } catch {
+        return NextResponse.json(
+          {
+            error:
+              "Your offer has changed. Review the plan price or reapply your code before continuing.",
+          },
+          { status: 409 },
+        );
+      }
+    }
 
     const orgSlug = body.portalSubdomain;
     const { data: addressAvailable, error: addressError } = await supabase.rpc(
@@ -490,6 +509,8 @@ export async function POST(request: Request) {
         },
         selectedPlan,
         new URL(request.url).origin,
+        body.promoCode,
+        body.expectedPrice,
       );
     } catch (error) {
       checkoutError =

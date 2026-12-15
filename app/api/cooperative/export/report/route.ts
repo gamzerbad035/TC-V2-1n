@@ -1,3 +1,5 @@
+import {staffSubscriptionActive} from "@/lib/staff-permissions";
+import { cooperativeActor } from "@/lib/console/server";
 import { NextResponse } from "next/server"
 import { createClient } from "@/lib/supabase/server"
 import {
@@ -35,7 +37,8 @@ export async function GET(request: Request) {
       .eq("user_id", user.id)
       .single()
 
-    if (orgAdminError || !orgAdmin) {
+    const actor = await cooperativeActor()
+    if (orgAdminError || !orgAdmin || !actor || actor.organizationId !== orgAdmin.organization_id || !staffSubscriptionActive(actor.organization)) {
       console.log(`[Export ${requestId}] User is not an organization admin`)
       return NextResponse.json(
         { error: "Only organization admins can export reports" },

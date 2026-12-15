@@ -74,6 +74,12 @@ const items = [
     group: "Operations",
   },
   {
+    href: "/auth/super_admin/marketing",
+    label: "Email & promotions",
+    group: "Operations",
+    icon: MessageSquare,
+  },
+  {
     href: "/auth/super_admin/broadcasts",
     label: "Communications",
     icon: MessageSquare,

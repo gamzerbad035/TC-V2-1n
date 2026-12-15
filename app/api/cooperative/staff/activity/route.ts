@@ -1,10 +1,11 @@
+import {staffSubscriptionActive} from "@/lib/staff-permissions";
 import { NextResponse } from "next/server";
 import { staffOwner } from "@/lib/staff-owner";
 import { staffWorkspace } from "@/lib/staff-workspace";
 export async function GET(request: Request) {
   try {
     const actor = await staffOwner();
-    if (!actor)
+    if (!actor || !staffSubscriptionActive(actor.organization))
       return NextResponse.json(
         { error: "Cooperative owner required." },
         { status: 403 },

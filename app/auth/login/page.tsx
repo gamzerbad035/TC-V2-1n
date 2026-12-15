@@ -13,13 +13,13 @@ import {
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "@/components/shared/portal-link";
 import { useRouter } from "next/navigation";
-import { AuthLayout } from "@/components/auth/auth-layout";
+import { AuthLayout } from "@/components/auth/portal-sign-in";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { ResendMemberVerification } from "@/components/auth/resend-member-verification";
-import { Eye, EyeOff, Building2 } from "lucide-react";
+import { Eye, EyeOff } from "lucide-react";
 export default function LoginPage() {
   const bot = useTurnstile("login");
   const router = useRouter();
@@ -83,16 +83,12 @@ export default function LoginPage() {
   }
   return (
     <AuthLayout
-      title="Cooperative sign in"
-      subtitle="Manage your cooperative with confidence"
+      title="Administrator sign-in"
+      subtitle="Manage your cooperative workspace"
     >
-      <div className="mb-6 flex items-start gap-3 rounded-xl border border-white/10 bg-white/5 p-4 text-sm text-slate-300">
-        <Building2 className="mt-0.5 h-5 w-5 shrink-0" />
-        <p>Sign in securely with your Cooperative ID and password.</p>
-      </div>
       <form onSubmit={login} className="space-y-5">
         <div className="space-y-2">
-          <Label htmlFor="cooperative-id" className="text-slate-200">
+          <Label htmlFor="cooperative-id" className="text-slate-800">
             Cooperative ID
           </Label>
           <Input
@@ -101,19 +97,20 @@ export default function LoginPage() {
             placeholder="COOP12345678"
             required
             maxLength={100}
+            readOnly={!!cooperative}
             value={cooperativeId}
             onChange={(e) => setId(e.target.value.toUpperCase())}
-            className="h-12 border-white/15 bg-white/5 font-mono text-white"
+            className="h-12 border-slate-200 bg-slate-50 font-mono text-slate-950"
           />
         </div>
         <div className="space-y-2">
           <div className="flex items-center justify-between">
-            <Label htmlFor="password" className="text-slate-200">
+            <Label htmlFor="password" className="text-slate-800">
               Password
             </Label>
             <Link
               href="/auth/forgot-password"
-              className="text-sm text-indigo-300"
+              className="inline-flex items-center text-sm text-blue-700"
             >
               Forgot password?
             </Link>
@@ -126,13 +123,13 @@ export default function LoginPage() {
               required
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="h-12 border-white/15 bg-white/5 pr-12 text-white"
+              className="h-12 border-slate-200 bg-slate-50 pr-12 text-slate-950"
             />
             <button
               type="button"
               aria-label={show ? "Hide password" : "Show password"}
               onClick={() => setShow(!show)}
-              className="absolute right-3 top-3 text-slate-400"
+              className="absolute right-1 top-1/2 grid size-11 -translate-y-1/2 place-items-center text-slate-600"
             >
               {show ? <EyeOff /> : <Eye />}
             </button>
@@ -141,7 +138,7 @@ export default function LoginPage() {
         {pendingRegistration && (
           <Link
             href="/auth/registration-status"
-            className="block text-sm text-indigo-200 underline"
+            className="block text-sm text-blue-700 underline"
           >
             View registration and payment status
           </Link>
@@ -149,7 +146,7 @@ export default function LoginPage() {
         {redirecting && (
           <p
             role="status"
-            className="rounded-xl border border-emerald-400/30 bg-emerald-500/10 p-4 text-sm text-emerald-200"
+            className="rounded-xl border border-emerald-400/30 bg-emerald-500/10 p-4 text-sm text-emerald-800"
           >
             Signed in successfully. Opening your dashboard…
           </p>
@@ -163,7 +160,7 @@ export default function LoginPage() {
         <Button
           type="submit"
           disabled={busy || redirecting || !bot.ready}
-          className="h-12 w-full bg-indigo-700 hover:bg-indigo-600"
+          className="h-12 w-full bg-blue-700 hover:bg-blue-800"
         >
           {redirecting
             ? "Opening dashboard…"
@@ -172,9 +169,9 @@ export default function LoginPage() {
               : "Sign in"}
         </Button>
       </form>
-      <p className="mt-8 text-center text-sm text-slate-400">
+      <p className="mt-5 text-center text-sm text-slate-600">
         New cooperative?{" "}
-        <Link href="/auth/register-org" className="text-indigo-300">
+        <Link href="/auth/register-org" className="text-blue-700">
           Register here
         </Link>
       </p>

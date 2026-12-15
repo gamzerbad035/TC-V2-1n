@@ -414,6 +414,7 @@ export async function updateSession(request: NextRequest) {
       return deny("Cooperative is not active", 403);
     const billing =
       path.includes("/subscription") ||
+      ["/auth/cooperative/invoice","/auth/cooperative/inbox","/api/cooperative/inbox"].includes(path) ||
       path === "/api/cooperative/change-subscription";
     if (
       !billing &&

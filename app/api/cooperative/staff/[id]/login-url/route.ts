@@ -1,3 +1,4 @@
+import {staffSubscriptionActive} from "@/lib/staff-permissions";
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/server";
 import { staffOwner } from "@/lib/staff-owner";
@@ -13,7 +14,7 @@ export async function POST(
 ) {
   try {
     const actor = await staffOwner();
-    if (!actor)
+    if (!actor || !staffSubscriptionActive(actor.organization))
       return NextResponse.json(
         { error: "Cooperative owner required." },
         { status: 403 },

@@ -1,5 +1,6 @@
 "use client"
 
+import {OfferPrice} from "@/components/marketing/offers"
 import { useState, type KeyboardEvent } from "react"
 import { CheckCircle2 } from "lucide-react"
 import { cn } from "@/lib/utils"
@@ -149,7 +150,7 @@ export function PlanSelector({ selectedPlan, onPlanChange, showTrial = false, cl
               <p className="text-2xl font-bold text-foreground">
                 {currentPlanDetails.priceNaira === 0 
                   ? "Free" 
-                  : `₦${currentPlanDetails.priceNaira.toLocaleString()}`}
+                  : <OfferPrice plan={selectedPlan}/>}
               </p>
               {selectedPlan !== "trial" && (
                 <p className="text-xs text-muted-foreground">
@@ -222,7 +223,7 @@ function PlanCard({ tier, isSelected, billingCycle, onSelect, isPopular }: PlanC
       </div>
       <div className="mb-4">
         <div className="text-2xl font-bold tracking-tight text-foreground">
-          ₦{plan.priceNaira.toLocaleString()}
+          <OfferPrice plan={planKey}/>
         </div>
         <div className="text-sm text-muted-foreground">
           per {billingCycle === "monthly" ? "month" : "year"}

@@ -23,7 +23,7 @@ import {
   AlertCircle,
   IdCard,
 } from "lucide-react";
-import { AuthLayout } from "@/components/auth/auth-layout";
+import { AuthLayout } from "@/components/auth/portal-sign-in";
 
 export default function MemberLoginPage() {
   const bot = useTurnstile("login");
@@ -114,12 +114,12 @@ export default function MemberLoginPage() {
 
   return (
     <AuthLayout
-      title="Member Login"
+      title="Member sign-in"
       subtitle="Access your cooperative membership account"
     >
       <form onSubmit={handleSubmit} className="space-y-5">
         {error && (
-          <Alert className="bg-red-500/10 border-red-500/30 text-red-200">
+          <Alert className="bg-red-500/10 border-red-500/30 text-red-800">
             <AlertCircle className="h-4 w-4 text-red-400" />
             <AlertDescription className="ml-2">{error}</AlertDescription>
           </Alert>
@@ -130,17 +130,17 @@ export default function MemberLoginPage() {
           onValueChange={handleTabChange}
           className="w-full"
         >
-          <TabsList className="grid w-full grid-cols-2 bg-white/5 border border-white/10">
+          <TabsList className="grid h-[54px] w-full grid-cols-2 bg-slate-50 border border-slate-200">
             <TabsTrigger
               value="email"
-              className="data-[state=active]:bg-[#0055E7] data-[state=active]:text-white text-gray-400"
+              className="data-[state=active]:bg-[#0055E7] data-[state=active]:text-white text-slate-600"
             >
               <Mail className="h-4 w-4 mr-2" />
               Email
             </TabsTrigger>
             <TabsTrigger
               value="memberId"
-              className="data-[state=active]:bg-[#0055E7] data-[state=active]:text-white text-gray-400"
+              className="data-[state=active]:bg-[#0055E7] data-[state=active]:text-white text-slate-600"
             >
               <IdCard className="h-4 w-4 mr-2" />
               Member ID
@@ -150,9 +150,9 @@ export default function MemberLoginPage() {
           <TabsContent value="email" className="mt-4 space-y-2">
             <Label
               htmlFor="email"
-              className="text-gray-300 flex items-center gap-2"
+              className="text-slate-800 flex items-center gap-2"
             >
-              <Mail className="h-4 w-4 text-gray-500" />
+              <Mail className="h-4 w-4 text-slate-600" />
               Email Address
             </Label>
             <Input
@@ -163,9 +163,9 @@ export default function MemberLoginPage() {
               onChange={(e) =>
                 setFormData({ ...formData, email: e.target.value })
               }
-              className="bg-white/5 border-white/10 text-white placeholder:text-gray-500 focus:border-[#0055E7] focus:ring-[#0055E7]/20 h-12"
+              className="bg-slate-50 border-slate-200 text-slate-950 placeholder:text-slate-600 focus:border-[#0055E7] focus:ring-[#0055E7]/20 h-12"
             />
-            <p className="text-xs text-gray-500">
+            <p className="text-xs text-slate-600">
               Enter the email address registered with your cooperative
             </p>
           </TabsContent>
@@ -173,9 +173,9 @@ export default function MemberLoginPage() {
           <TabsContent value="memberId" className="mt-4 space-y-2">
             <Label
               htmlFor="memberId"
-              className="text-gray-300 flex items-center gap-2"
+              className="text-slate-800 flex items-center gap-2"
             >
-              <IdCard className="h-4 w-4 text-gray-500" />
+              <IdCard className="h-4 w-4 text-slate-600" />
               Member ID
             </Label>
             <Input
@@ -185,9 +185,9 @@ export default function MemberLoginPage() {
               onChange={(e) =>
                 setFormData({ ...formData, memberId: e.target.value })
               }
-              className="bg-white/5 border-white/10 text-white placeholder:text-gray-500 focus:border-[#0055E7] focus:ring-[#0055E7]/20 h-12 uppercase"
+              className="bg-slate-50 border-slate-200 text-slate-950 placeholder:text-slate-600 focus:border-[#0055E7] focus:ring-[#0055E7]/20 h-12 uppercase"
             />
-            <p className="text-xs text-gray-500">
+            <p className="text-xs text-slate-600">
               Your unique member identification number
             </p>
           </TabsContent>
@@ -197,14 +197,14 @@ export default function MemberLoginPage() {
           <div className="flex items-center justify-between">
             <Label
               htmlFor="password"
-              className="text-gray-300 flex items-center gap-2"
+              className="text-slate-800 flex items-center gap-2"
             >
-              <Lock className="h-4 w-4 text-gray-500" />
+              <Lock className="h-4 w-4 text-slate-600" />
               Password
             </Label>
             <Link
               href="/member/forgot-password"
-              className="text-sm text-[#4169E1] hover:text-[#6495ED]"
+              className="inline-flex items-center text-sm text-blue-700 hover:underline"
             >
               Forgot password?
             </Link>
@@ -213,18 +213,20 @@ export default function MemberLoginPage() {
             <Input
               id="password"
               type={showPassword ? "text" : "password"}
+              autoComplete="current-password"
               placeholder="Enter your password"
               value={formData.password}
               onChange={(e) =>
                 setFormData({ ...formData, password: e.target.value })
               }
               required
-              className="bg-white/5 border-white/10 text-white placeholder:text-gray-500 focus:border-[#0055E7] focus:ring-[#0055E7]/20 h-12 pr-12"
+              className="bg-slate-50 border-slate-200 text-slate-950 placeholder:text-slate-600 focus:border-[#0055E7] focus:ring-[#0055E7]/20 h-12 pr-12"
             />
             <button
               type="button"
+              aria-label={showPassword ? "Hide password" : "Show password"}
               onClick={() => setShowPassword(!showPassword)}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-300"
+              className="absolute right-1 top-1/2 grid size-11 -translate-y-1/2 place-items-center text-slate-600 hover:text-slate-800"
             >
               {showPassword ? (
                 <EyeOff className="h-5 w-5" />
@@ -252,8 +254,8 @@ export default function MemberLoginPage() {
         </Button>
       </form>
 
-      <div className="mt-8 text-center">
-        <p className="text-gray-400 text-sm">
+      <div className="mt-5 text-center">
+        <p className="text-slate-600 text-sm">
           Contact your cooperative administrator if you need help accessing your
           account.
         </p>

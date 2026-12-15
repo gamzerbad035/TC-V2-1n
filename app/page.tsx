@@ -1,3 +1,4 @@
+import {Promotions} from "@/components/marketing/offers"
 import { CtaBanner } from "@/components/landing/cta-banner";
 import { Faq } from "@/components/landing/faq";
 import { Features } from "@/components/landing/features";
@@ -25,6 +26,7 @@ export default async function HomePage() {
     <div className="landing-page min-h-screen w-full min-w-0 bg-background">
       <SiteHeader initialAccount={publicAccount} />
       <main>
+        <Promotions/>
         <Hero accountUrl={account?.href} />
         <FocusStats />
         <HowItWorks />
