@@ -18,6 +18,8 @@ export interface Organization {
   slug: string
   cooperative_id: string
   portal_subdomain?: string
+  business_description?:string | null
+  social_links?:string | null
   email: string
   phone?: string
   address?: string

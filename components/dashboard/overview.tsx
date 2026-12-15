@@ -117,6 +117,7 @@ export interface OverviewOrganization {
   cooperative_id: string;
   status: string;
   subscription_status: string;
+  billing: string;
   created_at?: string;
   subscription_end_date?: string | null;
 }
@@ -131,41 +132,25 @@ export function PlatformOverview({
   loans: number;
   error?: boolean;
 }) {
-  const pending = organizations.filter((o) => o.status === "pending").length;
+  const pending = organizations.filter((o) => o.billing === "Background check").length;
   const active = organizations.filter((o) =>
     ["active", "approved"].includes(o.status),
   ).length;
   const subscriptions = [
-    {
-      label: "Active",
-      count: organizations.filter((o) => o.subscription_status === "active")
-        .length,
-      color: "bg-indigo-500",
-    },
-    {
-      label: "Trial",
-      count: organizations.filter((o) => o.subscription_status === "trial")
-        .length,
-      color: "bg-cyan-500",
-    },
-    {
-      label: "Awaiting payment",
-      count: organizations.filter(
-        (o) => o.subscription_status === "pending_payment",
-      ).length,
-      color: "bg-amber-400",
-    },
-    {
-      label: "Other / expired",
-      count: organizations.filter(
-        (o) =>
-          !["active", "trial", "pending_payment"].includes(
-            o.subscription_status,
-          ),
-      ).length,
-      color: "bg-slate-400",
-    },
-  ];
+    ["Active", "bg-indigo-500"],
+    ["Trial", "bg-cyan-500"],
+    ["Background check", "bg-violet-500"],
+    ["Awaiting payment", "bg-amber-400"],
+  ].map(([label, color]) => ({
+    label,
+    color,
+    count: organizations.filter((o) => o.billing === label).length,
+  }));
+  subscriptions.push({
+    label: "Other / expired",
+    count: organizations.length - subscriptions.reduce((n, item) => n + item.count, 0),
+    color: "bg-slate-400",
+  });
   return (
     <main className="mx-auto max-w-7xl space-y-7 px-4 py-7 sm:px-6 lg:py-10">
       <header className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
@@ -221,12 +206,12 @@ export function PlatformOverview({
           icon={<Landmark className="size-5" />}
         />
         <Metric
-          label="Awaiting approval"
+          label="Background checks"
           value={number(pending)}
           detail={
             pending
               ? "Registrations ready for review"
-              : "Your approval queue is clear"
+              : "No checks outstanding"
           }
           icon={<Clock3 className="size-5" />}
         />
@@ -264,7 +249,7 @@ export function PlatformOverview({
                       {org.cooperative_id} · {date(org.created_at)}
                     </p>
                   </div>
-                  <Status value={org.status} />
+                  <Status value={org.status === "pending" ? org.billing : org.status} />
                 </Link>
               ))}
             </div>
@@ -319,7 +304,7 @@ export function PlatformOverview({
               href="/auth/super_admin/subscriptions"
               className="mt-6 block rounded-lg border py-2.5 text-center text-sm font-medium hover:bg-muted"
             >
-              Manage subscriptions
+              View subscriptions
             </Link>
           </section>
           <Action
@@ -331,7 +316,7 @@ export function PlatformOverview({
             }
             description={
               pending
-                ? "Approve or respond to applications"
+                ? "Review cooperative details and documents"
                 : "Review your processed applications"
             }
             icon={

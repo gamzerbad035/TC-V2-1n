@@ -1,25 +1,26 @@
 "use client";
 import Link from "@/components/shared/portal-link";
-import { validCooperativeSubdomain } from "@/lib/cooperative-domain-policy";
+import {
+  BASE_DOMAIN,
+  validCooperativeSubdomain,
+} from "@/lib/cooperative-domain-policy";
 import { toast } from "sonner";
-import { CooperativeProfileEditor } from "@/components/owner/cooperative-profile-editor";
-
-import { MemberCapacity } from "@/components/owner/member-capacity";
-import type { MemberUsage } from "@/lib/member-capacity";
+import { MemberCapacity } from "./member-capacity";
+import { memberCapacity, type MemberUsage } from "@/lib/member-capacity";
+import { lagosDate, planName } from "@/lib/platform-billing";
 import type { Organization } from "@/lib/types";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
-  Calendar,
-  Mail,
-  Phone,
+  Building2,
+  Search,
   Pause,
   Play,
   Ban,
   Copy,
-  Globe,
   Trash2,
-  AlertTriangle,
+  Ellipsis,
+  ChevronDown,
+  ShieldCheck,
 } from "lucide-react";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -31,497 +32,392 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 
-interface OrganizationsListProps {
-  organizations: Organization[];
-  memberUsage?: Record<string, MemberUsage>;
-}
-
+type Account = Pick<
+  Organization,
+  | "id"
+  | "name"
+  | "cooperative_id"
+  | "email"
+  | "phone"
+  | "portal_subdomain"
+  | "subscription_plan"
+  | "subscription_end_date"
+  | "status"
+> & { ready: boolean };
+const actions = {
+  paused: [
+    "Pause access",
+    "Temporarily block portal access until you resume it. The subscription dates stay the same.",
+  ],
+  suspended: [
+    "Suspend access",
+    "Block portal access until you lift the suspension. The subscription dates stay the same.",
+  ],
+  active: [
+    "Restore access",
+    "Allow sign-in again, subject to the current subscription and account permissions.",
+  ],
+  delete: [
+    "Delete cooperative",
+    "This permanently removes the cooperative and its associated data. You cannot undo this action. Accounts with live payment records are protected.",
+  ],
+};
+type Change = keyof typeof actions;
+const label = (o: Account) =>
+  o.ready
+    ? "Background check"
+    : {
+        pending: "Awaiting payment",
+        active: "Active",
+        approved: "Active",
+        paused: "Paused",
+        suspended: "Suspended",
+        rejected: "Declined",
+      }[o.status] || "Unknown";
 export function OrganizationsList({
   organizations,
   memberUsage = {},
-}: OrganizationsListProps) {
-  const [search, setSearch] = useState("");
-  const filteredOrganizations = organizations.filter((org) =>
-    [org.cooperative_id, org.name, org.email, org.portal_subdomain].some(
-      (value) => value?.toLowerCase().includes(search.trim().toLowerCase()),
-    ),
-  );
-  const [loading, setLoading] = useState<string | null>(null);
-  const [copiedId, setCopiedId] = useState<string | null>(null);
-  const [showDeleteDialog, setShowDeleteDialog] = useState(false);
-  const [selectedOrg, setSelectedOrg] = useState<Organization | null>(null);
-  const [deleteConfirmation, setDeleteConfirmation] = useState("");
-  const [deleteReason, setDeleteReason] = useState("");
+}: {
+  organizations: Account[];
+  memberUsage?: Record<string, MemberUsage>;
+}) {
   const router = useRouter();
-
-  const copyId = async (cooperativeId: string, orgId: string) => {
-    try {
-      await navigator.clipboard.writeText(cooperativeId);
-      setCopiedId(orgId);
-      setTimeout(() => setCopiedId(null), 2000);
-    } catch {
-      toast.error(
-        "Unable to copy. Select the Cooperative ID and copy it manually.",
-      );
-    }
-  };
-
-  const handlePause = async (orgId: string, currentStatus: string) => {
-    if (
-      !confirm(
-        `Are you sure you want to ${currentStatus === "paused" ? "resume" : "pause"} this cooperative?`,
-      )
-    ) {
-      return;
-    }
-
-    setLoading(orgId);
-
-    try {
-      const newStatus = currentStatus === "paused" ? "active" : "paused";
-      const response = await fetch(
-        `/api/super_admin/organizations/${orgId}/status`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            status: newStatus,
-            previousStatus: currentStatus,
-          }),
-        },
-      );
-      const data = await response.json();
-      if (!response.ok) throw Error(data.error);
-
-      router.refresh();
-    } catch (error) {
-      console.error("Error updating organization:", error);
-      alert("Failed to update organization status");
-    } finally {
-      setLoading(null);
-    }
-  };
-
-  const handleSuspend = async (orgId: string, currentStatus: string) => {
-    if (currentStatus === "suspended") {
-      if (!confirm("Are you sure you want to reactivate this cooperative?"))
-        return;
-    } else {
-      if (
-        !confirm(
-          "Are you sure you want to suspend this cooperative? This is a serious action.",
-        )
-      )
-        return;
-    }
-
-    setLoading(orgId);
-
-    try {
-      const newStatus = currentStatus === "suspended" ? "active" : "suspended";
-      const response = await fetch(
-        `/api/super_admin/organizations/${orgId}/status`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            status: newStatus,
-            previousStatus: currentStatus,
-          }),
-        },
-      );
-      const data = await response.json();
-      if (!response.ok) throw Error(data.error);
-
-      router.refresh();
-    } catch (error) {
-      console.error("Error updating organization:", error);
-      alert("Failed to update organization status");
-    } finally {
-      setLoading(null);
-    }
-  };
-
-  const handleDeleteClick = (org: Organization) => {
-    setSelectedOrg(org);
-    setDeleteConfirmation("");
-    setDeleteReason("");
-    setShowDeleteDialog(true);
-  };
-
-  const handleDeleteConfirm = async () => {
-    if (!selectedOrg) return;
-    if (deleteConfirmation !== "DELETE PERMANENTLY") {
-      alert("Please type DELETE PERMANENTLY to confirm deletion");
-      return;
-    }
-
-    setLoading(selectedOrg.id);
-
-    try {
-      const response = await fetch("/api/super_admin/organizations/delete", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          organizationId: selectedOrg.id,
-          confirmationText: deleteConfirmation,
-          deleteReason,
-        }),
-      });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.error || "Failed to delete cooperative");
-      }
-
-      alert(data.warning ? `${data.message}\n\n${data.warning}` : data.message);
-      setShowDeleteDialog(false);
-      setSelectedOrg(null);
-      router.refresh();
-    } catch (error) {
-      console.error("Error deleting organization:", error);
-      alert(
-        error instanceof Error ? error.message : "Failed to delete cooperative",
-      );
-    } finally {
-      setLoading(null);
-    }
-  };
-
-  if (organizations.length === 0) {
-    return (
-      <p className="text-center text-sm text-muted-foreground">
-        No organizations registered yet
-      </p>
-    );
+  const [query, search] = useState(""),
+    [filter, setFilter] = useState("All statuses");
+  const [selected, select] = useState<{ org: Account; action: Change } | null>(
+    null,
+  );
+  const [busy, setBusy] = useState(false),
+    [error, setError] = useState(""),
+    [confirmation, confirmText] = useState(""),
+    [reason, setReason] = useState("");
+  const deleting = selected?.action === "delete";
+  const valid =
+    !deleting ||
+    (confirmation === "DELETE PERMANENTLY" && reason.trim().length > 0);
+  function open(org: Account, action: Change) {
+    setReason("");
+    confirmText("");
+    setError("");
+    select({ org, action });
   }
-
+  async function save() {
+    if (!selected || busy || !valid) return;
+    const { org, action } = selected;
+    setBusy(true);
+    setError("");
+    try {
+      const res = await fetch(
+        "/api/super_admin/organizations/" +
+          (deleting ? "delete" : org.id + "/status"),
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(
+            deleting
+              ? {
+                  organizationId: org.id,
+                  confirmationText: confirmation,
+                  deleteReason: reason.trim(),
+                }
+              : { status: action, previousStatus: org.status },
+          ),
+        },
+      );
+      const data = await res.json();
+      if (!res.ok || !data.success)
+        throw Error(data.error || "Please refresh and try again.");
+      if (data.warning) toast.warning(data.warning);
+      else toast.success(data.message || "Cooperative access updated.");
+      select(null);
+      router.refresh();
+    } catch (err) {
+      setError(
+        err instanceof Error && !(err instanceof SyntaxError)
+          ? err.message
+          : "Could not confirm this change. Refresh and check the account.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+  const matches = organizations.filter(
+    (o) =>
+      (filter === "All statuses" || filter === label(o)) &&
+      [o.name, o.cooperative_id, o.portal_subdomain, o.email, o.phone].some(
+        (v) => v?.toLowerCase().includes(query.trim().toLowerCase()),
+      ),
+  );
   return (
-    <>
-      <div className="mb-5 flex gap-3">
-        <Input
-          aria-label="Search cooperatives"
-          placeholder="Search by Cooperative ID, name, email or subdomain"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
-        <Button asChild variant="outline">
-          <Link href="/auth/super_admin/support">Account support</Link>
-        </Button>
+    <section className="space-y-4 pb-20">
+      <div className="flex flex-col gap-3 sm:flex-row">
+        <label className="flex min-w-0 flex-1 items-center gap-2 rounded-xl border bg-white px-3 focus-within:ring-2 focus-within:ring-indigo-500">
+          <Search className="size-4 text-slate-500" />
+          <input
+            className="h-11 min-w-0 flex-1 text-sm outline-none"
+            placeholder="Search cooperatives"
+            aria-label="Search cooperatives"
+            value={query}
+            onChange={(e) => search(e.target.value)}
+          />
+        </label>
+        <select
+          className="rounded-xl border bg-white px-3 py-2 text-sm"
+          value={filter}
+          aria-label="Cooperative status"
+          onChange={(e) => setFilter(e.target.value)}
+        >
+          {[
+            "All statuses",
+            "Active",
+            "Background check",
+            "Awaiting payment",
+            "Paused",
+            "Suspended",
+            "Declined",
+          ].map((k) => (
+            <option key={k}>{k}</option>
+          ))}
+        </select>
       </div>
-      {filteredOrganizations.length === 0 && (
-        <p className="text-sm text-muted-foreground">
-          No matching cooperatives.
-        </p>
+      <p className="text-sm text-slate-600" aria-live="polite">
+        {matches.length} of {organizations.length} cooperative
+        {organizations.length === 1 ? "" : "s"}
+      </p>
+      {!matches.length && (
+        <div className="rounded-2xl border bg-white p-8 text-center text-sm text-slate-600">
+          No cooperatives match this view.
+        </div>
       )}
-      <div className="space-y-4">
-        {filteredOrganizations.map((org) => {
-          const portalHost = validCooperativeSubdomain(org.portal_subdomain)
-            ? `${org.portal_subdomain}.coovantaos.com.ng`
-            : null;
-
-          return (
-            <div
-              key={org.id}
-              className="rounded-lg border border-border p-4 hover:border-primary/50"
-            >
-              <div className="flex items-start justify-between">
-                <div className="flex-1">
-                  <div className="flex items-center gap-3">
-                    <h3 className="text-lg font-semibold text-foreground">
-                      {org.name}
-                    </h3>
-                    <Badge
-                      variant={
-                        org.status === "active"
-                          ? "default"
-                          : org.status === "rejected"
-                            ? "destructive"
-                            : "secondary"
+      {matches.map((o) => {
+        const state = label(o),
+          usage = memberUsage[o.id],
+          capacity = usage && memberCapacity(o.subscription_plan || "", usage);
+        const host = validCooperativeSubdomain(o.portal_subdomain)
+          ? o.portal_subdomain + "." + BASE_DOMAIN
+          : null;
+        return (
+          <article
+            key={o.id}
+            className="rounded-2xl border bg-white p-4 text-sm shadow-sm sm:p-5"
+          >
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div className="flex min-w-0 flex-1 basis-64 gap-3">
+                <div className="hidden size-11 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-700 sm:flex">
+                  <Building2 size={22} />
+                </div>
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="min-w-0 break-words text-base font-semibold">
+                      {o.name}
+                    </h2>
+                    <span
+                      className={
+                        "rounded-full px-2.5 py-1 text-xs font-medium " +
+                        (state === "Active"
+                          ? "bg-emerald-50 text-emerald-800"
+                          : state === "Suspended" || state === "Declined"
+                            ? "bg-rose-50 text-rose-800"
+                            : "bg-amber-50 text-amber-900")
                       }
                     >
-                      {org.status}
-                    </Badge>
-                    <Badge variant="outline">
-                      {org.subscription_status || "pending"}
-                    </Badge>
-                  </div>
-
-                  <div className="mt-2 flex items-center gap-2">
-                    <span className="text-sm text-muted-foreground">
-                      Cooperative ID:
+                      {state}
                     </span>
-                    <code className="rounded bg-primary/10 px-2 py-1 text-sm font-bold text-primary">
-                      {org.cooperative_id}
-                    </code>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => copyId(org.cooperative_id, org.id)}
-                      className="h-7 px-2"
+                  </div>
+                  <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600">
+                    <button
+                      type="button"
+                      aria-label={"Copy ID for " + o.name}
+                      className="inline-flex items-center gap-1.5 py-1 font-mono font-medium text-indigo-700"
+                      onClick={async () => {
+                        try {
+                          await navigator.clipboard.writeText(o.cooperative_id);
+                          toast.success("Cooperative ID copied.");
+                        } catch {
+                          toast.error("Select the ID and copy it manually.");
+                        }
+                      }}
                     >
-                      <Copy className="h-3 w-3 mr-1" />
-                      {copiedId === org.id ? "Copied!" : "Copy ID"}
+                      {o.cooperative_id}
+                      <Copy size={13} />
+                    </button>
+                    <span className="break-all">
+                      {host || "Portal address unassigned"}
+                    </span>
+                  </div>
+                </div>
+              </div>
+              <div className="flex w-full gap-2 sm:w-auto">
+                <Button
+                  asChild
+                  className="flex-1 bg-indigo-700 text-white hover:bg-indigo-800"
+                >
+                  <Link href={"/auth/super_admin/organizations/" + o.id}>
+                    Manage
+                  </Link>
+                </Button>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      variant="outline"
+                      size="icon"
+                      aria-label={"More actions for " + o.name}
+                    >
+                      <Ellipsis />
                     </Button>
-                  </div>
-
-                  <div className="mt-3 space-y-2 rounded-lg border bg-muted/30 p-3">
-                    <p className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
-                      <Globe className="h-4 w-4" aria-hidden="true" />
-                      Cooperative subdomain
-                    </p>
-                    <p className="break-all font-mono text-sm">
-                      {portalHost || "Address unavailable"}
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      {["active", "approved"].includes(org.status)
-                        ? "Active portal"
-                        : "Portal inactive"}
-                      . Members and staff use this cooperative’s address.
-                    </p>
-                    <Button asChild variant="outline" size="sm">
-                      <Link href={`/auth/super_admin/organizations/${org.id}`}>
-                        Manage cooperative
-                      </Link>
-                    </Button>
-                  </div>
-
-                  <div className="mt-3 flex flex-wrap gap-4 text-sm text-muted-foreground">
-                    {org.email && (
-                      <div className="flex items-center gap-1">
-                        <Mail className="h-4 w-4" />
-                        {org.email}
-                      </div>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="w-52">
+                    {o.ready && (
+                      <DropdownMenuItem asChild>
+                        <Link href="/auth/super_admin/approvals">
+                          <ShieldCheck />
+                          Background checks
+                        </Link>
+                      </DropdownMenuItem>
                     )}
-                    {org.phone && (
-                      <div className="flex items-center gap-1">
-                        <Phone className="h-4 w-4" />
-                        {org.phone}
-                      </div>
+                    {state === "Active" && (
+                      <>
+                        <DropdownMenuItem onSelect={() => open(o, "paused")}>
+                          <Pause />
+                          Pause access
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onSelect={() => open(o, "suspended")}>
+                          <Ban />
+                          Suspend access
+                        </DropdownMenuItem>
+                      </>
                     )}
-                  </div>
-
-                  <MemberCapacity
-                    plan={org.subscription_plan || "trial"}
-                    usage={memberUsage[org.id]}
+                    {["paused", "suspended"].includes(o.status) && (
+                      <DropdownMenuItem onSelect={() => open(o, "active")}>
+                        <Play />
+                        Restore access
+                      </DropdownMenuItem>
+                    )}
+                    {(o.ready ||
+                      ["active", "approved", "paused", "suspended"].includes(
+                        o.status,
+                      )) && <DropdownMenuSeparator />}
+                    <DropdownMenuItem
+                      className="text-rose-700 focus:text-rose-800"
+                      onSelect={() => open(o, "delete")}
+                    >
+                      <Trash2 />
+                      Delete cooperative
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
+            </div>
+            <dl className="mt-4 grid grid-cols-2 gap-4 border-t pt-4 text-sm lg:grid-cols-[2fr_1fr_1fr]">
+              <div className="col-span-2 min-w-0 lg:col-span-1">
+                <dt className="mb-1 text-xs text-slate-500">Contact</dt>
+                <dd className="break-all">
+                  {[o.email, o.phone].filter(Boolean).join(" · ") || "—"}
+                </dd>
+              </div>
+              <div>
+                <dt className="mb-1 text-xs text-slate-500">Plan</dt>
+                <dd>{planName(o.subscription_plan)}</dd>
+              </div>
+              <div>
+                <dt className="mb-1 text-xs text-slate-500">Term ends</dt>
+                <dd>{lagosDate(o.subscription_end_date)}</dd>
+              </div>
+            </dl>
+            {capacity && (
+              <details className="group mt-4">
+                <summary className="flex w-fit cursor-pointer list-none items-center gap-2 text-xs font-medium text-indigo-700">
+                  Members · {capacity.total.toLocaleString()}
+                  {typeof capacity.limit === "number" &&
+                    " / " + capacity.limit.toLocaleString()}
+                  <ChevronDown className="size-4 group-open:rotate-180" />
+                </summary>
+                <MemberCapacity
+                  plan={o.subscription_plan || ""}
+                  usage={usage}
+                />
+              </details>
+            )}
+          </article>
+        );
+      })}
+      <Dialog
+        open={!!selected}
+        onOpenChange={(v) => {
+          if (!v && !busy) select(null);
+        }}
+      >
+        {selected && (
+          <DialogContent className="max-h-[90dvh] overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle>{actions[selected.action][0]}?</DialogTitle>
+              <DialogDescription>
+                <strong className="mb-2 block break-words text-slate-800">
+                  {selected.org.name} · {selected.org.cooperative_id}
+                </strong>
+                {actions[selected.action][1]}
+              </DialogDescription>
+            </DialogHeader>
+            {deleting && (
+              <>
+                <label className="space-y-2 text-sm">
+                  Reason for deletion
+                  <Textarea
+                    maxLength={500}
+                    value={reason}
+                    onChange={(e) => setReason(e.target.value)}
+                    disabled={busy}
                   />
-                  <div className="mt-3 flex flex-wrap gap-3 text-xs text-muted-foreground">
-                    <div className="flex items-center gap-1">
-                      <Calendar className="h-3 w-3" />
-                      <span>
-                        Plan:{" "}
-                        <span className="font-medium">
-                          {org.subscription_plan
-                            ?.replace("_", " ")
-                            .toUpperCase() || "ANNUAL"}
-                        </span>
-                      </span>
-                    </div>
-                    {org.subscription_end_date && (
-                      <div>
-                        Expires:{" "}
-                        <span className="font-medium">
-                          {new Date(
-                            org.subscription_end_date,
-                          ).toLocaleDateString()}
-                        </span>
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                <div className="flex flex-col gap-2">
-                  <Button asChild variant="outline">
-                    <Link href={"/auth/super_admin/organizations/" + org.id}>
-                      Manage profile & payments
-                    </Link>
-                  </Button>
-                  <CooperativeProfileEditor organization={org} />
-                  <div className="flex gap-2">
-                    {org.status === "active" && (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => handlePause(org.id, org.status)}
-                        disabled={loading === org.id}
-                      >
-                        <Pause className="h-4 w-4 mr-1" />
-                        Pause
-                      </Button>
-                    )}
-                    {org.status === "paused" && (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => handlePause(org.id, org.status)}
-                        disabled={loading === org.id}
-                      >
-                        <Play className="h-4 w-4 mr-1" />
-                        Resume
-                      </Button>
-                    )}
-
-                    {(org.status === "active" || org.status === "paused") && (
-                      <Button
-                        variant="destructive"
-                        size="sm"
-                        onClick={() => handleSuspend(org.id, org.status)}
-                        disabled={loading === org.id}
-                      >
-                        <Ban className="h-4 w-4 mr-1" />
-                        Suspend
-                      </Button>
-                    )}
-                    {org.status === "suspended" && (
-                      <Button
-                        variant="default"
-                        size="sm"
-                        onClick={() => handleSuspend(org.id, org.status)}
-                        disabled={loading === org.id}
-                      >
-                        Reactivate
-                      </Button>
-                    )}
-                  </div>
-                  <Button
-                    variant="destructive"
-                    size="sm"
-                    onClick={() => handleDeleteClick(org)}
-                    disabled={loading === org.id}
-                    className="bg-red-600 hover:bg-red-700"
-                  >
-                    <Trash2 className="h-4 w-4 mr-1" />
-                    Delete Permanently
-                  </Button>
-                </div>
-              </div>
-            </div>
-          );
-        })}
-      </div>
-
-      {/* Delete Confirmation Dialog */}
-      <Dialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
-        <DialogContent className="sm:max-w-[550px]">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-red-600">
-              <AlertTriangle className="h-6 w-6" />
-              Permanently Delete Cooperative
-            </DialogTitle>
-            <DialogDescription>
-              This action cannot be undone. All data associated with this
-              cooperative will be permanently deleted.
-            </DialogDescription>
-          </DialogHeader>
-
-          <div className="space-y-4 py-4">
-            <Alert variant="destructive">
-              <AlertTriangle className="h-4 w-4" />
-              <AlertDescription className="text-sm">
-                <strong>Warning:</strong> This will permanently delete:
-                <ul className="list-disc list-inside mt-2 space-y-1">
-                  <li>All members and their accounts</li>
-                  <li>All staff and administrator accounts</li>
-                  <li>All savings, loans, and share records</li>
-                  <li>All wallet balances and transactions</li>
-                  <li>All settings and configurations</li>
-                  <li>All historical data and reports</li>
-                </ul>
-              </AlertDescription>
-            </Alert>
-
-            <div className="bg-muted p-4 rounded-lg space-y-2">
-              <div className="flex justify-between text-sm">
-                <span className="text-muted-foreground">Cooperative Name:</span>
-                <span className="font-bold">{selectedOrg?.name}</span>
-              </div>
-              <div className="flex justify-between text-sm">
-                <span className="text-muted-foreground">Cooperative ID:</span>
-                <code className="font-mono font-bold text-destructive">
-                  {selectedOrg?.cooperative_id}
-                </code>
-              </div>
-              <div className="flex justify-between text-sm">
-                <span className="text-muted-foreground">
-                  Registration Email:
-                </span>
-                <span>{selectedOrg?.email}</span>
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="reason">Reason for Deletion (Optional)</Label>
-              <Textarea
-                id="reason"
-                placeholder="e.g., Duplicate registration, Fraudulent activity, Request by organization..."
-                value={deleteReason}
-                onChange={(e) => setDeleteReason(e.target.value)}
-                rows={3}
-              />
-            </div>
-
-            <div className="space-y-2">
-              <Label
-                htmlFor="confirmation"
-                className="text-destructive font-bold"
+                </label>
+                <label className="space-y-2 text-sm">
+                  Type <strong>DELETE PERMANENTLY</strong> to confirm
+                  <Input
+                    autoComplete="off"
+                    value={confirmation}
+                    onChange={(e) => confirmText(e.target.value)}
+                    disabled={busy}
+                  />
+                </label>
+              </>
+            )}
+            {error && (
+              <p role="alert" className="text-sm text-rose-700">
+                {error}
+              </p>
+            )}
+            <DialogFooter>
+              <Button
+                variant="outline"
+                disabled={busy}
+                onClick={() => select(null)}
               >
-                Type{" "}
-                <code className="bg-destructive/10 px-2 py-1 rounded">
-                  DELETE PERMANENTLY
-                </code>{" "}
-                to confirm
-              </Label>
-              <Input
-                id="confirmation"
-                placeholder="DELETE PERMANENTLY"
-                value={deleteConfirmation}
-                onChange={(e) => setDeleteConfirmation(e.target.value)}
-                className="font-mono"
-              />
-              {deleteConfirmation &&
-                deleteConfirmation !== "DELETE PERMANENTLY" && (
-                  <p className="text-xs text-destructive">
-                    Text must match exactly
-                  </p>
-                )}
-            </div>
-          </div>
-
-          <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => setShowDeleteDialog(false)}
-              disabled={loading === selectedOrg?.id}
-            >
-              Cancel
-            </Button>
-            <Button
-              variant="destructive"
-              onClick={handleDeleteConfirm}
-              disabled={
-                loading === selectedOrg?.id ||
-                deleteConfirmation !== "DELETE PERMANENTLY"
-              }
-              className="bg-red-600 hover:bg-red-700"
-            >
-              {loading === selectedOrg?.id ? (
-                <>Processing...</>
-              ) : (
-                <>
-                  <Trash2 className="h-4 w-4 mr-2" />
-                  Delete Permanently
-                </>
-              )}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
+                Cancel
+              </Button>
+              <Button
+                disabled={busy || !valid}
+                variant={
+                  deleting || selected.action === "suspended"
+                    ? "destructive"
+                    : "default"
+                }
+                onClick={save}
+              >
+                {busy ? "Saving…" : actions[selected.action][0]}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        )}
       </Dialog>
-    </>
+    </section>
   );
 }

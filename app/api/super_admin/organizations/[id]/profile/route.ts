@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { CAC_AUTHORITY, cacNumber, cacType } from "@/lib/cac-registration";
 import { NextResponse } from "next/server";
 import { platformActor, recordAdminEvent } from "@/lib/console/server";
@@ -24,7 +25,15 @@ export async function PATCH(
         { status: 400 },
       );
     const body = await request.json();
-    const parsed = cooperativeProfileSchema.safeParse(body.profile);
+    const parsed = cooperativeProfileSchema
+      .extend({
+        business_description:
+          cooperativeProfileSchema.shape.business_description
+            .or(z.literal(""))
+            .optional(),
+        social_links: cooperativeProfileSchema.shape.social_links.optional(),
+      })
+      .safeParse(body.profile);
     if (
       !parsed.success ||
       typeof body.reason !== "string" ||
@@ -54,6 +63,14 @@ export async function PATCH(
         { status: 404 },
       );
     const previous = before as unknown as Record<string, unknown>;
+    if (
+      previous.business_description &&
+      parsed.data.business_description === ""
+    )
+      return NextResponse.json(
+        { error: "Enter a business description." },
+        { status: 400 },
+      );
     const type = cacType(previous.registration_type);
     if (
       (type || cacType(parsed.data.registration_type)) &&

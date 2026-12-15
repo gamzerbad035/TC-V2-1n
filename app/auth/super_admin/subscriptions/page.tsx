@@ -1,134 +1,71 @@
 import { requirePlatformActor } from "@/lib/console/page-access";
 import { PageHeading } from "@/components/console/page-heading";
 import { createAdminClient } from "@/lib/supabase/server";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { OwnerNav } from "@/components/owner/owner-nav";
 import { SubscriptionManagement } from "@/components/owner/subscription-management";
-
+import { billingMode, platformInvoices } from "@/lib/platform-invoices";
+import {
+  effectiveTerm,
+  billingLabel,
+  registrationReceipts,
+} from "@/lib/platform-billing";
 export const dynamic = "force-dynamic";
-
-export default async function SubscriptionsPage() {
+export default async function Page() {
   const { user } = await requirePlatformActor();
   try {
-    const adminClient = createAdminClient();
-
-    const { data: pendingPaymentOrgs } = await adminClient
-      .from("organizations")
-      .select("*")
-      .eq("subscription_status", "pending_payment")
-      .order("created_at", { ascending: false });
-
-    const { data: activeOrgs } = await adminClient
-      .from("organizations")
-      .select("*")
-      .eq("subscription_status", "active")
-      .order("created_at", { ascending: false });
-
-    const { data: expiredOrgs } = await adminClient
-      .from("organizations")
-      .select("*")
-      .in("subscription_status", ["expired", "cancelled", "suspended"])
-      .order("created_at", { ascending: false });
-
-    const pendingCount = pendingPaymentOrgs?.length || 0;
-
+    const [orgs, invoices] = await Promise.all([
+      createAdminClient()
+        .from("organizations")
+        .select(
+          "id,name,cooperative_id,status,subscription_status,subscription_plan,subscription_end_date,scheduled_subscription_plan,scheduled_subscription_start,scheduled_subscription_end",
+        )
+        .order("name"),
+      platformInvoices(false),
+    ]);
+    if (orgs.error) throw Error("Subscription data unavailable. Please retry.");
+    const receipt = registrationReceipts(invoices, billingMode),
+      now = Date.now();
+    const accounts = orgs.data.map((o) => {
+      const live = effectiveTerm(o, now);
+      return { ...live, billing: billingLabel(live, receipt(live), now) };
+    });
     return (
-      <div className="min-h-screen bg-background">
-        <OwnerNav user={user} pendingCount={pendingCount} />
-
-        <main className="container mx-auto p-6">
+      <div className="min-h-screen">
+        <OwnerNav
+          user={user}
+          pendingCount={
+            accounts.filter((o) => o.billing === "Background check").length
+          }
+        />
+        <main className="mx-auto">
           <PageHeading
-            eyebrow="Platform operations"
-            title="Subscription portfolio"
-            description="Review payment requests, active subscriptions and accounts requiring attention."
+            eyebrow="Billing"
+            title="Subscriptions"
+            description="Payments are verified automatically. Track plan terms, renewal dates and invoice history here."
           />
-
-          <div className="space-y-6">
-            {/* Pending Payment */}
-            <Card className="border-red-200">
-              <CardHeader>
-                <CardTitle className="text-red-700">
-                  Pending Payment ({pendingPaymentOrgs?.length || 0})
-                </CardTitle>
-                <CardDescription>
-                  Cooperatives awaiting payment confirmation
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <SubscriptionManagement
-                  organizations={pendingPaymentOrgs || []}
-                  type="pending_payment"
-                />
-              </CardContent>
-            </Card>
-
-            {/* Active Subscriptions */}
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-green-700">
-                  Active Subscriptions ({activeOrgs?.length || 0})
-                </CardTitle>
-                <CardDescription>
-                  Currently active cooperative subscriptions
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <SubscriptionManagement
-                  organizations={activeOrgs || []}
-                  type="active"
-                />
-              </CardContent>
-            </Card>
-
-            {/* Expired/Inactive */}
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-gray-700">
-                  Expired/Inactive ({expiredOrgs?.length || 0})
-                </CardTitle>
-                <CardDescription>
-                  Expired, cancelled, or suspended subscriptions
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <SubscriptionManagement
-                  organizations={expiredOrgs || []}
-                  type="inactive"
-                />
-              </CardContent>
-            </Card>
-          </div>
+          <SubscriptionManagement
+            accounts={accounts}
+            invoices={invoices}
+            mode={billingMode}
+            now={now}
+          />
         </main>
       </div>
     );
-  } catch (error) {
-    console.error("Error in subscriptions page:", error);
+  } catch {
     return (
-      <div className="flex min-h-screen items-center justify-center p-6">
-        <Card className="max-w-md">
-          <CardHeader>
-            <CardTitle className="text-destructive">
-              Error Loading Subscriptions
-            </CardTitle>
-            <CardDescription>
-              {error instanceof Error
-                ? error.message
-                : "An unexpected error occurred while loading subscriptions"}
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <p className="text-sm text-muted-foreground mb-4">
-              Please try refreshing the page or contact support if the problem
-              persists.
-            </p>
-          </CardContent>
-        </Card>
+      <div className="min-h-screen">
+        <OwnerNav user={user} />
+        <main className="mx-auto">
+          <PageHeading
+            eyebrow="Billing"
+            title="Subscriptions"
+            description="Plans and invoice history"
+          />
+          <p role="alert" className="rounded-xl border bg-white p-5 text-sm">
+            Billing records are temporarily unavailable. Refresh to try again.
+          </p>
+        </main>
       </div>
     );
   }

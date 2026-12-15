@@ -182,13 +182,22 @@ export function CooperativeSettingsForm({
             <CardContent>
               <dl className="grid gap-6 sm:grid-cols-2">
                 {cooperativeProfileFields.map((key) => (
-                  <div key={key}>
+                  <div
+                    key={key}
+                    className={
+                      ["business_description", "social_links"].includes(key)
+                        ? "col-span-full whitespace-pre-line"
+                        : ""
+                    }
+                  >
                     <dt className="text-xs text-muted-foreground">
                       {profileLabels[key]}
                     </dt>
                     <dd className="mt-1 break-words text-sm font-medium">
                       {String(organization[key] ?? "").trim() ||
-                        "Not recorded — contact support"}
+                        (["business_description", "social_links"].includes(key)
+                          ? "Not provided"
+                          : "Not recorded — contact support")}
                     </dd>
                   </div>
                 ))}

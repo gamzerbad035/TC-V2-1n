@@ -55,6 +55,7 @@ const registration = {
   orgType: "staff",
   yearEstablished: "2015",
   primarySector: "Education",
+  businessDescription: "We provide savings and loans to teachers.",
   registrationType: "state",
   registrationNumber: "REG-12345",
   issuingAuthority: "State Ministry",
@@ -89,7 +90,31 @@ test("every cooperative profile field is required, preserved and frozen separate
     profileAliases(p.data).address,
     "12 Test Street, Lagos, Ikeja, Lagos, Nigeria",
   );
-  for (const key of Object.keys(p.data))
+  assert.equal(p.data.social_links, "");
+  assert.equal(
+    registrationProfile({ ...registration, businessDescription: "   " })
+      .success,
+    false,
+  );
+  assert.equal(
+    registrationProfile({
+      ...registration,
+      socialLinks:
+        "https://www.instagram.com/schoolcoop\nhttps://x.com/schoolcoop",
+    }).data.social_links.split("\n").length,
+    2,
+  );
+  for (const link of [
+    "javascript:alert(1)",
+    "https://x.com.example.invalid/coop",
+    "https://bad@instagram.com/coop",
+    "https://facebook.com/",
+  ])
+    assert.equal(
+      registrationProfile({ ...registration, socialLinks: link }).success,
+      false,
+    );
+  for (const key of Object.keys(p.data).filter((key) => key !== "social_links"))
     assert.equal(
       cooperativeProfileSchema.safeParse({ ...p.data, [key]: "" }).success,
       false,
@@ -146,10 +171,16 @@ test("verified registration gates paid access and starts a seven-day trial witho
     assert.equal(s.authCalls, 0);
     s.verified = false;
     assert.equal((await POST(request(registration))).status, 403);
-    assert.equal((await POST(request({ ...registration, subscriptionPlan: "trial" }))).status, 403);
+    assert.equal(
+      (await POST(request({ ...registration, subscriptionPlan: "trial" })))
+        .status,
+      403,
+    );
     assert.equal(s.authCalls, 0);
     s.verified = true;
-    let response = await POST(request(registration));
+    let response = await POST(
+      request({ ...registration, socialLinks: "https://x.com/schoolcoop" }),
+    );
     assert.equal(response.status, 200);
     let result = await response.json();
     assert.equal(result.status, "pending");
@@ -158,6 +189,8 @@ test("verified registration gates paid access and starts a seven-day trial witho
     assert.deepEqual(s.mail, []);
     assert.equal(result.confirmationEmailSent, false);
     let org = s.rows.find((x) => x.table === "organizations").row;
+    assert.equal(org.business_description, registration.businessDescription);
+    assert.equal(org.social_links, "https://x.com/schoolcoop");
     assert.equal(org.status, "pending");
     assert.equal(org.subscription_status, "pending_payment");
     assert.equal(org.subscription_end_date, null);
@@ -167,7 +200,11 @@ test("verified registration gates paid access and starts a seven-day trial witho
     assert.equal(org.organization_type, "staff");
     s.rows = [];
     response = await POST(
-      request({ ...registration, subscriptionPlan: "trial", subscription_end_date: "2099-01-01" }),
+      request({
+        ...registration,
+        subscriptionPlan: "trial",
+        subscription_end_date: "2099-01-01",
+      }),
     );
     assert.equal(response.status, 200);
     org = s.rows.find((x) => x.table === "organizations").row;
@@ -178,8 +215,14 @@ test("verified registration gates paid access and starts a seven-day trial witho
     assert.equal(result.trialEndDate, org.subscription_end_date);
     assert.equal(org.subscription_status, "trial");
     assert.equal(org.approved_at, org.subscription_start_date);
-    assert.ok(Math.abs(Date.now() - Date.parse(org.subscription_start_date)) < 60000);
-    assert.equal(Date.parse(org.subscription_end_date) - Date.parse(org.subscription_start_date), 604800000);
+    assert.ok(
+      Math.abs(Date.now() - Date.parse(org.subscription_start_date)) < 60000,
+    );
+    assert.equal(
+      Date.parse(org.subscription_end_date) -
+        Date.parse(org.subscription_start_date),
+      604800000,
+    );
     assert.equal(
       s.rows.find((x) => x.table === "cooperative_wallets").row.balance,
       0,
@@ -368,7 +411,6 @@ test("a new unpaid cooperative activates once only after live verified settlemen
   }
 });
 
-
 test("CAC registration requires distinct private documents for the selected entity and rolls back failed uploads", async () => {
   const state = {
     files: new Map(),
@@ -541,5 +583,72 @@ test("CAC registration requires distinct private documents for the selected enti
     assert.match(await response.text(), /memart/);
   } finally {
     delete globalThis.__cac;
+  }
+});
+
+test("review eligibility needs a confirmed registration receipt for this account, plan and payment mode", async () => {
+  const { registrationReceipts, readyForCheck, billingLabel, invoiceLabel } =
+    await bundle('export * from "./lib/platform-billing"');
+  const o = {
+    id: "society",
+    status: "pending",
+    subscription_plan: "basic_monthly",
+    subscription_status: "pending_payment",
+  };
+  const paid = {
+    organization_id: o.id,
+    target_plan: o.subscription_plan,
+    mode: "live",
+    status: "completed",
+    purpose: "registration",
+    provider_id: "123",
+    paid_at: "2026-12-15T08:00:00Z",
+  };
+  const receipt = registrationReceipts([paid], "live")(o);
+  assert.equal(readyForCheck(o, receipt), true);
+  assert.equal(billingLabel(o, receipt), "Background check");
+  for (const patch of [
+    { provider_id: null },
+    { paid_at: null },
+    { status: "review_required" },
+    { status: "pending" },
+    { mode: "test", status: "test" },
+    { target_plan: "premium_monthly" },
+    { organization_id: "other" },
+    { purpose: "renewal" },
+  ]) {
+    const missing = registrationReceipts([{ ...paid, ...patch }], "live")(o);
+    assert.equal(readyForCheck(o, missing), false);
+    assert.equal(billingLabel(o, missing), "Awaiting payment");
+  }
+  for (const status of ["active", "rejected", "paused", "suspended"])
+    assert.equal(readyForCheck({ ...o, status }, receipt), false);
+  const fixture = registrationReceipts(
+    [{ ...paid, status: "test", mode: "test" }],
+    "test",
+  )(o);
+  assert.equal(invoiceLabel(fixture), "Test payment");
+  assert.equal(
+    billingLabel(
+      {
+        ...o,
+        status: "active",
+        subscription_status: "active",
+        subscription_end_date: "2026-01-01",
+      },
+      receipt,
+      Date.parse("2026-02-01"),
+    ),
+    "Expired",
+  );
+});
+test("retired manual subscription controls cannot write billing data", async () => {
+  for (const action of ["activate", "upgrade", "deactivate"]) {
+    const { POST } = await bundle(
+      'export {POST} from "./app/api/super_admin/subscriptions/' +
+        action +
+        '/route"',
+    );
+    assert.equal((await POST()).status, 410);
   }
 });

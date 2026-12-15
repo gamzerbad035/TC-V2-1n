@@ -13,7 +13,12 @@ import {
 } from "@/lib/cac-registration";
 import { CacDocuments } from "@/components/auth/cac-documents";
 import { useTurnstile } from "@/components/auth/turnstile";
-import { registrationProfile } from "@/lib/cooperative-profile";
+import { BusinessFields } from "@/components/auth/business-fields";
+import {
+  businessDescription,
+  socialLinks,
+  registrationProfile,
+} from "@/lib/cooperative-profile";
 
 import type React from "react";
 import { Button } from "@/components/ui/button";
@@ -105,6 +110,8 @@ export default function RegisterOrgPage() {
     orgType: "",
     yearEstablished: "",
     primarySector: "",
+    businessDescription: "",
+    socialLinks: "",
 
     // Step 3: Legal & Contact Information
     registrationType: "",
@@ -195,6 +202,19 @@ export default function RegisterOrgPage() {
         ].every((value) => value.trim())
       ) {
         setError("Please fill in all required fields");
+        return false;
+      }
+      const description = businessDescription.safeParse(
+        formData.businessDescription,
+      );
+      const links = socialLinks.safeParse(formData.socialLinks);
+      if (!description.success || !links.success) {
+        setError((description.error || links.error)!.issues[0].message);
+        document
+          .getElementById(
+            description.success ? "socialLinks" : "businessDescription",
+          )
+          ?.focus();
         return false;
       }
     } else if (step === 3) {
@@ -928,6 +948,14 @@ export default function RegisterOrgPage() {
                         />
                       </div>
                     </div>
+                    <BusinessFields
+                      description={formData.businessDescription}
+                      links={formData.socialLinks}
+                      onDescription={(v) =>
+                        handleChange("businessDescription", v)
+                      }
+                      onLinks={(v) => handleChange("socialLinks", v)}
+                    />
                   </div>
                 </div>
               )}

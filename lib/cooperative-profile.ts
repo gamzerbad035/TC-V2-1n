@@ -17,6 +17,63 @@ const date = requiredText
       value <= new Date().toISOString().slice(0, 10),
     "Registration date cannot be invalid or in the future",
   );
+export const businessDescription = z
+  .string()
+  .trim()
+  .min(1, "Describe what your cooperative does.")
+  .max(1000, "Keep your business description within 1,000 characters.");
+export function socialProfile(value: string) {
+  try {
+    if (
+      !/^https:\/\//i.test(value) ||
+      /[\s\\]/.test(value) ||
+      value.length > 500
+    )
+      return null;
+    const u = new URL(value);
+    if (u.username || u.password || u.port || u.pathname === "/") return null;
+    const domains = [
+      "facebook.com",
+      "instagram.com",
+      "linkedin.com",
+      "x.com",
+      "twitter.com",
+      "youtube.com",
+      "tiktok.com",
+      "threads.com",
+      "threads.net",
+      "wa.me",
+      "whatsapp.com",
+      "t.me",
+      "bsky.app",
+    ];
+    if (!domains.some((d) => u.hostname === d || u.hostname.endsWith("." + d)))
+      return null;
+    return u;
+  } catch {
+    return null;
+  }
+}
+export const socialLinks = z
+  .string()
+  .trim()
+  .max(2600)
+  .transform((v) =>
+    Array.from(
+      new Set(
+        v
+          .split(/\r?\n/)
+          .map((x) => x.trim())
+          .filter(Boolean),
+      ),
+    ),
+  )
+  .refine((rows) => rows.length <= 5, "Add up to five social profiles.")
+  .refine(
+    (rows) => rows.every(socialProfile),
+    "Use a full HTTPS social profile link on each line, such as https://www.instagram.com/yourcoop.",
+  )
+  .transform((rows) => rows.join("\n"));
 export const cooperativeProfileSchema = z.object({
   name: requiredText,
   organization_type: requiredText,
@@ -26,6 +83,8 @@ export const cooperativeProfileSchema = z.object({
     .min(1800)
     .max(new Date().getUTCFullYear()),
   primary_sector: requiredText,
+  business_description: businessDescription,
+  social_links: socialLinks.default(""),
   registration_type: requiredText,
   registration_number: requiredText,
   issuing_authority: requiredText,
@@ -58,6 +117,8 @@ export const profileLabels: Record<string, string> = {
   organization_type: "Organization type",
   year_established: "Year established",
   primary_sector: "Primary sector",
+  business_description: "Business description",
+  social_links: "Social profiles",
   registration_type: "Registration type",
   registration_number: "Registration number",
   issuing_authority: "Issuing authority",
@@ -77,6 +138,8 @@ export function registrationProfile(body: Record<string, unknown>) {
     organization_type: body.orgType,
     year_established: body.yearEstablished,
     primary_sector: body.primarySector,
+    business_description: body.businessDescription,
+    social_links: body.socialLinks,
     registration_type: body.registrationType,
     registration_number: body.registrationNumber,
     issuing_authority: body.issuingAuthority,
@@ -92,7 +155,17 @@ export function registrationProfile(body: Record<string, unknown>) {
   });
 }
 export function profileAliases(
-  profile: z.infer<typeof cooperativeProfileSchema>,
+  profile: Pick<
+    z.infer<typeof cooperativeProfileSchema>,
+    | "official_email"
+    | "official_phone"
+    | "office_street"
+    | "office_city"
+    | "office_lga"
+    | "office_state"
+    | "office_country"
+  > &
+    Partial<z.infer<typeof cooperativeProfileSchema>>,
 ) {
   return {
     ...profile,
