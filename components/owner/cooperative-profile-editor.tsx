@@ -1,4 +1,5 @@
 "use client";
+import { BusinessFields } from "@/components/auth/business-fields";
 import { cacType } from "@/lib/cac-registration";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -86,47 +87,60 @@ export function CooperativeProfileEditor({
           <DialogHeader>
             <DialogTitle>Correct cooperative profile</DialogTitle>
             <DialogDescription>
-              Update {organization.name}’s registered details. Every field and a
-              correction reason are required. Sign-in credentials and
-              subscription settings are managed separately.
+              Update {organization.name}’s registered details. Include a reason
+              for the correction. Sign-in credentials and subscription settings
+              are managed separately.
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={save} className="space-y-5">
             <fieldset disabled={busy} className="grid gap-4 sm:grid-cols-2">
-              {cooperativeProfileFields.map((key) => (
-                <div key={key} className="space-y-2">
-                  <Label htmlFor={`edit-${key}`}>{profileLabels[key]}</Label>
-                  <Input
-                    id={`edit-${key}`}
-                    required
-                    type={
-                      key === "year_established"
-                        ? "number"
-                        : key === "date_of_registration"
-                          ? "date"
-                          : key === "official_email"
-                            ? "email"
-                            : "text"
-                    }
-                    readOnly={
-                      !!cacType(organization.registration_type) &&
-                      ["registration_type", "issuing_authority"].includes(key)
-                    }
-                    value={
-                      (key === "registration_type" &&
-                        cacType(organization.registration_type)?.label) ||
-                      profile[key] ||
-                      ""
-                    }
-                    onChange={(event) =>
-                      setProfile((previous) => ({
-                        ...previous,
-                        [key]: event.target.value,
-                      }))
-                    }
-                  />
-                </div>
-              ))}
+              <BusinessFields
+                description={profile.business_description || ""}
+                links={profile.social_links || ""}
+                required={!!organization.business_description}
+                onDescription={(v) =>
+                  setProfile((p) => ({ ...p, business_description: v }))
+                }
+                onLinks={(v) => setProfile((p) => ({ ...p, social_links: v }))}
+              />
+              {cooperativeProfileFields
+                .filter(
+                  (k) => !["business_description", "social_links"].includes(k),
+                )
+                .map((key) => (
+                  <div key={key} className="space-y-2">
+                    <Label htmlFor={`edit-${key}`}>{profileLabels[key]}</Label>
+                    <Input
+                      id={`edit-${key}`}
+                      required
+                      type={
+                        key === "year_established"
+                          ? "number"
+                          : key === "date_of_registration"
+                            ? "date"
+                            : key === "official_email"
+                              ? "email"
+                              : "text"
+                      }
+                      readOnly={
+                        !!cacType(organization.registration_type) &&
+                        ["registration_type", "issuing_authority"].includes(key)
+                      }
+                      value={
+                        (key === "registration_type" &&
+                          cacType(organization.registration_type)?.label) ||
+                        profile[key] ||
+                        ""
+                      }
+                      onChange={(event) =>
+                        setProfile((previous) => ({
+                          ...previous,
+                          [key]: event.target.value,
+                        }))
+                      }
+                    />
+                  </div>
+                ))}
             </fieldset>
             <div className="space-y-2">
               <Label htmlFor="profile-reason">Reason for correction</Label>

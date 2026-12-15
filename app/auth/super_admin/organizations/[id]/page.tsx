@@ -1,3 +1,4 @@
+import { BusinessSummary } from "@/components/owner/business-summary";
 import { CacReview } from "@/components/owner/cac-review";
 import { CooperativePortalEditor } from "@/components/owner/cooperative-portal-editor";
 import { notFound } from "next/navigation";
@@ -6,7 +7,7 @@ import { createAdminClient } from "@/lib/supabase/server";
 import { OwnerNav } from "@/components/owner/owner-nav";
 import { CooperativeProfileEditor } from "@/components/owner/cooperative-profile-editor";
 import { CooperativePaymentEditor } from "@/components/owner/cooperative-payment-editor";
-import Link from "next/link";
+import Link from "@/components/shared/navigation-link";
 export const dynamic = "force-dynamic";
 export default async function CooperativeAdministration({
   params,
@@ -57,7 +58,12 @@ export default async function CooperativeAdministration({
             Profile, payments and account support
           </p>
         </header>
-        <CooperativePortalEditor id={id} subdomain={org.data.portal_subdomain} status={org.data.status}/>
+        <CooperativePortalEditor
+          id={id}
+          subdomain={org.data.portal_subdomain}
+          status={org.data.status}
+        />
+        <BusinessSummary organization={org.data} />
         <CacReview organization={org.data} />
         <CooperativeProfileEditor organization={org.data} />
         <Link

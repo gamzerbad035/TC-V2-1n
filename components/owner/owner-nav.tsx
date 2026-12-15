@@ -26,18 +26,6 @@ import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 const items = [
   {
-    href: "/auth/super_admin/live-support",
-    label: "Live support",
-    icon: MessageSquare,
-    group: "Operations",
-  },
-  {
-    href: "/auth/super_admin/support",
-    label: "Members & support",
-    icon: ShieldCheck,
-    group: "Operations",
-  },
-  {
     href: "/auth/super_admin",
     label: "Overview",
     icon: LayoutDashboard,
@@ -51,7 +39,7 @@ const items = [
   },
   {
     href: "/auth/super_admin/approvals",
-    label: "Approval queue",
+    label: "Background checks",
     icon: CheckSquare,
     group: "Workspace",
   },
@@ -65,6 +53,18 @@ const items = [
     href: "/auth/super_admin/subscriptions",
     label: "Subscriptions",
     icon: CreditCard,
+    group: "Operations",
+  },
+  {
+    href: "/auth/super_admin/live-support",
+    label: "Live support",
+    icon: MessageSquare,
+    group: "Operations",
+  },
+  {
+    href: "/auth/super_admin/support",
+    label: "Members & support",
+    icon: ShieldCheck,
     group: "Operations",
   },
   {
@@ -175,12 +175,13 @@ export function OwnerNav({
                     href={item.href}
                     onClick={() => setOpen(false)}
                     aria-current={pathname === item.href ? "page" : undefined}
-                    className={`mb-1 flex min-h-11 items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors ${pathname === item.href ? "bg-indigo-500/20 text-indigo-200 ring-1 ring-inset ring-indigo-400/25" : "text-slate-400 hover:bg-white/5 hover:text-white"}`}
+                    className={`mb-1 flex min-h-11 items-center gap-2 rounded-lg px-2.5 py-2.5 text-sm transition-colors ${pathname === item.href ? "bg-indigo-500/20 text-indigo-200 ring-1 ring-inset ring-indigo-400/25" : "text-slate-400 hover:bg-white/5 hover:text-white"}`}
                   >
                     <Icon className="h-4 w-4" />
                     {item.label}
-                    {item.label === "Approval queue" && pendingCount > 0 ? (
-                      <span className="ml-auto rounded-md bg-amber-400/15 px-2 py-0.5 text-xs text-amber-300">
+                    {item.href === "/auth/super_admin/approvals" &&
+                    pendingCount > 0 ? (
+                      <span className="ml-auto rounded-md bg-amber-400/15 px-1.5 py-0.5 text-xs text-amber-300">
                         {pendingCount}
                       </span>
                     ) : null}

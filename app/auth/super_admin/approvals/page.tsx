@@ -3,135 +3,83 @@ import { createAdminClient } from "@/lib/supabase/server";
 import { OwnerNav } from "@/components/owner/owner-nav";
 import { PageHeading } from "@/components/console/page-heading";
 import { ApprovalsTable } from "@/components/owner/approvals-table";
-import {
-  Card,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-  CardContent,
-} from "@/components/ui/card";
+import { billingMode, platformInvoices } from "@/lib/platform-invoices";
+import { registrationReceipts, readyForCheck } from "@/lib/platform-billing";
 export const dynamic = "force-dynamic";
 export default async function Page() {
-  const actor = await requirePlatformActor();
-  const { user } = actor;
+  const { user } = await requirePlatformActor();
   const db = createAdminClient();
-  const billingMode = process.env.PAYSTACK_SECRET_KEY?.startsWith("sk_test_")
-    ? "test"
-    : "live";
-  const [pending, processed, payments] = await Promise.all([
+  const fields =
+    "id,name,cooperative_id,email,phone,status,subscription_plan,approved_at,approved_by,rejected_at,rejection_reason,created_at,registration_number,registration_type,date_of_registration,issuing_authority,business_description,social_links,primary_sector,primary_contact_person,address";
+  const [pending, approved, rejected, payments] = await Promise.all([
     db
       .from("organizations")
-      .select("*")
+      .select(fields)
       .eq("status", "pending")
-      .order("created_at", { ascending: false }),
+      .order("created_at"),
     db
       .from("organizations")
-      .select("*")
-      .in("status", ["approved", "active", "rejected"])
-      .order("updated_at", { ascending: false })
+      .select(fields)
+      .not("approved_at", "is", null)
+      .neq("approved_by", "system_auto_trial")
+      .or("admin_created.is.null,admin_created.eq.false")
+      .order("approved_at", { ascending: false })
       .limit(10),
     db
-      .from("cooperative_subscription_invoices")
-      .select(
-        "organization_id,reference,status,mode,paid_at,amount_kobo,provider_id,target_plan",
-      )
-      .eq("purpose", "registration")
-      .order("created_at", { ascending: false }),
+      .from("organizations")
+      .select(fields)
+      .not("rejected_at", "is", null)
+      .order("rejected_at", { ascending: false })
+      .limit(10),
+    platformInvoices(),
   ]);
-  const confirmed = new Set(
-    (payments.data || [])
-      .filter(
-        (p) =>
-          p.mode === billingMode &&
-          p.status === (billingMode === "test" ? "test" : "completed") &&
-          p.paid_at &&
-          p.provider_id,
-      )
-      .map((p) => p.organization_id + ":" + p.target_plan),
-  );
-  const isSubmitted = (org: { id: string; subscription_plan: string | null }) =>
-    org.subscription_plan === "trial" ||
-    confirmed.has(org.id + ":" + org.subscription_plan);
-  const ready = (pending.data || []).filter(isSubmitted);
-  const waiting = (pending.data || []).filter((org) => !isSubmitted(org));
+  if (pending.error || approved.error || rejected.error)
+    throw Error(
+      "Unable to load registrations. Refresh before making a decision.",
+    );
+  const receipt = registrationReceipts(payments, billingMode);
+  const ready = pending.data.filter((o) => readyForCheck(o, receipt(o)));
+  const history = [...approved.data, ...rejected.data]
+    .sort(
+      (a, b) =>
+        Date.parse(b.rejected_at || b.approved_at) -
+        Date.parse(a.rejected_at || a.approved_at),
+    )
+    .slice(0, 10);
   return (
     <div className="min-h-screen">
       <OwnerNav user={user} pendingCount={ready.length} />
-      <main className="mx-auto">
+      <main className="mx-auto space-y-6 pb-24">
         <PageHeading
           eyebrow="Cooperative onboarding"
-          title="Approval queue"
-          description="Review registration details and make clear, accountable onboarding decisions."
+          title="Background checks"
+          description="Verify each cooperative’s identity, activities and registration documents. Paid applications appear here after automatic payment verification."
         />
-        {pending.error || processed.error || payments.error ? (
-          <p
-            role="alert"
-            className="rounded-xl border border-red-200 bg-red-50 p-6 text-sm text-red-800"
-          >
-            Registration data could not be loaded. Refresh before making a
-            decision.
+        {billingMode === "test" && (
+          <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+            Test mode · Only test payments qualify for paid registration checks.
           </p>
-        ) : (
-          <div className="space-y-6">
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-lg">
-                  Awaiting review · {ready.length}
-                </CardTitle>
-                <CardDescription>
-                  Cooperatives must be approved before administrators can access
-                  their workspace. Paid plans also require a verified payment in
-                  the configured billing mode.
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <ApprovalsTable
-                  organizations={ready}
-                  status="pending"
-                  payments={payments.data || []}
-                  billingMode={billingMode}
-                />
-              </CardContent>
-            </Card>
-            {waiting.length > 0 && (
-              <Card>
-                <CardHeader>
-                  <CardTitle className="text-lg">
-                    Awaiting payment confirmation · {waiting.length}
-                  </CardTitle>
-                  <CardDescription>
-                    Saved registrations enter the review queue once the payment
-                    is verified for the selected plan.
-                  </CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <ApprovalsTable
-                    organizations={waiting}
-                    status="unsubmitted"
-                    payments={payments.data || []}
-                    billingMode={billingMode}
-                  />
-                </CardContent>
-              </Card>
-            )}
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-lg">Recent decisions</CardTitle>
-                <CardDescription>
-                  Latest ten processed registrations.
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <ApprovalsTable
-                  organizations={processed.data || []}
-                  status="processed"
-                  payments={payments.data || []}
-                  billingMode={billingMode}
-                />
-              </CardContent>
-            </Card>
-          </div>
         )}
+        <section className="space-y-4">
+          <h2 className="text-lg font-semibold">
+            Ready for review · {ready.length}
+          </h2>
+          <ApprovalsTable
+            organizations={ready}
+            status="pending"
+            payments={ready.flatMap((o) => receipt(o) || [])}
+            billingMode={billingMode}
+          />
+        </section>
+        <section className="space-y-4">
+          <h2 className="text-lg font-semibold">Recent decisions</h2>
+          <ApprovalsTable
+            organizations={history}
+            status="processed"
+            payments={history.flatMap((o) => receipt(o) || [])}
+            billingMode={billingMode}
+          />
+        </section>
       </main>
     </div>
   );

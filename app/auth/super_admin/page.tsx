@@ -1,4 +1,9 @@
-import Link from "next/link";
+import { billingMode, platformInvoices } from "@/lib/platform-invoices";
+import {
+  effectiveTerm,
+  billingLabel,
+  registrationReceipts,
+} from "@/lib/platform-billing";
 import { requirePlatformActor } from "@/lib/console/page-access";
 import { createAdminClient } from "@/lib/supabase/server";
 import { OwnerNav } from "@/components/owner/owner-nav";
@@ -7,47 +12,34 @@ export const dynamic = "force-dynamic";
 export default async function OwnerDashboardPage() {
   const { user } = await requirePlatformActor();
   const admin = createAdminClient();
-  const billingMode = process.env.PAYSTACK_SECRET_KEY?.startsWith("sk_test_")
-    ? "test"
-    : "live";
   const [organizations, members, loans, registrationPayments] =
     await Promise.all([
       admin
         .from("organizations")
         .select(
-          "id, name, cooperative_id, status, subscription_status, created_at, subscription_end_date",
+          "id, name, cooperative_id, status, subscription_status, subscription_plan, created_at, subscription_end_date,scheduled_subscription_plan,scheduled_subscription_start,scheduled_subscription_end",
         )
         .order("created_at", { ascending: false }),
       admin.from("members").select("id", { count: "exact", head: true }),
       admin.from("loans").select("id", { count: "exact", head: true }),
-      admin
-        .from("cooperative_subscription_invoices")
-        .select("organization_id")
-        .eq("purpose", "registration")
-        .eq("mode", billingMode)
-        .eq("status", billingMode === "test" ? "test" : "completed"),
+      platformInvoices(),
     ]);
+  const receipt = registrationReceipts(registrationPayments, billingMode);
+  const now = Date.now();
+  const rows = (organizations.data || []).map((o) => {
+    const live = effectiveTerm(o, now);
+    return { ...live, billing: billingLabel(live, receipt(live), now) };
+  });
   return (
     <div className="min-h-screen bg-muted/30">
       <OwnerNav
         user={user}
         pendingCount={
-          organizations.data?.filter((o) => o.status === "pending").length || 0
+          rows.filter((o) => o.billing === "Background check").length
         }
       />
-      <section className="mx-auto max-w-7xl px-4 pt-6">
-        <Link
-          href="/auth/super_admin/approvals"
-          className="block rounded-xl border border-indigo-200 bg-indigo-50 p-4 text-sm text-indigo-900"
-        >
-          {registrationPayments.error || organizations.error
-            ? "Payment review status could not be loaded. Open the approval queue to retry."
-            : `${new Set((registrationPayments.data || []).filter((payment) => (organizations.data || []).some((org) => org.id === payment.organization_id && org.status === "pending")).map((payment) => payment.organization_id)).size} paid registrations awaiting background review`}
-          . View approval queue →
-        </Link>
-      </section>
       <PlatformOverview
-        organizations={organizations.data || []}
+        organizations={rows}
         members={members.count || 0}
         loans={loans.count || 0}
         error={!!(organizations.error || members.error || loans.error)}

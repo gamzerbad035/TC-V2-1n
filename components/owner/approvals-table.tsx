@@ -3,10 +3,17 @@ import { cacType } from "@/lib/cac-registration";
 import { CacReview } from "@/components/owner/cac-review";
 
 import type { Organization } from "@/lib/types";
-import { Badge } from "@/components/ui/badge";
+import { BusinessSummary } from "./business-summary";
+import {
+  type Invoice,
+  registrationReceipts,
+  readyForCheck,
+  planName,
+  lagosDate,
+} from "@/lib/platform-billing";
 import { Button } from "@/components/ui/button";
-import { Calendar, Mail, Phone, Check, X, Loader2 } from "lucide-react";
-import { useState } from "react";
+import { Check, X, Loader2, ChevronDown } from "lucide-react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   Dialog,
@@ -30,17 +37,34 @@ const toast = (value: {
 
 interface ApprovalsTableProps {
   billingMode?: "test" | "live";
-  organizations: Organization[];
-  status: "pending" | "processed" | "unsubmitted";
-  payments?: {
-    organization_id: string;
-    reference: string;
-    status: string;
-    mode: string;
-    paid_at: string | null;
-    amount_kobo: number;
-  }[];
+  organizations: ReviewOrg[];
+  status: "pending" | "processed";
+  payments?: Invoice[];
 }
+type ReviewOrg = Pick<
+  Organization,
+  | "id"
+  | "name"
+  | "cooperative_id"
+  | "email"
+  | "phone"
+  | "status"
+  | "registration_type"
+  | "registration_number"
+  | "date_of_registration"
+  | "subscription_plan"
+  | "created_at"
+  | "approved_at"
+  | "rejection_reason"
+  | "address"
+  | "social_links"
+  | "business_description"
+> & {
+  rejected_at?: string;
+  primary_contact_person?: string;
+  primary_sector?: string;
+  issuing_authority?: string;
+};
 
 export function ApprovalsTable({
   organizations,
@@ -55,6 +79,7 @@ export function ApprovalsTable({
   const [rejectReason, setRejectReason] = useState("");
   const [selectedOrgId, setSelectedOrgId] = useState<string | null>(null);
   const [localOrgs, setLocalOrgs] = useState(organizations);
+  useEffect(() => setLocalOrgs(organizations), [organizations]);
   const [approvalOrgId, setApprovalOrgId] = useState<string | null>(null);
   const reviewingCac = cacType(
     localOrgs.find((org) => org.id === approvalOrgId)?.registration_type,
@@ -126,6 +151,7 @@ export function ApprovalsTable({
   };
 
   const handleRejectClick = (orgId: string) => {
+    setRejectReason("");
     setSelectedOrgId(orgId);
     setShowRejectDialog(true);
   };
@@ -175,225 +201,139 @@ export function ApprovalsTable({
     }
   };
 
-  if (localOrgs.length === 0) {
+  const receipt = registrationReceipts(payments, billingMode);
+  if (!localOrgs.length)
     return (
-      <p className="text-center text-sm text-muted-foreground py-8">
+      <div className="rounded-xl border bg-white px-5 py-8 text-center text-sm text-slate-500">
         {status === "pending"
-          ? "No pending approvals"
-          : "No recently processed cooperatives"}
-      </p>
+          ? "No background checks outstanding."
+          : "No recent decisions."}
+      </div>
     );
-  }
-
   return (
     <>
-      <div className="space-y-4">
-        {localOrgs.map((org) => (
-          <div
-            key={org.id}
-            className="rounded-lg border border-border p-4 hover:border-primary/50"
-          >
-            <div className="flex items-start justify-between gap-4">
-              <div className="flex-1">
-                <div className="flex items-center gap-3 mb-2">
-                  <h3 className="text-lg font-semibold text-foreground">
-                    {org.name}
+      <div className="space-y-3">
+        {localOrgs.map((o) => {
+          const payment = receipt(o);
+          const pending = status === "pending" && readyForCheck(o, payment);
+          return (
+            <details
+              key={o.id}
+              className="group overflow-hidden rounded-2xl border bg-white text-sm shadow-sm"
+            >
+              <summary className="flex cursor-pointer list-none flex-wrap items-center gap-3 px-5 py-4 hover:bg-slate-50">
+                <div className="min-w-0 flex-1 basis-52">
+                  <h3 className="break-words text-base font-semibold">
+                    {o.name}
                   </h3>
-                  <Badge
-                    variant={
-                      org.status === "approved"
-                        ? "default"
-                        : org.status === "rejected"
-                          ? "destructive"
-                          : org.status === "pending"
-                            ? "secondary"
-                            : "outline"
-                    }
+                  <p className="mt-1 text-xs text-slate-600">
+                    {o.cooperative_id} ·{" "}
+                    {lagosDate(o.rejected_at || o.approved_at || o.created_at)}
+                  </p>
+                </div>
+                <span>{planName(o.subscription_plan)}</span>
+                <span
+                  className={
+                    "rounded-full px-3 py-1 text-xs font-medium " +
+                    (o.rejected_at
+                      ? "bg-rose-50 text-rose-900"
+                      : "bg-emerald-50 text-emerald-800")
+                  }
+                >
+                  {status === "pending"
+                    ? "Ready for review"
+                    : o.rejected_at
+                      ? "Declined"
+                      : "Approved"}
+                </span>
+                <span className="flex items-center gap-1 font-medium text-indigo-700">
+                  {pending ? "Review" : "Details"}
+                  <ChevronDown size={15} className="group-open:rotate-180" />
+                </span>
+              </summary>
+              <div className="space-y-4 border-t p-5">
+                <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                  {[
+                    ["Contact", o.primary_contact_person],
+                    ["Official email", o.email],
+                    ["Phone", o.phone],
+                    ["Primary sector", o.primary_sector],
+                    [
+                      "Registration",
+                      [o.issuing_authority, o.registration_number]
+                        .filter(Boolean)
+                        .join(" · "),
+                    ],
+                    ["Address", o.address],
+                  ].map(([label, value]) => (
+                    <div key={label} className="min-w-0">
+                      <dt className="text-xs text-slate-500">{label}</dt>
+                      <dd className="mt-1 break-words">{value || "—"}</dd>
+                    </div>
+                  ))}
+                </dl>
+                <BusinessSummary organization={o} />
+                <CacReview organization={o} />
+                {payment && (
+                  <p className="break-all text-xs text-slate-600">
+                    {payment.mode === "test" ? "Test payment" : "Payment"}{" "}
+                    verified automatically · {lagosDate(payment.paid_at)} ·{" "}
+                    {payment.reference}
+                  </p>
+                )}
+                {o.rejection_reason && (
+                  <p className="break-words text-rose-800">
+                    {o.rejection_reason}
+                  </p>
+                )}
+                {o.rejected_at && payment?.mode === "live" && (
+                  <p className="text-amber-800">
+                    Payment retained for refund review. No automatic refund was
+                    issued.
+                  </p>
+                )}
+                <div className="flex flex-wrap items-center justify-end gap-2 border-t pt-4">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="mr-auto text-slate-600"
+                    disabled={!!emailBusy}
+                    onClick={() => resendEmail(o.id)}
                   >
-                    {org.status}
-                  </Badge>
-                  {org.subscription_status &&
-                    org.subscription_status !== org.status && (
-                      <Badge variant="outline">
-                        {org.status === "pending"
-                          ? org.subscription_plan === "trial"
-                            ? "Awaiting background review"
-                            : status !== "unsubmitted" &&
-                                payments.some(
-                                  (payment) =>
-                                    payment.organization_id === org.id &&
-                                    payment.mode === billingMode &&
-                                    payment.status ===
-                                      (billingMode === "test"
-                                        ? "test"
-                                        : "completed") &&
-                                    payment.paid_at,
-                                )
-                              ? "Paid · awaiting review"
-                              : "Awaiting verified payment"
-                          : org.subscription_status.replaceAll("_", " ")}
-                      </Badge>
-                    )}
-                </div>
-
-                <div className="mb-3 rounded-lg bg-muted/40 p-3 text-sm">
-                  {(() => {
-                    const payment =
-                      payments.find(
-                        (p) =>
-                          p.organization_id === org.id &&
-                          p.mode === billingMode &&
-                          p.status ===
-                            (billingMode === "test" ? "test" : "completed") &&
-                          p.paid_at,
-                      ) || payments.find((p) => p.organization_id === org.id);
-                    return org.subscription_plan === "trial" ? (
-                      <p>Free trial · No payment required.</p>
-                    ) : payment ? (
-                      <>
-                        <p className="font-medium">
-                          {status !== "unsubmitted" &&
-                          payment.mode === billingMode &&
-                          payment.status ===
-                            (billingMode === "test" ? "test" : "completed")
-                            ? `Payment verified · ${payment.mode}`
-                            : payment.mode === "test" && billingMode === "live"
-                              ? "A test payment cannot confirm a live subscription."
-                              : status === "unsubmitted" && payment.paid_at
-                                ? "Payment requires verification for this plan."
-                                : "Payment status: " +
-                                  payment.status.replaceAll("_", " ")}
-                        </p>
-                        <p className="mt-1 break-all text-xs">
-                          {payment.reference} ·{" "}
-                          {new Intl.NumberFormat("en-NG", {
-                            style: "currency",
-                            currency: "NGN",
-                          }).format(Number(payment.amount_kobo) / 100)}
-                        </p>
-                        {org.status === "rejected" &&
-                          payment.status ===
-                            (billingMode === "test" ? "test" : "completed") && (
-                            <p className="mt-2 text-amber-700">
-                              Payment retained for refund review. No automatic
-                              refund has been issued.
-                            </p>
-                          )}
-                      </>
-                    ) : (
-                      <p>
-                        {status === "unsubmitted"
-                          ? "Awaiting payment. Approval remains unavailable."
-                          : "No verified registration payment on record."}
-                      </p>
-                    );
-                  })()}
-                </div>
-
-                <CacReview organization={org} />
-                <p className="text-sm font-mono text-muted-foreground mb-2">
-                  ID: {org.cooperative_id || org.slug}
-                </p>
-
-                <div className="flex flex-wrap gap-4 text-sm text-muted-foreground mb-3">
-                  {org.email && (
-                    <div className="flex items-center gap-1">
-                      <Mail className="h-4 w-4" />
-                      {org.email}
-                    </div>
-                  )}
-                  {org.phone && (
-                    <div className="flex items-center gap-1">
-                      <Phone className="h-4 w-4" />
-                      {org.phone}
-                    </div>
-                  )}
-                </div>
-
-                <div className="flex flex-wrap gap-3 text-xs text-muted-foreground">
-                  <div className="flex items-center gap-1">
-                    <Calendar className="h-3 w-3" />
-                    <span>
-                      Plan:{" "}
-                      <span className="font-medium">
-                        {org.subscription_plan
-                          ?.replace("_", " ")
-                          .toUpperCase() || "N/A"}
-                      </span>
-                    </span>
-                  </div>
-                  <div>
-                    Registered:{" "}
-                    <span className="font-medium">
-                      {new Date(org.created_at).toLocaleDateString()}
-                    </span>
-                  </div>
-                  {org.rejection_reason && (
-                    <div className="w-full text-destructive mt-1">
-                      Rejection reason: {org.rejection_reason}
-                    </div>
+                    {emailBusy === o.id
+                      ? "Sending…"
+                      : pending
+                        ? "Resend registration email"
+                        : "Resend decision email"}
+                  </Button>
+                  {pending && (
+                    <>
+                      <Button
+                        variant="outline"
+                        className="text-rose-700"
+                        onClick={() => handleRejectClick(o.id)}
+                      >
+                        <X size={15} />
+                        Decline
+                      </Button>
+                      <Button
+                        className="bg-indigo-700 hover:bg-indigo-800"
+                        onClick={() => {
+                          setApprovalOrgId(o.id);
+                          setReviewNotes("");
+                        }}
+                      >
+                        <Check size={15} />
+                        Approve cooperative
+                      </Button>
+                    </>
                   )}
                 </div>
               </div>
-
-              {status !== "unsubmitted" && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={!!emailBusy}
-                  onClick={() => void resendEmail(org.id)}
-                >
-                  {emailBusy === org.id
-                    ? "Sending…"
-                    : org.status === "pending"
-                      ? "Resend registration email"
-                      : "Resend decision email"}
-                </Button>
-              )}
-              {status === "pending" && (
-                <div className="flex gap-2">
-                  <Button
-                    variant="default"
-                    size="sm"
-                    onClick={() => {
-                      setApprovalOrgId(org.id);
-                      setReviewNotes("");
-                    }}
-                    disabled={
-                      isApproving === org.id ||
-                      (org.subscription_plan !== "trial" &&
-                        !payments.some(
-                          (payment) =>
-                            payment.organization_id === org.id &&
-                            payment.mode === billingMode &&
-                            payment.status ===
-                              (billingMode === "test" ? "test" : "completed") &&
-                            payment.paid_at,
-                        ))
-                    }
-                  >
-                    {isApproving === org.id ? (
-                      <Loader2 className="h-4 w-4 mr-1 animate-spin" />
-                    ) : (
-                      <Check className="h-4 w-4 mr-1" />
-                    )}
-                    Approve
-                  </Button>
-                  <Button
-                    variant="destructive"
-                    size="sm"
-                    onClick={() => handleRejectClick(org.id)}
-                  >
-                    <X className="h-4 w-4 mr-1" />
-                    Reject
-                  </Button>
-                </div>
-              )}
-            </div>
-          </div>
-        ))}
+            </details>
+          );
+        })}
       </div>
-
       <Dialog
         open={Boolean(approvalOrgId)}
         onOpenChange={(open) => {
@@ -404,9 +344,9 @@ export function ApprovalsTable({
           <DialogHeader>
             <DialogTitle>Approve after background checks</DialogTitle>
             <DialogDescription>
-              Confirm that the cooperative’s registration documents and
-              background checks have been reviewed. Payment alone does not grant
-              access. Approval starts the subscription term.
+              Confirm that you reviewed the documents and background of{" "}
+              {localOrgs.find((o) => o.id === approvalOrgId)?.name}. Approval
+              starts the subscription term.
             </DialogDescription>
           </DialogHeader>
           {reviewingCac && (
@@ -446,16 +386,16 @@ export function ApprovalsTable({
       <Dialog open={showRejectDialog} onOpenChange={setShowRejectDialog}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Reject Cooperative Registration</DialogTitle>
+            <DialogTitle>Decline registration</DialogTitle>
             <DialogDescription>
-              Record the background-check reason. Any verified payment remains
-              recorded for separate refund review; rejecting does not issue a
-              refund.
+              Record the reason for declining{" "}
+              {localOrgs.find((o) => o.id === selectedOrgId)?.name}. Any refund
+              requires separate review.
             </DialogDescription>
           </DialogHeader>
           <div className="grid gap-4 py-4">
             <div className="grid gap-2">
-              <Label htmlFor="reason">Rejection Reason</Label>
+              <Label htmlFor="reason">Reason for declining</Label>
               <Textarea
                 id="reason"
                 placeholder="e.g., Incomplete documentation, does not meet requirements..."
@@ -480,7 +420,7 @@ export function ApprovalsTable({
               disabled={rejectReason.trim().length < 10 || isRejecting}
             >
               {isRejecting && <Loader2 className="h-4 w-4 mr-1 animate-spin" />}
-              Reject Cooperative
+              Decline registration
             </Button>
           </DialogFooter>
         </DialogContent>
