@@ -70,6 +70,9 @@ export default function PrivacyPage() {
               <li>Log files and usage data</li>
             </ul>
 
+            <h3 className="mt-4 text-lg font-medium text-foreground">d. Newsletters and enquiries</h3>
+            <p className="text-muted-foreground">We use your email address to confirm your request and reply to enquiries. We send newsletters and product updates only when you opt in. You can unsubscribe using the link in any issue. This does not affect account, security or billing emails.</p>
+
             <h2 className="mt-8 text-xl font-semibold text-foreground">3. How We Use Your Information</h2>
             <p className="text-muted-foreground">We use data to:</p>
             <ul className="list-disc space-y-2 pl-6 text-muted-foreground">

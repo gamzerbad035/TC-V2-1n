@@ -327,7 +327,7 @@ export function CooperativeInbox() {
           <span>
             Send me newsletters and product updates by email.
             <small className="mt-1 block text-slate-600">
-              Security alerts and billing notices are delivered separately.
+              Turning this off also unsubscribes this email address from website newsletters. Security alerts and billing notices continue.
             </small>
           </span>
         </label>

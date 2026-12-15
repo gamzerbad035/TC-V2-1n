@@ -1,3 +1,4 @@
+import { isNewsletterImage } from "./newsletter-image";
 import {
   SUBSCRIPTION_PLANS,
   type SubscriptionPlan,
@@ -24,6 +25,9 @@ export type Campaign = {
     purpose: string;
     plan: string;
     cta: string;
+    image?: string;
+    alt?: string;
+    includeWebsite?: boolean;
   };
   active?: boolean;
   launched?: boolean;
@@ -99,8 +103,21 @@ export function campaignInput(v: Campaign) {
   }
   if (!body) throw Error("Enter your message.");
   if (kind === "newsletter" || kind === "update") {
-    if (audience === "public") throw Error("Choose a subscriber group.");
-    return { ...base, config: {} };
+    const image = config?.image,
+      alt = config?.alt?.trim();
+    if (image && (!isNewsletterImage(image) || !alt || alt.length > 180))
+      throw Error(
+        "Upload a valid image and describe it in 180 characters or fewer.",
+      );
+    return {
+      ...base,
+      config: {
+        ...(image ? { image, alt } : {}),
+        ...(audience === "all" && config?.includeWebsite === true
+          ? { includeWebsite: true }
+          : {}),
+      },
+    };
   }
   if (body.length > 420 || !["plans", "contact", "none"].includes(config.cta))
     throw Error("Check the action and keep the advert under 421 characters.");

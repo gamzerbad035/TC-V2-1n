@@ -16,7 +16,9 @@ export default function Page() {
       if (!r.ok) throw Error();
       set("You’ve unsubscribed from newsletters and updates.");
     } catch {
-      set("This link is unavailable. Update your preferences in Inbox.");
+      set(
+        "This link is unavailable. Try your latest newsletter or contact info@coovantaos.com.ng.",
+      );
     }
   }
   return (

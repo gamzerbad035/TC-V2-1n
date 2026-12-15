@@ -1,4 +1,5 @@
-import {Promotions} from "@/components/marketing/offers"
+import { Newsletter } from "@/components/landing/newsletter";
+import { Promotions } from "@/components/marketing/offers";
 import { CtaBanner } from "@/components/landing/cta-banner";
 import { Faq } from "@/components/landing/faq";
 import { Features } from "@/components/landing/features";
@@ -23,10 +24,10 @@ export default async function HomePage() {
     ? { label: account.label, href: account.href }
     : null;
   return (
-    <div className="landing-page min-h-screen w-full min-w-0 bg-background">
+    <div className="landing-page overflow-x-clip min-h-screen w-full min-w-0 bg-background">
       <SiteHeader initialAccount={publicAccount} />
       <main>
-        <Promotions/>
+        <Promotions />
         <Hero accountUrl={account?.href} />
         <FocusStats />
         <HowItWorks />
@@ -35,6 +36,7 @@ export default async function HomePage() {
         <Pricing accountUrl={account?.href} />
         <Faq />
         <CtaBanner accountUrl={account?.href} />
+        <Newsletter />
       </main>
       <SiteFooter />
     </div>

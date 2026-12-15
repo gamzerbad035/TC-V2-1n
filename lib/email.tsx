@@ -1,3 +1,12 @@
+import {
+  BRAND_COLOR,
+  BRAND_NAME,
+  BRAND_DOMAIN,
+  contact,
+  brandedMail,
+  withContact,
+  escapeMail,
+} from "./email-brand";
 import { Resend } from "resend";
 import * as React from "react";
 
@@ -11,15 +20,12 @@ const resend = {
   },
 };
 
-const BRAND_COLOR = "#0055E7"; // Navy blue
-const BRAND_NAME = "CoovantaOS";
-const BRAND_DOMAIN = "coovantaos.com.ng";
-
 interface SendEmailParams {
   to: string;
   subject: string;
   html: string;
   text?: string;
+  unsubscribeUrl?: string;
   threadId?: string;
   replyTo?: string;
   tags?: { name: string; value: string }[];
@@ -36,6 +42,7 @@ export async function sendEmail({
   subject,
   html,
   text,
+  unsubscribeUrl,
   threadId,
   replyTo,
   tags,
@@ -52,6 +59,10 @@ export async function sendEmail({
       "X-Entity-Ref-ID": messageId,
     };
 
+    if (unsubscribeUrl && /^https:\/\/[^\s<>]+$/.test(unsubscribeUrl)) {
+      headers["List-Unsubscribe"] = "<" + unsubscribeUrl + ">";
+      headers["List-Unsubscribe-Post"] = "List-Unsubscribe=One-Click";
+    }
     if (threadId) {
       headers["In-Reply-To"] = threadId;
       headers["References"] = threadId;
@@ -61,9 +72,13 @@ export async function sendEmail({
       from: `${BRAND_NAME} <notifications@${BRAND_DOMAIN}>`,
       to: [to],
       subject,
-      html,
-      ...(text ? { text } : {}),
-      replyTo: replyTo || `support@${BRAND_DOMAIN}`,
+      html: html.startsWith(
+        '<!doctype html><html lang="en" data-coovanta-mail="1">',
+      )
+        ? html
+        : brandedMail(subject, html),
+      ...(text ? { text: withContact(text) } : {}),
+      replyTo: replyTo || contact,
       headers,
       tags: tags || [{ name: "brand", value: BRAND_NAME.toLowerCase() }],
     });
@@ -85,36 +100,7 @@ function emailWrapper(
   title: string,
   subtitle?: string,
 ): string {
-  return `
-    <!DOCTYPE html>
-    <html>
-    <head>
-      <meta charset="utf-8">
-      <meta name="viewport" content="width=device-width, initial-scale=1.0">
-      <title>${title}</title>
-    </head>
-    <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px; background-color: #f5f5f5;">
-      <div style="background: linear-gradient(135deg, ${BRAND_COLOR} 0%, #062363 100%); padding: 30px; border-radius: 12px 12px 0 0; text-align: center;">
-        <img src="https://coovantaos.com.ng/coovantaos-logo.png" alt="${BRAND_NAME}" style="height: 50px; margin-bottom: 15px;" />
-        <h1 style="color: white; margin: 0; font-size: 24px;">${title}</h1>
-        ${subtitle ? `<p style="color: rgba(255,255,255,0.9); margin: 10px 0 0 0;">${subtitle}</p>` : ""}
-      </div>
-      
-      <div style="background: #ffffff; padding: 30px; border: 1px solid #e5e7eb; border-top: none;">
-        ${content}
-      </div>
-      
-      <div style="background: #f3f4f6; padding: 20px; border-radius: 0 0 12px 12px; text-align: center; border: 1px solid #e5e7eb; border-top: none;">
-        <p style="margin: 0; color: #6b7280; font-size: 14px;">This is an automated notification from ${BRAND_NAME}</p>
-        <p style="margin: 10px 0 0 0; color: #9ca3af; font-size: 12px;">© ${new Date().getFullYear()} ${BRAND_NAME}. All rights reserved.</p>
-        <p style="margin: 5px 0 0 0; color: #9ca3af; font-size: 11px;">
-          <a href="https://${BRAND_DOMAIN}" style="color: ${BRAND_COLOR};">Visit Website</a> | 
-          <a href="mailto:support@${BRAND_DOMAIN}" style="color: ${BRAND_COLOR};">Contact Support</a>
-        </p>
-      </div>
-    </body>
-    </html>
-  `;
+  return brandedMail(title, content, subtitle);
 }
 
 export const emailTemplates = {
@@ -612,7 +598,7 @@ export const emailTemplates = {
     subject: `[${BRAND_NAME}] Password Reset Request`,
     html: emailWrapper(
       `
-      <p style="margin: 0 0 20px 0; font-size: 16px;">Dear <strong>${data.name}</strong>,</p>
+      <p style="margin: 0 0 20px 0; font-size: 16px;">Dear <strong>${escapeMail(String(data.name))}</strong>,</p>
       
       <p style="margin: 0 0 20px 0;">We received a request to reset your password. Click the button below to create a new password:</p>
       
@@ -641,7 +627,7 @@ export const emailTemplates = {
     subject: `[${BRAND_NAME}] New Login to Your Account`,
     html: emailWrapper(
       `
-      <p style="margin: 0 0 20px 0; font-size: 16px;">Dear <strong>${data.name}</strong>,</p>
+      <p style="margin: 0 0 20px 0; font-size: 16px;">Dear <strong>${escapeMail(String(data.name))}</strong>,</p>
       
       <p style="margin: 0 0 20px 0;">We detected a new login to your account:</p>
       
@@ -672,7 +658,7 @@ export const emailTemplates = {
     subject: `[${BRAND_NAME}] Your Loan Application Has Been Approved!`,
     html: emailWrapper(
       `
-      <p style="margin: 0 0 20px 0; font-size: 16px;">Dear <strong>${data.name}</strong>,</p>
+      <p style="margin: 0 0 20px 0; font-size: 16px;">Dear <strong>${escapeMail(String(data.name))}</strong>,</p>
       
       <div style="background: #d1fae5; padding: 20px; border-radius: 8px; border-left: 4px solid #10b981; margin: 20px 0;">
         <p style="margin: 0; color: #065f46; font-size: 18px;"><strong>Congratulations! Your loan application has been approved!</strong></p>
@@ -722,7 +708,7 @@ export const emailTemplates = {
     subject: `[${BRAND_NAME}] Your Loan Has Been Disbursed!`,
     html: emailWrapper(
       `
-      <p style="margin: 0 0 20px 0; font-size: 16px;">Dear <strong>${data.name}</strong>,</p>
+      <p style="margin: 0 0 20px 0; font-size: 16px;">Dear <strong>${escapeMail(String(data.name))}</strong>,</p>
       
       <div style="background: #dbeafe; padding: 20px; border-radius: 8px; border-left: 4px solid #3b82f6; margin: 20px 0;">
         <p style="margin: 0; color: #1e40af; font-size: 18px;"><strong>Your loan has been disbursed!</strong></p>
@@ -782,7 +768,7 @@ export const emailTemplates = {
     subject: `[${BRAND_NAME}] ${data.daysUntilDue <= 0 ? "URGENT: " : ""}Loan Repayment ${data.daysUntilDue <= 0 ? "Overdue" : "Reminder"}`,
     html: emailWrapper(
       `
-      <p style="margin: 0 0 20px 0; font-size: 16px;">Dear <strong>${data.name}</strong>,</p>
+      <p style="margin: 0 0 20px 0; font-size: 16px;">Dear <strong>${escapeMail(String(data.name))}</strong>,</p>
       
       <div style="background: ${data.daysUntilDue <= 0 ? "#fee2e2" : "#fef3c7"}; padding: 20px; border-radius: 8px; border-left: 4px solid ${data.daysUntilDue <= 0 ? "#ef4444" : "#f59e0b"}; margin: 20px 0;">
         <p style="margin: 0; color: ${data.daysUntilDue <= 0 ? "#991b1b" : "#92400e"}; font-size: 18px;">
@@ -837,7 +823,7 @@ export const emailTemplates = {
     subject: `[${BRAND_NAME}] Repayment Processed Successfully`,
     html: emailWrapper(
       `
-      <p style="margin: 0 0 20px 0; font-size: 16px;">Dear <strong>${data.name}</strong>,</p>
+      <p style="margin: 0 0 20px 0; font-size: 16px;">Dear <strong>${escapeMail(String(data.name))}</strong>,</p>
       
       <div style="background: #d1fae5; padding: 20px; border-radius: 8px; border-left: 4px solid #10b981; margin: 20px 0;">
         <p style="margin: 0; color: #065f46; font-size: 18px;"><strong>Your loan repayment has been processed successfully!</strong></p>
@@ -887,7 +873,7 @@ export const emailTemplates = {
     subject: `[${BRAND_NAME}] Savings Deposit Confirmed`,
     html: emailWrapper(
       `
-      <p style="margin: 0 0 20px 0; font-size: 16px;">Dear <strong>${data.name}</strong>,</p>
+      <p style="margin: 0 0 20px 0; font-size: 16px;">Dear <strong>${escapeMail(String(data.name))}</strong>,</p>
       
       <div style="background: #d1fae5; padding: 20px; border-radius: 8px; border-left: 4px solid #10b981; margin: 20px 0;">
         <p style="margin: 0; color: #065f46; font-size: 18px;"><strong>Your savings deposit was successful!</strong></p>
@@ -930,7 +916,7 @@ export const emailTemplates = {
     subject: `[${BRAND_NAME}] Withdrawal Request Received`,
     html: emailWrapper(
       `
-      <p style="margin: 0 0 20px 0; font-size: 16px;">Dear <strong>${data.name}</strong>,</p>
+      <p style="margin: 0 0 20px 0; font-size: 16px;">Dear <strong>${escapeMail(String(data.name))}</strong>,</p>
       
       <div style="background: #dbeafe; padding: 20px; border-radius: 8px; border-left: 4px solid #3b82f6; margin: 20px 0;">
         <p style="margin: 0; color: #1e40af; font-size: 18px;"><strong>Your withdrawal request has been received</strong></p>

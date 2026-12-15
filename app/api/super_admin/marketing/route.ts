@@ -6,7 +6,9 @@ import {
 import { createAdminClient } from "@/lib/supabase/server";
 import { campaignInput } from "@/lib/engagement";
 import { sendEmail } from "@/lib/email";
-import { notificationEmail } from "@/lib/notification-email";
+import { newsletterMail } from "@/lib/newsletter-mail";
+import { deliverIssue } from "@/lib/newsletter-delivery";
+export const maxDuration = 60;
 import { allowAuthRequest } from "@/lib/auth-actions";
 const fail = (error = "Campaigns unavailable. Please retry.", status = 503) =>
   Response.json({ error }, { status });
@@ -15,25 +17,43 @@ export async function GET() {
     const actor = await platformActor();
     if (!actor) return fail("Access denied.", 403);
     const db = createAdminClient();
-    const [campaigns, prefs, settings, policy] = await Promise.all([
-      db
-        .from("engagement_campaigns")
-        .select("*")
-        .order("created_at", { ascending: false }),
-      db
-        .from("engagement_preferences")
-        .select("user_id", { count: "exact", head: true })
-        .eq("subscribed", true),
-      db.from("engagement_settings").select("reminders").single(),
-      consoleSettings(),
-    ]);
-    if (campaigns.error || settings.error || prefs.error) return fail();
+    const [campaigns, prefs, settings, policy, website, enquiries] =
+      await Promise.all([
+        db
+          .from("engagement_campaigns")
+          .select("*")
+          .order("created_at", { ascending: false }),
+        db
+          .from("engagement_preferences")
+          .select("user_id", { count: "exact", head: true })
+          .eq("subscribed", true),
+        db.from("engagement_settings").select("reminders").single(),
+        consoleSettings(),
+        db
+          .from("newsletter_subscribers")
+          .select("email", { head: true, count: "exact" })
+          .is("unsubscribed_at", null),
+        db
+          .from("website_enquiries")
+          .select("id", { head: true, count: "exact" })
+          .eq("resolved", false),
+      ]);
+    if (
+      campaigns.error ||
+      settings.error ||
+      prefs.error ||
+      website.error ||
+      enquiries.error
+    )
+      return fail();
     const metrics = await db.rpc("engagement_totals");
     if (metrics.error) return fail();
     return Response.json(
       {
         reminders: settings.data.reminders,
         subscribers: prefs.count,
+        website: website.count,
+        enquiries: enquiries.count,
         scheduled: !!process.env.CRON_SECRET,
         mail: !!process.env.RESEND_API_KEY,
         broadcasts: policy.email_broadcasts_enabled,
@@ -67,6 +87,37 @@ export async function POST(request: Request) {
         .eq("singleton", true)
         .select()
         .single();
+    } else if (action === "send" && typeof id === "string") {
+      const { data: c, error } = await db
+        .from(table)
+        .select("*")
+        .eq("id", id)
+        .eq("active", true)
+        .in("kind", ["newsletter", "update"])
+        .single();
+      if (
+        error ||
+        !c ||
+        Date.parse(c.starts_at) > Date.now() ||
+        Date.parse(c.ends_at) <= Date.now()
+      )
+        return fail(
+          "Only active issues within their delivery window can be sent.",
+          409,
+        );
+      if (
+        !process.env.RESEND_API_KEY ||
+        !(await consoleSettings()).email_broadcasts_enabled
+      )
+        return fail("Email broadcasts are disabled.", 409);
+      if (!(await allowAuthRequest("issue:" + actor.userId, 20)))
+        return fail("Please wait before starting another batch.", 429);
+      const counts = await deliverIssue(c, Date.now() + 44000, 40);
+      await recordAdminEvent(request, actor, "marketing.send", "success", {
+        id,
+        ...counts,
+      });
+      return Response.json({ ok: true, ...counts });
     } else if (action === "save" || action === "test") {
       let row;
       try {
@@ -83,13 +134,12 @@ export async function POST(request: Request) {
           !(await allowAuthRequest("marketing-test:" + actor.userId, 5))
         )
           return fail("Test unavailable. Retry later.", 429);
+        const { html, text } = newsletterMail(row);
         const sent = await sendEmail({
           to: actor.email,
           subject: "[Preview] " + row.title,
-          ...notificationEmail(row.title, [
-            row.body,
-            "Preview for your account only.",
-          ]),
+          html,
+          text,
         });
         if (!sent.success) return fail("Could not send preview.");
       } else
@@ -110,18 +160,20 @@ export async function POST(request: Request) {
           return fail("This campaign has ended.", 409);
         if (
           ["newsletter", "update"].includes(data.kind) &&
-          (!process.env.CRON_SECRET ||
-            !process.env.RESEND_API_KEY ||
+          (!process.env.RESEND_API_KEY ||
             !(await consoleSettings()).email_broadcasts_enabled)
         )
           return fail(
-            "Enable email broadcasts and scheduled delivery first.",
+            "Enable email broadcasts and configure email delivery first.",
             409,
           );
       }
       result = await (
         action === "delete"
-          ? db.from(table).delete().eq("launched", false)
+          ? db
+              .from(table)
+              .delete()
+              .or("launched.eq.false,kind.in.(newsletter,update)")
           : db
               .from(table)
               .update(

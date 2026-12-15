@@ -34,7 +34,7 @@ function Turnstile({
         sitekey: process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY,
         action,
         theme: "auto",
-        size: "flexible",
+        size: action === "newsletter" && container.current.clientWidth < 300 ? "compact" : "flexible",
         retry: "never",
         callback: (token: string) => {
           setError("");
@@ -108,7 +108,7 @@ function Turnstile({
     </div>
   );
 }
-export function useTurnstile(action: "login" | "signup") {
+export function useTurnstile(action: "login" | "signup" | "newsletter") {
   const [token, setToken] = useState(""),
     [generation, setGeneration] = useState(0);
   const reset = useCallback(() => {

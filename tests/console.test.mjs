@@ -86,9 +86,11 @@ test("broadcast entitlement rejects expired, invalid, basic, suspended and unkno
     "support@example.invalid",
   );
   assert.ok(!template.html.includes("<script>"));
-  assert.ok(!template.html.includes("<img"));
+  assert.equal(template.html.match(/<img /g)?.length,1);
+  assert.match(template.html,/src="https:\/\/coovantaos\.com\.ng\/coovantaos-logo\.png"/);
+  assert.doesNotMatch(template.html,/<img[^>]+onerror/i);
   assert.ok(template.html.includes("&lt;img"));
-  assert.equal(template.text, "<img src=x onerror=alert(1)>");
+  assert.ok(template.text.startsWith("<img src=x onerror=alert(1)>"));assert.match(template.text,/info@coovantaos.com.ng/);
 });
 test("announcement API derives tenant and author from session, rejects forged scopes, and never publishes for ineligible plans", async () => {
   const state = {

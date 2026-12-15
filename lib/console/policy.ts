@@ -1,3 +1,4 @@
+import { brandedMail, withContact } from "../email-brand";
 import { z } from "zod";
 import { SUBSCRIPTION_PLANS } from "@/lib/utils/subscription";
 export const announcementInput = z
@@ -64,7 +65,11 @@ export function announcementEmail(
 ) {
   return {
     subject: `${platform}: ${title}`,
-    text: message,
-    html: `<div style="font-family:Arial,sans-serif;max-width:600px;margin:auto;color:#18243b"><p style="color:#526481">${escapeHtml(platform)} · Service notice</p><h1>${escapeHtml(title)}</h1><div style="white-space:pre-wrap;line-height:1.7">${escapeHtml(message)}</div><hr><p>Questions? ${escapeHtml(support)}</p></div>`,
+    text: withContact(message),
+    html: brandedMail(
+      title,
+      `<div style="white-space:pre-wrap;line-height:1.7">${escapeHtml(message)}</div><p>Questions? ${escapeHtml(support)}</p>`,
+      platform + " · Service notice",
+    ),
   };
 }

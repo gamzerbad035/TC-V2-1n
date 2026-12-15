@@ -1,13 +1,29 @@
 import { createAdminClient } from "@/lib/supabase/server";
 export async function POST(request: Request) {
-  const token = (await request.json()).token;
-  if (typeof token !== "string" || !/^[a-f0-9-]{36}$/i.test(token))
+  try {
+    const url = new URL(request.url);
+    const token = request.headers
+      .get("content-type")
+      ?.includes("application/json")
+      ? (await request.json()).token
+      : new URLSearchParams(await request.text()).get("List-Unsubscribe") ===
+          "One-Click"
+        ? url.searchParams.get("token")
+        : null;
+    if (
+      typeof token !== "string" ||
+      !/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(token)
+    )
+      return Response.json({ ok: false }, { status: 400 });
+    const { data, error } = await createAdminClient().rpc(
+      "unsubscribe_marketing",
+      { p_token: token },
+    );
+    return Response.json(
+      { ok: data === true && !error },
+      { status: error ? 503 : data ? 200 : 400 },
+    );
+  } catch {
     return Response.json({ ok: false }, { status: 400 });
-  const { error } = await createAdminClient()
-    .from("engagement_preferences")
-    .update({ subscribed: false, updated_at: new Date().toISOString() })
-    .eq("token", token)
-    .select("user_id")
-    .single();
-  return Response.json({ ok: !error }, { status: error ? 400 : 200 });
+  }
 }

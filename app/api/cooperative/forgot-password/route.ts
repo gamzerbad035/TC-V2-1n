@@ -4,7 +4,7 @@ import { allowAuthRequest, tokenHash } from "@/lib/auth-actions"
 import { siteUrl as getSiteUrl, normalizeEmail } from "@/lib/auth-input"
 import { type NextRequest, NextResponse } from "next/server"
 import { createAdminClient } from "@/lib/supabase/server"
-import { sendEmail } from "@/lib/email"
+import { sendEmail,emailTemplates } from "@/lib/email"
 import crypto from "crypto"
 
 export async function POST(request: NextRequest) {
@@ -81,46 +81,7 @@ export async function POST(request: NextRequest) {
     // Use the reset link template
     const emailContent = {
       subject: `[CoovantaOS] Password Reset Request - ${organization.name}`,
-      html: `
-        <!DOCTYPE html>
-        <html>
-        <head>
-          <meta charset="utf-8">
-          <meta name="viewport" content="width=device-width, initial-scale=1.0">
-          <title>Password Reset</title>
-        </head>
-        <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px; background-color: #f5f5f5;">
-          <div style="background: linear-gradient(135deg, #0055E7 0%, #062363 100%); padding: 30px; border-radius: 12px 12px 0 0; text-align: center;">
-            <h1 style="color: white; margin: 0; font-size: 24px;">Password Reset Request</h1>
-            <p style="color: rgba(255,255,255,0.9); margin: 10px 0 0 0;">${organization.name}</p>
-          </div>
-          
-          <div style="background: #ffffff; padding: 30px; border: 1px solid #e5e7eb; border-top: none;">
-            <p style="margin: 0 0 20px 0; font-size: 16px;">Dear <strong>${admin.full_name || "Administrator"}</strong>,</p>
-            
-            <p style="margin: 0 0 20px 0;">You requested a password reset for your cooperative administrator account.</p>
-            
-            <div style="text-align: center; margin: 30px 0;">
-              <a href="${resetLink}" style="display: inline-block; background: #0055E7; color: white; padding: 14px 28px; border-radius: 8px; text-decoration: none; font-weight: 600; font-size: 16px;">Reset My Password</a>
-            </div>
-            
-            <div style="background: #fef3c7; padding: 15px; border-radius: 8px; border-left: 4px solid #f59e0b; margin: 20px 0;">
-              <p style="margin: 0; color: #92400e;"><strong>Security Notice:</strong> This link will expire in 1 hour. If you did not request this reset, please ignore this email.</p>
-            </div>
-            
-            <p style="margin: 20px 0 0 0; font-size: 14px; color: #6b7280;">
-              If the button doesn't work, copy and paste this link into your browser:<br>
-              <a href="${resetLink}" style="color: #0055E7; word-break: break-all;">${resetLink}</a>
-            </p>
-          </div>
-          
-          <div style="background: #f3f4f6; padding: 20px; border-radius: 0 0 12px 12px; text-align: center; border: 1px solid #e5e7eb; border-top: none;">
-            <p style="margin: 0; color: #6b7280; font-size: 14px;">This is an automated notification from CoovantaOS</p>
-            <p style="margin: 10px 0 0 0; color: #9ca3af; font-size: 12px;">&copy; ${new Date().getFullYear()} CoovantaOS. All rights reserved.</p>
-          </div>
-        </body>
-        </html>
-      `,
+      html:emailTemplates.passwordReset({name:admin.full_name||"Administrator",resetLink,expiresIn:"1 hour"}).html,
     }
 
     const emailResult = await sendEmail({

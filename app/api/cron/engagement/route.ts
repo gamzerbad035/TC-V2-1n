@@ -1,5 +1,6 @@
+import { deliverIssue } from "@/lib/newsletter-delivery";
 import { createAdminClient } from "@/lib/supabase/server";
-import { matchesAudience, reminderDay, money } from "@/lib/engagement";
+import { reminderDay, money } from "@/lib/engagement";
 import { primaryRegistrationEmail } from "@/lib/cooperative-registration-notifications";
 import { cooperativePortalUrl } from "@/lib/cooperative-portal-url";
 import {
@@ -7,7 +8,7 @@ import {
   notificationEmail,
 } from "@/lib/notification-email";
 import { consoleSettings } from "@/lib/console/server";
-import { siteUrl } from "@/lib/auth-input";
+
 import {
   SUBSCRIPTION_PLANS,
   type SubscriptionPlan,
@@ -23,6 +24,8 @@ export async function GET(req: Request) {
     now = new Date().toISOString();
   let failed = 0;
   try {
+    const deadline = Date.now() + 270000;
+    await db.from("newsletter_requests").delete().lte("expires_at", now);
     const settings = await db
       .from("engagement_settings")
       .select("reminders")
@@ -143,94 +146,8 @@ export async function GET(req: Request) {
       (await consoleSettings()).email_broadcasts_enabled
     ) {
       for (const c of campaigns.data) {
-        // One mailing per campaign and address. A later opt-in never replays older issues.
-        for (let offset = 0; ; offset += 100) {
-          const prefs = await db
-            .from("engagement_preferences")
-            .select(
-              "organization_id,user_id,email,token,organizations!inner(status,subscription_plan,subscription_status)",
-            )
-            .eq("subscribed", true)
-            .lte("updated_at", c.starts_at)
-            .order("organization_id")
-            .order("user_id")
-            .range(offset, offset + 99);
-          if (prefs.error) throw prefs.error;
-          for (const pref of prefs.data) {
-            const org: any = pref.organizations;
-            if (
-              !["active", "approved"].includes(org.status) ||
-              !matchesAudience(c.audience, org)
-            )
-              continue;
-            const { createHash } = await import("node:crypto");
-            const key =
-              "campaign:" +
-              c.id +
-              ":" +
-              createHash("sha256")
-                .update(pref.email.toLowerCase())
-                .digest("hex");
-            const prior = await db
-              .from("notification_email_deliveries")
-              .select("event_key")
-              .eq("event_key", key)
-              .maybeSingle();
-            if (prior.error) throw prior.error;
-            if (prior.data) continue;
-            const [active, consent, user] = await Promise.all([
-              db
-                .from("engagement_campaigns")
-                .select("id")
-                .eq("id", c.id)
-                .eq("active", true)
-                .gt("ends_at", new Date().toISOString())
-                .maybeSingle(),
-              db
-                .from("engagement_preferences")
-                .select("token")
-                .eq("token", pref.token)
-                .eq("subscribed", true)
-                .maybeSingle(),
-              db
-                .from("organization_admins")
-                .select("user_id")
-                .eq("user_id", pref.user_id)
-                .eq("organization_id", pref.organization_id)
-                .eq("email", pref.email)
-                .eq("status", "active")
-                .maybeSingle(),
-            ]);
-            if (active.error || consent.error || user.error) throw Error();
-            if (!active.data || !consent.data || !user.data) continue;
-            const url = siteUrl() + "/unsubscribe?token=" + pref.token;
-            const paragraphs = [
-              c.body,
-              "You opted in to CoovantaOS newsletters and updates. Unsubscribe at " +
-                url,
-            ];
-            const html = notificationEmail(c.title, paragraphs)
-              .html.replace("Account notification ·", "Newsletter ·")
-              .replace(
-                "Unsubscribe at " + url,
-                '<a href="' + url + '">Unsubscribe</a>',
-              );
-            if (
-              !(await sendTrackedNotification({
-                key,
-                email: pref.email,
-                event: "marketing." + c.kind,
-                org: pref.organization_id,
-                title: c.title,
-                paragraphs,
-                html,
-                campaign: c.id,
-              }))
-            )
-              failed++;
-          }
-          if (prefs.data.length < 100) break;
-        }
+        if (Date.now() >= deadline) break;
+        failed += (await deliverIssue(c, deadline)).failed;
       }
     }
     return Response.json({ failed }, { status: failed ? 503 : 200 });
