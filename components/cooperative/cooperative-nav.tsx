@@ -6,7 +6,14 @@ import type { User } from "@supabase/supabase-js";
 import type { Organization } from "@/lib/types";
 import Link from "@/components/shared/navigation-link";
 
-import { useState } from "react";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog";
+import { useEffect, useState } from "react";
 import {
   LayoutDashboard,
   Users,
@@ -36,8 +43,8 @@ import {
 import { toast } from "sonner";
 const links = [
   {
-    path: "/live-support",
-    label: "Live support",
+    path: "/inbox",
+    label: "Inbox",
     icon: MessageSquare,
     group: "Workspace",
   },
@@ -112,6 +119,7 @@ const links = [
   },
   {
     path: "/broadcasts",
+    paid: true,
     label: "Announcements",
     icon: MessageSquare,
     group: "Management",
@@ -175,12 +183,40 @@ export function CooperativeNav({
     SUBSCRIPTION_PLANS[
       (organization?.subscription_plan || "trial") as SubscriptionPlan
     ];
-  const paid = plan?.tier === "standard" || plan?.tier === "premium";
+  const paid =
+    (plan?.tier === "standard" || plan?.tier === "premium") &&
+    (!organization?.subscription_status ||
+      organization.subscription_status === "active") &&
+    (!organization?.subscription_end_date ||
+      Date.parse(organization.subscription_end_date) > Date.now());
   const name = organization?.name || organizationName || "Cooperative";
   const current = links.find((l) => pathname === "/auth/cooperative" + l.path);
-  const visible = links.filter((l) =>
+  const [preview, setPreview] = useState(""),
+    [count, setCount] = useState(0);
+  useEffect(() => {
+    let alive = true;
+    function refresh() {
+      fetch("/api/cooperative/inbox?summary=1")
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (alive && d) setCount(d.unread);
+        })
+        .catch(() => {});
+    }
+    refresh();
+    window.addEventListener("inbox-change", refresh);
+    window.addEventListener("focus", refresh);
+    return () => {
+      alive = false;
+      window.removeEventListener("inbox-change", refresh);
+      window.removeEventListener("focus", refresh);
+    };
+  }, []);
+  const matches = links.filter((l) =>
     l.label.toLowerCase().includes(filter.toLowerCase()),
   );
+  const visible = matches.filter((l) => !l.paid || paid),
+    locked = matches.filter((l) => l.paid && !paid);
   const { confirmSignOut, signOutDialog } = useSignOutConfirmation();
   async function logout() {
     if (!(await confirmSignOut())) return;
@@ -255,7 +291,7 @@ export function CooperativeNav({
             {visible.map((l, i) => {
               const href = "/auth/cooperative" + l.path;
               const Icon = l.icon;
-              const locked = l.paid && !paid;
+
               const active =
                 pathname === href ||
                 (l.path === "/members" && pathname.startsWith(href + "/")) ||
@@ -263,7 +299,7 @@ export function CooperativeNav({
               return (
                 <div key={href}>
                   {(i === 0 || visible[i - 1].group !== l.group) && (
-                    <p className="mb-2 mt-5 px-3 text-[10px] font-semibold uppercase tracking-[.18em] text-teal-100/35">
+                    <p className="mb-2 mt-5 px-3 text-[10px] font-semibold uppercase tracking-[.18em] text-teal-100/75">
                       {l.group}
                     </p>
                   )}
@@ -271,13 +307,11 @@ export function CooperativeNav({
                     href={href}
                     onClick={() => setOpen(false)}
                     aria-current={active ? "page" : undefined}
-                    className={`mb-1 flex min-h-10 items-center gap-3 rounded-lg px-3 py-2 text-[13px] transition-colors ${active ? "bg-teal-400/15 text-teal-200 ring-1 ring-inset ring-teal-300/20" : "text-slate-400 hover:bg-white/5 hover:text-white"}`}
+                    className={`mb-1 flex min-h-10 items-center gap-3 rounded-lg px-3 py-2 text-[13px] transition-colors ${active ? "bg-teal-400/15 text-teal-200 ring-1 ring-inset ring-teal-300/20" : "text-slate-300 hover:bg-white/5 hover:text-white"}`}
                   >
                     <Icon className="h-4 w-4 shrink-0" />
                     {l.label}
-                    {locked ? (
-                      <Lock className="ml-auto h-3 w-3 text-slate-500" />
-                    ) : l.path === "/members" && pendingCount > 0 ? (
+                    {l.path === "/members" && pendingCount > 0 ? (
                       <span className="ml-auto rounded bg-amber-300/15 px-1.5 text-xs text-amber-200">
                         {pendingCount}
                       </span>
@@ -286,7 +320,50 @@ export function CooperativeNav({
                 </div>
               );
             })}
-            {!visible.length && (
+            {!!locked.length && (
+              <details
+                key={filter}
+                open={!!filter}
+                className="mt-5 rounded-xl border border-white/15 p-3 text-[13px]"
+              >
+                <summary className="cursor-pointer font-medium text-teal-100">
+                  Explore upgrades ({locked.length})
+                </summary>
+                {locked.map((item) => (
+                  <button
+                    className="mt-2 flex w-full items-center gap-2 rounded-lg py-2 text-left text-slate-200 hover:bg-white/10"
+                    key={item.path}
+                    onClick={() => setPreview(item.label)}
+                  >
+                    <Lock size={14} />
+                    {item.label}
+                  </button>
+                ))}
+              </details>
+            )}
+            <Dialog open={!!preview} onOpenChange={(v) => !v && setPreview("")}>
+              <DialogContent>
+                <DialogHeader>
+                  <DialogTitle>{preview}</DialogTitle>
+                  <DialogDescription>
+                    Available on Standard and Premium. Compare plans to see
+                    pricing and team limits.
+                  </DialogDescription>
+                </DialogHeader>
+                <Button asChild>
+                  <Link
+                    href="/auth/cooperative/subscription"
+                    onClick={() => {
+                      setOpen(false);
+                      setPreview("");
+                    }}
+                  >
+                    Compare plans
+                  </Link>
+                </Button>
+              </DialogContent>
+            </Dialog>
+            {!matches.length && (
               <p className="mt-6 text-center text-xs text-slate-400">
                 No matching pages
               </p>
@@ -332,14 +409,18 @@ export function CooperativeNav({
             </p>
           </div>
           <Link
-            href="/auth/cooperative/broadcasts"
+            href="/auth/cooperative/inbox"
             className="shrink-0 rounded-full border bg-slate-50 px-3 py-1.5 text-xs text-slate-600"
           >
-            Announcements
+            Inbox{" "}
+            {count > 0 && (
+              <span className="ml-1 rounded-full bg-blue-700 px-2 py-0.5 text-white">
+                {count}
+              </span>
+            )}
           </Link>
         </header>
       </>
     </>
   );
 }
-

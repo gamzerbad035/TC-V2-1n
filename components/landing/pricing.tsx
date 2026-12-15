@@ -1,3 +1,4 @@
+import { OfferPrice } from "@/components/marketing/offers";
 import Link from "@/components/shared/navigation-link";
 import { Check, Minus } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -155,7 +156,7 @@ export function Pricing({ accountUrl }: { accountUrl?: string } = {}) {
               <h3 className="text-xl font-semibold">{plan.name}</h3>
               <p className="mt-4 flex flex-wrap items-baseline gap-1">
                 <span className="text-3xl sm:text-4xl font-semibold tracking-tight">
-                  {plan.price}
+                  <OfferPrice plan={plan.name.toLowerCase() + "_monthly"} />
                 </span>
                 <span
                   className={cn(
@@ -216,7 +217,8 @@ export function Pricing({ accountUrl }: { accountUrl?: string } = {}) {
                     : "text-muted-foreground",
                 )}
               >
-                {plan.annual}
+                Annual ·{" "}
+                <OfferPrice plan={plan.name.toLowerCase() + "_annual"} />
               </p>
             </div>
           ))}

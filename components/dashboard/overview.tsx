@@ -12,6 +12,7 @@ import {
   Settings2,
   ShieldCheck,
 } from "lucide-react";
+import {staffSubscriptionActive} from "@/lib/staff-permissions";
 import type { ReactNode } from "react";
 const money = (value: number | null) =>
   value === null
@@ -539,7 +540,7 @@ export function CooperativeOverview({
               description="Deposits, withdrawals, and balances"
               icon={<Wallet className="size-5" />}
             />
-            <Action
+            {staffSubscriptionActive(org) && <><Action
               href="/auth/cooperative/reports"
               title="Financial reports"
               description="Review and export your records"
@@ -550,7 +551,7 @@ export function CooperativeOverview({
               title="Team and permissions"
               description="Manage the people who help you"
               icon={<Settings2 className="size-5" />}
-            />
+            /></>}
           </section>
         </aside>
       </div>

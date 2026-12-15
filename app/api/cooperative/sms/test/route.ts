@@ -1,3 +1,4 @@
+import {staffSubscriptionActive} from "@/lib/staff-permissions";
 import { type NextRequest, NextResponse } from "next/server";
 
 import { staffOwner } from "@/lib/staff-owner";
@@ -12,7 +13,7 @@ export async function POST(request: NextRequest) {
         { status: 401 },
       );
     if (
-      !getSubscriptionLimits(actor.organization.subscription_plan as any)
+      !staffSubscriptionActive(actor.organization) || !getSubscriptionLimits(actor.organization.subscription_plan as any)
         .hasSMSNotifications
     )
       return NextResponse.json(

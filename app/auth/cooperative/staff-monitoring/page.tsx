@@ -1,3 +1,4 @@
+import {staffSubscriptionActive} from "@/lib/staff-permissions";
 import { redirect } from "next/navigation";
 import { staffOwner } from "@/lib/staff-owner";
 import { createAdminClient } from "@/lib/supabase/server";
@@ -7,6 +8,7 @@ export const dynamic = "force-dynamic";
 export default async function Page() {
   const actor = await staffOwner();
   if (!actor) redirect("/auth/login");
+  if (!staffSubscriptionActive(actor.organization)) redirect("/auth/cooperative/subscription");
   const { data: org, error } = await createAdminClient()
     .from("organizations")
     .select(

@@ -12,7 +12,7 @@ export async function GET() {
       createAdminClient()
         .from("cooperative_subscription_invoices")
         .select(
-          "id,purpose,reference,target_plan,amount_kobo,status,mode,created_at,effective_start,effective_end,authorization_url,result",
+          "id,purpose,reference,target_plan,amount_kobo,original_amount_kobo,status,mode,created_at,effective_start,effective_end,authorization_url,result",
         )
         .eq("organization_id", actor.organizationId)
         .neq("status", "draft")

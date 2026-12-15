@@ -1,3 +1,4 @@
+import {staffSubscriptionActive} from "@/lib/staff-permissions";
 import { cooperativeActor } from "@/lib/console/server";
 import { redirect } from "next/navigation";
 import { createAdminClient } from "@/lib/supabase/server";
@@ -20,7 +21,7 @@ export default async function SMSPage() {
   if (error || !organization)
     throw Error("Cooperative details could not be loaded. Please retry.");
   const limits = getSubscriptionLimits(organization.subscription_plan);
-  if (!limits.hasSMSNotifications)
+  if (!staffSubscriptionActive(organization) || !limits.hasSMSNotifications)
     return (
       <div className="min-h-screen bg-background">
         <CooperativeNav organization={organization} />

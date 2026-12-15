@@ -1,4 +1,5 @@
 "use client";
+import { OfferPrice } from "@/components/marketing/offers";
 import { useEffect, useState } from "react";
 import useSWR from "swr";
 import { useRouter } from "next/navigation";
@@ -50,6 +51,7 @@ export function PlanUpgradeManager({
       "/api/cooperative/subscription/billing?organizationId=" + organizationId,
       fetchBilling,
     );
+  const [promo, setPromo] = useState("");
   const [period, setPeriod] = useState<"monthly" | "annual">(
       currentPlan.endsWith("annual") ? "annual" : "monthly",
     ),
@@ -104,6 +106,7 @@ export function PlanUpgradeManager({
         body: JSON.stringify({
           action: "quote",
           newPlan: target,
+          promoCode: promo.trim(),
           organizationId,
         }),
       });
@@ -253,6 +256,19 @@ export function PlanUpgradeManager({
           ))}
         </div>
       </div>
+      <label className="flex flex-wrap items-center gap-3 text-sm font-medium">
+        Promotion code (optional)
+        <input
+          className="rounded-xl border bg-white p-2 uppercase"
+          maxLength={24}
+          placeholder="Enter code"
+          value={promo}
+          onChange={(e) => setPromo(e.target.value.toUpperCase())}
+        />
+        <span className="text-xs text-slate-600">
+          Review your total before checkout.
+        </span>
+      </label>
       <div className="grid gap-4 lg:grid-cols-3">
         {(["basic", "standard", "premium"] as const).map((t) => {
           const code = `${t}_${period}` as SubscriptionPlan,
@@ -272,7 +288,7 @@ export function PlanUpgradeManager({
               </CardHeader>
               <CardContent className="space-y-4">
                 <p className="text-2xl font-semibold">
-                  {money(p.priceKobo)}
+                  <OfferPrice plan={code} dashboard />
                   <span className="text-sm font-normal text-slate-500">
                     {" "}
                     / {p.durationDays} days
@@ -324,7 +340,13 @@ export function PlanUpgradeManager({
               <div className="min-w-0">
                 <p className="font-medium">
                   {SUBSCRIPTION_PLANS[i.target_plan as SubscriptionPlan]?.name}{" "}
-                  · {money(Number(i.amount_kobo))}
+                  ·{" "}
+                  {i.original_amount_kobo && (
+                    <s className="mr-2 text-slate-500">
+                      {money(i.original_amount_kobo)}
+                    </s>
+                  )}
+                  {money(Number(i.amount_kobo))}
                 </p>
                 <p className="mt-1 break-all font-mono text-xs text-slate-500">
                   {i.reference}
@@ -342,6 +364,14 @@ export function PlanUpgradeManager({
                   </p>
                 )}
               </div>
+              <a
+                target="_blank"
+                rel="noreferrer"
+                className="text-sm font-semibold text-blue-700 underline"
+                href={"/auth/cooperative/invoice?id=" + i.id}
+              >
+                View invoice
+              </a>
               {(["pending", "review_required"].includes(i.status) ||
                 (i.purpose === "subscription" &&
                   i.status === "test" &&
@@ -390,7 +420,13 @@ export function PlanUpgradeManager({
                   SUBSCRIPTION_PLANS[quote.target_plan as SubscriptionPlan]
                     ?.name
                 }{" "}
-                · {money(quote.amount_kobo)}
+                ·{" "}
+                {quote.original_amount_kobo && (
+                  <s className="mr-2 text-sm text-slate-500">
+                    {money(quote.original_amount_kobo)}
+                  </s>
+                )}
+                {money(quote.amount_kobo)}
               </p>
               <p className="text-sm">{quote.message}</p>
               <p className="text-sm">

@@ -25,6 +25,16 @@ export async function announcementsApi(
         { error: "Administrator access required" },
         { status: 403 },
       );
+    if (
+      request.method !== "PATCH" &&
+      scope === "members" &&
+      (!("organization" in actor) ||
+        !canPublishMemberAnnouncements(actor.organization, true))
+    )
+      return NextResponse.json(
+        { error: "An active Standard or Premium plan is required." },
+        { status: 403 },
+      );
     const db = createAdminClient();
     if (request.method === "GET") {
       const settings = await consoleSettings();

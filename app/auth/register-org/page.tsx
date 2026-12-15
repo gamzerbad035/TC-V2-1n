@@ -1,4 +1,5 @@
 "use client";
+import { useOffers, OfferPrice } from "@/components/marketing/offers";
 import { PublicHelp } from "@/components/support/public-help";
 import {
   CAC_AUTHORITY,
@@ -334,6 +335,43 @@ export default function RegisterOrgPage() {
     setCurrentStep((prev) => Math.max(prev - 1, 1));
   };
 
+  const [promo, setPromo] = useState(""),
+    [applied, apply] = useState<{
+      plan: string;
+      amount: number;
+      code: string;
+    } | null>(null);
+  const { data: offers, mutate: reloadOffers } = useOffers(false);
+  const validOffer =
+    applied?.plan === formData.selectedPlan && applied?.code === promo.trim()
+      ? applied
+      : null;
+  async function checkOffer() {
+    setIsLoading(true);
+    setError(null);
+    apply(null);
+    try {
+      const r = await fetch("/api/offers", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          target: formData.selectedPlan,
+          code: promo.trim(),
+        }),
+      });
+      const d = await r.json();
+      if (!r.ok) throw Error(d.error);
+      apply({
+        plan: formData.selectedPlan,
+        amount: d.amount,
+        code: promo.trim(),
+      });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Unable to apply the code.");
+    } finally {
+      setIsLoading(false);
+    }
+  }
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (currentStep < 5) {
@@ -404,6 +442,15 @@ export default function RegisterOrgPage() {
         registrationNumber: number ?? formData.registrationNumber,
         turnstileToken: bot.token,
         subscriptionPlan: formData.selectedPlan,
+        ...(formData.selectedPlan !== "trial"
+          ? {
+              promoCode: validOffer?.code || "",
+              expectedPrice:
+                validOffer?.amount ??
+                offers?.prices?.[formData.selectedPlan] ??
+                selectedPlanDetails.priceKobo,
+            }
+          : {}),
         address: fullAddress,
       });
       const upload = new FormData();
@@ -426,6 +473,10 @@ export default function RegisterOrgPage() {
       const data = await response.json();
 
       if (!response.ok) {
+        if (response.status === 409) {
+          apply(null);
+          reloadOffers();
+        }
         // Handle specific error codes with user-friendly messages
         let errorMessage = data.error || "Registration failed";
 
@@ -686,20 +737,58 @@ export default function RegisterOrgPage() {
                       <div className="mt-4 flex flex-wrap justify-between gap-2 border-t border-blue-100 pt-4 font-semibold">
                         <span>{selectedPlanDetails.name}</span>
                         <span>
-                          {formData.selectedPlan === "trial"
-                            ? "Free"
-                            : "₦" +
-                              selectedPlanDetails.priceNaira.toLocaleString(
-                                "en-NG",
-                              )}
+                          {formData.selectedPlan === "trial" ? (
+                            "Free"
+                          ) : (
+                            <OfferPrice
+                              plan={formData.selectedPlan}
+                              override={validOffer?.amount}
+                            />
+                          )}
                         </span>
                       </div>
                       {formData.selectedPlan !== "trial" && (
-                        <p className="mt-3 leading-relaxed text-slate-600">
-                          We’ll submit your application for review once Paystack
-                          confirms your payment. Your subscription starts upon
-                          approval.
-                        </p>
+                        <>
+                          <div className="mt-4 flex flex-wrap items-end gap-2">
+                            <label className="flex-1 text-sm">
+                              Promotion code (optional)
+                              <Input
+                                className="mt-1 bg-white"
+                                value={promo}
+                                maxLength={24}
+                                onChange={(e) => {
+                                  apply(null);
+                                  setPromo(e.target.value.toUpperCase());
+                                }}
+                              />
+                            </label>
+                            <Button
+                              type="button"
+                              disabled={!promo.trim() || isLoading}
+                              variant="outline"
+                              onClick={
+                                validOffer
+                                  ? () => {
+                                      apply(null);
+                                      setPromo("");
+                                    }
+                                  : checkOffer
+                              }
+                            >
+                              {validOffer ? "Remove" : "Apply"}
+                            </Button>
+                          </div>
+                          {validOffer && (
+                            <p className="mt-2 text-emerald-700" role="status">
+                              Promotion applied
+                            </p>
+                          )}
+                          <p className="mt-3 leading-relaxed text-slate-600">
+                            We’ll submit your application for review once
+                            Paystack confirms your payment. Your subscription
+                            starts upon approval.
+                          </p>
+                        </>
                       )}
                     </div>
                   )}
@@ -1241,6 +1330,10 @@ export default function RegisterOrgPage() {
                     type="submit"
                     disabled={
                       isLoading ||
+                      (verified &&
+                        formData.selectedPlan !== "trial" &&
+                        !!promo.trim() &&
+                        !validOffer) ||
                       ((formData.selectedPlan === "trial" ||
                         codeSentTo !==
                           formData.adminEmail.trim().toLowerCase() ||

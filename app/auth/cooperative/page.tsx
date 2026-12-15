@@ -1,3 +1,4 @@
+import {Promotions} from "@/components/marketing/offers"
 import { cooperativeWalletSnapshot } from "@/lib/cooperative-wallet-snapshot";
 import { loadCooperativeNotices } from "@/lib/cooperative-notices";
 import { ServiceNotices } from "@/components/cooperative/service-notices";
@@ -67,6 +68,7 @@ export default async function CooperativeDashboardPage() {
         pendingCount={pending.count || 0}
       />
       <section className="mx-auto max-w-7xl px-4 pt-6 sm:px-6">
+        <Promotions user={user.id}/>
         <ServiceNotices organizationId={org.id} initialData={initialNotices} />
       </section>
       <CooperativeOverview

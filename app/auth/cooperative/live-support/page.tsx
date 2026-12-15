@@ -21,11 +21,10 @@ export default async function Page() {
       <main className="mx-auto max-w-6xl space-y-6 px-4 py-8 ">
         <header>
           <h1 className="text-3xl font-semibold text-slate-900">
-            Live support
+            Member conversations
           </h1>
           <p className="mt-2 text-slate-500">
-            Manage conversations, connect an agent and follow every request
-            through to resolution.
+            <a className="text-blue-700" href="/inbox">Return to inbox</a>
           </p>
         </header>
         <LiveSupport portal="cooperative" inbox={true} />

@@ -30,7 +30,12 @@ export async function POST(request: Request) {
       );
     if (body.action === "quote" && typeof body.newPlan === "string")
       return NextResponse.json({
-        quote: await createSubscriptionQuote(actor, body.newPlan),
+        quote: await createSubscriptionQuote(
+          actor,
+          body.newPlan,
+          "subscription",
+          body.promoCode,
+        ),
       });
     return NextResponse.json(
       { error: "Choose a plan and review its payment quote before checkout" },

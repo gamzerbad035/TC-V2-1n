@@ -1,3 +1,4 @@
+import { offerPrice } from "@/lib/offer-price";
 import { cooperativePortalUrl } from "@/lib/cooperative-portal-url";
 import { getSubscriptionLimits } from "@/lib/utils/subscription-access";
 import { randomUUID } from "node:crypto";
@@ -39,6 +40,8 @@ export async function createSubscriptionQuote(
   actor: { userId: string; organizationId: string },
   target: string,
   purpose: "subscription" | "registration" = "subscription",
+  promoCode = "",
+  expected?: number,
 ) {
   if (!Object.hasOwn(SUBSCRIPTION_PLANS, target) || target === "trial")
     throw Error("Choose a paid subscription plan");
@@ -81,6 +84,15 @@ export async function createSubscriptionQuote(
     kind === "downgrade" && active
       ? org.subscription_end_date
       : new Date().toISOString();
+  const price = await offerPrice(
+    target as SubscriptionPlan,
+    purpose,
+    promoCode,
+  );
+  if (expected !== undefined && price.amount_kobo !== expected)
+    throw Error(
+      "The price has changed. Please review the current total before checkout.",
+    );
   const invoice = {
     id,
     purpose,
@@ -91,7 +103,7 @@ export async function createSubscriptionQuote(
     old_plan: org.subscription_plan,
     old_status: org.subscription_status,
     old_end_date: org.subscription_end_date,
-    amount_kobo: plan.priceKobo,
+    ...price,
     duration_days: plan.durationDays,
     max_members: plan.maxMembers,
     max_admins: plan.maxAdmins,
@@ -313,6 +325,39 @@ export async function verifySubscriptionPayment(
       await sendConfirmedRegistration(i.organization_id);
     } catch {
       console.error("Registration confirmation email unavailable");
+    }
+  }
+  if (
+    i.purpose === "subscription" &&
+    mode === "live" &&
+    result.data?.success &&
+    !result.data.reviewRequired
+  ) {
+    try {
+      const { primaryRegistrationEmail } =
+        await import("@/lib/cooperative-registration-notifications");
+      const { sendTrackedNotification } =
+        await import("@/lib/notification-email");
+      const email = await primaryRegistrationEmail(i.organization_id);
+      if (email)
+        await sendTrackedNotification({
+          key: "receipt:" + i.reference,
+          org: i.organization_id,
+          email,
+          event: "subscription.receipt",
+          title: "Your CoovantaOS payment receipt",
+          paragraphs: [
+            "We received your subscription payment for " +
+              SUBSCRIPTION_PLANS[i.target_plan as SubscriptionPlan].name +
+              ".",
+            "Subscription amount · ₦" +
+              (principal / 100).toLocaleString("en-NG"),
+            "Reference · " + i.reference,
+            "View your payment history in the Subscription section of your cooperative workspace.",
+          ],
+        });
+    } catch {
+      console.error("Subscription receipt unavailable");
     }
   }
   return result.data;

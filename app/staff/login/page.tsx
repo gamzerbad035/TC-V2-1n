@@ -12,7 +12,7 @@ import {
 import type React from "react";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import Link from "@/components/shared/portal-link";
+
 import {
   AlertCircle,
   ArrowRight,
@@ -29,10 +29,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { AuthLayout } from "@/components/auth/auth-layout";
+import { AuthLayout } from "@/components/auth/portal-sign-in";
 
 const inputClass =
-  "h-12 border-white/10 bg-white/5 pl-10 text-white placeholder:text-gray-500 focus:border-[#00B9F2] focus:ring-[#00B9F2]/20";
+  "h-12 border-slate-200 bg-slate-50 pl-10 text-slate-950 placeholder:text-slate-600 focus:border-[#00B9F2] focus:ring-[#00B9F2]/20";
 
 export default function StaffLoginPage() {
   const bot = useTurnstile("login");
@@ -116,11 +116,11 @@ export default function StaffLoginPage() {
   return (
     <AuthLayout
       badge="Staff Portal"
-      title="Staff Login"
+      title="Staff sign-in"
       subtitle="Your cooperative staff workspace"
     >
       {errorDetails && (
-        <Alert className="mb-6 border-red-500/30 bg-red-500/10 text-red-200">
+        <Alert className="mb-6 border-red-500/30 bg-red-500/10 text-red-800">
           <AlertCircle className="h-4 w-4 text-red-400" />
           <AlertDescription className="ml-2">
             <p className="font-semibold">{errorDetails.message}</p>
@@ -149,36 +149,37 @@ export default function StaffLoginPage() {
           </div>
         )}
         <div className="space-y-2">
-          <Label htmlFor="cooperativeId" className="text-gray-300">
+          <Label htmlFor="cooperativeId" className="text-slate-800">
             Cooperative ID
           </Label>
           <div className="relative">
             <Building2
-              className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-500"
+              className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-600"
               aria-hidden="true"
             />
             <Input
               id="cooperativeId"
               type="text"
               placeholder="e.g., COOP001"
+              readOnly={!!cooperative}
               value={cooperativeId}
               onChange={(e) => setCooperativeId(e.target.value.toUpperCase())}
               required
               className={`${inputClass} font-mono`}
             />
           </div>
-          <p className="text-xs text-gray-500">
+          <p className="text-xs text-slate-600">
             Ask your cooperative admin for the ID
           </p>
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="email" className="text-gray-300">
+          <Label htmlFor="email" className="text-slate-800">
             Email Address
           </Label>
           <div className="relative">
             <Mail
-              className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-500"
+              className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-600"
               aria-hidden="true"
             />
             <Input
@@ -194,12 +195,12 @@ export default function StaffLoginPage() {
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="password" className="text-gray-300">
+          <Label htmlFor="password" className="text-slate-800">
             Password
           </Label>
           <div className="relative">
             <Lock
-              className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-500"
+              className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-600"
               aria-hidden="true"
             />
             <Input
@@ -215,7 +216,7 @@ export default function StaffLoginPage() {
               type="button"
               onClick={() => setShowPassword(!showPassword)}
               aria-label={showPassword ? "Hide password" : "Show password"}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-300"
+              className="absolute right-1 top-1/2 grid size-11 -translate-y-1/2 place-items-center text-slate-600 hover:text-slate-800"
             >
               {showPassword ? (
                 <EyeOff className="h-5 w-5" />
@@ -249,31 +250,13 @@ export default function StaffLoginPage() {
 
       <div className="mt-6 flex items-start gap-3 rounded-xl border border-white/[0.06] bg-white/[0.03] p-4">
         <HelpCircle
-          className="mt-0.5 h-5 w-5 shrink-0 text-gray-500"
+          className="mt-0.5 h-5 w-5 shrink-0 text-slate-600"
           aria-hidden="true"
         />
-        <p className="text-sm text-gray-400">
-          <strong className="text-gray-300">Forgot password?</strong> Contact
+        <p className="text-sm text-slate-600">
+          <strong className="text-slate-800">Forgot password?</strong> Contact
           your cooperative administrator to reset it.
         </p>
-      </div>
-
-      <div className="mt-6 flex items-center justify-center gap-4 text-sm">
-        <Link
-          href="/member/login"
-          className="text-gray-400 transition-colors hover:text-white"
-        >
-          Member Login
-        </Link>
-        <span className="text-gray-600" aria-hidden="true">
-          |
-        </span>
-        <Link
-          href="/auth/login"
-          className="text-gray-400 transition-colors hover:text-white"
-        >
-          Cooperative Admin
-        </Link>
       </div>
     </AuthLayout>
   );

@@ -15,7 +15,7 @@ const hash = (value: string) =>
 export async function beginCooperativeOnboarding(
   actor: { userId: string; organizationId: string; email: string },
   plan: string,
-  callbackOrigin?: string,
+  callbackOrigin?: string,promoCode="",expected?:number,
 ) {
   const token = randomBytes(32).toString("hex"),
     db = createAdminClient();
@@ -36,7 +36,7 @@ export async function beginCooperativeOnboarding(
     maxAge: 7 * 86400,
   });
   if (plan === "trial") return { statusUrl: "/auth/registration-status" };
-  return await continueCooperativeOnboarding(callbackOrigin);
+  return await continueCooperativeOnboarding(callbackOrigin,promoCode,expected);
 }
 export async function onboardingSession() {
   const token = (await readAuthCookie(await cookies(), ONBOARDING_COOKIE))?.value;
@@ -51,7 +51,7 @@ export async function onboardingSession() {
   if (!data || Date.parse(data.expires_at) <= Date.now()) return null;
   return data;
 }
-export async function continueCooperativeOnboarding(callbackOrigin?: string) {
+export async function continueCooperativeOnboarding(callbackOrigin?: string,promoCode="",expected?:number) {
   const session = await onboardingSession();
   if (!session)
     throw Error(
@@ -86,7 +86,7 @@ export async function continueCooperativeOnboarding(callbackOrigin?: string) {
     const quote = await createSubscriptionQuote(
       actor,
       org.subscription_plan,
-      "registration",
+      "registration",promoCode,expected,
     );
     invoiceId = quote.id;
     const saved = await db

@@ -1,3 +1,4 @@
+import {staffSubscriptionActive} from "@/lib/staff-permissions";
 import { redirect } from "next/navigation";
 import { cooperativeActor } from "@/lib/console/server";
 import { createClient, createAdminClient } from "@/lib/supabase/server";
@@ -8,6 +9,7 @@ export const dynamic = "force-dynamic";
 export default async function Page() {
   const actor = await cooperativeActor();
   if (!actor) redirect("/auth/login");
+  if (!staffSubscriptionActive(actor.organization)) redirect("/auth/cooperative/subscription");
   const {
     data: { user },
   } = await (await createClient()).auth.getUser();

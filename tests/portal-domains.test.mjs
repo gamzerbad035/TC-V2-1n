@@ -51,6 +51,7 @@ test("each cooperative keeps owner/member/staff paths together and canonicalizes
     ["/member", "/member/login"],
     ["/member/wallet", "/member/wallet"],
     ["/staff", "/staff/login"],
+    ["/staff-roles", "/auth/cooperative/staff"],
     ["/staff/loan-control", "/staff/loan-control"],
   ])
     assert.equal(

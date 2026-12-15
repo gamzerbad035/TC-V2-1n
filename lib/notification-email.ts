@@ -23,6 +23,7 @@ export async function sendTrackedNotification(input: {
   title: string;
   paragraphs: string[];
   html?: string;
+  campaign?: string;
 }) {
   try {
     const db = createAdminClient();
@@ -35,6 +36,22 @@ export async function sendTrackedNotification(input: {
         organization_id: input.org || null,
         member_id: input.member || null,
         status: "sending",
+        ...([
+          "login.success",
+          "subscription.expired",
+          "subscription.reminder",
+          "subscription.receipt",
+          "marketing.newsletter",
+          "marketing.update",
+        ].includes(input.event) && input.org
+          ? {
+              inbox_title: input.title,
+              inbox_message: input.paragraphs
+                .slice(0, input.campaign ? -1 : undefined)
+                .join("\n\n"),
+              campaign_id: input.campaign || null,
+            }
+          : {}),
       })
       .select("event_key")
       .maybeSingle();
@@ -108,7 +125,7 @@ export async function sendLoginEmail(
     email: actor.email,
     title: "New sign-in to your CoovantaOS account",
     paragraphs: [
-      "Your account was signed in successfully.",
+      "We detected a new sign-in to your CoovantaOS account.",
       `Time: ${time}\nBrowser: ${device.browser}\nDevice: ${device.device} · ${device.os}\nIP address: ${trusted && isIP(ip) ? ip : "Unavailable"}`,
       "If this was you, no action is needed. If you do not recognize this sign-in, reset your password through the CoovantaOS sign-in page and contact your administrator or support immediately.",
     ],
