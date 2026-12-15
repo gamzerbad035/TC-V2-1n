@@ -25,7 +25,7 @@ import {
   Activity,
   ArrowLeft,
   UserPlus,
-  Download,
+
   BarChart3,
   Clock,
 } from "lucide-react"
@@ -66,7 +66,7 @@ interface Enrollment {
   contribution_count: number
   members: {
     id: string
-    member_number: string
+    member_id: string
     full_name: string
     email: string
     phone: string
@@ -82,7 +82,7 @@ interface Contribution {
   status: string
   members: {
     full_name: string
-    member_number: string
+    member_id: string
   }
 }
 
@@ -98,17 +98,17 @@ export function SavingsProgramDetail({ programId, onBack }: ProgramDetailProps) 
 
   const fetchProgramData = async () => {
     try {
-      console.log("[v0] Fetching program analytics for:", programId)
+
       const response = await fetch(`/api/cooperative/savings-programs/${programId}/analytics`, {
         credentials: "include",
         cache: "no-store",
       })
       
-      console.log("[v0] Analytics response status:", response.status)
+
       
       if (response.ok) {
         const data = await response.json()
-        console.log("[v0] Analytics data received:", data)
+
         setAnalytics(data.analytics)
         setEnrollments(data.enrollments)
         setContributions(data.recentContributions)
@@ -149,23 +149,23 @@ export function SavingsProgramDetail({ programId, onBack }: ProgramDetailProps) 
           <ArrowLeft className="mr-2 h-4 w-4" />
           Back
         </Button>
-        <p className="mt-4 text-muted-foreground">Program not found</p>
+        <p className="mt-4 text-muted-foreground">Unable to load this programme. Return to the list and try again.</p>
       </div>
     )
   }
 
   return (
-    <div className="space-y-6">
+    <div data-savings-flow="" className="space-y-6">
       {/* Header */}
       <div className="flex items-center justify-between">
-        <div className="flex items-center gap-4">
+        <div className="flex flex-wrap items-center gap-4">
           <Button onClick={onBack} variant="ghost" size="sm">
             <ArrowLeft className="mr-2 h-4 w-4" />
             Back
           </Button>
           <div>
             <h2 className="text-2xl font-bold text-foreground">{analytics.program_name}</h2>
-            <div className="flex items-center gap-2 mt-1">
+            <div className="flex flex-wrap items-center gap-2 mt-1">
               <Badge variant="outline" className="capitalize">
                 {analytics.program_type}
               </Badge>
@@ -173,20 +173,10 @@ export function SavingsProgramDetail({ programId, onBack }: ProgramDetailProps) 
                 {analytics.is_active ? "Active" : "Inactive"}
               </Badge>
               <Badge className={analytics.enrollment_open ? "bg-blue-100 text-blue-800" : "bg-gray-100 text-gray-800"}>
-                {analytics.enrollment_open ? "Enrollment Open" : "Enrollment Closed"}
+                {analytics.enrollment_open ? "Enrolment enabled" : "Enrolment closed"}
               </Badge>
             </div>
           </div>
-        </div>
-        <div className="flex gap-2">
-          <Button variant="outline" size="sm">
-            <Download className="mr-2 h-4 w-4" />
-            Export
-          </Button>
-          <Button variant="outline" size="sm">
-            <BarChart3 className="mr-2 h-4 w-4" />
-            Reports
-          </Button>
         </div>
       </div>
 
@@ -259,7 +249,7 @@ export function SavingsProgramDetail({ programId, onBack }: ProgramDetailProps) 
 
       {/* Detailed Tabs */}
       <Tabs defaultValue="members" className="w-full">
-        <TabsList>
+        <TabsList className="flex h-auto w-full flex-wrap justify-start">
           <TabsTrigger value="members">Members ({enrollments.length})</TabsTrigger>
           <TabsTrigger value="contributions">Contributions ({contributions.length})</TabsTrigger>
           <TabsTrigger value="analytics">Analytics</TabsTrigger>
@@ -284,7 +274,7 @@ export function SavingsProgramDetail({ programId, onBack }: ProgramDetailProps) 
                 <TableHeader>
                   <TableRow>
                     <TableHead>Member</TableHead>
-                    <TableHead>Member Number</TableHead>
+                    <TableHead>Member ID</TableHead>
                     <TableHead>Enrollment Date</TableHead>
                     <TableHead>Status</TableHead>
                     <TableHead className="text-right">Total Contributed</TableHead>
@@ -298,11 +288,11 @@ export function SavingsProgramDetail({ programId, onBack }: ProgramDetailProps) 
                     <TableRow key={enrollment.id}>
                       <TableCell>
                         <div>
-                          <div className="font-medium">{enrollment.members.full_name}</div>
-                          <div className="text-sm text-muted-foreground">{enrollment.members.email}</div>
+                          <div className="font-medium">{enrollment.members?.full_name}</div>
+                          <div className="text-sm text-muted-foreground">{enrollment.members?.email}</div>
                         </div>
                       </TableCell>
-                      <TableCell>{enrollment.members.member_number}</TableCell>
+                      <TableCell>{enrollment.members?.member_id || "—"}</TableCell>
                       <TableCell>{format(new Date(enrollment.enrollment_date), "MMM dd, yyyy")}</TableCell>
                       <TableCell>
                         <Badge className={getStatusColor(enrollment.enrollment_status)}>
@@ -345,7 +335,7 @@ export function SavingsProgramDetail({ programId, onBack }: ProgramDetailProps) 
                 <TableHeader>
                   <TableRow>
                     <TableHead>Member</TableHead>
-                    <TableHead>Member Number</TableHead>
+                    <TableHead>Member ID</TableHead>
                     <TableHead>Amount</TableHead>
                     <TableHead>Date</TableHead>
                     <TableHead>Payment Method</TableHead>
@@ -355,8 +345,8 @@ export function SavingsProgramDetail({ programId, onBack }: ProgramDetailProps) 
                 <TableBody>
                   {contributions.map((contribution) => (
                     <TableRow key={contribution.id}>
-                      <TableCell className="font-medium">{contribution.members.full_name}</TableCell>
-                      <TableCell>{contribution.members.member_number}</TableCell>
+                      <TableCell className="font-medium">{contribution.members?.full_name}</TableCell>
+                      <TableCell>{contribution.members?.member_id || "—"}</TableCell>
                       <TableCell className="font-medium">{formatCurrency(contribution.amount)}</TableCell>
                       <TableCell>{format(new Date(contribution.contribution_date), "MMM dd, yyyy HH:mm")}</TableCell>
                       <TableCell className="capitalize">{contribution.payment_method}</TableCell>

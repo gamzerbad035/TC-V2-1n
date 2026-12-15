@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/server";
+import { primaryRegistrationEmail } from "@/lib/cooperative-registration-notifications";
 import { sendTrackedNotification } from "@/lib/notification-email";
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -35,12 +36,17 @@ export async function GET(request: Request) {
       if (row.fixed) fixedMissingDate++;
       if (!row.expired) continue;
       expired++;
-      if (row.email)
+      const recipient = await primaryRegistrationEmail(org.id);
+      if (!recipient) {
+        failed++;
+        continue;
+      }
+      if (recipient)
         await sendTrackedNotification({
           key: `subscription-expired:${org.id}:${row.end_date || "missing"}`,
           event: "subscription.expired",
           org: org.id,
-          email: row.email,
+          email: recipient,
           title:
             row.plan === "trial"
               ? "Your CoovantaOS trial has ended"

@@ -20,6 +20,7 @@ type Item = {
   date: string;
   body: string;
   category: string;
+  event?: string;
   starred?: boolean;
   archived?: boolean;
   seen?: boolean;
@@ -45,7 +46,12 @@ export function CooperativeInbox() {
     }
   }
   useEffect(() => {
+    pick(new URLSearchParams(location.search).get("message") || "");
     load();
+    const timer = setInterval(() => {
+      if (!document.hidden) load();
+    }, 60000);
+    return () => clearInterval(timer);
   }, []);
   async function update(field: string, value: boolean, keys: string[] = []) {
     if (busy) return;
@@ -109,6 +115,8 @@ export function CooperativeInbox() {
           "Unread",
           "Starred",
           "Security",
+          "Activity",
+          "Savings",
           "Billing",
           "Updates",
           "Notices",
@@ -262,6 +270,36 @@ export function CooperativeInbox() {
             <p className="my-6 whitespace-pre-wrap break-words text-sm leading-7">
               {current.body}
             </p>
+            {current.event?.startsWith("activity.") && (
+              <Button asChild>
+                <Link
+                  href={
+                    "/auth/cooperative/" +
+                    (current.event === "activity.savings.goal_release"
+                      ? "withdrawal-requests"
+                      : current.event === "activity.savings.release_requested"
+                        ? "savings-requests"
+                        : current.event.startsWith(
+                              "activity.savings.programme_",
+                            )
+                          ? "savings-programs"
+                          : current.event.startsWith(
+                                "activity.savings.release_",
+                              )
+                            ? "savings-requests"
+                            : current.category === "Savings"
+                              ? "member-savings"
+                              : current.event.startsWith("activity.service.")
+                                ? "applications"
+                                : current.event.startsWith("activity.wallet.")
+                                  ? "wallet"
+                                  : "members")
+                  }
+                >
+                  View details
+                </Link>
+              </Button>
+            )}
             {current.category === "Billing" && (
               <Button asChild>
                 <Link href="/auth/cooperative/subscription">

@@ -6,7 +6,6 @@ import { type NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/server";
 import bcrypt from "bcryptjs";
 import { sendActivitySMS } from "@/lib/activity-sms";
-import { sendEmail, emailTemplates } from "@/lib/email";
 
 // Generate a unique member ID with format: MEM + 6 alphanumeric characters
 async function generateUniqueMemberId(
@@ -61,7 +60,11 @@ export async function POST(request: NextRequest) {
       password,
     } = body;
     const email = normalizeEmail(body.email);
-    if (tenant && organizationId !== tenant.id) return NextResponse.json({error:"Use the registration link from this cooperative."},{status:403});
+    if (tenant && organizationId !== tenant.id)
+      return NextResponse.json(
+        { error: "Use the registration link from this cooperative." },
+        { status: 403 },
+      );
 
     if (
       !organizationId ||
@@ -202,19 +205,6 @@ export async function POST(request: NextRequest) {
       total_withdrawals: 0,
     });
 
-    // Create notification for admins
-    await supabase.from("notifications").insert({
-      organization_id: organizationId,
-      notification_type: "new_member_registration",
-      title: "New Member Registration",
-      message: `${firstName} ${lastName} (${email}) has registered and is awaiting approval.`,
-      is_read: false,
-      related_entity_type: "member",
-      related_entity_id: member.id,
-    });
-
-    const memberFullName = `${firstName} ${lastName}`;
-
     let verificationEmailSent = false;
     try {
       await sendMemberAction(member, "verify");
@@ -226,67 +216,9 @@ export async function POST(request: NextRequest) {
     await sendActivitySMS({
       org: organizationId,
       member: member.id,
-      event: "member.registered",
-      reference: memberId,
-    });
-    await sendActivitySMS({
-      org: organizationId,
       event: "member.registration_review",
       reference: memberId,
     });
-
-    // Notify cooperative via email if enabled
-    if (org.email_alerts_enabled !== false) {
-      const notifyEmail = org.notification_email || org.email;
-      if (notifyEmail) {
-        try {
-          const emailContent = emailTemplates.newMemberRegistration({
-            cooperativeName: org.name,
-            memberName: memberFullName,
-            memberEmail: email,
-            memberId: memberId,
-            memberPhone: phone,
-          });
-          await sendEmail({
-            to: notifyEmail,
-            subject: emailContent.subject,
-            html: emailContent.html,
-          });
-        } catch {
-          // Non-fatal
-        }
-      }
-    }
-
-    // Also notify all admins
-    const { data: admins } = await supabase
-      .from("organization_admins")
-      .select("phone, email, full_name")
-      .eq("organization_id", organizationId);
-
-    if (admins && admins.length > 0) {
-      for (const admin of admins) {
-        if (admin.email && org.email_alerts_enabled !== false) {
-          try {
-            const emailContent = emailTemplates.newMemberRegistration({
-              cooperativeName: org.name,
-              memberName: memberFullName,
-              memberEmail: email,
-              memberId: memberId,
-              memberPhone: phone,
-            });
-            await sendEmail({
-              to: admin.email,
-              subject: emailContent.subject,
-              html: emailContent.html,
-            });
-          } catch {
-            // Non-fatal
-          }
-        }
-      }
-    }
-
     return NextResponse.json({
       success: true,
       verificationEmailSent,

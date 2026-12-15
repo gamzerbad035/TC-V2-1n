@@ -23,7 +23,10 @@ export async function GET(request: Request) {
         if (r.status === "completed") {
           completed++;
           alerts.push(r);
-        } else skipped++;
+        } else {
+          skipped++;
+          if (r.id && r.organization_id && r.member_id) alerts.push(r);
+        }
       }
       if (!data || data.scanned < 100) break;
     }
@@ -32,7 +35,12 @@ export async function GET(request: Request) {
         sendActivitySMS({
           org: r.organization_id,
           member: r.member_id,
-          event: r.kind === "goal" ? "savings.deposit" : "savings.contributed",
+          event:
+            r.status === "skipped"
+              ? "savings.schedule_failed"
+              : r.kind === "goal"
+                ? "savings.deposit"
+                : "savings.contributed",
           reference: r.id,
           amount: Number(r.amount),
           mode: r.mode,

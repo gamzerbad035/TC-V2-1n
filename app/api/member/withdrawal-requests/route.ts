@@ -1,3 +1,4 @@
+import { sendActivitySMS } from "@/lib/activity-sms";
 import { confirmMemberActionPassword } from "@/lib/member-action-password";
 import { walletMode } from "@/lib/cooperative-wallet";
 import { savingsRequestBalances } from "@/lib/member-savings-snapshot";
@@ -104,6 +105,15 @@ export async function POST(request: NextRequest) {
         p_reason: body.reason,
       },
     );
+    if (!error && data?.request?.id && !data.replayed)
+      await sendActivitySMS({
+        org: session.organizationId,
+        member: session.memberId,
+        event: "savings.goal_release",
+        reference: data.request.id,
+        amount: Number(data.request.amount),
+        mode: data.request.financial_mode,
+      });
     return error
       ? NextResponse.json(
           {

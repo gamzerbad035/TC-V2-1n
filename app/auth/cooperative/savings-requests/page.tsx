@@ -18,6 +18,7 @@ export default async function SavingsRequestsPage() {
     .from("organization_admins")
     .select("organization_id")
     .eq("user_id", user.id)
+    .eq("status", "active")
     .maybeSingle();
 
   if (!orgAdmin?.organization_id) redirect("/auth/login");
@@ -43,9 +44,8 @@ export default async function SavingsRequestsPage() {
             Savings Requests
           </h1>
           <p className="text-muted-foreground">
-            Review member contribution and withdrawal requests for existing
-            savings programme enrolments. Savings programmes define the
-            products; this queue handles member requests.
+            Review programme withdrawals. Approving a withdrawal returns the
+            funds to the member’s wallet.
           </p>
         </div>
         <SavingsRequestsManager organizationId={organization.id} />

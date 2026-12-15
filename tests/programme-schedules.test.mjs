@@ -96,6 +96,14 @@ test("programme savings use the active wallet ledger; scheduled deductions obey 
       `insert into savings_programs(id,organization_id,program_name,program_type,minimum_contribution,maximum_contribution,is_active,enrollment_open,auto_deduct_enabled,contribution_frequency,lock_in_period_days)values($1,$2,'Cooperative goal','flexible',10,500,true,true,true,'flexible',0)`,
       [program, org],
     );
+    await assert.rejects(
+      db.query("select enroll_cooperative_program($1,$2,$3,1,1)", [
+        member,
+        org,
+        program,
+      ]),
+      /minimum first contribution/,
+    );
     const wallet = async () =>
       Number(
         (
@@ -156,6 +164,28 @@ test("programme savings use the active wallet ledger; scheduled deductions obey 
     await db.query(
       `update paystack_settings set secret_key='sk_test_fixture',public_key='pk_test_fixture'where organization_id=$1`,
       [org],
+    );
+    await assert.rejects(
+      db.query(
+        "update savings_programs set lock_in_period_days=999 where id=$1",
+        [program],
+      ),
+      /Members have joined/,
+    );
+    await db.query(
+      "update member_program_enrollments set maturity_date=current_date+10 where id=$1",
+      [e.id],
+    );
+    await assert.rejects(
+      db.query(
+        "select request_programme_release($1,$2,$3,50,'Member requests release')",
+        [org, member, e.id],
+      ),
+      /still locked/,
+    );
+    await db.query(
+      "update member_program_enrollments set maturity_date=null where id=$1",
+      [e.id],
     );
     const request = (
       await db.query(
@@ -334,13 +364,13 @@ test("programme savings use the active wallet ledger; scheduled deductions obey 
   }
 });
 
-test("savings scheduler rejects missing/incorrect authorization and only notifies committed successful deductions", async () => {
+test("savings scheduler rejects missing/incorrect authorization and alerts administrators of completed and skipped deductions", async () => {
   const s = (globalThis.__savingsJob = { calls: 0, alerts: [] });
   const { GET } = await bundle(
     'export {GET} from "./app/api/cron/process-savings/route";',
     {
       "next/server": `export const NextResponse={json:(body,init)=>Response.json(body,init)}`,
-      "@/lib/supabase/server": `export function createAdminClient(){return {async rpc(name,args){globalThis.__savingsJob.calls++;return {data:{scanned:2,items:[{id:'attempt1',status:'completed',organization_id:'org',member_id:'member',kind:'programme',mode:'test',amount:'50.25'},{id:'attempt2',status:'skipped'}]}}}}}`,
+      "@/lib/supabase/server": `export function createAdminClient(){return {async rpc(name,args){globalThis.__savingsJob.calls++;return {data:{scanned:2,items:[{id:'attempt1',status:'completed',organization_id:'org',member_id:'member',kind:'programme',mode:'test',amount:'50.25'},{id:'attempt2',status:'skipped',member_id:'member',organization_id:'org',kind:'goal',mode:'test',amount:'50.25'}]}}}}}`,
       "@/lib/activity-sms": `export async function sendActivitySMS(input){globalThis.__savingsJob.alerts.push(input)}`,
     },
   );
@@ -374,7 +404,8 @@ test("savings scheduler rejects missing/incorrect authorization and only notifie
   );
   assert.equal(r.status, 200);
   assert.deepEqual(await r.json(), { success: true, completed: 1, skipped: 1 });
-  assert.equal(s.alerts.length, 1);
+  assert.equal(s.alerts.length, 2);
+  assert.equal(s.alerts[1].event, "savings.schedule_failed");
   assert.equal(s.alerts[0].amount, 50.25);
   assert.equal(s.alerts[0].reference, "attempt1");
   delete globalThis.__savingsJob;
@@ -459,5 +490,38 @@ test("programme dates use Lagos calendar boundaries and reject invalid windows o
   );
   assert.throws(() =>
     programmeTerms({ minimum_contribution: 100, maximum_contribution: 50 }),
+  );
+});
+
+test("savings programme terms separate the group target from member limits and preserve private drafts", async () => {
+  const { programmeInput, programmeStatus, releaseTime } = await bundle(
+    'export * from "./lib/programme-terms";',
+  );
+  const base = {
+    program_name: "School fees",
+    minimum_contribution: 500,
+    maximum_contribution: 2000,
+  };
+  const p = programmeInput({
+    ...base,
+    draft: true,
+    total_contributions_actual: 100,
+  });
+  assert.equal(programmeStatus(p), "Draft");
+  assert.equal(p.total_contributions_target, null);
+  assert.equal(p.total_contributions_actual, undefined);
+  assert.throws(() => programmeInput({ ...base, program_type: "target" }));
+  assert.throws(() => programmeInput({ ...base, program_type: "fixed" }));
+  assert.equal(
+    programmeInput({
+      ...base,
+      program_type: "target",
+      total_contributions_target: 50000,
+    }).total_contributions_target,
+    50000,
+  );
+  assert.equal(
+    releaseTime("2030-01-01T12:00:00Z", 30, "2030-01-10"),
+    Date.parse("2030-01-31T12:00:00Z"),
   );
 });

@@ -1,3 +1,4 @@
+import { sendActivitySMS } from "@/lib/activity-sms";
 import {
   serviceProfileGaps,
   serviceApplicationDetails,
@@ -276,16 +277,12 @@ export async function POST(request: NextRequest) {
     }
 
     // The application is committed; notification delivery must not encourage resubmission.
-    await supabase.from("notifications").insert({
-      organization_id: session.organizationId,
-      notification_type: "service_application",
-      title: "New service application",
-      message: `${member.full_name} applied for ${service.service_name}`,
-      related_entity_type: "service_application",
-      related_entity_id: application.id,
-      is_read: false,
+    await sendActivitySMS({
+      org: session.organizationId,
+      member: session.memberId,
+      event: "service.applied",
+      reference: application.id,
     });
-
     return NextResponse.json({
       success: true,
       application,

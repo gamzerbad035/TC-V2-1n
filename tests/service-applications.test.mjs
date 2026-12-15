@@ -370,6 +370,8 @@ test("migration preserves historical applications, defaults question arrays and 
 test("cooperative review records member-visible reasons and only changes its own pending applications; archives preserve history", async () => {
   const reviewMocks = {
     ...mocks,
+    "@/lib/activity-sms":
+      "export async function sendActivitySMS(event){globalThis.__serviceDB.alert=event}",
     "@/lib/console/server": `export async function recordAdminEvent(){return true}`,
   };
   const { POST } = await bundle(
@@ -445,11 +447,16 @@ test("cooperative review records member-visible reasons and only changes its own
     (await POST(request({ applicationId: appId, status: "approved" }))).status,
     409,
   );
-  assert.ok(
-    globalThis.__serviceDB.calls.some(
-      (c) => c.table === "notifications" && c.values.member_id === member,
-    ),
+  assert.equal(
+    globalThis.__serviceDB.calls.some((c) => c.table === "notifications"),
+    false,
   );
+  assert.deepEqual(globalThis.__serviceDB.alert, {
+    event: "service.rejected",
+    org,
+    member,
+    reference: appId,
+  });
   const { DELETE } = await bundle(
     `export {DELETE} from './app/api/cooperative/services/[id]/route'`,
     reviewMocks,

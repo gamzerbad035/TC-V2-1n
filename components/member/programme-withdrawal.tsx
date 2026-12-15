@@ -1,4 +1,6 @@
 "use client";
+import { savingsAmount } from "@/lib/savings-goal";
+import { memberMoney } from "@/lib/member-dashboard";
 import { useActionPassword } from "./use-action-password";
 import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -79,6 +81,10 @@ export function ProgrammeWithdrawal({
             maturity and lock-in terms. Approved funds return to your wallet.
           </DialogDescription>
         </DialogHeader>
+        <p className="rounded-lg bg-muted p-3 text-sm">
+          Available to request ·{" "}
+          <strong>{memberMoney(enrollment.enrolled_amount)}</strong>
+        </p>
         <Label htmlFor="programme-release-amount">Amount (NGN)</Label>
         <Input
           id="programme-release-amount"
@@ -107,7 +113,7 @@ export function ProgrammeWithdrawal({
         <Button
           disabled={
             busy ||
-            !Number.isFinite(Number(amount)) ||
+            savingsAmount(amount) === null ||
             Number(amount) <= 0 ||
             Number(amount) > Number(enrollment.enrolled_amount) ||
             reason.trim().length < 3

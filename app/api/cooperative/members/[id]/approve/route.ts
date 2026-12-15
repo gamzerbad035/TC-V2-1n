@@ -1,10 +1,7 @@
-import { cooperativePortalUrl } from "@/lib/cooperative-portal-url";
-import { siteUrl } from "@/lib/auth-input";
 import { getAdminSession } from "@/lib/admin-auth";
 import { type NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sendActivitySMS } from "@/lib/activity-sms";
-import { sendEmail, emailTemplates } from "@/lib/email";
 
 // Generate a 10-digit numeric account number (no TC- prefix)
 
@@ -120,33 +117,12 @@ export async function POST(
       console.error("Activity log error (non-critical):", logError);
     }
 
-    // Get organization details
-    const { data: org } = await supabase
-      .from("organizations")
-      .select("name")
-      .eq("id", organizationId)
-      .single();
-
     await sendActivitySMS({
       org: organizationId,
       member: member.id,
       event: "member.approved",
       reference: member.member_id,
     });
-
-    if (member.email) {
-      const emailContent = emailTemplates.memberApproved({
-        memberName: memberName,
-        cooperativeName: org?.name || "Your Cooperative",
-        memberId: member.member_id,
-        loginUrl: await cooperativePortalUrl(organizationId,"/member/login"),
-      });
-      await sendEmail({
-        to: member.email,
-        subject: emailContent.subject,
-        html: emailContent.html,
-      });
-    }
 
     return NextResponse.json({
       success: true,
@@ -161,4 +137,3 @@ export async function POST(
     );
   }
 }
-

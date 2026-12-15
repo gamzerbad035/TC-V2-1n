@@ -23,11 +23,13 @@ export function AutomaticSavings({
   kind,
   target,
   name,
+  allowedFrequency,
   onUpdate,
 }: {
   kind: "goal" | "programme";
   target: string;
   name: string;
+  allowedFrequency?: string;
   onUpdate?: () => void;
 }) {
   const { requestPassword, passwordDialog } = useActionPassword();
@@ -57,7 +59,7 @@ export function AutomaticSavings({
       setSchedule(d.schedule);
       setAttempts(d.attempts);
       setAmount(d.schedule?.amount ? String(d.schedule.amount) : "");
-      setFrequency(d.schedule?.frequency || "monthly");
+      setFrequency(allowedFrequency || d.schedule?.frequency || "monthly");
       setStart(d.schedule?.start_date || today());
       setEnd(d.schedule?.end_date || "");
       setConsent(false);
@@ -199,7 +201,7 @@ export function AutomaticSavings({
                 className="rounded-md border bg-background p-2 text-sm"
                 value={frequency}
                 onChange={(e) => setFrequency(e.target.value)}
-                disabled={busy}
+                disabled={busy || !!allowedFrequency}
               >
                 <option value="daily">Daily</option>
                 <option value="weekly">Weekly</option>

@@ -1,4 +1,5 @@
-import { cooperativeActor, visibleAnnouncements } from "@/lib/console/server";
+import { staffOwner as cooperativeActor } from "@/lib/staff-owner";
+import { visibleAnnouncements } from "@/lib/console/server";
 import { createAdminClient } from "@/lib/supabase/server";
 import { randomUUID } from "node:crypto";
 const fail = (status = 503) =>
@@ -14,16 +15,11 @@ export async function GET(request: Request) {
         .from("notification_email_deliveries")
         .select("event_key,event,created_at,inbox_title,inbox_message")
         .eq("organization_id", a.organizationId)
-        .eq("recipient", a.email)
+        .eq("recipient", a.email.trim().toLowerCase())
         .is("member_id", null)
-        .in("event", [
-          "login.success",
-          "subscription.expired",
-          "subscription.reminder",
-          "subscription.receipt",
-          "marketing.newsletter",
-          "marketing.update",
-        ])
+        .or(
+          "event.like.activity.*,event.in.(login.success,subscription.expired,subscription.reminder,subscription.receipt,marketing.newsletter,marketing.update)",
+        )
         .order("created_at", { ascending: false })
         .limit(100),
       db
@@ -46,12 +42,16 @@ export async function GET(request: Request) {
     const items = [
       ...mail.data.map((m) => ({
         key: m.event_key,
-        category:
-          m.event === "login.success"
-            ? "Security"
-            : m.event.startsWith("marketing.")
-              ? "Updates"
-              : "Billing",
+        event: m.event,
+        category: m.event.startsWith("activity.savings.")
+          ? "Savings"
+          : m.event.startsWith("activity.")
+            ? "Activity"
+            : m.event === "login.success"
+              ? "Security"
+              : m.event.startsWith("marketing.")
+                ? "Updates"
+                : "Billing",
         title:
           m.inbox_title ||
           (m.event === "login.success"
@@ -77,7 +77,13 @@ export async function GET(request: Request) {
     const unread = items.filter((m) => !m.seen && !m.archived).length;
     return Response.json(
       new URL(request.url).searchParams.has("summary")
-        ? { unread }
+        ? {
+            unread,
+            latest: items
+              .filter((m) => !m.seen && !m.archived)
+              .slice(0, 3)
+              .map(({ title, date, key }) => ({ title, date, key })),
+          }
         : { items, unread, subscribed: !!pref.data?.subscribed },
       { headers: { "Cache-Control": "private,no-store" } },
     );
@@ -96,15 +102,13 @@ export async function POST(r: Request) {
     const db = createAdminClient(),
       scope = { organization_id: a.organizationId, user_id: a.userId };
     if (field === "subscribed") {
-      const { error } = await db
-        .from("engagement_preferences")
-        .upsert({
-          ...scope,
-          subscribed: value,
-          email: a.email,
-          token: randomUUID(),
-          updated_at: new Date().toISOString(),
-        });
+      const { error } = await db.from("engagement_preferences").upsert({
+        ...scope,
+        subscribed: value,
+        email: a.email,
+        token: randomUUID(),
+        updated_at: new Date().toISOString(),
+      });
       return error ? fail() : Response.json({ ok: true });
     }
     if (

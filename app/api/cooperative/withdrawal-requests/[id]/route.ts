@@ -1,3 +1,4 @@
+import { sendActivitySMS } from "@/lib/activity-sms";
 import { NextResponse } from "next/server";
 import { cooperativeActor, recordAdminEvent } from "@/lib/console/server";
 import { createAdminClient } from "@/lib/supabase/server";
@@ -44,6 +45,17 @@ export async function PATCH(
         "success",
         { requestId: id },
       );
+    if (!data?.replayed)
+      await sendActivitySMS({
+        org: actor.organizationId,
+        event:
+          body.action === "approve"
+            ? "savings.release_approved"
+            : body.action === "disburse"
+              ? "savings.release_disbursed"
+              : "savings.release_rejected",
+        reference: id,
+      });
     return NextResponse.json(data);
   } catch {
     return NextResponse.json(
