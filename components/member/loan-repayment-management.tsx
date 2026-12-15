@@ -1,4 +1,5 @@
 "use client";
+import { SectionLoading } from "@/components/shared/page-loading";
 import { useActionPassword } from "./use-action-password";
 
 import { useRef, useState, useEffect } from "react";
@@ -281,13 +282,7 @@ export function LoanRepaymentManagement({
     (s) => s.status === "overdue" || s.days_overdue > 0,
   );
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center p-12">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
-      </div>
-    );
-  }
+  if (loading) return <SectionLoading label="Loading repayments" />;
 
   if (!loan) {
     return (

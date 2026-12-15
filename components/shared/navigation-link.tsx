@@ -9,24 +9,12 @@ export function NavigationFeedback() {
   if (!pending || typeof document === "undefined") return null;
   return createPortal(
     <div
-      className="navigation-feedback pointer-events-none fixed inset-0 z-[100]"
+      className="navigation-feedback pointer-events-none fixed inset-x-0 top-0 z-[100] h-[3px] overflow-hidden bg-primary/10"
       role="status"
       aria-live="polite"
       aria-label="Loading page"
     >
-      <div
-        className="absolute inset-x-0 top-0 h-0.5 overflow-hidden bg-primary/15"
-        aria-hidden="true"
-      >
-        <div className="navigation-progress h-full w-1/3 bg-primary" />
-      </div>
-      <div className="absolute bottom-5 right-5 flex items-center gap-3 rounded-xl border border-border bg-card px-4 py-3 text-sm text-foreground shadow-lg">
-        <span
-          aria-hidden="true"
-          className="size-4 rounded-full border-2 border-primary/20 border-t-primary motion-safe:animate-spin"
-        />
-        Loading page
-      </div>
+      <div aria-hidden="true" className="navigation-progress h-full w-1/3" />
     </div>,
     document.body,
   );
@@ -38,7 +26,11 @@ const NavigationLink = forwardRef<
 >(function NavigationLink({ children, ...props }, ref) {
   const href = usePortalHref();
   return (
-    <NextLink {...props} href={typeof props.href === "string" ? href(props.href) : props.href} ref={ref}>
+    <NextLink
+      {...props}
+      href={typeof props.href === "string" ? href(props.href) : props.href}
+      ref={ref}
+    >
       {children}
       <NavigationFeedback />
     </NextLink>

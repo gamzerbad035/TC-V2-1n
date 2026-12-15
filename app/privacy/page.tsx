@@ -26,7 +26,7 @@ export default function PrivacyPage() {
               <p className="text-sm font-medium uppercase tracking-wider text-primary">Legal</p>
               <h1 className="mt-1 text-balance text-3xl font-semibold tracking-tight text-foreground lg:text-4xl">Privacy Policy</h1>
               <p className="mt-3 max-w-xl text-pretty leading-relaxed text-muted-foreground">How CoovantaOS collects, uses and protects your cooperative's data.</p>
-              <p className="mt-3 text-sm text-muted-foreground">Last updated: 13 December 2026</p>
+              <p className="mt-3 text-sm text-muted-foreground">Last updated: 15 December 2026</p>
             </div>
           </div>
         </div>
@@ -121,14 +121,16 @@ export default function PrivacyPage() {
             </ul>
             <p className="text-muted-foreground">Requests can be made via our official contact channels.</p>
 
-            <h2 className="mt-8 text-xl font-semibold text-foreground">8. Cookies and Tracking</h2>
-            <p className="text-muted-foreground">CoovantaOS may use cookies and similar technologies to:</p>
-            <ul className="list-disc space-y-2 pl-6 text-muted-foreground">
-              <li>Maintain sessions</li>
-              <li>Improve user experience</li>
-              <li>Analyze usage patterns</li>
-            </ul>
-            <p className="text-muted-foreground">You can manage cookies through your browser settings.</p>
+            <h2 id="cookies" className="mt-8 scroll-mt-24 text-xl font-semibold text-foreground">8. Cookies and website analytics</h2>
+            <p className="text-muted-foreground">
+              Essential cookies keep you signed in and help protect your account. We also use browser storage for features such as registration and sign-in feedback. Blocking these cookies or clearing site data may interrupt your session.
+            </p>
+            <p className="mt-3 text-muted-foreground">
+              If you allow analytics, we use Vercel Web Analytics to count visits to our home, contact, terms and privacy pages. We exclude registration, sign-in, payments and private portals. We remove URL query parameters and fragments from these page views.
+            </p>
+            <p className="mt-3 text-muted-foreground">
+              We save your choice in a cookie on this site for 180 days. Select <strong>Cookie settings</strong> in the footer to change it or withdraw permission at any time. You can also clear the cookie in your browser.
+            </p>
 
             <h2 className="mt-8 text-xl font-semibold text-foreground">9. Third-Party Links</h2>
             <p className="text-muted-foreground">

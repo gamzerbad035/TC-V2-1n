@@ -1,11 +1,10 @@
+import { SectionLoading } from "@/components/shared/page-loading";
 import { staffOwner } from "@/lib/staff-owner";
 import { Suspense } from "react";
 import { createClient, createAdminClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import { ApplicationsManager } from "@/components/cooperative/applications-manager";
 import { CooperativeNav } from "@/components/cooperative/cooperative-nav";
-import { Card } from "@/components/ui/card";
-import { Loader2 } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
@@ -241,14 +240,7 @@ export default async function ApplicationsPage() {
             ))}
           </div>
         )}
-        <Suspense
-          fallback={
-            <Card className="p-12 text-center">
-              <Loader2 className="w-8 h-8 animate-spin mx-auto mb-4" />
-              <p className="text-muted-foreground">Loading applications...</p>
-            </Card>
-          }
-        >
+        <Suspense fallback={<SectionLoading label="Loading applications" />}>
           <ApplicationsManager
             organizationId={organization.id}
             initialLoans={loans}

@@ -1,4 +1,5 @@
 "use client"
+import { SectionLoading } from "@/components/shared/page-loading";
 
 import { useState, useEffect } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -155,13 +156,7 @@ export function LoanReviewInterface() {
     return loan.loan_guarantors.every((g) => g.approval_status === "approved")
   }
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center p-8">
-        <div className="text-muted-foreground">Loading loans...</div>
-      </div>
-    )
-  }
+  if (loading) return <SectionLoading label="Loading loans" />;
 
   return (
     <div className="space-y-6">

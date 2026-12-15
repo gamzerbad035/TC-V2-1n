@@ -1,4 +1,5 @@
 "use client";
+import { SectionLoading } from "@/components/shared/page-loading";
 import { useRef, useState, useEffect } from "react";
 import useSWR from "swr";
 import Link from "@/components/shared/portal-link";
@@ -301,9 +302,7 @@ export function CooperativeStaffManagement({
             </Button>
           </div>
         ) : !data ? (
-          <p role="status" className="p-10 text-center text-sm text-slate-500">
-            Loading staff accounts…
-          </p>
+          <SectionLoading label="Loading staff accounts" />
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[750px] text-left text-sm">

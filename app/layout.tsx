@@ -7,7 +7,6 @@ import { SupportLauncher } from "@/components/support/live-support";
 import { AuthFeedback } from "@/components/auth/auth-feedback";
 import type React from "react";
 import type { Metadata, Viewport } from "next";
-import { Analytics } from "@vercel/analytics/next";
 import { Montserrat, Poppins } from "next/font/google";
 import "./globals.css";
 
@@ -73,7 +72,6 @@ export default async function RootLayout({
           <SupportLauncher />
           {children}
           <PWAInstallPrompt />
-          <Analytics />
         </PortalHostProvider>
       </body>
     </html>

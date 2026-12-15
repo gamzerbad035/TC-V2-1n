@@ -1,4 +1,5 @@
 "use client";
+import { SectionLoading } from "@/components/shared/page-loading";
 
 import { useState, useEffect } from "react";
 import {
@@ -29,7 +30,6 @@ import {
 import {
   Users,
   TrendingUp,
-  Loader2,
   AlertCircle,
   Filter,
   Download,
@@ -187,13 +187,7 @@ export function EnrollmentsManager() {
 
   const enrollments = getFilteredEnrollments();
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center py-12">
-        <Loader2 className="h-8 w-8 animate-spin text-[#0055E7]" />
-      </div>
-    );
-  }
+  if (loading) return <SectionLoading label="Loading enrolments" />;
 
   if (loadError)
     return (

@@ -1,4 +1,5 @@
 "use client";
+import { SectionLoading } from "@/components/shared/page-loading";
 import { useEffect, useState } from "react";
 import {
   ShieldCheck,
@@ -88,7 +89,7 @@ export function PlatformSettings() {
     );
   if (!settings)
     return (
-      <p className="text-sm text-slate-500">Loading platform configuration…</p>
+      <SectionLoading label="Loading platform configuration" />
     );
   return (
     <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">

@@ -1,4 +1,5 @@
 "use client";
+import { SectionLoading } from "@/components/shared/page-loading";
 import {
   LoanAssessments,
   LoanAssessmentHistory,
@@ -245,12 +246,7 @@ export function StaffWorkspace({
         </div>
       )}
       {isLoading && !data ? (
-        <div
-          role="status"
-          className="rounded-2xl border bg-white p-12 text-center text-slate-500"
-        >
-          Loading your workspace…
-        </div>
+        <SectionLoading label="Loading your workspace" />
       ) : !data ? null : (
         <>
           {(section === "overview" || section === "reports") && (
