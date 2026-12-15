@@ -1,11 +1,18 @@
 "use client"
 
-import { useState } from "react"
+import { useState, type KeyboardEvent } from "react"
 import { CheckCircle2 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { SUBSCRIPTION_PLANS, type SubscriptionPlan } from "@/lib/utils/subscription"
 import { Badge } from "@/components/ui/badge"
 import { TooltipProvider } from "@/components/ui/tooltip"
+
+function selectWithKeyboard(event: KeyboardEvent<HTMLDivElement>) {
+  if (event.key === "Enter" || event.key === " ") {
+    event.preventDefault()
+    event.currentTarget.click()
+  }
+}
 
 interface PlanSelectorProps {
   selectedPlan: SubscriptionPlan
@@ -43,9 +50,10 @@ export function PlanSelector({ selectedPlan, onPlanChange, showTrial = false, cl
         {/* Trial Option */}
         {showTrial && (
           <div
+            role="button" tabIndex={0} aria-pressed={selectedPlan === "trial"} onKeyDown={selectWithKeyboard}
             onClick={() => { setTrialCycle(billingCycle); onPlanChange("trial") }}
             className={cn(
-              "cursor-pointer rounded-lg border-2 p-4 transition-all hover:shadow-md",
+              "cursor-pointer rounded-xl border-2 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary p-4 transition-all hover:shadow-md",
               selectedPlan === "trial"
                 ? "border-blue-500 bg-blue-50"
                 : "border-border hover:border-blue-300"
@@ -58,7 +66,7 @@ export function PlanSelector({ selectedPlan, onPlanChange, showTrial = false, cl
                   <Badge variant="secondary" className="bg-blue-100 text-blue-700">7 Days</Badge>
                 </div>
                 <p className="text-sm text-muted-foreground mt-1">
-                  Try CoovantaOS with limited features before committing
+                  Explore the essentials without a subscription fee.
                 </p>
               </div>
               <div className="text-right">
@@ -191,14 +199,18 @@ function PlanCard({ tier, isSelected, billingCycle, onSelect, isPopular }: PlanC
 
   return (
     <div
+      role="button" tabIndex={0} aria-pressed={isSelected} onKeyDown={selectWithKeyboard}
       onClick={onSelect}
       className={cn(
-        "relative min-w-0 cursor-pointer rounded-lg border-2 px-4 pb-5 pt-6 transition-all hover:shadow-md",
+        "relative min-w-0 cursor-pointer rounded-xl border-2 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary px-4 pb-5 pt-6 transition-all hover:shadow-md",
         isSelected
           ? "border-primary bg-primary/5"
           : "border-border hover:border-primary/50"
       )}
     >
+      <span aria-hidden className={cn("absolute right-4 top-7 grid size-4 place-items-center rounded-full border",isSelected ? "border-primary bg-primary" : "border-slate-300 bg-white")}>
+        {isSelected && <span className="size-1.5 rounded-full bg-white"/>}
+      </span>
       {isPopular && (
         <span className="absolute left-1/2 top-0 inline-flex w-max -translate-x-1/2 -translate-y-1/2 items-center whitespace-nowrap rounded-full bg-primary px-3 py-1 text-xs font-semibold leading-4 text-primary-foreground">
           Most Popular

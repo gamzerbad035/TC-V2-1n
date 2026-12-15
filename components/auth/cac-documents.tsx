@@ -24,7 +24,7 @@ export function CacDocuments({
     0,
   );
   return (
-    <fieldset className="min-w-0 space-y-3 rounded-xl border bg-muted/30 p-4">
+    <fieldset className="min-w-0 space-y-3 rounded-xl border bg-slate-50 p-3 sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h4 className="font-semibold">CAC documents</h4>
         <span className="break-all rounded-md bg-primary/10 px-2 py-1 text-xs font-medium text-primary">
@@ -32,16 +32,15 @@ export function CacDocuments({
         </span>
       </div>
       <p id="doc-guidance" className="text-sm text-muted-foreground">
-        Upload a clear copy of each required document for administrative review.
-        We store your files privately after email verification. Use PDF, JPG or
-        PNG files totalling no more than 4 MB.
+        Upload clear copies in PDF, JPG or PNG format. Your files are stored
+        privately after email verification. The combined limit is 4 MB.
       </p>
       {type.documents.map(({ kind, label }) => {
         const file = files[kind];
         return (
           <div
             key={kind}
-            className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-background p-3"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-3"
           >
             <div className="min-w-0 flex-1 basis-48">
               <label htmlFor={kind} className="text-sm font-medium">
@@ -93,7 +92,8 @@ export function CacDocuments({
           issue ? "text-sm text-destructive" : "text-xs text-muted-foreground"
         }
       >
-        {issue || `${(total / 1_000_000).toFixed(2)} of 4 MB selected`}
+        {issue ||
+          `${type.documents.filter((d) => files[d.kind]).length} of ${type.documents.length} attached · ${(total / 1_000_000).toFixed(2)} MB of 4 MB`}
       </p>
     </fieldset>
   );

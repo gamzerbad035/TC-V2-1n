@@ -20,7 +20,7 @@ const questions = [
   {
     question: "How do I register my cooperative?",
     answer:
-      "Select Register cooperative, choose your plan and complete your cooperative details. Verify your email with the code sent to you, then continue to Paystack to complete payment. Dashboard access begins after CoovantaOS approves your cooperative.",
+      "Choose a plan, complete the registration form and verify your email. Free trials start after verification. For a paid plan, we submit your application for review once Paystack confirms your payment. Your subscription starts upon approval.",
   },
   {
     question: "How do members join?",
@@ -59,14 +59,22 @@ const questions = [
   },
 ];
 
-export function PublicHelp() {
+export function PublicHelp({ inline = false }: { inline?: boolean }) {
   const [open, setOpen] = useState(false);
   return (
-    <div className="fixed bottom-5 right-5 z-50">
+    <div
+      className={
+        inline ? "mt-4 flex justify-center" : "fixed bottom-5 right-5 z-50"
+      }
+    >
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
           <Button
-            className="h-12 rounded-full bg-emerald-700 px-5 text-white shadow-lg hover:bg-emerald-800"
+            className={
+              inline
+                ? "h-10 bg-transparent text-primary shadow-none hover:bg-blue-50"
+                : "h-12 rounded-full bg-emerald-700 px-5 text-white shadow-lg hover:bg-emerald-800"
+            }
             aria-label={open ? "Close help" : "Open help"}
           >
             <MessageCircle className="h-5 w-5" aria-hidden="true" /> Live help

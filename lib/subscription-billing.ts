@@ -193,7 +193,12 @@ export async function startSubscriptionCheckout(
     amount: Number(i.amount_kobo),
     reference: i.reference,
     currency: "NGN",
-    callback_url: callbackUrl || await cooperativePortalUrl(actor.organizationId,"/auth/cooperative/subscription"),
+    callback_url:
+      callbackUrl ||
+      (await cooperativePortalUrl(
+        actor.organizationId,
+        "/auth/cooperative/subscription",
+      )),
     metadata: {
       payment_type: "cooperative_subscription",
       organization_id: i.organization_id,
@@ -295,5 +300,20 @@ export async function verifySubscriptionPayment(
       ),
       { code: "PAYMENT_SAVE_PENDING" },
     );
+  if (
+    i.purpose === "registration" &&
+    result.data?.success &&
+    result.data?.awaitingApproval &&
+    !result.data.reviewRequired
+  ) {
+    // A mail outage must never turn a settled payment into a failed checkout.
+    try {
+      const { sendConfirmedRegistration } =
+        await import("@/lib/cooperative-registration-notifications");
+      await sendConfirmedRegistration(i.organization_id);
+    } catch {
+      console.error("Registration confirmation email unavailable");
+    }
+  }
   return result.data;
 }

@@ -459,20 +459,22 @@ export async function POST(request: Request) {
     });
     await clearRegistrationEmail();
     let confirmationEmailSent = false;
-    try {
-      confirmationEmailSent = await sendRegistrationOpened(
-        {
-          id: orgData.id,
-          name: orgName,
-          cooperative_id: coopId,
-          portal_subdomain: orgData.portal_subdomain,
-          status: orgData.status,
-        },
-        adminEmail,
-        isTrial,
-      );
-    } catch {
-      console.error("Registration confirmation email could not be delivered");
+    if (isTrial) {
+      try {
+        confirmationEmailSent = await sendRegistrationOpened(
+          {
+            id: orgData.id,
+            name: orgName,
+            cooperative_id: coopId,
+            portal_subdomain: orgData.portal_subdomain,
+            status: orgData.status,
+          },
+          adminEmail,
+          isTrial,
+        );
+      } catch {
+        console.error("Registration confirmation email could not be delivered");
+      }
     }
 
     let checkout: { authorization_url?: string; statusUrl?: string } = {
