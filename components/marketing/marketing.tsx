@@ -1,8 +1,18 @@
 "use client";
+import { Contacts } from "./contacts";
+import { newsletterImage } from "@/lib/newsletter-image";
+import { logoUrl, contact } from "@/lib/email-brand";
 import { useState } from "react";
 import { toast } from "sonner";
 import useSWR from "swr";
-import { Mail, Tag, CalendarDays, PanelsTopLeft, Plus } from "lucide-react";
+import {
+  Mail,
+  Tag,
+  CalendarDays,
+  PanelsTopLeft,
+  Plus,
+  Users,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -16,12 +26,19 @@ import {
   type SubscriptionPlan,
 } from "@/lib/utils/subscription";
 const api = "/api/super_admin/marketing";
-const tabs = ["Email marketing", "Billing reminders", "Discounts", "Adverts"];
+const tabs = [
+  "Email marketing",
+  "Billing reminders",
+  "Discounts",
+  "Adverts",
+  "Website contacts",
+];
 const groups: Campaign["kind"][][] = [
   ["newsletter", "update"],
   [],
   ["discount"],
   ["banner", "popup"],
+  [],
 ];
 const audiences = {
   all: "All cooperatives",
@@ -59,6 +76,17 @@ const blank = (kind: Campaign["kind"]): Campaign => ({
     cta: "plans",
   },
 });
+function audienceName(c: Campaign) {
+  if (c.audience === "public")
+    return ["newsletter", "update"].includes(c.kind)
+      ? "Website subscribers"
+      : "Public homepage";
+  if (c.audience === "all" && c.config.includeWebsite)
+    return "Website and cooperative subscribers";
+  return c.audience === "all" && ["newsletter", "update"].includes(c.kind)
+    ? "Cooperative subscribers"
+    : audiences[c.audience as keyof typeof audiences];
+}
 function discount(c: Campaign) {
   return (
     (c.config.unit === "percent"
@@ -97,13 +125,28 @@ export function Marketing() {
       });
       const d = await r.json();
       if (!r.ok) throw Error(d.error);
-      toast.success(
-        action === "test"
-          ? "Preview sent to your administrator email."
-          : action === "save"
-            ? "Draft saved."
-            : "Changes saved.",
-      );
+      if (action === "send" && d.failed)
+        toast.warning(
+          d.sent +
+            " sent · " +
+            d.failed +
+            " failed. Check delivery history before retrying.",
+        );
+      else
+        toast.success(
+          action === "send"
+            ? d.sent
+              ? d.sent +
+                " emails sent. Unsent recipients remain eligible during this window."
+              : "No eligible recipients remaining."
+            : action === "delete"
+              ? "Campaign deleted."
+              : action === "test"
+                ? "Preview sent to your administrator email."
+                : action === "save"
+                  ? "Draft saved."
+                  : "Changes saved.",
+        );
       if (action !== "test") edit(null);
       ask(undefined);
       await mutate();
@@ -119,6 +162,30 @@ export function Marketing() {
   function option(p: Partial<Campaign["config"]>) {
     if (draft) patch({ config: { ...draft.config, ...p } });
   }
+  async function upload(file: File) {
+    if (
+      file.size > 3 * 1024 * 1024 ||
+      !["image/png", "image/jpeg", "image/webp"].includes(file.type)
+    )
+      return toast.error("Choose a PNG, JPG or WebP up to 3 MB.");
+    wait(true);
+    try {
+      const r = await fetch(api + "/image", {
+        method: "POST",
+        body: file,
+        headers: { "Content-Type": file.type },
+      });
+      const d = await r.json();
+      if (!r.ok) throw Error(d.error);
+      option({ image: d.name, alt: "" });
+    } catch (e) {
+      toast.error(
+        e instanceof Error ? e.message : "Unable to upload this image.",
+      );
+    } finally {
+      wait(false);
+    }
+  }
   const action = prompt?.action;
   return (
     <section className="space-y-6 text-slate-900">
@@ -131,7 +198,7 @@ export function Marketing() {
             Email & promotions
           </h1>
         </div>
-        {tab !== 1 && (
+        {tab !== 1 && tab !== 4 && (
           <Button disabled={!data} onClick={() => edit(blank(groups[tab][0]))}>
             <Plus size={16} />
             Create {["campaign", "", "discount", "advert"][tab]}
@@ -139,7 +206,7 @@ export function Marketing() {
         )}
       </header>
       <nav className="flex flex-wrap gap-1 border-b">
-        {[Mail, CalendarDays, Tag, PanelsTopLeft].map((Icon, i) => (
+        {[Mail, CalendarDays, Tag, PanelsTopLeft, Users].map((Icon, i) => (
           <button
             key={i}
             onClick={() => choose(i)}
@@ -148,6 +215,11 @@ export function Marketing() {
           >
             <Icon size={16} />
             {tabs[i]}
+            {i === 4 && data?.enquiries > 0 && (
+              <span className="rounded-full bg-blue-100 px-2 text-xs text-blue-800">
+                {data.enquiries}
+              </span>
+            )}
           </button>
         ))}
       </nav>
@@ -164,14 +236,18 @@ export function Marketing() {
               !data.mail ||
               (!data.broadcasts && tab === 0)) && (
               <p className="rounded-xl bg-amber-50 p-4 text-sm text-amber-900">
-                Delivery is unavailable. Check{" "}
-                {![data.scheduled, data.mail].every(Boolean)
-                  ? "the scheduler and email configuration"
-                  : "email broadcasts in Platform settings"}
-                .
+                {!data.mail
+                  ? "Email delivery is unavailable. Check the email configuration."
+                  : tab === 0
+                    ? !data.broadcasts
+                      ? "Enable email broadcasts in Platform settings."
+                      : "Automatic delivery is unavailable. Use Send batch during an active campaign."
+                    : "Configure scheduled delivery to send billing reminders."}
               </p>
             )}
-          {tab === 1 ? (
+          {tab === 4 ? (
+            <Contacts refresh={() => mutate()} />
+          ) : tab === 1 ? (
             <section className="rounded-2xl border bg-white p-6">
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <h2 className="text-lg font-semibold">
@@ -207,10 +283,26 @@ export function Marketing() {
             </section>
           ) : (
             <>
+              {tab === 0 && (
+                <div className="grid gap-3 sm:grid-cols-3">
+                  {[
+                    ["Website subscribers", data.website],
+                    ["Cooperative opt-ins", data.subscribers],
+                    ["Open enquiries", data.enquiries],
+                  ].map(([label, n]) => (
+                    <div className="rounded-xl border bg-white p-4" key={label}>
+                      <p className="text-xs text-slate-600">{label}</p>
+                      <strong className="mt-2 block text-2xl">{n || 0}</strong>
+                    </div>
+                  ))}
+                </div>
+              )}
               <p className="text-sm leading-relaxed text-slate-600">
                 {tab === 0
-                  ? data.subscribers +
-                    " opt-ins · Each email is sent once per address at the next daily run around 8 am WAT. Schedule a window that includes a run."
+                  ? (data.scheduled
+                      ? "Scheduled delivery runs daily around 8 am WAT. "
+                      : "") +
+                    "Send batch reaches up to 40 recipients at a time. Each issue goes once to each address subscribed by the start time."
                   : tab === 2
                     ? "The largest eligible automatic discount applies. A promotion code replaces automatic pricing. Discounts apply to new quotes only."
                     : "Choose a homepage or cooperative dashboard audience. Dismissed adverts stay hidden on that browser."}
@@ -253,9 +345,7 @@ export function Marketing() {
                         <p className="text-sm text-slate-600">
                           {tab === 2
                             ? discount(c) + " · " + c.redeemed + " redeemed"
-                            : c.audience === "public"
-                              ? "Public homepage"
-                              : audiences[c.audience as keyof typeof audiences]}
+                            : audienceName(c)}
                           {tab === 0 &&
                             " · " + c.sent + " sent · " + c.failed + " failed"}
                         </p>
@@ -276,7 +366,16 @@ export function Marketing() {
                         >
                           {c.launched ? "View" : "Edit"}
                         </Button>
-                        {!c.launched && (
+                        {tab === 0 && state === "Active" && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => ask({ action: "send", c })}
+                          >
+                            Send batch
+                          </Button>
+                        )}
+                        {(!c.launched || tab === 0) && (
                           <Button
                             variant="outline"
                             size="sm"
@@ -311,7 +410,7 @@ export function Marketing() {
           )}
         </>
       )}
-      <Dialog open={!!draft} onOpenChange={(v) => !v && edit(null)}>
+      <Dialog open={!!draft} onOpenChange={(v) => !v && !busy && edit(null)}>
         <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
           {draft && (
             <>
@@ -356,15 +455,40 @@ export function Marketing() {
                     <label>
                       Audience
                       <select
-                        value={draft.audience}
-                        onChange={(e) => patch({ audience: e.target.value })}
+                        value={
+                          draft.config.includeWebsite
+                            ? "combined"
+                            : draft.audience
+                        }
+                        onChange={(e) =>
+                          patch({
+                            audience:
+                              e.target.value === "combined"
+                                ? "all"
+                                : e.target.value,
+                            config: {
+                              ...draft.config,
+                              includeWebsite: e.target.value === "combined",
+                            },
+                          })
+                        }
                       >
+                        {tab === 0 && (
+                          <>
+                            <option value="public">Website subscribers</option>
+                            <option value="combined">
+                              Website and cooperative subscribers
+                            </option>
+                          </>
+                        )}
                         {tab === 3 && (
                           <option value="public">Public homepage</option>
                         )}
                         {Object.entries(audiences).map(([v, n]) => (
                           <option key={v} value={v}>
-                            {n}
+                            {tab === 0 && v === "all"
+                              ? "Cooperative subscribers"
+                              : n}
                           </option>
                         ))}
                       </select>
@@ -465,6 +589,54 @@ export function Marketing() {
                       />
                     </label>
                   )}
+                  {tab === 0 && (
+                    <div className="space-y-3 rounded-xl border border-dashed bg-slate-50 p-4 sm:col-span-2">
+                      {!draft.launched && (
+                        <label>
+                          Newsletter image (optional)
+                          <span className="text-xs leading-5 text-slate-500">
+                            JPG, PNG or WebP up to 3 MB. Upload only artwork
+                            suitable for public sharing.
+                          </span>
+                          <input
+                            type="file"
+                            className="max-w-full bg-white file:mr-3 file:text-blue-700"
+                            accept="image/png,image/jpeg,image/webp"
+                            onChange={(e) => {
+                              const file = e.target.files?.[0];
+                              e.target.value = "";
+                              if (file) upload(file);
+                            }}
+                          />
+                        </label>
+                      )}
+                      {draft.config.image && (
+                        <>
+                          <label>
+                            Image description
+                            <input
+                              required
+                              maxLength={180}
+                              className="bg-white"
+                              value={draft.config.alt || ""}
+                              placeholder="Describe the image for readers who cannot see it"
+                              onChange={(e) => option({ alt: e.target.value })}
+                            />
+                          </label>
+                          {!draft.launched && (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              type="button"
+                              onClick={() => option({ image: "", alt: "" })}
+                            >
+                              Remove image
+                            </Button>
+                          )}
+                        </>
+                      )}
+                    </div>
+                  )}
                   {tab === 3 && (
                     <label className="sm:col-span-2">
                       Action
@@ -493,7 +665,21 @@ export function Marketing() {
                     <p className="mb-3 text-xs font-medium uppercase tracking-widest text-blue-800">
                       Preview · CoovantaOS
                     </p>
+                    {tab === 0 && (
+                      <img
+                        className="mb-4 w-36 rounded bg-white"
+                        src={logoUrl}
+                        alt="CoovantaOS"
+                      />
+                    )}
                     <strong>{draft.title || "Your title"}</strong>
+                    {tab === 0 && draft.config.image && (
+                      <img
+                        className="mt-3 w-full rounded-lg"
+                        src={newsletterImage(draft.config.image)}
+                        alt={draft.config.alt || "Newsletter preview"}
+                      />
+                    )}
                     <p className="mt-2 whitespace-pre-wrap leading-relaxed">
                       {tab === 2
                         ? discount(draft)
@@ -501,7 +687,7 @@ export function Marketing() {
                     </p>
                     {tab === 0 && (
                       <small className="mt-3 block">
-                        Email preferences · Unsubscribe
+                        {contact} · Unsubscribe
                       </small>
                     )}
                   </div>
@@ -531,19 +717,34 @@ export function Marketing() {
             {action === "activate"
               ? "Activate campaign?"
               : action === "delete"
-                ? "Delete draft?"
-                : action === "pause"
-                  ? "Pause campaign?"
-                  : prompt?.value
-                    ? "Enable automatic reminders?"
-                    : "Pause automatic reminders?"}
+                ? "Delete campaign?"
+                : action === "send"
+                  ? "Send this batch?"
+                  : action === "pause"
+                    ? "Pause campaign?"
+                    : prompt?.value
+                      ? "Enable automatic reminders?"
+                      : "Pause automatic reminders?"}
           </DialogTitle>
           <DialogDescription>
             {prompt?.c?.title ||
               "This changes reminder delivery for all eligible cooperatives."}{" "}
+            {action === "delete" &&
+              " This removes the campaign and stops future delivery. Messages already sent or in progress cannot be recalled."}
+            {action === "send" &&
+              prompt?.c &&
+              " Send up to 40 emails now to " +
+                audienceName(prompt.c).toLowerCase() +
+                " who have not received this issue."}
             {action === "activate" &&
               tab === 0 &&
-              "Eligible subscribers will receive this email in the scheduled window."}
+              prompt?.c &&
+              " Audience · " +
+                audienceName(prompt.c) +
+                ". " +
+                (data.scheduled
+                  ? "Delivery begins during the scheduled window."
+                  : "Use Send batch to deliver this issue.")}
           </DialogDescription>
           <div className="flex justify-end gap-2">
             <Button variant="outline" onClick={() => ask(undefined)}>
@@ -551,11 +752,18 @@ export function Marketing() {
             </Button>
             <Button
               disabled={busy}
+              variant={action === "delete" ? "destructive" : "default"}
               onClick={() =>
                 prompt && run(prompt.action, prompt.c, prompt.value)
               }
             >
-              Confirm
+              {busy
+                ? "Working…"
+                : action === "delete"
+                  ? "Delete campaign"
+                  : action === "send"
+                    ? "Send batch"
+                    : "Confirm"}
             </Button>
           </div>
         </DialogContent>

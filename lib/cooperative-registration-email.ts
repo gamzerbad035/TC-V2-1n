@@ -1,3 +1,4 @@
+import {brandedMail} from "./email-brand"
 const escape = (value: string) =>
   value.replace(
     /[&<>"']/g,
@@ -7,7 +8,7 @@ const escape = (value: string) =>
       ]!,
   );
 export function registrationEmail(title: string, content: string) {
-  return `<!doctype html><html><body style="margin:0;background:#f1f5f9;font-family:Arial,sans-serif;color:#182638"><table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td align="center" style="padding:40px 16px"><table role="presentation" width="100%" style="max-width:560px;background:#fff;border-radius:16px;overflow:hidden" cellspacing="0" cellpadding="0"><tr><td style="padding:28px 32px;background:#062363;color:#fff;font-size:24px;font-weight:bold">CoovantaOS</td></tr><tr><td style="padding:32px"><h1 style="margin:0 0 20px;font-size:24px;line-height:1.3">${escape(title)}</h1>${content}<p style="margin-top:28px;font-size:13px;color:#64748b">Need help? <a style="color:#0055e7" href="mailto:info@coovantaos.com.ng">Contact support</a></p></td></tr><tr><td style="padding:20px 32px;background:#f8fafc;color:#64748b;font-size:12px">CoovantaOS · Cooperative management</td></tr></table></td></tr></table></body></html>`;
+  return brandedMail(title,content)
 }
 export function registrationCodeEmail(code: string) {
   return {

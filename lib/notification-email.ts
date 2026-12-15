@@ -1,3 +1,4 @@
+import { brandedMail } from "./email-brand";
 import { createAdminClient } from "@/lib/supabase/server";
 import { clientDevice } from "@/lib/client-device";
 const escape = (v: unknown) =>
@@ -9,8 +10,18 @@ const escape = (v: unknown) =>
       ]!,
   );
 export function notificationEmail(title: string, paragraphs: string[]) {
-  const text = [title, ...paragraphs, "CoovantaOS"].join("\n\n");
-  const html = `<!doctype html><html><body style="margin:0;background:#f3f5fa;font-family:Arial,sans-serif;color:#18243b"><main style="max-width:600px;margin:32px auto;background:white;border-radius:16px;overflow:hidden"><header style="padding:24px 32px;background:#0055E7;color:white;font-weight:bold;font-size:22px">CoovantaOS</header><section style="padding:32px"><h1 style="font-size:22px;margin-top:0">${escape(title)}</h1>${paragraphs.map((p) => `<p style="line-height:1.7;white-space:pre-wrap">${escape(p)}</p>`).join("")}</section><footer style="padding:20px 32px;background:#f8f9fc;color:#657187;font-size:12px">Account notification · CoovantaOS</footer></main></body></html>`;
+  const text = [title, ...paragraphs].join("\n\n");
+  const html = brandedMail(
+    title,
+    paragraphs
+      .map(
+        (p) =>
+          '<p style="line-height:1.7;white-space:pre-wrap">' +
+          escape(p) +
+          "</p>",
+      )
+      .join(""),
+  );
   return { text, html };
 }
 /** Claim before delivery. An ambiguous provider response is never blindly resent. */
@@ -24,6 +35,7 @@ export async function sendTrackedNotification(input: {
   paragraphs: string[];
   html?: string;
   campaign?: string;
+  unsubscribeUrl?: string;
 }) {
   try {
     const db = createAdminClient();
@@ -36,6 +48,7 @@ export async function sendTrackedNotification(input: {
         organization_id: input.org || null,
         member_id: input.member || null,
         status: "sending",
+        campaign_id: input.campaign || null,
         ...((input.event.startsWith("activity.") ||
           [
             "login.success",
@@ -51,7 +64,6 @@ export async function sendTrackedNotification(input: {
               inbox_message: input.paragraphs
                 .slice(0, input.campaign ? -1 : undefined)
                 .join("\n\n"),
-              campaign_id: input.campaign || null,
             }
           : {}),
       })
@@ -73,6 +85,7 @@ export async function sendTrackedNotification(input: {
     const result = await sendEmail({
       to: input.email,
       subject: input.title,
+      unsubscribeUrl: input.unsubscribeUrl,
       ...notificationEmail(input.title, input.paragraphs),
       ...(input.html ? { html: input.html } : {}),
     });

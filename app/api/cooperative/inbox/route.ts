@@ -102,14 +102,22 @@ export async function POST(r: Request) {
     const db = createAdminClient(),
       scope = { organization_id: a.organizationId, user_id: a.userId };
     if (field === "subscribed") {
+      const token = randomUUID();
       const { error } = await db.from("engagement_preferences").upsert({
         ...scope,
         subscribed: value,
         email: a.email,
-        token: randomUUID(),
+        token,
         updated_at: new Date().toISOString(),
       });
-      return error ? fail() : Response.json({ ok: true });
+      if (error) return fail();
+      if (!value) {
+        const stopped = await db.rpc("unsubscribe_marketing", {
+          p_token: token,
+        });
+        if (stopped.error || !stopped.data) return fail();
+      }
+      return Response.json({ ok: true });
     }
     if (
       !["seen", "archived", "starred"].includes(field) ||

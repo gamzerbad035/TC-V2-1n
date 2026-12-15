@@ -202,7 +202,7 @@ test("a disabled scheduler or unauthorised request sends no mail, active schedul
   const calls = [],
     sent = new Set();
   const state = (globalThis.__engage = {
-    termEnd: new Date(Date.now()+86400000).toISOString(),
+    termEnd: new Date(Date.now() + 86400000).toISOString(),
     enabled: false,
     consent: false,
     send: async (d) => {
@@ -225,10 +225,10 @@ test("a disabled scheduler or unauthorised request sends no mail, active schedul
           "export const siteUrl=()=> 'https://example.invalid'",
         "@/lib/notification-email":
           "export const sendTrackedNotification=d=>globalThis.__engage.send(d);export const notificationEmail=()=>({html:'fixture'})",
-        "@/lib/supabase/server": `export function createAdminClient(){return {from(table){
+        "@/lib/supabase/server": `export function createAdminClient(){return {rpc:async()=>({data:globalThis.__engage.consent?[{organization_id:'org',user_id:'user',email:'optin@example.invalid',token:'token',event_key:'campaign:issue:1'}]:[]}),from(table){
  const s=globalThis.__engage
- const org={id:'org',name:'Example',status:'active',subscription_status:'active',subscription_plan:'basic_monthly',subscription_end_date:s.termEnd}
- const q={select:()=>q,order:()=>q,in:()=>q,eq:()=>q,lte:()=>q,gte:()=>q,gt:()=>q,is:()=>q,range:()=>q,
+ const org={id:'org',user_id:'user',email:'optin@example.invalid',name:'Example',status:'active',subscription_status:'active',subscription_plan:'basic_monthly',subscription_end_date:s.termEnd}
+ const q={delete:()=>q,select:()=>q,order:()=>q,in:()=>q,eq:()=>q,lte:()=>q,gte:()=>q,gt:()=>q,is:()=>q,range:()=>q,
  single:async()=>({data:{reminders:s.enabled}}),
  maybeSingle:async()=>({data:table==='notification_email_deliveries'||table==='engagement_preferences'&&!s.consent?null:org}),
  then:resolve=>resolve({data:table==='organizations'?[org]:table==='engagement_preferences'?[{organization_id:'org',token:'token',organizations:org,email:'optin@example.invalid'}]:[{kind:'newsletter',id:'issue',audience:'basic',title:'Hello',body:'World'}]})}
@@ -266,4 +266,184 @@ test("a disabled scheduler or unauthorised request sends no mail, active schedul
     if (old === undefined) delete process.env.CRON_SECRET;
     else process.env.CRON_SECRET = old;
   }
+});
+test("website confirmation, scoped consent, deduplication, unsubscribe and campaign deletion preserve history", async () => {
+  const db = new PGlite();
+  try {
+    for (const f of [
+      "tests/fixtures/schema.sql",
+      ...[
+        "20261018120121_professional_admin_communications",
+        "20261019163155_verified_subscription_checkout",
+        "20261024142011_notification_email_delivery",
+        "20261215120000_workspace_engagement",
+        "20261215223000_website_newsletter",
+      ].map((n) => "supabase/migrations/" + n + ".sql"),
+    ])
+      await db.exec(readFileSync(f, "utf8"));
+    const rows = async (sql) => (await db.query(sql)).rows;
+    const queue = () =>
+      rows(
+        "select * from newsletter_queue((select id from engagement_campaigns limit 1),40)",
+      );
+    await db.exec(`insert into newsletter_requests(token_hash,email,subscribe,message) values(repeat('a',64),'reader@example.invalid',true,null),(repeat('b',64),'visitor@example.invalid',false,'How do I register?');
+ insert into newsletter_requests values(repeat('c',64),'expired@example.invalid',true,null,now()-interval '1 day');
+ select confirm_newsletter_request(repeat('b',64));select confirm_newsletter_request(repeat('c',64));`);
+    assert.equal((await rows("select * from website_enquiries")).length, 1);
+    assert.equal(
+      (await rows("select * from newsletter_subscribers")).length,
+      0,
+    );
+    await db.exec("select confirm_newsletter_request(repeat('a',64))");
+    assert.equal(
+      (
+        await rows(
+          "select confirm_newsletter_request(repeat('a',64)) as result",
+        )
+      )[0].result,
+      null,
+    );
+    await db.exec(`insert into engagement_campaigns(kind,title,body,audience,starts_at,ends_at,active,launched)
+ values('newsletter','My issue','Message','public',now(),now()+interval '1 day',true,true);`);
+    const [visitor] = await queue();
+    assert.equal(visitor.email, "reader@example.invalid");
+    assert.equal(visitor.organization_id, null);
+    await db.exec(`insert into organizations(cooperative_id,name,slug,email,status,subscription_plan,subscription_status) values('COOP0000001','Fixture','fixture','admin@example.invalid','active','basic_monthly','active');
+ insert into auth.users(id,email) values(gen_random_uuid(),'reader@example.invalid');
+ insert into organization_admins(organization_id,user_id,email,full_name) select o.id,u.id,u.email,'Test Admin' from organizations o,auth.users u;
+ insert into engagement_preferences(organization_id,user_id,email,subscribed) select organization_id,user_id,email,true from organization_admins;
+ insert into newsletter_subscribers(email) values('guest@example.invalid');
+ update engagement_campaigns set audience='all',starts_at=now();`);
+    assert.equal((await queue()).length, 1);
+    await db.exec(
+      `update engagement_campaigns set config='{"includeWebsite":true}';insert into newsletter_subscribers(email,confirmed_at) values('late@example.invalid',now()+interval '5 minutes')`,
+    );
+    const both = await queue();
+    assert.equal(both.length, 2);
+    assert.ok(both.find((r) => r.email === visitor.email).organization_id);
+    await db.query("select unsubscribe_marketing($1)", [visitor.token]);
+    assert.deepEqual(
+      (await queue()).map((x) => x.email),
+      ["guest@example.invalid"],
+    );
+    await db.exec("update engagement_campaigns set active=false");
+    assert.equal((await queue()).length, 0);
+    await db.exec(`update engagement_campaigns set active=true;
+ insert into notification_email_deliveries(event_key,event,recipient,status,campaign_id) select q.event_key,'marketing.newsletter',q.email,'sent',c.id from engagement_campaigns c cross join lateral newsletter_queue(c.id,40) q`);
+    assert.equal((await queue()).length, 0);
+    await db.exec("delete from engagement_campaigns");
+    assert.deepEqual(
+      await rows(
+        "select campaign_id,status from notification_email_deliveries",
+      ),
+      [{ campaign_id: null, status: "sent" }],
+    );
+    await db.exec("set role anon");
+    for (const sql of [
+      "select * from newsletter_subscribers",
+      "select * from newsletter_requests",
+      "select * from website_enquiries",
+      "select * from newsletter_queue(null,40)",
+      "select confirm_newsletter_request('x')",
+      "select unsubscribe_marketing(null)",
+    ])
+      await assert.rejects(rows(sql), /permission denied/);
+  } finally {
+    await db.close();
+  }
+});
+test("newsletter images require a hosted file and escaped alt text and retain the brand and preference link", async () => {
+  const { newsletterMail, campaignInput } = await bundle(
+    'export * from "./lib/newsletter-mail";export * from "./lib/engagement";',
+  );
+  const issue = {
+    kind: "newsletter",
+    audience: "public",
+    title: "December <news>",
+    body: "New <script>issue",
+    starts_at: new Date().toISOString(),
+    ends_at: new Date(Date.now() + 86400000).toISOString(),
+    config: {
+      image: "00000000-0000-0000-0000-000000000000.jpg",
+      alt: 'Photo " onclick="test',
+    },
+  };
+  for (const image of [
+    "javascript:alert(1)",
+    "https://example.invalid/p.png",
+    "../logo.jpg",
+  ])
+    assert.throws(() =>
+      campaignInput({ ...issue, config: { image, alt: "Example" } }),
+    );
+  assert.throws(() =>
+    campaignInput({ ...issue, config: { image: issue.config.image } }),
+  );
+  const { html } = newsletterMail(
+    campaignInput(issue),
+    "https://coovantaos.com.ng/unsubscribe?token=test",
+  );
+  assert.doesNotMatch(html, /<script>|" onclick="/);
+  for (const text of [
+    "#0055E7",
+    "coovantaos-logo.png",
+    "info@coovantaos.com.ng",
+    "+234 706 059 6914",
+    "Ikeja, Lagos",
+    issue.config.image,
+    "Unsubscribe",
+  ])
+    assert.ok(html.includes(text), text);
+});
+test("marketing routes require a platform session and allow deleting a launched issue only for email campaigns", async () => {
+  const s = (globalThis.__marketing = { actor: null, queries: [] });
+  try {
+    const { POST } = await bundle(
+      'export {POST} from "./app/api/super_admin/marketing/route"',
+      {
+        "@/lib/supabase/server": `export function createAdminClient(){return{from:()=>{const q={delete(){return q},or(f){globalThis.__marketing.queries.push(f);return q},eq(){return q},select(){return q},single(){return {data:{id:"issue"}}}};return q}}}`,
+        "@/lib/console/server":
+          "export const recordAdminEvent=async()=>true,platformActor=async()=>globalThis.__marketing.actor,consoleSettings=async()=>({})",
+        "@/lib/email": "export const sendEmail=()=>{throw Error()}",
+        "@/lib/newsletter-delivery":
+          "export const deliverIssue=()=>{throw Error()}",
+        "@/lib/auth-actions": "export const allowAuthRequest=async()=>true",
+      },
+    );
+    const run = () =>
+      POST(
+        new Request("https://example.invalid", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ action: "delete", id: "issue" }),
+        }),
+      );
+    assert.equal((await run()).status, 403);
+    assert.deepEqual(s.queries, []);
+    s.actor = { userId: "admin" };
+    assert.equal((await run()).status, 200);
+    assert.deepEqual(s.queries, [
+      "launched.eq.false,kind.in.(newsletter,update)",
+    ]);
+  } finally {
+    delete globalThis.__marketing;
+  }
+});
+test("email clients can post one-click unsubscribe and GET never changes preferences", async () => {
+  const token = "00000000-0000-4000-8000-000000000000";
+  const route = await bundle('export * from "./app/api/unsubscribe/route"', {
+    "@/lib/supabase/server":
+      'export const createAdminClient=()=>({rpc:(name,args)=>({data:name==="unsubscribe_marketing"&&args.p_token==="00000000-0000-4000-8000-000000000000"})})',
+  });
+  assert.equal(route.GET, undefined);
+  const request = (body) =>
+    new Request("https://example.invalid/api/unsubscribe?token=" + token, {
+      method: "POST",
+      body,
+    });
+  assert.equal((await route.POST(request(""))).status, 400);
+  assert.equal(
+    (await route.POST(request("List-Unsubscribe=One-Click"))).status,
+    200,
+  );
 });

@@ -208,6 +208,12 @@ test("email acceptance requires a provider message ID and preserves the plain-te
   });
   assert.equal(accepted.success, true);
   assert.equal(accepted.messageId, "accepted-id");
-  assert.equal(state.sent.text, "Setup instructions");
+  assert.ok(state.sent.text.startsWith("Setup instructions\n"));assert.match(state.sent.text, /info@coovantaos\.com\.ng/);assert.match(state.sent.html,/coovantaos-logo\.png/);
+  const url="https://coovantaos.com.ng/api/unsubscribe?token=fixture"
+  assert.equal(state.sent.headers["List-Unsubscribe"],undefined)
+  await sendEmail({to:"newsletter@example.invalid",subject:"Issue",html:state.sent.html,unsubscribeUrl:url})
+  assert.equal(state.sent.headers["List-Unsubscribe"],"<"+url+">")
+  assert.equal(state.sent.headers["List-Unsubscribe-Post"],"List-Unsubscribe=One-Click")
+  assert.equal(state.sent.html.match(/coovantaos-logo/g).length,1)
   delete globalThis.__providerSend;
 });

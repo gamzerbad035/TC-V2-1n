@@ -170,6 +170,9 @@ importers:
       resend:
         specifier: 6.6.0
         version: 6.6.0(@react-email/render@2.0.4(react-dom@19.2.0(react@19.2.0))(react@19.2.0))
+      sharp:
+        specifier: 0.34.5
+        version: 0.34.5
       sonner:
         specifier: ^1.7.4
         version: 1.7.4(react-dom@19.2.0(react@19.2.0))(react@19.2.0)
