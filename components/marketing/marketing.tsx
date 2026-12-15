@@ -246,7 +246,13 @@ export function Marketing() {
               </p>
             )}
           {tab === 4 ? (
-            <Contacts refresh={() => mutate()} />
+            <Contacts
+              refresh={() => mutate()}
+              compose={() => {
+                choose(0);
+                edit({ ...blank("newsletter"), audience: "public" });
+              }}
+            />
           ) : tab === 1 ? (
             <section className="rounded-2xl border bg-white p-6">
               <div className="flex flex-wrap items-center justify-between gap-4">

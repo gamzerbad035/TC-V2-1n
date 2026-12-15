@@ -1,6 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useTurnstile } from "@/components/auth/turnstile";
+import { PublicHelp } from "@/components/support/public-help";
+import { useEffect, useRef, useState } from "react";
 import {
   Building2,
   CheckCircle2,
@@ -68,24 +70,49 @@ export default function ContactPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitSuccess, setSubmitSuccess] = useState(false);
 
+  const [error, setError] = useState("");
+  const requestId = useRef("");
+  const bot = useTurnstile("contact");
+  useEffect(() => {
+    if (!submitSuccess) return;
+    const card = document.getElementById("contact-form");
+    card?.focus({ preventScroll: true });
+    card?.scrollIntoView({ block: "start", behavior: "instant" });
+  }, [submitSuccess]);
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (isSubmitting || !bot.ready) return;
     const form = e.currentTarget;
     setIsSubmitting(true);
-
-    const data = new FormData(form);
-    const subject = String(data.get("subject") || "Custom features inquiry");
-    const body = [
-      `Name: ${data.get("firstName")} ${data.get("lastName")}`,
-      `Email: ${data.get("email")}`,
-      `Phone: ${data.get("phone") || "Not provided"}`,
-      `Cooperative: ${data.get("cooperative") || "Not provided"}`,
-      "",
-      String(data.get("message") || ""),
-    ].join("\n");
-    window.location.href = `mailto:info@coovantaos.com.ng?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-    setIsSubmitting(false);
-    setSubmitSuccess(true);
+    setError("");
+    try {
+      requestId.current ||= crypto.randomUUID();
+      const response = await fetch("/api/contact", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...Object.fromEntries(new FormData(form)),
+          requestId: requestId.current,
+          turnstileToken: bot.token,
+        }),
+      });
+      const result = await response.json();
+      if (!response.ok || result.ok !== true) {
+        setError(
+          result.error || "We couldn’t send your message. Please try again.",
+        );
+        return;
+      }
+      requestId.current = "";
+      setSubmitSuccess(true);
+    } catch {
+      setError(
+        "We couldn’t confirm your message was sent. Check your connection and try again.",
+      );
+    } finally {
+      setIsSubmitting(false);
+      bot.reset();
+    }
   };
 
   return (
@@ -102,8 +129,8 @@ export default function ContactPage() {
               Let&apos;s talk about your cooperative
             </h1>
             <p className="mx-auto mt-5 max-w-2xl text-pretty text-lg leading-relaxed text-muted-foreground">
-              Have questions about CoovantaOS or want a demo? Our team is here to
-              help your cooperative succeed.
+              Have questions about CoovantaOS or want a demo? Our team is here
+              to help your cooperative succeed.
             </p>
           </div>
         </section>
@@ -172,7 +199,7 @@ export default function ContactPage() {
                           <a
                             key={line}
                             href={channel.href}
-                            className="block text-muted-foreground transition-colors hover:text-primary"
+                            className="block break-words text-muted-foreground transition-colors hover:text-primary"
                           >
                             {line}
                           </a>
@@ -191,129 +218,164 @@ export default function ContactPage() {
                   </li>
                 ))}
               </ul>
+              <PublicHelp inline />
             </div>
 
             <div
               id="contact-form"
-              className="scroll-mt-24 rounded-2xl border border-border bg-card p-6 shadow-sm sm:p-8"
+              tabIndex={-1}
+              className="min-w-0 scroll-mt-24 self-start rounded-2xl border border-border bg-card p-6 shadow-sm sm:p-8"
             >
-              <h2 className="text-2xl font-semibold tracking-tight text-foreground">
-                Send us a message
-              </h2>
-              <p className="mt-2 leading-relaxed text-muted-foreground">
-                Tell us what you need. Your email app will open with a draft to
-                review and send to our team.
-              </p>
+              {submitSuccess ? (
+                <div role="status" className="space-y-4">
+                  <CheckCircle2 className="size-9 text-primary" />
+                  <h2 className="text-2xl font-semibold">Message sent</h2>
+                  <p className="leading-relaxed text-muted-foreground">
+                    Thank you for contacting CoovantaOS. Our team usually
+                    replies by email within 24 hours.
+                  </p>
+                  <Button
+                    variant="outline"
+                    onClick={() => setSubmitSuccess(false)}
+                  >
+                    Send another message
+                  </Button>
+                </div>
+              ) : (
+                <>
+                  <h2 className="text-2xl font-semibold tracking-tight text-foreground">
+                    Send us a message
+                  </h2>
+                  <p className="mt-2 leading-relaxed text-muted-foreground">
+                    Tell us how we can help. We’ll reply to the email address
+                    you provide.
+                  </p>
+                  <form
+                    className="mt-8 space-y-5"
+                    onSubmit={handleSubmit}
+                    method="post"
+                  >
+                    <fieldset
+                      disabled={isSubmitting}
+                      className="min-w-0 space-y-5"
+                    >
+                      <div className="grid gap-5 sm:grid-cols-2">
+                        <div className="space-y-2">
+                          <Label htmlFor="firstName">First name</Label>
+                          <Input
+                            id="firstName"
+                            name="firstName"
+                            maxLength={60}
+                            placeholder="John"
+                            required
+                            className="h-11"
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <Label htmlFor="lastName">Last name</Label>
+                          <Input
+                            id="lastName"
+                            name="lastName"
+                            maxLength={60}
+                            placeholder="Doe"
+                            required
+                            className="h-11"
+                          />
+                        </div>
+                      </div>
 
-              {submitSuccess && (
-                <Alert className="mt-6 border-primary/30 bg-accent">
-                  <CheckCircle2 className="size-4 text-primary" />
-                  <AlertDescription className="text-foreground">
-                    Your email draft is ready. Send it from your email app to
-                    contact our team. If it did not open, email
-                    info@coovantaos.com.ng directly.
-                  </AlertDescription>
-                </Alert>
+                      <div className="grid gap-5 sm:grid-cols-2">
+                        <div className="space-y-2">
+                          <Label htmlFor="email">Email address</Label>
+                          <Input
+                            id="email"
+                            name="email"
+                            maxLength={254}
+                            type="email"
+                            placeholder="john@example.com"
+                            required
+                            className="h-11"
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <Label htmlFor="phone">Phone (optional)</Label>
+                          <Input
+                            id="phone"
+                            name="phone"
+                            maxLength={32}
+                            type="tel"
+                            placeholder="+234 XXX XXX XXXX"
+                            className="h-11"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label htmlFor="cooperative">
+                          Cooperative name (optional)
+                        </Label>
+                        <Input
+                          id="cooperative"
+                          name="cooperative"
+                          maxLength={120}
+                          placeholder="ABC Staff Cooperative Society"
+                          className="h-11"
+                        />
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label htmlFor="subject">Subject</Label>
+                        <Input
+                          id="subject"
+                          name="subject"
+                          maxLength={120}
+                          placeholder="How can we help you?"
+                          required
+                          className="h-11"
+                        />
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label htmlFor="message">Message</Label>
+                        <Textarea
+                          id="message"
+                          name="message"
+                          maxLength={1000}
+                          placeholder="Tell us more about your inquiry..."
+                          rows={5}
+                          required
+                        />
+                      </div>
+
+                      <p className="text-sm text-muted-foreground">
+                        Up to 1,000 characters. Please leave out passwords and
+                        account details.
+                      </p>
+                      {bot.field}
+                      {error && (
+                        <Alert variant="destructive">
+                          <AlertDescription>{error}</AlertDescription>
+                        </Alert>
+                      )}
+                      <Button
+                        type="submit"
+                        size="lg"
+                        className="w-full"
+                        disabled={isSubmitting || !bot.ready}
+                      >
+                        {isSubmitting ? (
+                          <>
+                            <Loader2 className="mr-2 size-4 animate-spin" />
+                            Sending…
+                          </>
+                        ) : (
+                          "Send message"
+                        )}
+                      </Button>
+                    </fieldset>
+                  </form>
+                </>
               )}
-
-              <form className="mt-8 space-y-5" onSubmit={handleSubmit}>
-                <div className="grid gap-5 sm:grid-cols-2">
-                  <div className="space-y-2">
-                    <Label htmlFor="firstName">First name</Label>
-                    <Input
-                      id="firstName"
-                      name="firstName"
-                      placeholder="John"
-                      required
-                      className="h-11"
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="lastName">Last name</Label>
-                    <Input
-                      id="lastName"
-                      name="lastName"
-                      placeholder="Doe"
-                      required
-                      className="h-11"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid gap-5 sm:grid-cols-2">
-                  <div className="space-y-2">
-                    <Label htmlFor="email">Email address</Label>
-                    <Input
-                      id="email"
-                      name="email"
-                      type="email"
-                      placeholder="john@example.com"
-                      required
-                      className="h-11"
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="phone">Phone (optional)</Label>
-                    <Input
-                      id="phone"
-                      name="phone"
-                      type="tel"
-                      placeholder="+234 XXX XXX XXXX"
-                      className="h-11"
-                    />
-                  </div>
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="cooperative">
-                    Cooperative name (optional)
-                  </Label>
-                  <Input
-                    id="cooperative"
-                    name="cooperative"
-                    placeholder="ABC Staff Cooperative Society"
-                    className="h-11"
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="subject">Subject</Label>
-                  <Input
-                    id="subject"
-                    name="subject"
-                    placeholder="How can we help you?"
-                    required
-                    className="h-11"
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="message">Message</Label>
-                  <Textarea
-                    id="message"
-                    name="message"
-                    placeholder="Tell us more about your inquiry..."
-                    rows={5}
-                    required
-                  />
-                </div>
-
-                <Button
-                  type="submit"
-                  size="lg"
-                  className="w-full"
-                  disabled={isSubmitting}
-                >
-                  {isSubmitting ? (
-                    <>
-                      <Loader2 className="mr-2 size-4 animate-spin" />
-                      Preparing email…
-                    </>
-                  ) : (
-                    "Prepare email"
-                  )}
-                </Button>
-              </form>
             </div>
           </div>
         </section>
