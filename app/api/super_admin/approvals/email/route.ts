@@ -5,6 +5,7 @@ import { allowAuthRequest } from "@/lib/auth-actions";
 import {
   primaryRegistrationEmail,
   sendRegistrationOpened,
+  sendConfirmedRegistration,
   sendRegistrationDecision,
 } from "@/lib/cooperative-registration-notifications";
 export async function POST(request: Request) {
@@ -44,7 +45,18 @@ export async function POST(request: Request) {
       );
     const attempt = crypto.randomUUID();
     let sent = false;
-    if (org.status === "pending") {
+    if (org.status === "pending" && org.subscription_plan !== "trial") {
+      const delivery = await sendConfirmedRegistration(org.id, attempt);
+      if (delivery === null)
+        return NextResponse.json(
+          {
+            error:
+              "A confirmed registration payment is required before sending the application receipt.",
+          },
+          { status: 409 },
+        );
+      sent = delivery;
+    } else if (org.status === "pending") {
       const email = await primaryRegistrationEmail(org.id);
       if (email)
         sent = await sendRegistrationOpened(

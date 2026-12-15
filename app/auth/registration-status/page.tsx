@@ -1,12 +1,28 @@
 "use client";
+import { PublicHelp } from "@/components/support/public-help";
 import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { AuthLayout } from "@/components/auth/auth-layout";
+import { Logo } from "@/components/landing/logo";
+import { AppLoading } from "@/components/shared/page-loading";
+import {
+  ArrowLeft,
+  CheckCircle2,
+  CircleAlert,
+  Clock3,
+  CreditCard,
+  RefreshCw,
+  FlaskConical,
+} from "lucide-react";
+import {
+  SUBSCRIPTION_PLANS,
+  type SubscriptionPlan,
+} from "@/lib/utils/subscription";
 export default function RegistrationStatus() {
   const [data, setData] = useState<any>(null),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
+  const [paying, setPaying] = useState(false);
   const autoChecks = useRef(0);
   useEffect(() => {
     if (
@@ -46,6 +62,7 @@ export default function RegistrationStatus() {
     void refresh();
   }, []);
   async function pay() {
+    setPaying(true);
     setBusy(true);
     setError("");
     try {
@@ -65,130 +82,263 @@ export default function RegistrationStatus() {
       setError(error instanceof Error ? error.message : "Please retry.");
     } finally {
       setBusy(false);
+      setPaying(false);
     }
   }
   const paid =
     data?.invoice?.status === "completed" && data.invoice.mode === "live";
   const trial = data?.organization?.subscription_plan === "trial";
   const approved = data?.organization?.status === "active";
-  const trialEnd = trial && approved && data.organization.subscription_end_date
-    ? new Date(data.organization.subscription_end_date)
-    : null;
+  const trialEnd =
+    trial && approved && data.organization.subscription_end_date
+      ? new Date(data.organization.subscription_end_date)
+      : null;
   const expired = trialEnd && trialEnd.getTime() <= Date.now();
   const rejected = data?.organization?.status === "rejected";
+  if (!data && !error)
+    return <AppLoading label="Checking registration status" />;
+  const org = data?.organization;
+  const invoice = data?.invoice;
+  const plan = SUBSCRIPTION_PLANS[org?.subscription_plan as SubscriptionPlan];
+  const test =
+    invoice?.mode === "test" && invoice.status === "test" && !!invoice.paid_at;
+  const testReview = test && data.billingMode === "test";
+  const canPay =
+    !!org &&
+    org.status === "pending" &&
+    !trial &&
+    !paid &&
+    !invoice?.paid_at &&
+    data.paymentState === "unpaid";
+  function status() {
+    if (!org)
+      return {
+        title: "Registration status unavailable",
+        body: "Try again or contact support with your Cooperative ID.",
+        icon: CircleAlert,
+      };
+    if (rejected)
+      return {
+        title: "Application not approved",
+        icon: CircleAlert,
+        body:
+          (org.rejection_reason || "Contact support for more information.") +
+          (paid
+            ? " Support will review your payment separately. No automatic refund has been issued."
+            : ""),
+      };
+    if (expired)
+      return {
+        title: "Your trial has ended",
+        body: "Sign in to choose a subscription plan for your cooperative.",
+        icon: Clock3,
+      };
+    if (approved)
+      return {
+        title: trial
+          ? "Your seven-day trial is active"
+          : "Registration approved",
+        body: "Your workspace is ready. Sign in with your Cooperative ID and password.",
+        icon: CheckCircle2,
+      };
+    if (testReview)
+      return {
+        title: "Test application submitted",
+        body: "Your test payment was verified. No funds were collected. We’ll email you when the review is complete.",
+        icon: FlaskConical,
+      };
+    if (test)
+      return {
+        title: "Test payment recorded",
+        body: "This transaction was made in test mode. Contact support with your reference before making a payment.",
+        icon: CircleAlert,
+      };
+    if (paid)
+      return {
+        title: "Application submitted",
+        body: "We’ve confirmed your payment. We’ll review your registration and email you with a decision, usually within 24–48 hours. Your subscription starts upon approval.",
+        icon: CheckCircle2,
+      };
+    if (trial)
+      return {
+        title: "Registration received",
+        body: "We’ll email you when your trial is ready. No payment is required.",
+        icon: Clock3,
+      };
+    if (canPay)
+      return {
+        title: "Continue to payment",
+        body: "Your details are saved. We’ll submit your application for review as soon as Paystack confirms your payment.",
+        icon: CreditCard,
+      };
+    if (data.paymentState === "review_required")
+      return {
+        title: "Payment needs review",
+        body: "Please contact support with your payment reference before trying again.",
+        icon: CircleAlert,
+      };
+    return {
+      title: "Confirming your payment",
+      body:
+        data.verificationError ||
+        "We’re waiting for confirmation from Paystack. Please don’t pay again.",
+      icon: Clock3,
+    };
+  }
+  const { title, body, icon: Icon } = status();
   return (
-    <AuthLayout
-      title={
-        approved
-          ? trialEnd ? (expired ? "Your trial has ended" : "Your seven-day trial is active") : "Registration approved"
-          : rejected
-            ? "Registration decision"
-            : paid
-              ? "Payment successful"
-              : data?.paymentState === "test"
-                ? "Test payment successful"
-                : data?.paymentState === "review_required"
-                  ? "Payment under review"
-                  : ["checking", "unavailable"].includes(data?.paymentState)
-                    ? "Confirming your payment"
-                    : "Complete your subscription"
-      }
-      subtitle={
-        approved
-          ? "Welcome to your cooperative workspace."
-          : paid || trial
-            ? "Thank you for choosing CoovantaOS."
-            : "One final step to get started."
-      }
-    >
-      <div className="space-y-5 text-sm text-slate-200">
-        {data && (
-          <>
-            <div className="rounded-xl border border-white/15 bg-white/5 p-4">
-              <p className="font-semibold">{data.organization.name}</p>
-              <p className="mt-2 font-mono">
-                {data.organization.cooperative_id}
-              </p>
-              {trialEnd && (
-                <p className="mt-2">
-                  {expired ? "Trial ended " : "Trial ends "}
-                  <time dateTime={trialEnd.toISOString()}>
-                    {trialEnd.toLocaleString("en-NG", {
-                      timeZone: "Africa/Lagos", dateStyle: "medium", timeStyle: "short",
-                    })} WAT
-                  </time>
-                </p>
-              )}
-              {data.invoice && (
-                <p className="mt-2 break-all text-xs">
-                  Payment reference: {data.invoice.reference}
-                </p>
-              )}
+    <div data-registration="" className="min-h-dvh bg-[#f3f7fc] pb-24 text-[#092353]">
+      <header className="border-b border-slate-200 bg-white">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-8">
+          <Link href="/">
+            <Logo />
+          </Link>
+          <Link
+            className="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline"
+            href="/"
+          >
+            <ArrowLeft className="size-4" aria-hidden />
+            Home
+          </Link>
+        </div>
+      </header>
+      <main className="mx-auto w-full max-w-[610px] px-3 pt-7 sm:pt-12">
+        <section className="rounded-2xl border border-[#dfe7f3] bg-white p-5 shadow-[0_10px_36px_-16px_#113d7826] sm:p-8">
+          <div className="text-center" role="status">
+            <div
+              className={
+                "mx-auto mb-4 grid size-14 place-items-center rounded-full " +
+                (Icon === CheckCircle2
+                  ? "bg-emerald-50 text-emerald-700"
+                  : Icon === CircleAlert
+                    ? "bg-amber-50 text-amber-700"
+                    : "bg-blue-50 text-primary")
+              }
+            >
+              <Icon className="size-7" aria-hidden />
             </div>
-            <p role="status" className="leading-6">
-              {approved
-                ? "Your account is ready. Sign in with your Cooperative ID and password."
-                : rejected
-                  ? `Your application was not approved. ${data.organization.rejection_reason || "Contact support for details."} ${paid ? "Your payment requires review by support; no automatic refund has been issued." : ""}`
-                  : paid
-                    ? "Payment received. Your application is under review. We aim to activate your account within 24–48 hours and will notify you by email."
-                    : trial
-                      ? "Your application has been received. We aim to activate your account within 24–48 hours and will notify you by email."
-                      : data.invoice?.mode === "test" && data.invoice?.paid_at
-                        ? data.billingMode === "test"
-                          ? "Payment verified. Your application is awaiting background review. We will email you when your account is approved."
-                          : "A test payment is recorded. Contact support with your reference before continuing."
-                        : [
-                              "checking",
-                              "unavailable",
-                              "review_required",
-                            ].includes(data.paymentState)
-                          ? "Your registration is saved. We’re checking the payment status."
-                          : "Complete your subscription payment to submit your application."}
+            <h1 className="font-heading text-2xl font-semibold tracking-tight">
+              {title}
+            </h1>
+            <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-slate-600 [overflow-wrap:anywhere]">
+              {body}
             </p>
-            {data.verificationError && (
-              <p role="alert" className="text-amber-200">
-                {data.verificationError}
-              </p>
-            )}
-            {!paid &&
-              !trial &&
-              !approved &&
-              !rejected &&
-              !data.invoice?.paid_at &&
-              data.paymentState === "unpaid" && (
-                <Button onClick={pay} disabled={busy} className="w-full">
-                  {busy ? "Preparing checkout…" : "Continue to payment"}
-                </Button>
-              )}
-            {approved && (
-              <Button asChild className="w-full">
-                <Link href={data.organization.portal_subdomain ? `https://${data.organization.portal_subdomain}.coovantaos.com.ng/login` : "/find-cooperative"}>Sign in</Link>
+          </div>
+          {org && (
+            <div className="mt-6 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm sm:p-5">
+              <h2 className="mb-3 border-b border-slate-200 pb-3 text-base font-semibold [overflow-wrap:anywhere]">
+                {org.name}
+              </h2>
+              <dl className="space-y-3 [&>div]:flex [&>div]:flex-wrap [&>div]:justify-between [&>div]:gap-x-4 [&>div]:gap-y-1 [&_dt]:text-slate-600 [&_dd]:font-medium">
+                <div>
+                  <dt>Cooperative ID</dt>
+                  <dd className="select-all font-mono">{org.cooperative_id}</dd>
+                </div>
+                {plan && (
+                  <div>
+                    <dt>Plan</dt>
+                    <dd>{plan.name.replace(" - ", " · ")}</dd>
+                  </div>
+                )}
+                {trialEnd && (
+                  <div>
+                    <dt>{expired ? "Trial ended" : "Trial ends"}</dt>
+                    <dd>
+                      <time dateTime={trialEnd.toISOString()}>
+                        {trialEnd.toLocaleString("en-NG", {
+                          timeZone: "Africa/Lagos",
+                          dateStyle: "medium",
+                          timeStyle: "short",
+                        })}{" "}
+                        WAT
+                      </time>
+                    </dd>
+                  </div>
+                )}
+                {invoice && (
+                  <>
+                    <div>
+                      <dt>{test ? "Test amount" : "Subscription fee"}</dt>
+                      <dd>
+                        {new Intl.NumberFormat("en-NG", {
+                          style: "currency",
+                          currency: "NGN",
+                          minimumFractionDigits: 0,
+                        }).format(Number(invoice.amount_kobo) / 100)}
+                      </dd>
+                    </div>
+                    {invoice.reference && (
+                      <div className="flex-col">
+                        <dt>Payment reference</dt>
+                        <dd className="select-all font-mono text-xs leading-5 [overflow-wrap:anywhere]">
+                          {invoice.reference}
+                        </dd>
+                      </div>
+                    )}
+                  </>
+                )}
+              </dl>
+            </div>
+          )}
+          {error && (
+            <p
+              role="alert"
+              className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-800"
+            >
+              {error}
+            </p>
+          )}
+          <div className="mt-6 grid gap-3">
+            {canPay && (
+              <Button onClick={pay} disabled={busy} className="h-11 w-full">
+                {paying ? "Preparing checkout…" : "Continue to payment"}
               </Button>
             )}
-          </>
-        )}
-        {error && (
-          <p role="alert" className="text-red-200">
-            {error}
-          </p>
-        )}
-        <Button
-          variant="outline"
-          className="w-full"
-          onClick={refresh}
-          disabled={busy}
-        >
-          {busy ? "Checking status…" : "Check status"}
-        </Button>
-        <p className="text-xs leading-5 text-slate-400">
+            {approved && (
+              <Button asChild className="h-11 w-full">
+                <Link
+                  href={
+                    org.portal_subdomain
+                      ? `https://${org.portal_subdomain}.coovantaos.com.ng/login`
+                      : "/find-cooperative"
+                  }
+                >
+                  Sign in
+                </Link>
+              </Button>
+            )}
+            {!approved && !rejected && (
+              <Button
+                variant={canPay ? "outline" : "default"}
+                className={
+                  "h-11 w-full font-semibold " +
+                  (canPay
+                    ? "border-blue-200 bg-white text-primary hover:bg-blue-50"
+                    : "bg-[#0055e7] text-white hover:bg-[#0046c5]")
+                }
+                onClick={refresh}
+                disabled={busy}
+              >
+                <RefreshCw
+                  className={busy && !paying ? "motion-safe:animate-spin" : ""}
+                  aria-hidden
+                />
+                {busy && !paying ? "Checking status…" : "Check status"}
+              </Button>
+            )}
+          </div>
+        </section>
+        <p className="mt-5 text-center text-sm text-slate-600">
           Need assistance?{" "}
-          <a href="mailto:info@coovantaos.com.ng" className="underline">
+          <a
+            href="mailto:info@coovantaos.com.ng"
+            className="font-medium text-primary hover:underline"
+          >
             Contact support
           </a>
-          .
         </p>
-      </div>
-    </AuthLayout>
+        <PublicHelp inline />
+      </main>
+    </div>
   );
 }

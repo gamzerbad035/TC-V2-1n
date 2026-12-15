@@ -216,13 +216,14 @@ test("subscription verification requires saved provider details and never accept
       amount_kobo: 7000000,
       mode: "live",
     },
-    state = { paid: null, calls: [] };
+    state = { paid: null, calls: [], mail: [], result:{success:true}, purpose:"registration" };
   globalThis.__billingVerify = state;
   process.env.PAYSTACK_SECRET_KEY = "sk_live_fixture";
   const { verifySubscriptionPayment } = await source(
     "export {verifySubscriptionPayment} from './lib/subscription-billing'",
     {
-      "@/lib/supabase/server": `export function createAdminClient(){const q={select(){return q},eq(){return q},maybeSingle:async()=>({data:${JSON.stringify(invoice)}})};return {from:()=>q,rpc:async(n,a)=>{globalThis.__billingVerify.calls.push(a);return {data:{success:true}}}}}`,
+      "@/lib/supabase/server": `export function createAdminClient(){const q={select(){return q},eq(){return q},maybeSingle:async()=>({data:{...${JSON.stringify(invoice)},purpose:globalThis.__billingVerify.purpose}})};return {from:()=>q,rpc:async(n,a)=>{globalThis.__billingVerify.calls.push(a);return {data:globalThis.__billingVerify.result}}}}`,
+      "@/lib/cooperative-registration-notifications": `export async function sendConfirmedRegistration(id){const s=globalThis.__billingVerify;s.mail.push(id);if(s.fail)throw Error("delivery failure")}`,
       "@/lib/cooperative-wallet": `export const provider=async()=>globalThis.__billingVerify.paid`,
     },
   );
@@ -275,6 +276,18 @@ test("subscription verification requires saved provider details and never accept
     verifySubscriptionPayment("unowned-reference"),
     /Unknown/,
   );
+  assert.deepEqual(state.mail, []);
+  state.result={success:true,reviewRequired:true};
+  await verifySubscriptionPayment(invoice.reference,"org");
+  assert.deepEqual(state.mail, []);
+  state.result={success:true,awaitingApproval:true};
+  state.purpose="subscription";
+  await verifySubscriptionPayment(invoice.reference,"org");
+  assert.deepEqual(state.mail, []);
+  state.purpose="registration";
+  state.fail=true;
+  assert.deepEqual(await verifySubscriptionPayment(invoice.reference,"org"),state.result);
+  assert.deepEqual(state.mail,["org"]);
   delete globalThis.__billingVerify;
 });
 test("capacity percentages include all statuses and unlimited plans stay unlimited", async () => {

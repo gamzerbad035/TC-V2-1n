@@ -1,4 +1,5 @@
 "use client";
+import { PublicHelp } from "@/components/support/public-help";
 import {
   CAC_AUTHORITY,
   CAC_LIMIT_MESSAGE,
@@ -15,13 +16,12 @@ import { registrationProfile } from "@/lib/cooperative-profile";
 
 import type React from "react";
 import { Button } from "@/components/ui/button";
+import { RegistrationPasswords } from "@/components/auth/registration-passwords";
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+  InputOTP,
+  InputOTPGroup,
+  InputOTPSlot,
+} from "@/components/ui/input-otp";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -34,11 +34,16 @@ import {
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import Link from "next/link";
 import { validCooperativeSubdomain } from "@/lib/cooperative-domain-policy";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { SiteHeader } from "@/components/landing/site-header";
 import { SiteFooter } from "@/components/landing/site-footer";
 import {
   AlertCircle,
+  Check,
+  Mail,
+  Building2,
+  UserRound,
+  MapPin,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
@@ -53,6 +58,25 @@ import { PlanSelector } from "@/components/subscription/plan-selector";
 import { validatePassword, validateAge } from "@/lib/utils/validation";
 import { toast } from "sonner";
 
+const steps = [
+  "Plan",
+  "Profile",
+  "Registration",
+  "Administrator",
+  "Verification",
+];
+const headings = [
+  "Choose a subscription plan",
+  "Cooperative profile",
+  "Legal and contact details",
+  "Documents and administrator",
+];
+const descriptions = [
+  "Start with a seven-day trial or select a paid plan. You can upgrade later.",
+  "Use your registered name and choose a web address. After registration, contact support to correct these details.",
+  "Use the information on your registration certificate and your official contact details.",
+  "Enter the details of the person who will manage your cooperative’s account.",
+];
 export default function RegisterOrgPage() {
   const bot = useTurnstile("signup");
   const [resendAt, setResendAt] = useState(0);
@@ -61,6 +85,14 @@ export default function RegisterOrgPage() {
   const [verifiedEmail, setVerifiedEmail] = useState("");
   const [documents, setDocuments] = useState<CacFiles>({});
   const [currentStep, setCurrentStep] = useState(1);
+  const previousStep = useRef(1);
+  useEffect(() => {
+    if (previousStep.current === currentStep) return;
+    previousStep.current = currentStep;
+    const panel = document.getElementById("registration-steps");
+    panel?.focus({ preventScroll: true });
+    panel?.scrollIntoView({ block: "start", behavior: "instant" });
+  }, [currentStep]);
   const [formData, setFormData] = useState({
     // Step 1: Subscription Plan Selection
     selectedPlan: "standard_annual" as SubscriptionPlan, // Default to most popular
@@ -230,6 +262,12 @@ export default function RegisterOrgPage() {
         return false;
       }
 
+      if (new TextEncoder().encode(formData.password).length > 72) {
+        setError(
+          "Please use a shorter password. The maximum length is 72 bytes.",
+        );
+        return false;
+      }
       // Validate strong password
       const passwordValidation = validatePassword(formData.password);
       if (!passwordValidation.isValid) {
@@ -449,58 +487,103 @@ export default function RegisterOrgPage() {
   // Get selected plan details
   const selectedPlanDetails = SUBSCRIPTION_PLANS[formData.selectedPlan];
 
+  const verified = verifiedEmail === formData.adminEmail.trim().toLowerCase();
   return (
-    <div className="min-h-screen w-full bg-muted/40">
+    <div data-registration="" className="min-h-screen w-full bg-[#f3f7fc]">
       <SiteHeader />
-      <div className="mx-auto w-full max-w-3xl px-4 py-12 sm:px-6 md:py-16">
-        <div className="mb-8 text-center">
-          <p className="text-sm font-medium uppercase tracking-wider text-primary">
-            Get started
-          </p>
-          <h1 className="mt-2 text-balance text-3xl font-semibold tracking-tight text-foreground">
-            Set up your cooperative on CoovantaOS
+      <main className="mx-auto w-full max-w-[960px] px-3 pb-20 pt-6 sm:px-6 sm:pt-10">
+        <div className="mb-6 text-center">
+          <h1 className="font-heading text-2xl font-semibold tracking-tight text-[#092353] sm:text-3xl">
+            Register your cooperative
           </h1>
         </div>
-
-        <Card className="shadow-sm">
-          <CardHeader>
-            <CardTitle className="text-2xl">
-              Register Your Cooperative
-            </CardTitle>
-            <CardDescription>
-              Create your account in five simple steps
-            </CardDescription>
-
-            {/* Registration steps */}
-            <div className="mt-6 flex items-center justify-between">
-              {[1, 2, 3, 4, 5].map((step) => (
-                <div key={step} className="flex flex-1 items-center">
-                  <div
-                    className={`flex h-10 w-10 items-center justify-center rounded-full font-semibold ${
-                      currentStep === step
-                        ? "bg-primary text-primary-foreground"
-                        : currentStep > step
-                          ? "bg-primary/20 text-primary"
-                          : "bg-muted text-muted-foreground"
-                    }`}
+        <section className="rounded-2xl border border-[#dfe7f3] bg-white shadow-[0_10px_36px_-16px_#113d7826]">
+          <div
+            id="registration-steps"
+            tabIndex={-1}
+            className="scroll-mt-3 rounded-t-2xl sm:scroll-mt-20 border-b border-slate-200 bg-[#fafcff] px-3 py-5 outline-none sm:px-8"
+          >
+            <ol aria-label="Registration progress" className="grid grid-cols-5">
+              {steps.map((name, i) => {
+                const step = i + 1,
+                  done = currentStep > step,
+                  active = currentStep === step;
+                return (
+                  <li
+                    key={name}
+                    aria-current={active ? "step" : undefined}
+                    className="relative flex min-w-0 flex-col items-center gap-2"
                   >
-                    {step}
-                  </div>
-                  {step < 5 && (
-                    <div
-                      className={`h-1 flex-1 ${currentStep > step ? "bg-primary/20" : "bg-muted"}`}
-                    />
-                  )}
-                </div>
-              ))}
-            </div>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={handleSubmit}>
+                    {step < steps.length && (
+                      <span
+                        aria-hidden
+                        className={
+                          "absolute left-1/2 top-4 h-0.5 w-full " +
+                          (done ? "bg-primary" : "bg-slate-200")
+                        }
+                      />
+                    )}
+                    <span
+                      className={
+                        "relative grid size-8 place-items-center rounded-full border text-sm font-semibold " +
+                        (active
+                          ? "border-primary bg-primary text-white ring-4 ring-blue-100"
+                          : done
+                            ? "border-primary bg-primary text-white"
+                            : "border-slate-200 bg-white text-slate-500")
+                      }
+                    >
+                      {done ? <Check aria-hidden className="size-4" /> : step}
+                    </span>
+                    <span
+                      className={
+                        "max-sm:sr-only text-xs font-medium sm:text-sm " +
+                        (active
+                          ? "text-primary"
+                          : done
+                            ? "text-foreground"
+                            : "text-slate-500")
+                      }
+                    >
+                      {name}
+                    </span>
+                  </li>
+                );
+              })}
+            </ol>
+          </div>
+          <div className="px-4 py-6 sm:px-8 sm:py-8">
+            {currentStep < 5 && (
+              <div className="mb-6">
+                <p className="mb-1.5 text-xs font-semibold uppercase tracking-widest text-primary">
+                  Step {currentStep} of 5
+                </p>
+                <h2 className="font-heading text-xl font-semibold tracking-tight sm:text-2xl">
+                  {currentStep === 4 && !cac
+                    ? "Primary administrator"
+                    : headings[currentStep - 1]}
+                </h2>
+                <p className="mt-1.5 text-sm leading-relaxed text-slate-600">
+                  {descriptions[currentStep - 1]}
+                </p>
+              </div>
+            )}
+            <form onSubmit={handleSubmit} className="registration-fields">
               {currentStep === 5 && (
-                <div className="space-y-6 py-4">
-                  <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
-                    <CheckCircle2 className="h-7 w-7" />
+                <div className="space-y-5 [overflow-wrap:anywhere]">
+                  <div
+                    className={
+                      "mx-auto grid size-14 place-items-center rounded-2xl " +
+                      (verified
+                        ? "bg-emerald-50 text-emerald-700"
+                        : "bg-blue-50 text-primary")
+                    }
+                  >
+                    {verified ? (
+                      <CheckCircle2 className="size-7" />
+                    ) : (
+                      <Mail className="size-7" />
+                    )}
                   </div>
                   <div className="text-center">
                     <h2 className="text-xl font-semibold">
@@ -512,7 +595,9 @@ export default function RegisterOrgPage() {
                     <p className="mt-2 text-sm text-muted-foreground">
                       {verifiedEmail ===
                       formData.adminEmail.trim().toLowerCase()
-                        ? "Your email is confirmed. You’re ready to complete registration."
+                        ? formData.selectedPlan === "trial"
+                          ? "Your trial is ready to start."
+                          : "Check your details before continuing to secure checkout."
                         : codeSentTo ===
                             formData.adminEmail.trim().toLowerCase()
                           ? `We sent a six-digit code to ${codeSentTo}.`
@@ -527,20 +612,32 @@ export default function RegisterOrgPage() {
                       {codeSentTo ===
                         formData.adminEmail.trim().toLowerCase() && (
                         <>
-                          <Label htmlFor="registration-code">
+                          <Label
+                            className="justify-center"
+                            htmlFor="registration-code"
+                          >
                             Verification code
                           </Label>
-                          <Input
+                          <InputOTP
                             id="registration-code"
                             inputMode="numeric"
                             autoComplete="one-time-code"
                             maxLength={6}
+                            pattern="[0-9]*"
                             value={emailCode}
-                            onChange={(e) =>
-                              setEmailCode(e.target.value.replace(/\D/g, ""))
-                            }
-                            className="h-14 text-center text-2xl tracking-[0.4em]"
-                          />
+                            onChange={setEmailCode}
+                            containerClassName="justify-center"
+                          >
+                            <InputOTPGroup className="gap-1 sm:gap-2">
+                              {Array.from({ length: 6 }, (_, index) => (
+                                <InputOTPSlot
+                                  key={index}
+                                  index={index}
+                                  className="h-12 w-8 rounded-lg border bg-white text-xl font-semibold sm:w-11"
+                                />
+                              ))}
+                            </InputOTPGroup>
+                          </InputOTP>
                           <p className="text-center text-xs text-muted-foreground">
                             The code is valid for 10 minutes.
                           </p>
@@ -578,14 +675,32 @@ export default function RegisterOrgPage() {
                       )}
                     </div>
                   ) : (
-                    <div className="rounded-xl border bg-muted/40 p-5">
-                      <p className="font-medium">{formData.orgName}</p>
-                      <p className="mt-1 text-sm text-muted-foreground">
+                    <div className="mx-auto max-w-xl rounded-xl border border-blue-100 bg-blue-50/50 p-5 text-sm">
+                      <p className="font-semibold">{formData.orgName}</p>
+                      <p className="mt-1 text-slate-600">
                         {formData.adminEmail}
                       </p>
-                      <p className="mt-3 text-sm">
-                        {SUBSCRIPTION_PLANS[formData.selectedPlan].name}
+                      <p className="mt-1 text-primary">
+                        {formData.portalSubdomain}.coovantaos.com.ng
                       </p>
+                      <div className="mt-4 flex flex-wrap justify-between gap-2 border-t border-blue-100 pt-4 font-semibold">
+                        <span>{selectedPlanDetails.name}</span>
+                        <span>
+                          {formData.selectedPlan === "trial"
+                            ? "Free"
+                            : "₦" +
+                              selectedPlanDetails.priceNaira.toLocaleString(
+                                "en-NG",
+                              )}
+                        </span>
+                      </div>
+                      {formData.selectedPlan !== "trial" && (
+                        <p className="mt-3 leading-relaxed text-slate-600">
+                          We’ll submit your application for review once Paystack
+                          confirms your payment. Your subscription starts upon
+                          approval.
+                        </p>
+                      )}
                     </div>
                   )}
                 </div>
@@ -594,16 +709,6 @@ export default function RegisterOrgPage() {
               {/* Step 1: Subscription Plan Selection */}
               {currentStep === 1 && (
                 <div className="space-y-6">
-                  <div>
-                    <h3 className="font-semibold text-foreground text-lg">
-                      Step 1: Choose Your Subscription Plan
-                    </h3>
-                    <p className="text-sm text-muted-foreground mt-1">
-                      Start by selecting the plan that best fits your
-                      cooperative's needs. You can upgrade anytime.
-                    </p>
-                  </div>
-
                   <PlanSelector
                     selectedPlan={formData.selectedPlan}
                     onPlanChange={(plan) => handleChange("selectedPlan", plan)}
@@ -625,19 +730,12 @@ export default function RegisterOrgPage() {
               {/* Step 2: Cooperative Profile */}
               {currentStep === 2 && (
                 <div className="space-y-4">
-                  <p className="text-sm text-muted-foreground">
-                    All profile fields are required. After registration, only
-                    CoovantaOS administrators can make corrections.
-                  </p>
-                  <h3 className="font-semibold text-foreground">
-                    Step 2: Cooperative Profile
-                  </h3>
-                  <div className="grid gap-4">
-                    <div className="grid gap-2 sm:col-span-2">
+                  <div className="grid items-start gap-5 sm:grid-cols-2">
+                    <div className="grid min-w-0 content-start gap-2 sm:col-span-2">
                       <Label htmlFor="portalSubdomain">
-                        Cooperative website address *
+                        Cooperative web address
                       </Label>
-                      <div className="flex min-w-0 items-center rounded-md border bg-background focus-within:ring-2 focus-within:ring-ring">
+                      <div className="flex min-w-0 items-center overflow-hidden rounded-lg border border-slate-300 bg-white focus-within:ring-2 focus-within:ring-ring">
                         <Input
                           id="portalSubdomain"
                           required
@@ -656,23 +754,20 @@ export default function RegisterOrgPage() {
                           }
                           className="min-w-0 border-0 shadow-none focus-visible:ring-0"
                         />
-                        <span className="shrink-0 pr-3 text-xs text-muted-foreground sm:text-sm">
+                        <span className="shrink-0 border-l bg-slate-50 px-2 py-3 text-[11px] text-muted-foreground sm:text-sm">
                           .coovantaos.com.ng
                         </span>
                       </div>
                       <p className="text-xs text-muted-foreground">
-                        Your administrator, members and staff will use this
-                        address when your account is active.
+                        Use 3–40 letters, numbers or hyphens. Start with a
+                        letter.
                       </p>
                     </div>
-                    <div className="grid gap-2">
-                      <Label htmlFor="orgName">
-                        Cooperative/Organization Name{" "}
-                        <span className="text-destructive">*</span>
-                      </Label>
+                    <div className="grid min-w-0 content-start gap-2">
+                      <Label htmlFor="orgName">Cooperative name</Label>
                       <Input
                         id="orgName"
-                        placeholder="e.g., Staff Marketplace Cooperative Society"
+                        placeholder="e.g. Unity Cooperative Society"
                         required
                         value={formData.orgName}
                         onChange={(e) =>
@@ -681,21 +776,24 @@ export default function RegisterOrgPage() {
                       />
                     </div>
 
-                    <div className="grid gap-2">
-                      <Label htmlFor="orgType">
-                        Organization Type{" "}
-                        <span className="text-destructive">*</span>
-                      </Label>
+                    <div className="grid min-w-0 content-start gap-2">
+                      <Label htmlFor="orgType">Cooperative type</Label>
                       <Select
                         value={formData.orgType}
                         onValueChange={(value) =>
                           handleChange("orgType", value)
                         }
                       >
-                        <SelectTrigger id="orgType">
-                          <SelectValue placeholder="Select organization type" />
+                        <SelectTrigger
+                          id="orgType"
+                          className="w-full whitespace-normal text-left"
+                        >
+                          <SelectValue placeholder="Choose a type" />
                         </SelectTrigger>
-                        <SelectContent>
+                        <SelectContent
+                          className="w-[var(--radix-select-trigger-width)] rounded-xl"
+                          collisionPadding={12}
+                        >
                           <SelectItem value="staff">
                             Staff Cooperative
                           </SelectItem>
@@ -710,10 +808,10 @@ export default function RegisterOrgPage() {
                       </Select>
                     </div>
 
-                    <div className="grid gap-4 md:grid-cols-2">
-                      <div className="grid gap-2">
+                    <div className="contents">
+                      <div className="grid min-w-0 content-start gap-2">
                         <Label htmlFor="yearEstablished">
-                          Year of Establishment *
+                          Year established
                         </Label>
                         <Input
                           id="yearEstablished"
@@ -728,8 +826,8 @@ export default function RegisterOrgPage() {
                           }
                         />
                       </div>
-                      <div className="grid gap-2">
-                        <Label htmlFor="primarySector">Primary Sector *</Label>
+                      <div className="grid min-w-0 content-start gap-2">
+                        <Label htmlFor="primarySector">Primary sector</Label>
                         <Input
                           id="primarySector"
                           required
@@ -748,14 +846,14 @@ export default function RegisterOrgPage() {
               {/* Step 3: Legal & Contact Information */}
               {currentStep === 3 && (
                 <div className="space-y-4">
-                  <h3 className="font-semibold text-foreground">
-                    Step 3: Legal & Contact Information
+                  <h3 className="flex items-center gap-2 font-semibold">
+                    <Building2 className="size-4 text-primary" />
+                    Registration details
                   </h3>
-                  <div className="grid gap-4">
-                    <div className="grid gap-2">
+                  <div className="grid gap-5">
+                    <div className="grid min-w-0 content-start gap-2">
                       <Label htmlFor="registrationType">
-                        Registration Type{" "}
-                        <span className="text-destructive">*</span>
+                        Registration type
                       </Label>
                       <Select
                         value={formData.registrationType}
@@ -780,7 +878,10 @@ export default function RegisterOrgPage() {
                         >
                           <SelectValue placeholder="Select registration type" />
                         </SelectTrigger>
-                        <SelectContent>
+                        <SelectContent
+                          className="w-[var(--radix-select-trigger-width)] rounded-xl"
+                          collisionPadding={12}
+                        >
                           {Object.entries(cacTypes).map(([key, type]) => (
                             <SelectItem key={key} value={key}>
                               {type.label}
@@ -796,11 +897,10 @@ export default function RegisterOrgPage() {
                       </Select>
                     </div>
 
-                    <div className="grid gap-4 md:grid-cols-2">
-                      <div className="grid gap-2">
+                    <div className="grid items-start gap-5 sm:grid-cols-2">
+                      <div className="grid min-w-0 content-start gap-2">
                         <Label htmlFor="registrationNumber">
-                          {cac ? `${cac.prefix} Number` : "Registration Number"}{" "}
-                          *
+                          {cac ? `${cac.prefix} Number` : "Registration number"}
                         </Label>
                         <Input
                           id="registrationNumber"
@@ -820,9 +920,9 @@ export default function RegisterOrgPage() {
                           }
                         />
                       </div>
-                      <div className="grid gap-2">
+                      <div className="grid min-w-0 content-start gap-2">
                         <Label htmlFor="issuingAuthority">
-                          Issuing Authority *
+                          Issuing authority
                         </Label>
                         <Input
                           id="issuingAuthority"
@@ -861,10 +961,10 @@ export default function RegisterOrgPage() {
                       </div>
                     )}
 
-                    <div className="grid gap-4 md:grid-cols-2">
-                      <div className="grid gap-2">
+                    <div className="grid items-start gap-5 sm:grid-cols-2">
+                      <div className="grid min-w-0 content-start gap-2">
                         <Label htmlFor="dateOfRegistration">
-                          Registration date *
+                          Registration date
                         </Label>
                         <Input
                           id="dateOfRegistration"
@@ -879,8 +979,8 @@ export default function RegisterOrgPage() {
                           }
                         />
                       </div>
-                      <div className="grid gap-2">
-                        <Label htmlFor="country">Country *</Label>
+                      <div className="grid min-w-0 content-start gap-2">
+                        <Label htmlFor="country">Country</Label>
                         <Input
                           id="country"
                           required
@@ -891,12 +991,13 @@ export default function RegisterOrgPage() {
                         />
                       </div>
                     </div>
-                    <div className="grid gap-4 md:grid-cols-2">
-                      <div className="grid gap-2">
-                        <Label htmlFor="officialEmail">
-                          Official Email{" "}
-                          <span className="text-destructive">*</span>
-                        </Label>
+                    <h3 className="mt-1 flex items-center gap-2 border-t pt-5 font-semibold">
+                      <MapPin className="size-4 text-primary" />
+                      Contact and address
+                    </h3>
+                    <div className="grid items-start gap-5 sm:grid-cols-2">
+                      <div className="grid min-w-0 content-start gap-2">
+                        <Label htmlFor="officialEmail">Official email</Label>
                         <Input
                           id="officialEmail"
                           type="email"
@@ -908,11 +1009,8 @@ export default function RegisterOrgPage() {
                           }
                         />
                       </div>
-                      <div className="grid gap-2">
-                        <Label htmlFor="officialPhone">
-                          Official Phone{" "}
-                          <span className="text-destructive">*</span>
-                        </Label>
+                      <div className="grid min-w-0 content-start gap-2">
+                        <Label htmlFor="officialPhone">Official phone</Label>
                         <Input
                           id="officialPhone"
                           type="tel"
@@ -926,8 +1024,8 @@ export default function RegisterOrgPage() {
                       </div>
                     </div>
 
-                    <div className="grid gap-2">
-                      <Label htmlFor="street">Street Address *</Label>
+                    <div className="grid min-w-0 content-start gap-2">
+                      <Label htmlFor="street">Street address</Label>
                       <Input
                         id="street"
                         required
@@ -937,9 +1035,9 @@ export default function RegisterOrgPage() {
                       />
                     </div>
 
-                    <div className="grid gap-4 md:grid-cols-2">
-                      <div className="grid gap-2">
-                        <Label htmlFor="city">City *</Label>
+                    <div className="grid items-start gap-5 sm:grid-cols-2">
+                      <div className="grid min-w-0 content-start gap-2">
+                        <Label htmlFor="city">City</Label>
                         <Input
                           id="city"
                           required
@@ -948,8 +1046,8 @@ export default function RegisterOrgPage() {
                           onChange={(e) => handleChange("city", e.target.value)}
                         />
                       </div>
-                      <div className="grid gap-2">
-                        <Label htmlFor="lga">LGA *</Label>
+                      <div className="grid min-w-0 content-start gap-2">
+                        <Label htmlFor="lga">LGA</Label>
                         <Input
                           id="lga"
                           required
@@ -960,8 +1058,8 @@ export default function RegisterOrgPage() {
                       </div>
                     </div>
 
-                    <div className="grid gap-2">
-                      <Label htmlFor="state">State *</Label>
+                    <div className="grid min-w-0 content-start gap-2">
+                      <Label htmlFor="state">State</Label>
                       <Input
                         id="state"
                         required
@@ -977,12 +1075,6 @@ export default function RegisterOrgPage() {
               {/* Step 4: Primary Admin Details */}
               {currentStep === 4 && (
                 <div className="space-y-4">
-                  <h3 className="font-semibold text-foreground">
-                    Step 4:{" "}
-                    {cac
-                      ? "CAC Documents & Primary Admin"
-                      : "Primary Admin Details"}
-                  </h3>
                   {cac && number && (
                     <>
                       <CacDocuments
@@ -994,17 +1086,16 @@ export default function RegisterOrgPage() {
                           setDocuments(files);
                         }}
                       />
-                      <h4 className="pt-2 font-semibold">
-                        Primary Admin Details
-                      </h4>
+                      <h3 className="flex items-center gap-2 pt-3 font-semibold">
+                        <UserRound className="size-4 text-primary" />
+                        Primary administrator
+                      </h3>
                     </>
                   )}
-                  <div className="grid gap-4">
-                    <div className="grid gap-4 md:grid-cols-2">
-                      <div className="grid gap-2">
-                        <Label htmlFor="adminName">
-                          Full Name <span className="text-destructive">*</span>
-                        </Label>
+                  <div className="grid gap-5">
+                    <div className="grid items-start gap-5 sm:grid-cols-2">
+                      <div className="grid min-w-0 content-start gap-2">
+                        <Label htmlFor="adminName">Full name</Label>
                         <Input
                           id="adminName"
                           placeholder="e.g., John Doe"
@@ -1015,8 +1106,8 @@ export default function RegisterOrgPage() {
                           }
                         />
                       </div>
-                      <div className="grid gap-2">
-                        <Label htmlFor="adminRole">Role/Position *</Label>
+                      <div className="grid min-w-0 content-start gap-2">
+                        <Label htmlFor="adminRole">Role or position</Label>
                         <Input
                           id="adminRole"
                           required
@@ -1029,12 +1120,9 @@ export default function RegisterOrgPage() {
                       </div>
                     </div>
 
-                    <div className="grid gap-4 md:grid-cols-2">
-                      <div className="grid gap-2">
-                        <Label htmlFor="adminEmail">
-                          Email Address{" "}
-                          <span className="text-destructive">*</span>
-                        </Label>
+                    <div className="grid items-start gap-5 sm:grid-cols-2">
+                      <div className="grid min-w-0 content-start gap-2">
+                        <Label htmlFor="adminEmail">Email address</Label>
                         <Input
                           id="adminEmail"
                           type="email"
@@ -1046,8 +1134,8 @@ export default function RegisterOrgPage() {
                           }
                         />
                       </div>
-                      <div className="grid gap-2">
-                        <Label htmlFor="adminPhone">Phone Number *</Label>
+                      <div className="grid min-w-0 content-start gap-2">
+                        <Label htmlFor="adminPhone">Phone number</Label>
                         <Input
                           id="adminPhone"
                           required
@@ -1061,11 +1149,8 @@ export default function RegisterOrgPage() {
                       </div>
                     </div>
 
-                    <div className="grid gap-2">
-                      <Label htmlFor="adminDateOfBirth">
-                        Date of Birth{" "}
-                        <span className="text-destructive">*</span>
-                      </Label>
+                    <div className="grid min-w-0 content-start gap-2">
+                      <Label htmlFor="adminDateOfBirth">Date of birth</Label>
                       <Input
                         id="adminDateOfBirth"
                         type="date"
@@ -1085,74 +1170,15 @@ export default function RegisterOrgPage() {
                         }
                       />
                       <p className="text-xs text-muted-foreground">
-                        You must be at least 18 years old to register
+                        The primary administrator must be at least 18 years old.
                       </p>
                     </div>
 
-                    <div className="grid gap-4 md:grid-cols-2">
-                      <div className="grid gap-2">
-                        <Label htmlFor="password">
-                          Password <span className="text-destructive">*</span>
-                        </Label>
-                        <Input
-                          id="password"
-                          type="password"
-                          placeholder="Min. 8 characters, include uppercase, number & symbol"
-                          required
-                          value={formData.password}
-                          onChange={(e) =>
-                            handleChange("password", e.target.value)
-                          }
-                        />
-                        <p className="text-xs text-muted-foreground">
-                          Must include: uppercase, lowercase, number, and
-                          special character
-                        </p>
-                      </div>
-                      <div className="grid gap-2">
-                        <Label htmlFor="confirmPassword">
-                          Confirm Password{" "}
-                          <span className="text-destructive">*</span>
-                        </Label>
-                        <Input
-                          id="confirmPassword"
-                          type="password"
-                          placeholder="Re-enter password"
-                          required
-                          value={formData.confirmPassword}
-                          onChange={(e) =>
-                            handleChange("confirmPassword", e.target.value)
-                          }
-                        />
-                      </div>
-                    </div>
-
-                    {/* Password Requirements */}
-                    <div className="rounded-lg border bg-muted/50 p-4">
-                      <p className="text-sm font-medium text-foreground mb-2">
-                        Password Requirements:
-                      </p>
-                      <ul className="space-y-1 text-sm text-muted-foreground">
-                        <li className="flex items-center gap-2">
-                          <CheckCircle2
-                            className={`h-4 w-4 ${formData.password.length >= 8 ? "text-green-600" : "text-muted-foreground"}`}
-                          />
-                          At least 8 characters
-                        </li>
-                        <li className="flex items-center gap-2">
-                          <CheckCircle2
-                            className={`h-4 w-4 ${/[A-Z]/.test(formData.password) ? "text-green-600" : "text-muted-foreground"}`}
-                          />
-                          At least 1 uppercase letter
-                        </li>
-                        <li className="flex items-center gap-2">
-                          <CheckCircle2
-                            className={`h-4 w-4 ${/[0-9]/.test(formData.password) ? "text-green-600" : "text-muted-foreground"}`}
-                          />
-                          At least 1 number
-                        </li>
-                      </ul>
-                    </div>
+                    <RegistrationPasswords
+                      password={formData.password}
+                      confirmation={formData.confirmPassword}
+                      onChange={handleChange}
+                    />
                   </div>
                 </div>
               )}
@@ -1165,10 +1191,10 @@ export default function RegisterOrgPage() {
               )}
 
               {currentStep === 5 && (
-                <label className="mt-5 flex items-start gap-3 text-sm">
+                <label className="mx-auto mt-5 flex max-w-xl items-start gap-3 text-sm leading-relaxed text-slate-700">
                   <input
                     type="checkbox"
-                    className="mt-1"
+                    className="mt-1 size-4 shrink-0 accent-primary"
                     checked={formData.receivingAccountConsent}
                     onChange={(e) =>
                       setFormData((prev) => ({
@@ -1183,11 +1209,12 @@ export default function RegisterOrgPage() {
               )}
               {currentStep === 5 && bot.field}
               {/* Navigation Buttons */}
-              <div className="mt-6 flex flex-wrap justify-between gap-2">
+              <div className="mt-7 flex flex-wrap items-center justify-between gap-3 border-t pt-5 [&_button]:h-11 [&_button]:px-5 max-sm:[&:has(button[type=submit])]:flex-col-reverse max-sm:[&:has(button[type=submit])_button]:w-full">
                 {currentStep > 1 ? (
                   <Button
                     type="button"
                     variant="outline"
+                    disabled={isLoading}
                     onClick={handlePrevious}
                   >
                     <ChevronLeft className="mr-2 h-4 w-4" />
@@ -1205,7 +1232,7 @@ export default function RegisterOrgPage() {
                     disabled={isLoading}
                     onClick={handleNext}
                   >
-                    Next
+                    {isLoading && currentStep === 2 ? "Checking…" : "Next"}
                     <ChevronRight className="ml-2 h-4 w-4" />
                   </Button>
                 ) : (
@@ -1253,12 +1280,13 @@ export default function RegisterOrgPage() {
                 href="/auth/login"
                 className="text-primary underline-offset-4 hover:underline"
               >
-                Login here
+                Sign in
               </Link>
             </div>
-          </CardContent>
-        </Card>
-      </div>
+          </div>
+        </section>
+        <PublicHelp inline />
+      </main>
       <SiteFooter />
     </div>
   );

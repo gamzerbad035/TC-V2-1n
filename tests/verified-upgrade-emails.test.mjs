@@ -270,7 +270,7 @@ test("registration welcome and approval mail use the saved primary administrator
     approved_at: new Date().toISOString(),
   };
   assert.equal(
-    await sendRegistrationOpened(org, "verified@example.invalid", false),
+    await sendRegistrationOpened(org, "verified@example.invalid", true),
     true,
   );
   assert.equal(
@@ -365,6 +365,7 @@ test("platform email resend is rate limited, reads the saved account status and 
     limited: false,
     sent: [],
     org: {
+      subscription_plan: "trial",
       id: crypto.randomUUID(),
       name: "Coop",
       cooperative_id: "COOPTEST",
@@ -378,7 +379,7 @@ test("platform email resend is rate limited, reads the saved account status and 
       "next/server": `export const NextResponse={json:(b,o)=>Response.json(b,o)}`,
       "@/lib/console/server": `export async function platformActor(){return globalThis.__resendRegistration.actor}export async function recordAdminEvent(){return true}`,
       "@/lib/auth-actions": `export async function allowAuthRequest(){return !globalThis.__resendRegistration.limited}`,
-      "@/lib/cooperative-registration-notifications": `export async function primaryRegistrationEmail(){return 'saved@example.invalid'}export async function sendRegistrationOpened(org,email,trial,attempt){globalThis.__resendRegistration.sent.push({org,email,trial,attempt});return globalThis.__resendRegistration.ok}export async function sendRegistrationDecision(org,approve,notes,refund,attempt){globalThis.__resendRegistration.sent.push({org,approve,notes,attempt});return globalThis.__resendRegistration.ok}`,
+      "@/lib/cooperative-registration-notifications": `export async function sendConfirmedRegistration(){return null}export async function primaryRegistrationEmail(){return 'saved@example.invalid'}export async function sendRegistrationOpened(org,email,trial,attempt){globalThis.__resendRegistration.sent.push({org,email,trial,attempt});return globalThis.__resendRegistration.ok}export async function sendRegistrationDecision(org,approve,notes,refund,attempt){globalThis.__resendRegistration.sent.push({org,approve,notes,attempt});return globalThis.__resendRegistration.ok}`,
       "@/lib/supabase/server": `export function createAdminClient(){return {from(){const q={select(){return q},eq(){return q},async maybeSingle(){return {data:globalThis.__resendRegistration.org}}};return q}}}`,
     },
   );
@@ -408,4 +409,72 @@ test("platform email resend is rate limited, reads the saved account status and 
   state.org.status = "pending";
   assert.equal((await POST(req())).status, 200);
   assert.equal(state.sent.at(-1).email, "saved@example.invalid");
+  state.org.subscription_plan = "basic_monthly";
+  assert.equal((await POST(req())).status,409);
+});
+
+test("application receipts require the saved plan, correct billing mode and settled invoice, and share one delivery key", async () => {
+  const state = (globalThis.__receipt = {
+    mail: [],
+    org: {
+      id: "org",
+      name: "Unity",
+      cooperative_id: "COOP123",
+      status: "pending",
+      subscription_plan: "basic_monthly",
+    },
+    invoice: {
+      id: "i",
+      organization_id: "org",
+      purpose: "registration",
+      target_plan: "basic_monthly",
+      mode: "live",
+      status: "completed",
+      provider_id: "123",
+      paid_at: "2026-12-15",
+    },
+  });
+  const prior = process.env.PAYSTACK_SECRET_KEY;
+  process.env.PAYSTACK_SECRET_KEY = "sk_live_fixture";
+  try {
+    const { sendConfirmedRegistration } = await bundle(
+      "export * from './lib/cooperative-registration-notifications'",
+      {
+        "@/lib/notification-email": `export async function sendTrackedNotification(input){globalThis.__receipt.mail.push(input);return true}`,
+        "@/lib/supabase/server": `export function createAdminClient(){return {from(t){
+ const state=globalThis.__receipt; const item=t==="organizations"?state.org:state.invoice;
+ let ok=true; const q={select(){return q},order(){return q},limit(){return t==="organization_admins"?{data:[{email:"saved@example.invalid",is_primary:true}]}:q},
+ eq(k,v){if(t!=="organization_admins")ok=ok&&item[k]===v;return q},not(k,op,v){ok=ok&&item[k]!==v;return q},async maybeSingle(){return {data:ok?item:null}}};return q}}}`,
+      },
+    );
+    const saved = state.invoice;
+    for (const patch of [
+      { mode: "test", status: "test" },
+      { paid_at: null },
+      { provider_id: null },
+      { target_plan: "premium_monthly" },
+      { purpose: "subscription" },
+      { status: "pending" },
+      { status: "review_required" },
+    ]) {
+      state.invoice = { ...saved, ...patch };
+      assert.equal(await sendConfirmedRegistration("org"), null);
+    }
+    assert.equal(state.mail.length, 0);
+    state.invoice = saved;
+    await sendConfirmedRegistration("org");
+    await sendConfirmedRegistration("org");
+    assert.equal(state.mail[0].key, state.mail[1].key);
+    assert.equal(state.mail[0].email, "saved@example.invalid");
+    assert.match(
+      state.mail[0].paragraphs.join(" "),
+      /confirmed your subscription payment/,
+    );
+    state.org.status = "active";
+    assert.equal(await sendConfirmedRegistration("org"), null);
+  } finally {
+    if (prior === undefined) delete process.env.PAYSTACK_SECRET_KEY;
+    else process.env.PAYSTACK_SECRET_KEY = prior;
+    delete globalThis.__receipt;
+  }
 });

@@ -11,6 +11,8 @@
  * - At least 1 number
  * - At least 1 special character
  */
+export const passwordSymbol = /[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/
+
 export function validatePassword(password: string): { isValid: boolean; error?: string } {
   if (!password || password.length < 8) {
     return {
@@ -40,7 +42,7 @@ export function validatePassword(password: string): { isValid: boolean; error?: 
     }
   }
 
-  if (!/[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(password)) {
+  if (!passwordSymbol.test(password)) {
     return {
       isValid: false,
       error: "Password must contain at least 1 special character (!@#$%^&* etc.)",

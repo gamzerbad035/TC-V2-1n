@@ -66,7 +66,7 @@ test("registration code binds email and browser, expires, limits guesses and con
     );
     await mod.sendRegistrationCode("owner@example.invalid");
     const mail = state.sent.at(-1);
-    const code = mail.html.match(/font-weight:bold;color:#126454">(\d{6})/)[1];
+    const code = mail.html.match(/>(\d{6})/)[1];
     assert.equal(state.options.httpOnly, true);
     assert.equal(state.options.sameSite, "lax");
     assert.ok(!state.jar.get("trustcoop_registration_email").includes(code));
@@ -108,11 +108,11 @@ test("registration code binds email and browser, expires, limits guesses and con
     await mod.sendRegistrationCode("owner@example.invalid");
     const first = state.sent
       .at(-1)
-      .html.match(/font-weight:bold;color:#126454">(\d{6})/)[1];
+      .html.match(/>(\d{6})/)[1];
     await mod.sendRegistrationCode("owner@example.invalid");
     const second = state.sent
       .at(-1)
-      .html.match(/font-weight:bold;color:#126454">(\d{6})/)[1];
+      .html.match(/>(\d{6})/)[1];
     if (first !== second)
       assert.equal(
         await mod.verifyRegistrationCode("owner@example.invalid", first),
@@ -150,7 +150,13 @@ test("registration emails escape applicant content and describe review without v
   );
   assert.ok(!d.html.includes("<script>"));
   assert.ok(d.html.includes("24–48"));
-  assert.ok(d.html.includes("after payment"));
+  assert.match(d.html, /confirmed your subscription payment/);
+  assert.match(d.paragraphs.join(" "), /confirmed your subscription payment/);
+  assert.doesNotMatch(d.html, /Complete your subscription payment/);
+  const simulated = registrationOpenedEmail("Unity","COOP123",false,undefined,true);
+  assert.match(simulated.subject, /test registration/);
+  assert.match(simulated.html, /No funds were collected/);
+  assert.doesNotMatch(simulated.html, /confirmed your subscription payment/);
   assert.ok(!d.html.includes("/auth/confirm"));
   const trial = registrationOpenedEmail("Unity", "COOP321", true, "https://unity.coovantaos.com.ng/login");
   assert.match(trial.html, /seven-day trial is active/);

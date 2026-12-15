@@ -658,6 +658,8 @@ export function SupportLauncher() {
       clearInterval(timer);
     };
   }, [portal, hidden]);
+  // Registration provides inline help so a floating button never covers a field.
+  if (path === "/auth/register-org" || path === "/auth/registration-status") return null;
   // Public help has no dependency on authenticated support endpoints.
   if (
     !portal ||

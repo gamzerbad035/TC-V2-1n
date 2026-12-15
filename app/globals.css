@@ -415,7 +415,24 @@
   to { transform: translateX(100%); }
 }
 
-/* Defer the optional install prompt until the visitor has made a choice. */
-body:has([data-cookie-notice]) [data-install-prompt] {
+/* Keep install prompts clear of registration and cookie controls. */
+body:has([data-cookie-notice], [data-registration]) [data-install-prompt] {
   display: none;
 }
+
+/* Shared field sizing across the registration steps, including date and select controls. */
+.registration-fields :is([data-slot="input"], [data-slot="select-trigger"]) {
+  min-width: 0;
+  width: 100%;
+  min-height: 2.75rem;
+  height: auto;
+  border-radius: 0.625rem;
+  border-color: #cdd8e6;
+  padding-block: 0.625rem;
+  box-shadow: 0 1px 2px #10254b06;
+}
+.registration-fields [data-slot="label"] { line-height: 1.4; }
+.registration-fields input[type="date"] { appearance: none; }
+.registration-fields input[readonly] { background: #f6f8fc; color: #475569; }
+.registration-fields [aria-invalid="true"] { border-color: #ce374b; }
+.registration-fields :is(input,button) { scroll-margin-block: 6rem; }

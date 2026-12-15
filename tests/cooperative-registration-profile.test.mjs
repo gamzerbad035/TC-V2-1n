@@ -117,7 +117,7 @@ test("every cooperative profile field is required, preserved and frozen separate
 });
 
 test("verified registration gates paid access and starts a seven-day trial without checkout", async () => {
-  const s = { rows: [], authCalls: 0 };
+  const s = { rows: [], authCalls: 0, mail: [] };
   globalThis.__profileRegistration = s;
   const { POST } = await bundle(
     'export {POST} from "./app/api/cooperative/register/route";',
@@ -125,6 +125,7 @@ test("verified registration gates paid access and starts a seven-day trial witho
       "next/server": `export const after=()=>{};export const NextResponse={json:(data,init)=>Response.json(data,init)}`,
       "@/lib/auth-actions": `export const allowAuthRequest=async()=>true`,
       "@/lib/cooperative-email-code": `export const registrationEmailVerified=async()=>globalThis.__profileRegistration.verified!==false;export const clearRegistrationEmail=async()=>{}`,
+      "@/lib/cooperative-registration-notifications": `export async function sendRegistrationOpened(org,email,trial){globalThis.__profileRegistration.mail.push(trial);return true}`,
       "@/lib/cooperative-onboarding": `export async function beginCooperativeOnboarding(actor,plan){return {authorization_url:plan==='trial'?undefined:'https://checkout.paystack.com/fixture',statusUrl:'/auth/registration-status'}}`,
       "@/lib/email": `export const sendEmail=async()=>({success:true});export const emailTemplates={}`,
       "@/lib/supabase/admin": `export function createAdminClient(){return {rpc:async()=>({data:true,error:null}),auth:{admin:{createUser:async()=>{globalThis.__profileRegistration.authCalls++;return {data:{user:{id:'owner-id'}},error:null}},deleteUser:async()=>{},generateLink:async()=>({data:{properties:{hashed_token:'fixture'}},error:null})}},from(table){let row;const q={select:()=>q,eq:()=>q,insert:value=>{row=value;globalThis.__profileRegistration.rows.push({table,row});return q},maybeSingle:async()=>({data:null,error:null}),single:async()=>({data:{id:'org-id',...row},error:null}),then:resolve=>resolve({error:null})};return q}}}`,
@@ -154,6 +155,8 @@ test("verified registration gates paid access and starts a seven-day trial witho
     assert.equal(result.status, "pending");
     assert.equal(result.checkoutUrl, "https://checkout.paystack.com/fixture");
     assert.equal(result.isTrial, false);
+    assert.deepEqual(s.mail, []);
+    assert.equal(result.confirmationEmailSent, false);
     let org = s.rows.find((x) => x.table === "organizations").row;
     assert.equal(org.status, "pending");
     assert.equal(org.subscription_status, "pending_payment");
@@ -170,6 +173,7 @@ test("verified registration gates paid access and starts a seven-day trial witho
     org = s.rows.find((x) => x.table === "organizations").row;
     result = await response.json();
     assert.equal(result.checkoutUrl, undefined);
+    assert.deepEqual(s.mail, [true]);
     assert.equal(result.status, "active");
     assert.equal(result.trialEndDate, org.subscription_end_date);
     assert.equal(org.subscription_status, "trial");

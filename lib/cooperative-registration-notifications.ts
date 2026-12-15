@@ -5,7 +5,7 @@ import {
   registrationOpenedEmail,
   registrationEmail,
 } from "@/lib/cooperative-registration-email";
-import { siteUrl } from "@/lib/auth-input";
+
 const escape = (value: string) =>
   value.replace(
     /[&<>"']/g,
@@ -15,36 +15,91 @@ const escape = (value: string) =>
       ]!,
   );
 export async function sendRegistrationOpened(
-  org: { id: string; name: string; cooperative_id: string; status?: string; portal_subdomain?: string },
+  org: {
+    id: string;
+    name: string;
+    cooperative_id: string;
+    status?: string;
+    portal_subdomain?: string;
+  },
   email: string,
   trial: boolean,
   attempt?: string,
 ) {
-  const loginUrl = trial && org.status === "active" && org.portal_subdomain
-    ? `https://${org.portal_subdomain}.coovantaos.com.ng/login`
-    : undefined;
-  const template = registrationOpenedEmail(org.name, org.cooperative_id, trial, loginUrl);
+  // Paid applications are sent exclusively from the verified invoice path.
+  if (!trial) return false;
+  const loginUrl =
+    org.status === "active" && org.portal_subdomain
+      ? `https://${org.portal_subdomain}.coovantaos.com.ng/login`
+      : undefined;
+  return deliverRegistration(org, email, true, attempt, loginUrl);
+}
+
+async function deliverRegistration(
+  org: { id: string; name: string; cooperative_id: string },
+  email: string,
+  trial: boolean,
+  attempt?: string,
+  loginUrl?: string,
+  mode?: "test" | "live",
+) {
+  const template = registrationOpenedEmail(
+    org.name,
+    org.cooperative_id,
+    trial,
+    loginUrl,
+    mode === "test",
+  );
+  const event = trial ? "registration.opened" : "registration.submitted";
   return sendTrackedNotification({
-    key: `registration.opened:${org.id}${attempt ? ":resend:" + attempt : ""}`,
-    event: "registration.opened",
+    key: `${event}:${org.id}${mode ? ":" + mode : ""}${attempt ? ":resend:" + attempt : ""}`,
+    event,
     org: org.id,
     email,
     title: template.subject,
     html: template.html,
-    paragraphs: [
-      `${org.name}: your account has been created.`,
-      `Cooperative ID: ${org.cooperative_id}`,
-      ...(loginUrl ? [
-        "Your seven-day trial is active. No payment is required.",
-        `Sign in with your Cooperative ID and password at ${loginUrl}`,
-      ] : [
-        trial ? "Your application is awaiting review. No payment is required."
-          : "Complete your subscription payment. Your application will then be reviewed.",
-        "We will email you when your account is approved. Sign in with your Cooperative ID and the password you chose.",
-      ]),
-    ],
+    paragraphs: template.paragraphs,
   });
 }
+
+// Both the Paystack webhook and browser return can reach this code. Use the
+// same delivery key and re-check the saved plan, payment and recipient for resends.
+export async function sendConfirmedRegistration(
+  orgId: string,
+  attempt?: string,
+) {
+  const db = createAdminClient();
+  const mode = process.env.PAYSTACK_SECRET_KEY?.startsWith("sk_test_")
+    ? "test"
+    : "live";
+  const { data: org, error } = await db
+    .from("organizations")
+    .select("id,name,cooperative_id,subscription_plan,status")
+    .eq("id", orgId)
+    .maybeSingle();
+  if (error) throw error;
+  if (!org || org.status !== "pending" || org.subscription_plan === "trial")
+    return null;
+  const invoice = await db
+    .from("cooperative_subscription_invoices")
+    .select("id")
+    .eq("organization_id", orgId)
+    .eq("purpose", "registration")
+    .eq("target_plan", org.subscription_plan)
+    .eq("mode", mode)
+    .eq("status", mode === "test" ? "test" : "completed")
+    .not("paid_at", "is", null)
+    .not("provider_id", "is", null)
+    .limit(1)
+    .maybeSingle();
+  if (invoice.error) throw invoice.error;
+  if (!invoice.data) return null;
+  const email = await primaryRegistrationEmail(org.id);
+  return email
+    ? deliverRegistration(org, email, false, attempt, undefined, mode)
+    : false;
+}
+
 export async function sendRegistrationDecision(
   org: any,
   approve: boolean,
@@ -58,7 +113,9 @@ export async function sendRegistrationDecision(
     const title = approve
       ? "CoovantaOS registration approved"
       : "CoovantaOS registration decision";
-    const loginUrl = approve ? await cooperativePortalUrl(org.id,"/auth/login") : "";
+    const loginUrl = approve
+      ? await cooperativePortalUrl(org.id, "/auth/login")
+      : "";
     const paragraphs = [
       org.name,
       `Cooperative ID: ${org.cooperative_id}`,

@@ -31,7 +31,7 @@ const toast = (value: {
 interface ApprovalsTableProps {
   billingMode?: "test" | "live";
   organizations: Organization[];
-  status: "pending" | "processed";
+  status: "pending" | "processed" | "unsubmitted";
   payments?: {
     organization_id: string;
     reference: string;
@@ -218,7 +218,8 @@ export function ApprovalsTable({
                         {org.status === "pending"
                           ? org.subscription_plan === "trial"
                             ? "Awaiting background review"
-                            : payments.some(
+                            : status !== "unsubmitted" &&
+                                payments.some(
                                   (payment) =>
                                     payment.organization_id === org.id &&
                                     payment.mode === billingMode &&
@@ -247,21 +248,21 @@ export function ApprovalsTable({
                           p.paid_at,
                       ) || payments.find((p) => p.organization_id === org.id);
                     return org.subscription_plan === "trial" ? (
-                      <p>
-                        Free trial — no payment required. Background review is
-                        required.
-                      </p>
+                      <p>Free trial · No payment required.</p>
                     ) : payment ? (
                       <>
                         <p className="font-medium">
-                          {payment.mode === billingMode &&
+                          {status !== "unsubmitted" &&
+                          payment.mode === billingMode &&
                           payment.status ===
                             (billingMode === "test" ? "test" : "completed")
                             ? `Payment verified · ${payment.mode}`
-                            : payment.mode === "test"
-                              ? "Payment was made in test mode; live billing requires a live payment"
-                              : "Payment status: " +
-                                payment.status.replaceAll("_", " ")}
+                            : payment.mode === "test" && billingMode === "live"
+                              ? "A test payment cannot confirm a live subscription."
+                              : status === "unsubmitted" && payment.paid_at
+                                ? "Payment requires verification for this plan."
+                                : "Payment status: " +
+                                  payment.status.replaceAll("_", " ")}
                         </p>
                         <p className="mt-1 break-all text-xs">
                           {payment.reference} ·{" "}
@@ -281,7 +282,7 @@ export function ApprovalsTable({
                       </>
                     ) : (
                       <p>
-                        {status === "pending"
+                        {status === "unsubmitted"
                           ? "Awaiting payment. Approval remains unavailable."
                           : "No verified registration payment on record."}
                       </p>
@@ -335,18 +336,20 @@ export function ApprovalsTable({
                 </div>
               </div>
 
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={!!emailBusy}
-                onClick={() => void resendEmail(org.id)}
-              >
-                {emailBusy === org.id
-                  ? "Sending…"
-                  : org.status === "pending"
-                    ? "Resend registration email"
-                    : "Resend decision email"}
-              </Button>
+              {status !== "unsubmitted" && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={!!emailBusy}
+                  onClick={() => void resendEmail(org.id)}
+                >
+                  {emailBusy === org.id
+                    ? "Sending…"
+                    : org.status === "pending"
+                      ? "Resend registration email"
+                      : "Resend decision email"}
+                </Button>
+              )}
               {status === "pending" && (
                 <div className="flex gap-2">
                   <Button
