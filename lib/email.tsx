@@ -26,6 +26,7 @@ interface SendEmailParams {
   html: string;
   text?: string;
   unsubscribeUrl?: string;
+  idempotencyKey?: string;
   threadId?: string;
   replyTo?: string;
   tags?: { name: string; value: string }[];
@@ -43,6 +44,7 @@ export async function sendEmail({
   html,
   text,
   unsubscribeUrl,
+  idempotencyKey,
   threadId,
   replyTo,
   tags,
@@ -53,7 +55,7 @@ export async function sendEmail({
       return { success: false };
     }
 
-    const messageId = generateMessageId();
+    const messageId = idempotencyKey || generateMessageId();
 
     const headers: Record<string, string> = {
       "X-Entity-Ref-ID": messageId,
@@ -81,7 +83,7 @@ export async function sendEmail({
       replyTo: replyTo || contact,
       headers,
       tags: tags || [{ name: "brand", value: BRAND_NAME.toLowerCase() }],
-    });
+    }, idempotencyKey ? { idempotencyKey } : undefined);
 
     if (error || !data?.id) {
       console.error("Email send error:", error);

@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 export async function guardTurnstile(
   request: Request,
   token: unknown,
-  action: "login" | "signup" | "newsletter",
+  action: "login" | "signup" | "newsletter" | "contact",
 ) {
   const secret = process.env.TURNSTILE_SECRET_KEY,
     site = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;

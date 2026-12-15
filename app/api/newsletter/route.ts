@@ -4,6 +4,7 @@ import { allowAuthRequest, tokenHash } from "@/lib/auth-actions";
 import { guardTurnstile } from "@/lib/turnstile";
 import { siteUrl } from "@/lib/auth-input";
 import { createAdminClient } from "@/lib/supabase/server";
+import { notifyTeam } from "@/lib/website-enquiry";
 import { sendEmail } from "@/lib/email";
 import { brandedMail, mailButton, escapeMail } from "@/lib/email-brand";
 const fail = (error: string, status = 400) =>
@@ -25,14 +26,33 @@ export async function POST(req: Request) {
     if (body.action === "confirm") {
       if (typeof body.token !== "string" || !/^[a-f0-9]{64}$/.test(body.token))
         return fail("Invalid confirmation link.");
+      // The confirmation RPC consumes this record. Only the winning request may notify the team.
+      const hash = tokenHash(body.token);
+      const pending = await db
+        .from("newsletter_requests")
+        .select("email,message")
+        .eq("token_hash", hash)
+        .maybeSingle();
+      if (pending.error) throw pending.error;
       const result = await db.rpc("confirm_newsletter_request", {
-        p_hash: tokenHash(body.token),
+        p_hash: hash,
       });
       if (result.error) throw result.error;
       if (!result.data)
         return fail(
           "This link has expired or has already been used. You can request a new link on the homepage.",
         );
+      if (result.data.enquiry && pending.data?.message) {
+        const delivery = await notifyTeam(
+          pending.data.email,
+          pending.data.message,
+          hash,
+        ).catch(() => null);
+        if (!delivery?.success)
+          console.error(
+            "Confirmed enquiry saved but email notification unavailable",
+          );
+      }
       return Response.json(result.data);
     }
     const parsed = input.safeParse(body);

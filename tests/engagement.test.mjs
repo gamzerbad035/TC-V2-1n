@@ -447,3 +447,130 @@ test("email clients can post one-click unsubscribe and GET never changes prefere
     200,
   );
 });
+
+test("direct contact sends to the team, preserves replies and only acknowledges accepted messages", async () => {
+  const s = (globalThis.__direct = { sent: [], saved: [], accept: false });
+  try {
+    const { submit, send, confirm } = await bundle(
+      'export {POST as submit} from "./app/api/contact/route";export {POST as send} from "./app/api/super_admin/marketing/contacts/route";export {POST as confirm} from "./app/api/newsletter/route"',
+      {
+        "@/lib/auth-actions":
+          'import {createHash} from "node:crypto";export const tokenHash=v=>createHash("sha256").update(v).digest("hex"),allowAuthRequest=async()=>!globalThis.__direct.blocked',
+        "@/lib/turnstile":
+          "export const guardTurnstile=async(r,t,a)=>t===a?null:new Response(null,{status:400})",
+        "@/lib/console/server":
+          "export const recordAdminEvent=async()=>true,platformActor=async()=>globalThis.__direct.actor,consoleSettings=async()=>({email_broadcasts_enabled:!globalThis.__direct.paused})",
+        "@/lib/auth-input":
+          'export const siteUrl=()=>"https://example.invalid"',
+        "@/lib/email":
+          "export const sendEmail=async m=>{const s=globalThis.__direct;s.sent.push(m);return {success:s.accept}}",
+        "@/lib/supabase/server": `export function createAdminClient(){
+     const s=globalThis.__direct;
+     return {rpc:async()=>({data:s.confirmed}),from(table){
+       const q={upsert(v){s.saved.push({table,...v});return {}},select(){return q},eq(k,v){q[k]=v;return q},is(k,v){q[k]=v;return q},
+       maybeSingle(){
+        if(table==='newsletter_requests')return {data:{email:"home@example.invalid",message:"Enquiry"}};
+        if(table==='website_enquiries')return {data:s.saved.find(item=>item.id===q.id)};
+        return {data:q.unsubscribed_at===null&&s.active===q.email?{email:q.email,token:"token"}:null}
+       }};
+       return q;
+     }};
+    }`,
+      },
+    );
+    const post = (fn, body) =>
+      fn(
+        new Request("https://example.invalid", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(body),
+        }),
+      );
+    const requestId = "00000000-0000-4000-8000-000000000001";
+    const data = {
+      requestId,
+      firstName: "Ada",
+      lastName: "User",
+      email: "Visitor@example.invalid",
+      subject: "New enquiry",
+      phone: "1234",
+      cooperative: "City",
+      message: "<script>test</script>",
+      turnstileToken: "contact",
+      to: "bad@example.invalid",
+    };
+    for (const bad of [
+      { subject: "a\nbcc:x" },
+      { email: "bad" },
+      { turnstileToken: "" },
+      { message: " " },
+      { message: "a".repeat(1001) },
+    ])
+      assert.equal((await post(submit, { ...data, ...bad })).status, 400);
+    s.blocked = true;
+    assert.equal((await post(submit, data)).status, 429);
+    assert.equal(s.sent.length, 0);
+    s.blocked = false;
+    assert.equal((await post(submit, data)).status, 503);
+    assert.equal(s.sent.length, 1);
+    assert.equal(s.saved.length, 0);
+    s.accept = true;
+    assert.equal((await post(submit, data)).status, 200);
+    const [first, staff, receipt] = s.sent;
+    assert.equal(first.idempotencyKey, staff.idempotencyKey);
+    assert.equal(staff.to, "info@coovantaos.com.ng");
+    assert.equal(staff.replyTo, "visitor@example.invalid");
+    assert.match(staff.html, /&lt;script&gt;/);
+    assert.match(staff.text, /City/);
+    assert.equal(receipt.to, staff.replyTo);
+    assert.doesNotMatch(receipt.html, /script|New enquiry/);
+    assert.equal(s.saved[0].table, "website_enquiries");
+    const draft = {
+      action: "email",
+      requestId,
+      title: "Hello",
+      body: "New offer",
+      recipient: { kind: "subscriber", email: "reader@example.invalid" },
+    };
+    assert.equal((await post(send, draft)).status, 403);
+    s.actor = { userId: "admin" };
+    assert.equal((await post(send, draft)).status, 409);
+    s.active = draft.recipient.email;
+    s.paused = true;
+    assert.equal((await post(send, draft)).status, 409);
+    assert.equal(s.sent.length, 3);
+    s.paused = false;
+    assert.equal((await post(send, draft)).status, 200);
+    const mail = s.sent.at(-1);
+    assert.equal(mail.to, s.active);
+    assert.match(mail.html, /Unsubscribe/);
+    assert.match(mail.text, /unsubscribe\?token=token/);
+    assert.match(mail.unsubscribeUrl, /api\/unsubscribe\?token=token/);
+    s.active = null;
+    assert.equal((await post(send, draft)).status, 409);
+    assert.equal(s.sent.length, 4);
+    assert.equal(
+      (
+        await post(send, {
+          ...draft,
+          recipient: {
+            kind: "enquiry",
+            id: s.saved[0].id,
+            email: "bad@example.invalid",
+          },
+        })
+      ).status,
+      200,
+    );
+    assert.equal(s.sent.at(-1).to, staff.replyTo);
+    const input = { action: "confirm", token: "a".repeat(64) };
+    assert.equal((await post(confirm, input)).status, 400);
+    assert.equal(s.sent.length, 5);
+    s.confirmed = { enquiry: true };
+    assert.equal((await post(confirm, input)).status, 200);
+    assert.equal(s.sent.at(-1).replyTo, "home@example.invalid");
+    assert.equal(s.sent.at(-1).to, staff.to);
+  } finally {
+    delete globalThis.__direct;
+  }
+});
