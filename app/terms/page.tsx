@@ -1,3 +1,4 @@
+import { PlatformContact } from "@/components/landing/platform-contact"
 import Link from "next/link"
 import { SiteHeader } from "@/components/landing/site-header"
 import { SiteFooter } from "@/components/landing/site-footer"
@@ -165,10 +166,7 @@ export default function TermsPage() {
 
             <h2 className="mt-8 text-xl font-semibold text-foreground">15. Contact</h2>
             <p className="text-muted-foreground">For questions regarding these Terms:</p>
-            <ul className="list-disc space-y-2 pl-6 text-muted-foreground">
-              <li>Email: info@coovantaos.com.ng</li>
-              <li>Platform: CoovantaOS</li>
-            </ul>
+            <PlatformContact />
           </CardContent>
         </Card>
       </section>

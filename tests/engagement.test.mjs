@@ -354,6 +354,21 @@ test("website confirmation, scoped consent, deduplication, unsubscribe and campa
     await db.close();
   }
 });
+test("email footers share the public contact details in HTML and plain text", async () => {
+  const { brandedMail, withContact, address, phone, phoneHref } = await bundle(
+    'export * from "./lib/email-brand"; export { address, phone, phoneHref } from "./lib/platform-contact"',
+  );
+  const html = brandedMail("Payment receipt", "<p>Payment confirmed.</p>");
+  const text = withContact("Payment confirmed.");
+  for (const field of [phone, address]) {
+    assert.ok(html.includes(field));
+    assert.ok(text.includes(field));
+  }
+  assert.equal(withContact(text), text);
+  assert.equal(phoneHref, "tel:" + phone.replace(/\s/g, ""));
+  assert.ok(html.includes(`href="${phoneHref}"`));
+});
+
 test("newsletter images require a hosted file and escaped alt text and retain the brand and preference link", async () => {
   const { newsletterMail, campaignInput } = await bundle(
     'export * from "./lib/newsletter-mail";export * from "./lib/engagement";',
@@ -390,8 +405,9 @@ test("newsletter images require a hosted file and escaped alt text and retain th
     "#0055E7",
     "coovantaos-logo.png",
     "info@coovantaos.com.ng",
-    "+234 706 059 6914",
-    "Ikeja, Lagos",
+    "+234 9012 664 2933",
+    'href="tel:+23490126642933"',
+    "Suite 211, Ammsco Plaza, Opposite Murtala Muhammad Square, Kaduna State.",
     issue.config.image,
     "Unsubscribe",
   ])
