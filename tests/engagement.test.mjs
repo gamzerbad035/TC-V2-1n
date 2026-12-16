@@ -215,6 +215,8 @@ test("a disabled scheduler or unauthorised request sends no mail, active schedul
     const { GET } = await bundle(
       'export {GET} from "./app/api/cron/engagement/route"',
       {
+        "@/lib/pricing-server":
+          "export const currentPricing=async()=>({prices:{basic_monthly:34500}})",
         "@/lib/console/server":
           "export const consoleSettings=async()=>({email_broadcasts_enabled:true})",
         "@/lib/cooperative-registration-notifications":
@@ -572,5 +574,171 @@ test("direct contact sends to the team, preserves replies and only acknowledges 
     assert.equal(s.sent.at(-1).to, staff.to);
   } finally {
     delete globalThis.__direct;
+  }
+});
+
+test("published prices are atomic, restricted, revisioned and compatible with active discounts", async () => {
+  const db = new PGlite();
+  try {
+    for (const file of [
+      "tests/fixtures/schema.sql",
+      ...[
+        "20261018120121_professional_admin_communications",
+        "20261019163155_verified_subscription_checkout",
+        "20261024142011_notification_email_delivery",
+        "20261215120000_workspace_engagement",
+        "20261216154500_package_pricing",
+      ].map((n) => "supabase/migrations/" + n + ".sql"),
+    ])
+      await db.exec(readFileSync(file, "utf8"));
+    await db.exec(`insert into auth.users(id,email) values(gen_random_uuid(),'owner@example.invalid');
+   insert into super_admins(user_id,full_name,email,role) select id,'Owner',email,'super_admin' from auth.users;
+   insert into engagement_campaigns(kind,title,body,audience,starts_at,ends_at,config,active) values('discount','Initial','','all',now(),now()+interval '2 days','{"unit":"naira","value":5000,"plan":"basic_monthly","purpose":"all"}',true)`);
+    const base = (await db.query("select prices from subscription_pricing"))
+      .rows[0].prices;
+    const { validPrices, priceKobo } = await bundle(
+      'export * from "./lib/plan-prices"',
+    );
+    assert.ok(validPrices(base));
+    assert.equal(priceKobo(base, "trial"), 0);
+    const publish = (revision, prices) =>
+      db.query(
+        "insert into subscription_pricing(revision,prices,published_by) select $1,$2,user_id from super_admins",
+        [revision, prices],
+      );
+    for (const invalid of [
+      { trial: 5 },
+      { basic_monthly: 0 },
+      { basic_monthly: 1.2 },
+      { basic_monthly: "35000" },
+      { basic_monthly: 1000000000 },
+    ]) {
+      const edited = { ...base, ...invalid };
+      assert.equal(validPrices(edited), false);
+      await assert.rejects(publish(2, edited), /invalid_prices/);
+    }
+    await assert.rejects(
+      publish(2, { ...base, basic_monthly: 4800 }),
+      /discount_conflict/,
+    );
+    await publish(2, { ...base, basic_monthly: 35500 });
+    await assert.rejects(
+      publish(2, { ...base, basic_monthly: 53000 }),
+      /stale_revision/,
+    );
+    assert.equal(
+      (
+        await db.query(
+          "select (prices->>'basic_monthly')::int amount from subscription_pricing order by revision desc limit 1",
+        )
+      ).rows[0].amount,
+      35500,
+    );
+    await assert.rejects(
+      db.exec(
+        `update engagement_campaigns set config=config || '{"value":35500}'`,
+      ),
+      /discount_conflict/,
+    );
+    await db.exec("update engagement_campaigns set active=false");
+    await publish(3, { ...base, basic_monthly: 4800 });
+    await assert.rejects(
+      db.exec("update engagement_campaigns set active=true"),
+      /discount_conflict/,
+    );
+    await db.exec("update super_admins set status='inactive'");
+    await assert.rejects(publish(4, base), /invalid_publisher/);
+    for (const role of ["authenticated", "anon"]) {
+      await db.exec("set role " + role);
+      await assert.rejects(
+        db.exec("select * from subscription_pricing"),
+        /permission denied/,
+      );
+      await assert.rejects(
+        db.exec("delete from subscription_pricing"),
+        /permission denied/,
+      );
+      await db.exec("reset role");
+    }
+  } finally {
+    await db.close();
+  }
+});
+test("only platform owners can publish and new prices flow to the public catalogue, discounts and quotes", async () => {
+  const s = (globalThis.__catalog = {
+    actor: null,
+    role: "manager",
+    events: [],
+    prices: {
+      basic_monthly: 30000,
+      basic_annual: 360000,
+      standard_monthly: 70000,
+      standard_annual: 840000,
+      premium_monthly: 100000,
+      premium_annual: 1200000,
+    },
+    revision: 1,
+  });
+  try {
+    const { POST, GET, plans, offers, offerPrice } = await bundle(
+      `export * from "./app/api/super_admin/packages/route"; export { GET as plans } from "./app/api/subscription/plans/route";export {GET as offers} from "./app/api/offers/route";export {offerPrice} from "./lib/offer-price"`,
+      {
+        "next/server": "export const NextResponse=Response",
+        "@/lib/auth-actions": "export const allowAuthRequest=async()=>true",
+        "@/lib/console/server": `export const platformActor=async()=>globalThis.__catalog.actor,cooperativeActor=()=>null,recordAdminEvent=async(r,a,k,o,d)=>globalThis.__catalog.events.push(d)`,
+        "@/lib/supabase/server": `export function createAdminClient(){
+     const s=globalThis.__catalog;
+     return {rpc:async(name,args)=>({data:args.p_plan==='basic_monthly'?[{amount_kobo:args.p_amount*0.9,discount_id:'promo'}]:[]}),
+     from(table){
+       const q={select(){return q},eq(k,v){q[k]=v;return q},lte(){return q},gt(){return q},order(){return q},limit(){return q},
+         insert(row){q.pending=row;return q},
+         maybeSingle:async()=>({data:q.role===s.role?{id:'owner'}:null}),
+         single:async()=>{if(q.pending)Object.assign(s,q.pending);return {data:{prices:s.prices,revision:s.revision}}},
+         then:resolve=>resolve({data:table==='engagement_campaigns'?[{kind:'discount',config:{}}]:[{prices:s.prices,revision:s.revision}]})};
+       return q;
+    }}
+    }`,
+      },
+    );
+    const next = { ...s.prices, basic_monthly: 41000 };
+    const request = (prices = next) =>
+      POST(
+        new Request("https://example.invalid", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ revision: 1, prices, published_by: "fake" }),
+        }),
+      );
+    assert.equal((await request()).status, 403);
+    s.actor = { userId: "admin" };
+    assert.equal((await GET()).status, 403);
+    assert.equal((await request()).status, 403);
+    s.role = "super_admin";
+    assert.equal((await GET()).status, 200);
+    assert.equal((await request({ ...next, trial: 1 })).status, 400);
+    assert.equal((await request()).status, 200);
+    assert.equal((await request()).status, 409);
+    assert.equal(s.published_by, "admin");
+    assert.equal(s.events.length, 1);
+    const catalog = await (await plans()).json();
+    assert.equal(catalog.plansByTier.basic[0].priceNaira, 41000);
+    assert.equal(catalog.plansByTier.basic[1].savings, 132000);
+    assert.equal(catalog.plansByTier.trial[0].priceKobo, 0);
+    const response = await (
+      await offers(new Request("https://example.invalid/api/offers"))
+    ).json();
+    assert.equal(response.base.basic_monthly, 4100000);
+    assert.equal(response.prices.basic_monthly, 3690000);
+    assert.equal(
+      (await offerPrice("basic_monthly", "subscription")).amount_kobo,
+      3690000,
+    );
+    s.prices = null;
+    await assert.rejects(
+      offerPrice("basic_monthly", "registration"),
+      /unavailable/,
+    );
+  } finally {
+    delete globalThis.__catalog;
   }
 });

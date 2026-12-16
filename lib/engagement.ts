@@ -1,3 +1,4 @@
+import type { PlanPrices, PaidPlan } from "./plan-prices";
 import { isNewsletterImage } from "./newsletter-image";
 import {
   SUBSCRIPTION_PLANS,
@@ -35,7 +36,7 @@ export type Campaign = {
   failed?: number;
   redeemed?: number;
 };
-export function campaignInput(v: Campaign) {
+export function campaignInput(v: Campaign, prices?: PlanPrices) {
   const kind = v.kind,
     title = v.title.trim(),
     body = v.body.trim(),
@@ -83,14 +84,11 @@ export function campaignInput(v: Campaign) {
       throw Error(
         "Use a positive whole discount and an optional code of 3–24 characters.",
       );
-    const lowest =
-      plan === "all"
-        ? Math.min(
-            ...Object.values(SUBSCRIPTION_PLANS)
-              .map((p) => p.priceNaira)
-              .filter((n) => n > 0),
-          )
-        : SUBSCRIPTION_PLANS[plan as SubscriptionPlan].priceNaira;
+    const lowest = prices
+      ? plan === "all"
+        ? Math.min(...Object.values(prices))
+        : prices[plan as PaidPlan]
+      : 0;
     if (value >= (unit === "percent" ? 100 : lowest))
       throw Error(
         "The discount must leave a positive checkout amount for every eligible plan.",

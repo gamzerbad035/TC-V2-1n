@@ -17,7 +17,7 @@ export type SubscriptionStatus =
   | "pending_payment"
   | "cancelled";
 
-// Subscription pricing in Kobo (Nigerian currency)
+// Package entitlements. Paid rates come from the published pricing revision.
 export const SUBSCRIPTION_PLANS = {
   trial: {
     code: "trial",
@@ -42,8 +42,6 @@ export const SUBSCRIPTION_PLANS = {
     code: "basic_monthly",
     name: "Basic - Monthly",
     tier: "basic",
-    priceKobo: 3000000, // ₦30,000
-    priceNaira: 30000,
     durationDays: 30,
     durationMonths: 1,
     maxMembers: 100,
@@ -62,8 +60,6 @@ export const SUBSCRIPTION_PLANS = {
     code: "basic_annual",
     name: "Basic - Annual",
     tier: "basic",
-    priceKobo: 36000000, // ₦360,000
-    priceNaira: 360000,
     durationDays: 365,
     durationMonths: 12,
     maxMembers: 100,
@@ -82,8 +78,6 @@ export const SUBSCRIPTION_PLANS = {
     code: "standard_monthly",
     name: "Standard - Monthly",
     tier: "standard",
-    priceKobo: 7000000, // ₦70,000
-    priceNaira: 70000,
     durationDays: 30,
     durationMonths: 1,
     maxMembers: 500,
@@ -108,13 +102,10 @@ export const SUBSCRIPTION_PLANS = {
     code: "standard_annual",
     name: "Standard - Annual",
     tier: "standard",
-    priceKobo: 84000000, // ₦840,000 (Save ₦20,000)
-    priceNaira: 840000,
     durationDays: 365,
     durationMonths: 12,
     maxMembers: 500,
     maxAdmins: 5,
-    savings: 20000,
     features: [
       "Up to 500 members",
       "Everything in Basic, plus:",
@@ -135,8 +126,6 @@ export const SUBSCRIPTION_PLANS = {
     code: "premium_monthly",
     name: "Premium - Monthly",
     tier: "premium",
-    priceKobo: 10000000, // ₦100,000
-    priceNaira: 100000,
     durationDays: 30,
     durationMonths: 1,
     maxMembers: null, // Unlimited
@@ -163,13 +152,10 @@ export const SUBSCRIPTION_PLANS = {
     code: "premium_annual",
     name: "Premium - Annual",
     tier: "premium",
-    priceKobo: 120000000, // ₦1,200,000 (Save ₦50,000)
-    priceNaira: 1200000,
     durationDays: 365,
     durationMonths: 12,
     maxMembers: null, // Unlimited
     maxAdmins: null, // Unlimited
-    savings: 50000,
     features: [
       "Unlimited members",
       "Everything in Standard, plus:",
@@ -237,19 +223,6 @@ export function isSubscriptionExpiringSoon(
 
 export function getSubscriptionPlanLabel(plan: SubscriptionPlan): string {
   return SUBSCRIPTION_PLANS[plan]?.name || "Unknown Plan";
-}
-
-export function getSubscriptionPlanPrice(plan: SubscriptionPlan): number {
-  return SUBSCRIPTION_PLANS[plan]?.priceNaira || 0;
-}
-
-export function formatSubscriptionPrice(plan: SubscriptionPlan): string {
-  const price = getSubscriptionPlanPrice(plan);
-  return new Intl.NumberFormat("en-NG", {
-    style: "currency",
-    currency: "NGN",
-    minimumFractionDigits: 0,
-  }).format(price);
 }
 
 export function getDaysUntilExpiry(endDate: string | Date): number {

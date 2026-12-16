@@ -1,4 +1,6 @@
 import { requirePlatformActor } from "@/lib/console/page-access";
+import Link from "@/components/shared/navigation-link";
+import { Button } from "@/components/ui/button";
 import { PageHeading } from "@/components/console/page-heading";
 import { createAdminClient } from "@/lib/supabase/server";
 import { OwnerNav } from "@/components/owner/owner-nav";
@@ -42,7 +44,11 @@ export default async function Page() {
             eyebrow="Billing"
             title="Subscriptions"
             description="Payments are verified automatically. Track plan terms, renewal dates and invoice history here."
-          />
+          >
+            <Button asChild variant="outline">
+              <Link href="/auth/super_admin/packages">Package pricing</Link>
+            </Button>
+          </PageHeading>
           <SubscriptionManagement
             accounts={accounts}
             invoices={invoices}

@@ -192,7 +192,6 @@ export async function POST(request: Request) {
           availablePlans: VALID_SUBSCRIPTION_PLANS.map((p) => ({
             code: p,
             name: SUBSCRIPTION_PLANS[p].name,
-            price: SUBSCRIPTION_PLANS[p].priceNaira,
           })),
         },
         { status: 400 },
@@ -529,7 +528,7 @@ export async function POST(request: Request) {
       email: adminEmail,
       plan: selectedPlan,
       planName: planDetails.name,
-      priceNaira: planDetails.priceNaira,
+      priceNaira: isTrial ? 0 : body.expectedPrice === undefined ? undefined : body.expectedPrice/100,
       isTrial,
       status: orgData.status,
       trialEndDate: isTrial ? orgData.subscription_end_date : undefined,

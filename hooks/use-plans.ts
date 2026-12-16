@@ -1,7 +1,7 @@
 "use client"
 
 import useSWR from "swr"
-import { SUBSCRIPTION_PLANS, type SubscriptionPlan } from "@/lib/utils/subscription"
+import { type SubscriptionPlan } from "@/lib/utils/subscription"
 
 interface PlanData {
   code: SubscriptionPlan
@@ -53,32 +53,7 @@ export function usePlans() {
       revalidateOnFocus: false,
       revalidateOnReconnect: true,
       dedupingInterval: 60000, // 1 minute
-      fallbackData: {
-        success: true,
-        plans: Object.entries(SUBSCRIPTION_PLANS).map(([key, plan]) => ({
-          code: key as SubscriptionPlan,
-          name: plan.name,
-          tier: plan.tier,
-          priceKobo: plan.priceKobo,
-          priceNaira: plan.priceNaira,
-          durationDays: plan.durationDays,
-          durationMonths: plan.durationMonths,
-          maxMembers: plan.maxMembers,
-          maxAdmins: plan.maxAdmins,
-          features: [...plan.features],
-          savings: "savings" in plan ? plan.savings : null,
-          isPopular: key === "standard_annual",
-          billingCycle: key.includes("monthly") ? "monthly" as const : key === "trial" ? "trial" as const : "annual" as const,
-        })),
-        plansByTier: {
-          trial: [],
-          basic: [],
-          standard: [],
-          premium: [],
-        },
-        defaultPlan: "standard_annual",
-        timestamp: new Date().toISOString(),
-      },
+      refreshInterval: 60000,
     }
   )
 
@@ -89,28 +64,6 @@ export function usePlans() {
     isLoading,
     isError: !!error,
     refresh: mutate,
-  }
-}
-
-// Helper function to get plan details by code
-export function getPlanByCode(code: SubscriptionPlan): PlanData | undefined {
-  const plan = SUBSCRIPTION_PLANS[code]
-  if (!plan) return undefined
-  
-  return {
-    code,
-    name: plan.name,
-    tier: plan.tier,
-    priceKobo: plan.priceKobo,
-    priceNaira: plan.priceNaira,
-    durationDays: plan.durationDays,
-    durationMonths: plan.durationMonths,
-    maxMembers: plan.maxMembers,
-    maxAdmins: plan.maxAdmins,
-    features: [...plan.features],
-    savings: "savings" in plan ? plan.savings : null,
-    isPopular: code === "standard_annual",
-    billingCycle: code.includes("monthly") ? "monthly" : code === "trial" ? "trial" : "annual",
   }
 }
 

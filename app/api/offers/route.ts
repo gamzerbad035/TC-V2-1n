@@ -1,3 +1,5 @@
+import { currentPricing } from "@/lib/pricing-server";
+import { paidPlans, priceKobo } from "@/lib/plan-prices";
 import { createAdminClient } from "@/lib/supabase/server";
 import { cooperativeActor } from "@/lib/console/server";
 import { matchesAudience } from "@/lib/engagement";
@@ -23,6 +25,10 @@ export async function GET(req: Request) {
       .gt("ends_at", now)
       .order("starts_at", { ascending: false });
     if (error) throw error;
+    const catalog = await currentPricing();
+    const base = Object.fromEntries(
+      paidPlans.map((p) => [p, priceKobo(catalog.prices, p)]),
+    );
     const prices: Record<string, number> = {};
     if (data.some((c) => c.kind === "discount" && !c.config.code)) {
       await Promise.all(
@@ -32,6 +38,8 @@ export async function GET(req: Request) {
             const price = await offerPrice(
               p,
               dashboard ? "subscription" : "registration",
+              "",
+              catalog.prices,
             );
             if (price.discount_id) prices[p] = price.amount_kobo;
           }),
@@ -54,7 +62,7 @@ export async function GET(req: Request) {
         ends_at,
       }));
     return Response.json(
-      { prices, ads },
+      { prices, ads, base, revision: catalog.revision },
       { headers: { "Cache-Control": "no-store" } },
     );
   } catch {
