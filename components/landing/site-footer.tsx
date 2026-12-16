@@ -1,3 +1,4 @@
+import { address, contact, phone, phoneHref } from "@/lib/platform-contact";
 import { CookiePreferences } from "./cookie-preferences";
 import Link from "@/components/shared/navigation-link";
 import { Database, Mail, MapPin, Phone, ShieldCheck } from "lucide-react";
@@ -84,24 +85,24 @@ export function SiteFooter() {
           </div>
         </div>
 
-        <div className="mt-12 grid gap-4 border-t border-border pt-8 text-sm text-muted-foreground md:grid-cols-3">
+        <div className="mt-12 grid items-start gap-4 border-t border-border pt-8 text-sm text-muted-foreground md:grid-cols-3">
           <a
-            href="mailto:info@coovantaos.com.ng"
+            href={`mailto:${contact}`}
             className="flex items-center gap-2 hover:text-primary"
           >
             <Mail className="size-4 shrink-0" aria-hidden="true" />
-            info@coovantaos.com.ng
+            {contact}
           </a>
           <a
-            href="tel:+2347060596914"
+            href={phoneHref}
             className="flex items-center gap-2 hover:text-primary"
           >
             <Phone className="size-4 shrink-0" aria-hidden="true" />
-            +234 706 059 6914
+            {phone}
           </a>
           <p className="flex items-start gap-2">
             <MapPin className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-            No 1 Ogunsiji Close, S &amp; P Estate, Ikeja, Lagos
+            {address}
           </p>
         </div>
 

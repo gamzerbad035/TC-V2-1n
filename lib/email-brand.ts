@@ -1,9 +1,9 @@
+import { address, contact, phone, phoneHref } from "./platform-contact";
+
+export { contact };
 export const BRAND_COLOR = "#0055E7";
 export const BRAND_NAME = "CoovantaOS";
 export const BRAND_DOMAIN = "coovantaos.com.ng";
-export const contact = "info@coovantaos.com.ng";
-const phone = "+234 706 059 6914";
-const address = "No 1 Ogunsiji Close, S & P Estate, Ikeja, Lagos";
 const origin = "https://" + BRAND_DOMAIN;
 export const logoUrl = origin + "/coovantaos-logo.png";
 export const escapeMail = (text: string) =>
@@ -40,7 +40,7 @@ export function brandedMail(title: string, content: string, subtitle?: string) {
  <h1 style="color:#062363;font-size:24px;line-height:1.3;margin:0 0 16px">${escapeMail(title)}</h1>${subtitle ? `<p style="color:#415674">${escapeMail(subtitle)}</p>` : ""}${content}</td></tr>
  <tr><td align="left" bgcolor="#eff5ff" style="padding:20px 26px;font-size:13px;line-height:1.85;color:#455b7b;border-top:1px solid #dce8fa">
  <a style="color:#062363;text-decoration:none;font-weight:700" href="${origin}">CoovantaOS</a><br>
- <a href="mailto:${contact}" style="color:${BRAND_COLOR}">${contact}</a> &nbsp;·&nbsp; <a href="tel:+2347060596914" style="color:${BRAND_COLOR};white-space:nowrap">${phone}</a><br>
+ <a href="mailto:${contact}" style="color:${BRAND_COLOR}">${contact}</a> &nbsp;·&nbsp; <a href="${phoneHref}" style="color:${BRAND_COLOR};white-space:nowrap">${phone}</a><br>
  ${escapeMail(address)}<br><a href="${origin}" style="color:${BRAND_COLOR}">${BRAND_DOMAIN}</a></td></tr>
  </table></td></tr></table></body></html>`;
 }

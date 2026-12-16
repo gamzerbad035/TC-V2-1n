@@ -1,3 +1,4 @@
+import { PlatformContact } from "@/components/landing/platform-contact";
 import { notFound, redirect } from "next/navigation";
 import { cooperativeActor } from "@/lib/console/server";
 import { createAdminClient } from "@/lib/supabase/server";
@@ -56,6 +57,10 @@ export default async function Page({
       <p className="flex justify-between border-t pt-5 font-semibold">
         Total <span>{money(i.amount_kobo)}</span>
       </p>
+      <footer className="border-t pt-4 text-sm">
+        <p className="mb-1 font-semibold">CoovantaOS</p>
+        <PlatformContact />
+      </footer>
       <PrintInvoice />
     </article>
   );

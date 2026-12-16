@@ -1,5 +1,6 @@
 "use client";
 
+import { address, contact, phone, phoneHref } from "@/lib/platform-contact";
 import { useTurnstile } from "@/components/auth/turnstile";
 import { PublicHelp } from "@/components/support/public-help";
 import { useEffect, useRef, useState } from "react";
@@ -11,6 +12,7 @@ import {
   Loader2,
   Mail,
   MapPin,
+  Phone,
   MessageSquare,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -25,14 +27,20 @@ const channels = [
   {
     icon: Mail,
     title: "Email us",
-    lines: ["info@coovantaos.com.ng"],
+    lines: [contact],
     note: "For general inquiries and support",
-    href: "mailto:info@coovantaos.com.ng",
+    href: `mailto:${contact}`,
+  },
+  {
+    icon: Phone,
+    title: "Call us",
+    lines: [phone],
+    href: phoneHref,
   },
   {
     icon: MapPin,
     title: "Visit us",
-    lines: ["Kaduna, Kaduna State"],
+    lines: [address],
     note: "Serving cooperatives nationwide",
   },
   {
