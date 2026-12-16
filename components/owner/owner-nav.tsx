@@ -18,6 +18,7 @@ import {
   Menu,
   ShieldCheck,
   CreditCard,
+  Tags,
   Activity,
   X,
   ChevronRight,
@@ -53,6 +54,12 @@ const items = [
     href: "/auth/super_admin/subscriptions",
     label: "Subscriptions",
     icon: CreditCard,
+    group: "Operations",
+  },
+  {
+    href: "/auth/super_admin/packages",
+    label: "Package pricing",
+    icon: Tags,
     group: "Operations",
   },
   {

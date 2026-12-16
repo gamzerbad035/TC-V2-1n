@@ -7,19 +7,16 @@ import { SectionHeading } from "./section-heading";
 
 interface Plan {
   name: string;
-  price: string;
   members: string;
   features: string[];
   cta: string;
   href: string;
-  annual: string;
   featured?: boolean;
 }
 
 const plans: Plan[] = [
   {
     name: "Basic",
-    price: "₦30,000",
     members: "Up to 100 members",
     features: [
       "Member registration & management",
@@ -31,11 +28,9 @@ const plans: Plan[] = [
     ],
     cta: "Get Started",
     href: "/auth/register-org?plan=basic_monthly",
-    annual: "Annual: ₦360,000",
   },
   {
     name: "Standard",
-    price: "₦70,000",
     members: "Up to 500 members",
     features: [
       "Everything in Basic, plus:",
@@ -47,12 +42,10 @@ const plans: Plan[] = [
     ],
     cta: "Get Started",
     href: "/auth/register-org?plan=standard_monthly",
-    annual: "Annual: ₦840,000",
     featured: true,
   },
   {
     name: "Premium",
-    price: "₦100,000",
     members: "Unlimited members",
     features: [
       "Everything in Standard, plus:",
@@ -64,15 +57,28 @@ const plans: Plan[] = [
     ],
     cta: "Get Started",
     href: "/auth/register-org?plan=premium_monthly",
-    annual: "Annual: ₦1,200,000",
   },
 ];
 
-type Cell = boolean | string;
+type Cell = boolean | string | React.ReactElement;
 
 const comparison: { feature: string; values: [Cell, Cell, Cell] }[] = [
-  { feature: "Price (monthly)", values: ["₦30,000", "₦70,000", "₦100,000"] },
-  { feature: "Price (annual)", values: ["₦360,000", "₦840,000", "₦1,200,000"] },
+  {
+    feature: "Price (monthly)",
+    values: [
+      <OfferPrice key="basic" plan="basic_monthly" />,
+      <OfferPrice key="standard" plan="standard_monthly" />,
+      <OfferPrice key="premium" plan="premium_monthly" />,
+    ],
+  },
+  {
+    feature: "Price (annual)",
+    values: [
+      <OfferPrice key="basic" plan="basic_annual" />,
+      <OfferPrice key="standard" plan="standard_annual" />,
+      <OfferPrice key="premium" plan="premium_annual" />,
+    ],
+  },
   { feature: "Members", values: ["Up to 100", "Up to 500", "Unlimited"] },
   { feature: "Admin users", values: ["1", "5", "Unlimited"] },
   { feature: "Member management", values: [true, true, true] },

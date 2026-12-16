@@ -1,3 +1,4 @@
+import { OfferPrice } from "@/components/marketing/offers";
 import { getAdminSession } from "@/lib/admin-auth";
 import { redirect } from "next/navigation";
 import { createClient, createAdminClient } from "@/lib/supabase/server";
@@ -130,13 +131,7 @@ export default async function SubscriptionPage() {
                   ]?.name || "Unknown Plan"}
                 </p>
                 <p className="text-sm text-muted-foreground">
-                  ₦
-                  {SUBSCRIPTION_PLANS[
-                    organization.subscription_plan as keyof typeof SUBSCRIPTION_PLANS
-                  ]?.priceNaira.toLocaleString() || 0}
-                  {organization.subscription_plan?.includes("monthly")
-                    ? " / month"
-                    : " / year"}
+                  {organization.subscription_plan==="trial"?"Free trial":<>Current renewal price · <OfferPrice plan={organization.subscription_plan} dashboard />{organization.subscription_plan?.includes("monthly")?" / month":" / year"}</>}
                 </p>
               </div>
 

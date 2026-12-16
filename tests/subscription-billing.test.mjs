@@ -216,7 +216,13 @@ test("subscription verification requires saved provider details and never accept
       amount_kobo: 7000000,
       mode: "live",
     },
-    state = { paid: null, calls: [], mail: [], result:{success:true}, purpose:"registration" };
+    state = {
+      paid: null,
+      calls: [],
+      mail: [],
+      result: { success: true },
+      purpose: "registration",
+    };
   globalThis.__billingVerify = state;
   process.env.PAYSTACK_SECRET_KEY = "sk_live_fixture";
   const { verifySubscriptionPayment } = await source(
@@ -277,17 +283,20 @@ test("subscription verification requires saved provider details and never accept
     /Unknown/,
   );
   assert.deepEqual(state.mail, []);
-  state.result={success:true,reviewRequired:true};
-  await verifySubscriptionPayment(invoice.reference,"org");
+  state.result = { success: true, reviewRequired: true };
+  await verifySubscriptionPayment(invoice.reference, "org");
   assert.deepEqual(state.mail, []);
-  state.result={success:true,awaitingApproval:true};
-  state.purpose="subscription";
-  await verifySubscriptionPayment(invoice.reference,"org");
+  state.result = { success: true, awaitingApproval: true };
+  state.purpose = "subscription";
+  await verifySubscriptionPayment(invoice.reference, "org");
   assert.deepEqual(state.mail, []);
-  state.purpose="registration";
-  state.fail=true;
-  assert.deepEqual(await verifySubscriptionPayment(invoice.reference,"org"),state.result);
-  assert.deepEqual(state.mail,["org"]);
+  state.purpose = "registration";
+  state.fail = true;
+  assert.deepEqual(
+    await verifySubscriptionPayment(invoice.reference, "org"),
+    state.result,
+  );
+  assert.deepEqual(state.mail, ["org"]);
   delete globalThis.__billingVerify;
 });
 test("capacity percentages include all statuses and unlimited plans stay unlimited", async () => {
@@ -382,6 +391,8 @@ test("subscription quotes use catalog prices, warn about feature loss, reject ex
   const { createSubscriptionQuote } = await source(
     "export {createSubscriptionQuote} from './lib/subscription-billing'",
     {
+      "@/lib/pricing-server":
+        "export const currentPricing=async()=>({prices:{basic_monthly:34500}})",
       "@/lib/supabase/server": `export function createAdminClient(){const s=globalThis.__billingQuote;return {rpc:async()=>({data:[s.usage]}),from(table){const q={select(){return q},eq(){return q},single:async()=>({data:{subscription_plan:'standard_monthly',subscription_status:'active',subscription_end_date:'2099-01-01T00:00:00Z'}}),insert(v){s.inserts.push({table,v});return Promise.resolve({error:null})}};return q}}}`,
       "@/lib/cooperative-wallet":
         'export const provider=async()=>{throw Error("quote must not charge")}',
@@ -391,7 +402,17 @@ test("subscription quotes use catalog prices, warn about feature loss, reject ex
     { userId: "actor", organizationId: "org" },
     "basic_monthly",
   );
-  assert.equal(q.amount_kobo, 3000000);
+  assert.equal(q.amount_kobo, 3450000);
+  await assert.rejects(
+    createSubscriptionQuote(
+      { userId: "actor", organizationId: "org" },
+      "basic_monthly",
+      "registration",
+      "",
+      3000000,
+    ),
+    /price has changed/,
+  );
   assert.equal(q.change_type, "downgrade");
   assert.equal(q.effectiveStart, "2099-01-01T00:00:00Z");
   assert.ok(q.lostFeatures.includes("Advanced reports"));

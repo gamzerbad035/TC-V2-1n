@@ -4,6 +4,7 @@ import {
   consoleSettings,
 } from "@/lib/console/server";
 import { createAdminClient } from "@/lib/supabase/server";
+import { currentPricing } from "@/lib/pricing-server";
 import { campaignInput } from "@/lib/engagement";
 import { sendEmail } from "@/lib/email";
 import { newsletterMail } from "@/lib/newsletter-mail";
@@ -121,7 +122,12 @@ export async function POST(request: Request) {
     } else if (action === "save" || action === "test") {
       let row;
       try {
-        row = campaignInput(campaign);
+        row = campaignInput(
+          campaign,
+          campaign?.kind === "discount"
+            ? (await currentPricing()).prices
+            : undefined,
+        );
       } catch (e) {
         return fail(
           e instanceof Error ? e.message : "Check campaign details.",
@@ -186,6 +192,11 @@ export async function POST(request: Request) {
         .select("id")
         .single();
     } else return fail("Unknown action.", 400);
+    if (result?.error?.message === "discount_conflict")
+      return fail(
+        "This discount covers the full price of a package. Review current pricing.",
+        409,
+      );
     if (result?.error)
       return fail("Could not update. Refresh and try again.", 409);
     await recordAdminEvent(request, actor, "marketing." + action, "success", {

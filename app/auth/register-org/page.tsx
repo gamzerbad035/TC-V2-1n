@@ -446,6 +446,10 @@ export default function RegisterOrgPage() {
       if (!formData.receivingAccountConsent)
         throw Error("Authorize receiving-account setup to continue.");
       if (!bot.ready) throw Error("Complete the security check to continue.");
+      if(formData.selectedPlan!=="trial" && !offers?.base?.[formData.selectedPlan]){
+        await reloadOffers();
+        throw Error("Review the latest package price before continuing.");
+      }
       // Build full address
       const fullAddress = [
         formData.street,
@@ -468,7 +472,7 @@ export default function RegisterOrgPage() {
               expectedPrice:
                 validOffer?.amount ??
                 offers?.prices?.[formData.selectedPlan] ??
-                selectedPlanDetails.priceKobo,
+                offers?.base?.[formData.selectedPlan],
             }
           : {}),
         address: fullAddress,

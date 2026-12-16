@@ -1,3 +1,5 @@
+import { currentPricing } from "@/lib/pricing-server";
+import { priceKobo } from "@/lib/plan-prices";
 import { deliverIssue } from "@/lib/newsletter-delivery";
 import { createAdminClient } from "@/lib/supabase/server";
 import { reminderDay, money } from "@/lib/engagement";
@@ -32,6 +34,7 @@ export async function GET(req: Request) {
       .single();
     if (settings.error) throw settings.error;
     if (settings.data.reminders) {
+      const { prices } = await currentPricing();
       for (let offset = 0; ; offset += 100) {
         const rows = await db
           .from("organizations")
@@ -93,7 +96,12 @@ export async function GET(req: Request) {
                   " on " +
                   date +
                   ". The regular renewal price is " +
-                  money(plan.priceKobo) +
+                  money(
+                    priceKobo(
+                      prices,
+                      org.subscription_plan as SubscriptionPlan,
+                    ),
+                  ) +
                   ". Review your invoice and any available discount before you pay.",
               "Manage your subscription\n" + url,
             ];

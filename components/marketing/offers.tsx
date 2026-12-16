@@ -8,10 +8,6 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog";
-import {
-  SUBSCRIPTION_PLANS,
-  type SubscriptionPlan,
-} from "@/lib/utils/subscription";
 import { money } from "@/lib/engagement";
 type Ad = {
   title: string;
@@ -22,7 +18,12 @@ type Ad = {
   ends_at: string;
 };
 export function useOffers(dashboard: boolean) {
-  return useSWR<{ ads: Ad[]; prices: Record<string, number> }>(
+  return useSWR<{
+    ads: Ad[];
+    prices: Record<string, number>;
+    base: Record<string, number>;
+    revision: number;
+  }>(
     dashboard ? "/api/offers?view=dashboard" : "/api/offers",
     async (url) => {
       const r = await fetch(url);
@@ -41,16 +42,26 @@ export function OfferPrice({
   dashboard?: boolean;
   override?: number;
 }) {
-  const { data } = useOffers(dashboard),
-    base = SUBSCRIPTION_PLANS[plan as SubscriptionPlan]?.priceKobo,
+  const { data, error } = useOffers(dashboard),
+    base = data?.base?.[plan],
     amount = override ?? data?.prices?.[plan];
+  if (plan === "trial") return <>Free</>;
+  if (!base)
+    return error ? (
+      <span className="text-sm">Price unavailable</span>
+    ) : (
+      <span
+        aria-label="Loading price"
+        className="inline-block h-[.85em] w-[4em] rounded bg-slate-200 motion-safe:animate-pulse"
+      />
+    );
   return amount && amount < base ? (
     <span className="inline-flex flex-wrap items-baseline gap-x-2">
       <s className="text-sm font-normal opacity-80">{money(base)}</s>
       <span>{money(amount)}</span>
     </span>
   ) : (
-    <>{money(base)}</>
+    <>{money(amount ?? base)}</>
   );
 }
 export function Promotions({ user }: { user?: string }) {

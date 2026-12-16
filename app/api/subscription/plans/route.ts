@@ -1,3 +1,5 @@
+import { currentPricing } from "@/lib/pricing-server";
+import { priceKobo, type PaidPlan } from "@/lib/plan-prices";
 import { NextResponse } from "next/server"
 import { SUBSCRIPTION_PLANS, type SubscriptionPlan } from "@/lib/utils/subscription"
 
@@ -7,19 +9,19 @@ export const revalidate = 0
 // GET /api/subscription/plans - Fetch all available subscription plans
 export async function GET() {
   try {
-    // Transform SUBSCRIPTION_PLANS to an array format for easier consumption
+    const {prices}=await currentPricing();
     const plans = Object.entries(SUBSCRIPTION_PLANS).map(([key, plan]) => ({
       code: key as SubscriptionPlan,
       name: plan.name,
       tier: plan.tier,
-      priceKobo: plan.priceKobo,
-      priceNaira: plan.priceNaira,
+      priceKobo: priceKobo(prices,key as SubscriptionPlan),
+      priceNaira: priceKobo(prices,key as SubscriptionPlan)/100,
       durationDays: plan.durationDays,
       durationMonths: plan.durationMonths,
       maxMembers: plan.maxMembers,
       maxAdmins: plan.maxAdmins,
       features: plan.features,
-      savings: "savings" in plan ? plan.savings : null,
+      savings: key.endsWith("_annual")?Math.max(0,prices[key.replace("_annual","_monthly") as PaidPlan]*12-prices[key as PaidPlan]):null,
       isPopular: key === "standard_annual",
       billingCycle: key.includes("monthly") ? "monthly" : key === "trial" ? "trial" : "annual",
     }))
