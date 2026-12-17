@@ -15,6 +15,7 @@ import {
   Settings,
   BarChart3,
   MessageSquare,
+  MessageCircle,
   Menu,
   ShieldCheck,
   CreditCard,
@@ -60,6 +61,12 @@ const items = [
     href: "/auth/super_admin/packages",
     label: "Package pricing",
     icon: Tags,
+    group: "Operations",
+  },
+  {
+    href: "/auth/super_admin/whatsapp",
+    label: "WhatsApp inbox",
+    icon: MessageCircle,
     group: "Operations",
   },
   {

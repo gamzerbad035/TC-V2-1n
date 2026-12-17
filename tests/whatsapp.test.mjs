@@ -1,0 +1,266 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { build } from "esbuild";
+import { PGlite } from "@electric-sql/pglite";
+import { readFileSync } from "node:fs";
+async function bundle(contents, mocks = {}) {
+  const r = await build({
+    stdin: { contents, resolveDir: process.cwd(), loader: "ts" },
+    platform: "node",
+    bundle: true,
+    format: "esm",
+    write: false,
+    plugins: [
+      {
+        name: "fixtures",
+        setup(b) {
+          b.onResolve({ filter: /.*/ }, (a) =>
+            a.path in mocks ? { path: a.path, namespace: "fixture" } : null,
+          );
+          b.onLoad({ filter: /.*/, namespace: "fixture" }, (a) => ({
+            contents: mocks[a.path],
+          }));
+        },
+      },
+    ],
+  });
+  return import(
+    "data:text/javascript;base64," +
+      Buffer.from(r.outputFiles[0].text).toString("base64")
+  );
+}
+import { createHmac } from "node:crypto";
+const migration = "supabase/migrations/20261217121000_whatsapp_inbox.sql";
+test("WhatsApp inbox isolates chats, locks handoff, expires replies and handles duplicate events", async () => {
+  const db = new PGlite();
+  try {
+    await db.exec(
+      "create role anon;create role authenticated;create role service_role bypassrls;" +
+        readFileSync(migration, "utf8"),
+    );
+    for (const role of ["anon", "authenticated"]) {
+      await db.exec("set role " + role);
+      for (const name of ["wa_threads", "wa_messages"])
+        await assert.rejects(
+          db.exec("select * from " + name),
+          /permission denied/,
+        );
+      await assert.rejects(
+        db.exec(
+          "select public.wa_receive('a','b','c',now(),'x','hi','menu',true)",
+        ),
+        /permission denied/,
+      );
+      await db.exec("reset role");
+    }
+    await db.exec("set role service_role");
+    const query = async (sql, args = []) =>
+      (await db.query(sql, args)).rows[0]?.v;
+    const recv = (id, intent = "menu", auto = true) =>
+      query(
+        "select public.wa_receive('line','customer','Name',clock_timestamp(),$1,'hi',$2,$3) as v",
+        [id, intent, auto],
+      );
+    const owner = "00000000-0000-4000-9000-000000000011";
+    const { thread, state } = await recv("one");
+    assert.equal(state, "bot");
+    assert.equal(await recv("one"), null);
+    const reserve = (who, expected, key) =>
+      query("select public.wa_reserve($1,'line',$2,$3,$4,'Reply') as v", [
+        thread,
+        who,
+        expected,
+        key,
+      ]);
+    assert.ok(await reserve(null, "bot", "first"));
+    assert.equal(await reserve(null, "bot", "first"), null);
+    assert.equal((await recv("two", "human")).state, "waiting");
+    assert.equal(await recv("three"), null);
+    const take = async () =>
+      db.query(
+        "update public.wa_threads set state='active',owner_id=$1 where id=$2 and state='waiting' and owner_id is null returning id",
+        [owner, thread],
+      );
+    assert.equal((await take()).rows.length, 1);
+    assert.equal((await take()).rows.length, 0);
+    assert.equal(await recv("four"), null);
+    assert.equal(await reserve(null, "waiting", "handoff"), null);
+    assert.equal(
+      await reserve(owner.replace("11", "21"), "active", "bad"),
+      null,
+    );
+    assert.ok(await reserve(owner, "active", "good"));
+    await db.exec(
+      "update public.wa_threads set last_inbound=now()-interval '24 hours'",
+    );
+    assert.equal(await reserve(owner, "active", "late"), null);
+    assert.equal(await recv("five", "stop"), null);
+    assert.equal(await reserve(owner, "active", "afterstop"), null);
+    assert.equal(await recv("six"), null);
+    assert.equal((await recv("seven", "start")).state, "bot");
+    assert.equal(await recv("eight", "pricing", false), null);
+    assert.equal(
+      await query("select state as v from public.wa_threads"),
+      "waiting",
+    );
+  } finally {
+    await db.close();
+  }
+});
+test("WhatsApp validates signed events, filters lines, uses live prices and addresses only the sender", async (t) => {
+  const mock = (globalThis.__wa = {
+    calls: [],
+    rpc: async (name, args) => {
+      mock.calls.push([name, args]);
+      if (name === "wa_receive")
+        return {
+          data: args.p_auto ? { thread: "thread", state: "bot" } : null,
+        };
+      return { data: "reservation" };
+    },
+    from() {
+      return {
+        update() {
+          return { eq: async () => ({}) };
+        },
+      };
+    },
+  });
+  const sends = [];
+  const env = {
+    META_APP_SECRET: "test-app",
+    WHATSAPP_VERIFY_TOKEN: "test-verify",
+    WHATSAPP_PHONE_NUMBER_ID: "123",
+    WHATSAPP_BUSINESS_ACCOUNT_ID: "456",
+    WHATSAPP_ACCESS_TOKEN: "test-token",
+    WHATSAPP_AUTOMATION_ENABLED: "false",
+  };
+  const previous = { ...process.env };
+  Object.assign(process.env, env);
+  t.after(() => {
+    for (const k in env)
+      if (previous[k] === undefined) delete process.env[k];
+      else process.env[k] = previous[k];
+    delete globalThis.__wa;
+  });
+  t.mock.method(globalThis, "fetch", async (url, init) => {
+    sends.push([url, JSON.parse(init.body)]);
+    return Response.json({ messages: [{ id: "out" }] });
+  });
+  const { GET, POST, intent, menu } = await bundle(
+    'export * from "./app/api/whatsapp/webhook/route";export * from "./lib/whatsapp/menu"',
+    {
+      "server-only": "",
+      "@/lib/supabase/server":
+        "export const createAdminClient=()=>globalThis.__wa",
+      "@/lib/pricing-server":
+        "export const currentPricing=async()=>({prices:{basic_monthly:23150,basic_annual:231500,standard_monthly:5,standard_annual:8,premium_monthly:9,premium_annual:10}})",
+    },
+  );
+  const url = "https://coovantaos.com.ng/api/whatsapp/webhook";
+  assert.equal(
+    GET(new Request("https://example.invalid/api/whatsapp/webhook")).status,
+    404,
+  );
+  assert.equal(GET(new Request(url)).status, 403);
+  assert.equal(
+    await GET(
+      new Request(
+        url +
+          "?hub.mode=subscribe&hub.verify_token=test-verify&hub.challenge=456",
+      ),
+    ).text(),
+    "456",
+  );
+  const value = {
+    metadata: {
+      phone_number_id: "123",
+      display_phone_number: "+234 912 664 2933",
+    },
+    messaging_product: "whatsapp",
+    messages: [
+      {
+        id: "x",
+        from_user_id: "NG.100200",
+        timestamp: String(Math.floor(Date.now() / 1000)),
+        type: "text",
+        text: { body: "hello" },
+      },
+    ],
+  };
+  const entry = { id: "456", changes: [{ field: "messages", value }] };
+  const post = async (secret = "test-app") => {
+    const body = JSON.stringify({
+      object: "whatsapp_business_account",
+      entry: [entry],
+    });
+    return POST(
+      new Request(url, {
+        method: "POST",
+        headers: {
+          "x-hub-signature-256":
+            "sha256=" + createHmac("sha256", secret).update(body).digest("hex"),
+        },
+        body,
+      }),
+    );
+  };
+  assert.equal((await post("forged")).status, 403);
+  assert.equal(mock.calls.length, 0);
+  value.metadata.phone_number_id = "999";
+  assert.equal((await post()).status, 200);
+  assert.equal(mock.calls.length, 0);
+  value.metadata.phone_number_id = "123";
+  await post();
+  assert.equal(sends.length, 0);
+  process.env.WHATSAPP_AUTOMATION_ENABLED = "true";
+  value.messages[0].id = "y";
+  await post();
+  assert.equal(sends.length, 1);
+  assert.equal(sends[0][1].recipient, "NG.100200");
+  assert.equal(sends[0][1].interactive.type, "list");
+  assert.equal(menu.interactive.action.sections[0].rows.length, 5);
+  value.messages = [
+    {
+      id: "z",
+      timestamp: value.messages[0].timestamp,
+      from: "2348100000000",
+      interactive: {
+        list_reply: { id: "pricing", title: "Plans and pricing" },
+      },
+    },
+  ];
+  await post();
+  assert.equal(sends[1][1].to, "2348100000000");
+  assert.match(sends[1][1].text.body, /₦23,150/);
+  assert.equal(intent("agent"), "human");
+  assert.equal(intent("STOP"), "stop");
+  assert.equal(intent("4"), "login");
+  assert.equal(intent("I need help with an invoice"), "human");
+});
+test("WhatsApp rejects unsigned-in console requests before reading any contacts", async () => {
+  const api = await bundle(
+    'export * from "./app/api/super_admin/whatsapp/route"',
+    {
+      "server-only": "",
+      "@/lib/console/server":
+        "export const platformActor=async()=>null,recordAdminEvent=async()=>{}",
+      "@/lib/supabase/server":
+        "export const createAdminClient=()=>{throw Error()}",
+    },
+  );
+  const url = "https://example.invalid/api/super_admin/whatsapp";
+  assert.equal((await api.GET(new Request(url))).status, 403);
+  assert.equal(
+    (
+      await api.POST(
+        new Request(url, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: "{}",
+        }),
+      )
+    ).status,
+    403,
+  );
+});

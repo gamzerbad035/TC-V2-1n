@@ -446,3 +446,8 @@ body:has([data-cookie-notice], [data-registration]) [data-install-prompt] {
     justify-content: flex-end;
   }
 }
+
+/* The inbox has its own messaging controls. Keep support in the sidebar here. */
+body:has([data-whatsapp-inbox]) [data-help-overlay] {
+  display: none;
+}

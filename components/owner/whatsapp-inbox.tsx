@@ -1,0 +1,613 @@
+"use client";
+import { useState, useRef, useEffect } from "react";
+import useSWR from "swr";
+import {
+  ArrowLeft,
+  ArrowUpRight,
+  Check,
+  ChevronRight,
+  Copy,
+  MessageCircle,
+  RefreshCw,
+  Send,
+  Settings2,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { phone } from "@/lib/platform-contact";
+import {
+  choices,
+  welcome,
+  caution,
+  responseFor,
+  type Intent,
+} from "@/lib/whatsapp/menu";
+import { validPrices, type PlanPrices } from "@/lib/plan-prices";
+const api = "/api/super_admin/whatsapp";
+const callback = "https://coovantaos.com.ng/api/whatsapp/webhook";
+const labels = {
+  waiting: "Waiting",
+  active: "In progress",
+  bot: "Automated",
+  resolved: "Resolved",
+  stopped: "Opted out",
+};
+type Thread = {
+  id: string;
+  display_name: string;
+  customer: string;
+  state: keyof typeof labels;
+  owner_id: string | null;
+  owner_name: string | null;
+  last_inbound: string;
+  last_activity: string;
+  preview: string;
+};
+type Message = {
+  id: string;
+  body: string;
+  sender: string;
+  created_at: string;
+  delivery: string;
+};
+type Config = {
+  verified: boolean;
+  inbound: boolean;
+  outbound: boolean;
+  automatic: boolean;
+};
+type Inbox = { threads: Thread[]; me: string; more: boolean; config: Config };
+const time = (d: string) =>
+  new Date(d).toLocaleString("en-GB", {
+    timeZone: "Africa/Lagos",
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+const number = (id: string) => (/^\d+$/.test(id) ? "+" + id : id);
+async function request(url: string, input?: object) {
+  const r = await fetch(url, {
+    cache: "no-store",
+    redirect: "manual",
+    ...(input
+      ? {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(input),
+        }
+      : {}),
+  });
+  const data = await r.json().catch(() => null);
+  if (!r.ok || !data)
+    throw Error(
+      data?.error ||
+        "Connection lost. Reopen the console in a new tab and sign in again.",
+    );
+  return data;
+}
+const options = { refreshInterval: 15000, shouldRetryOnError: false };
+function Setup({ config }: { config: Config }) {
+  const [topic, pick] = useState<Intent>("menu");
+  const [copy, setCopy] = useState("");
+  const { data: prices } = useSWR<PlanPrices>(
+    topic === "pricing" ? "/api/offers" : null,
+    async (url) => {
+      const data = await request(url);
+      const p = Object.fromEntries(
+        Object.entries(data.base).map(([k, v]) => [k, Number(v) / 100]),
+      );
+      if (!validPrices(p)) throw Error();
+      return p;
+    },
+    { shouldRetryOnError: false },
+  );
+  const steps = [
+    [
+      "Connect your Meta app",
+      "Select the existing CoovantaOS account in API Setup. Add the WhatsApp business account ID, phone number ID and app secret to the server.",
+      config.inbound,
+    ],
+    [
+      "Verify the webhook",
+      "Use the callback below and the server’s verify token. Subscribe to messages and connect the app to your business account.",
+      config.verified,
+    ],
+    [
+      "Test incoming messages",
+      "Add the messaging access token. Test a customer message and a manual response before enabling automated replies.",
+      config.outbound,
+    ],
+  ] as const;
+  return (
+    <div className="grid overflow-hidden rounded-2xl border bg-white shadow-sm xl:grid-cols-[1fr_390px]">
+      <section className="min-w-0 p-5 sm:p-8">
+        <h2 className="text-lg font-semibold">Connect WhatsApp Business</h2>
+        <p className="mt-1 text-sm text-slate-600">
+          Keep credentials in Vercel. The indicators below reflect server
+          settings only.
+        </p>
+        <ol className="my-6 space-y-5">
+          {steps.map(([title, detail, ready], i) => (
+            <li className="flex gap-3" key={title}>
+              <span
+                className={
+                  "grid size-8 shrink-0 place-content-center rounded-full text-sm font-semibold " +
+                  (ready
+                    ? "bg-emerald-100 text-emerald-800"
+                    : "bg-blue-50 text-blue-700")
+                }
+              >
+                {ready ? <Check aria-label="Configured" size={16} /> : i + 1}
+              </span>
+              <div>
+                <h3 className="font-medium">{title}</h3>
+                <p className="mt-1 text-sm leading-6 text-slate-600">
+                  {detail}
+                </p>
+              </div>
+            </li>
+          ))}
+        </ol>
+        <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-500">
+          Callback URL
+        </p>
+        <div className="flex items-center gap-2 rounded-lg border bg-slate-50 p-3 text-sm">
+          <code className="min-w-0 flex-1 break-all">{callback}</code>
+          <button
+            className="shrink-0 rounded-md p-2 hover:bg-white"
+            aria-label="Copy callback URL"
+            onClick={async () => {
+              try {
+                await navigator.clipboard.writeText(callback);
+                setCopy("Copied");
+              } catch {
+                setCopy("Select and copy the URL above.");
+              }
+            }}
+          >
+            <Copy size={16} />
+          </button>
+        </div>
+        <p role="status" className="mt-1 text-xs text-slate-600">
+          {copy}
+        </p>
+        <details className="my-4 text-sm">
+          <summary className="cursor-pointer font-medium text-slate-700">
+            Server settings
+          </summary>
+          <p className="my-2 text-slate-600">
+            Set these variables in Vercel Production, then redeploy. Use a
+            separate random verify token and keep auto-replies off during
+            testing.
+          </p>
+          <ul className="space-y-1 break-all font-mono text-xs">
+            {[
+              "WHATSAPP_PHONE_NUMBER_ID",
+              "WHATSAPP_BUSINESS_ACCOUNT_ID",
+              "META_APP_SECRET",
+              "WHATSAPP_VERIFY_TOKEN",
+              "WHATSAPP_ACCESS_TOKEN",
+              "WHATSAPP_GRAPH_API_VERSION",
+              "WHATSAPP_AUTOMATION_ENABLED",
+            ].map((k) => (
+              <li key={k}>{k}</li>
+            ))}
+          </ul>
+        </details>
+        <Button asChild>
+          <a
+            href="https://developers.facebook.com/apps/"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Open Meta apps <ArrowUpRight size={15} />
+          </a>
+        </Button>
+      </section>
+      <aside className="min-w-0 border-t bg-[#edf4f2] p-5 sm:p-8 xl:border-l xl:border-t-0">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-sm font-semibold text-emerald-950">
+            Menu preview
+          </h2>
+          <span className="text-xs text-emerald-900">No messages sent</span>
+        </div>
+        <div className="rounded-xl rounded-tl-none bg-white p-4 text-sm shadow-sm">
+          <p className="mb-2 font-semibold text-emerald-800">CoovantaOS</p>
+          <p className="leading-6">{welcome}</p>
+          <p className="mt-2 text-xs text-slate-500">{caution}</p>
+          <div className="mt-3 divide-y border-t">
+            {choices.map((c) => (
+              <button
+                aria-pressed={topic === c.id}
+                key={c.id}
+                onClick={() => pick(c.id)}
+                className="flex w-full items-center justify-between gap-2 py-3 text-left font-medium text-emerald-800 hover:underline aria-pressed:font-bold"
+              >
+                {c.title}
+                <ChevronRight size={15} />
+              </button>
+            ))}
+          </div>
+        </div>
+        {topic !== "menu" && (
+          <p
+            role="status"
+            className="mt-3 whitespace-pre-wrap break-words rounded-xl rounded-tl-none bg-white p-4 text-sm leading-6 shadow-sm"
+          >
+            {responseFor(topic, prices)?.body}
+          </p>
+        )}
+      </aside>
+    </div>
+  );
+}
+function Conversation({
+  id,
+  back,
+  inbox,
+  reload,
+}: {
+  id: string;
+  back: () => void;
+  inbox: Inbox;
+  reload: () => void;
+}) {
+  const [cursor, page] = useState("");
+  const url =
+    api + "?id=" + id + (cursor ? "&before=" + encodeURIComponent(cursor) : "");
+  const { data, error, mutate } = useSWR<{
+    thread: Thread;
+    messages: Message[];
+    more: boolean;
+  }>(url, request, options);
+  const [draft, write] = useState(""),
+    [notice, show] = useState(""),
+    [busy, wait] = useState(false);
+  const key = useRef(""),
+    list = useRef<HTMLDivElement>(null);
+  const last = data?.messages.at(-1)?.id;
+  useEffect(() => {
+    if (!cursor && list.current)
+      list.current.scrollTop = list.current.scrollHeight;
+  }, [last, cursor]);
+  async function act(action: string) {
+    if (busy) return;
+    wait(true);
+    show("");
+    try {
+      if (action === "reply" && !key.current) key.current = crypto.randomUUID();
+      await request(api, {
+        id,
+        action,
+        ...(action === "reply" ? { body: draft, key: key.current } : {}),
+      });
+      if (action === "reply") {
+        write("");
+        key.current = "";
+        page("");
+      }
+    } catch (e) {
+      show(
+        e instanceof Error
+          ? e.message
+          : "Check the conversation before retrying.",
+      );
+    } finally {
+      void mutate();
+      reload();
+      wait(false);
+    }
+  }
+  if (error || !data)
+    return (
+      <div className="p-5">
+        <button onClick={back}>← Inbox</button>
+        <p role="status" className="my-4">
+          {error?.message || "Loading conversation…"}
+        </p>
+      </div>
+    );
+  const t = data.thread,
+    own = t.owner_id === inbox.me;
+  const closed = Date.parse(t.last_inbound) + 86400000 <= Date.now();
+  return (
+    <div className="flex h-full min-h-0 min-w-0 flex-col">
+      <header className="flex flex-wrap items-center justify-between gap-2 border-b p-4">
+        <div className="flex min-w-0 items-center gap-2">
+          <button
+            onClick={back}
+            aria-label="Back to conversations"
+            className="p-2 lg:hidden"
+          >
+            <ArrowLeft size={17} />
+          </button>
+          <div className="min-w-0">
+            <p className="truncate font-semibold">{t.display_name}</p>
+            <p className="truncate text-xs text-slate-500">
+              {number(t.customer)} · {t.owner_name || labels[t.state]}
+            </p>
+          </div>
+        </div>
+        {own ? (
+          <div className="flex gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={busy}
+              onClick={() => act("release")}
+            >
+              Return to queue
+            </Button>
+            <Button size="sm" disabled={busy} onClick={() => act("resolve")}>
+              Resolve
+            </Button>
+          </div>
+        ) : !t.owner_id && t.state !== "stopped" ? (
+          <Button size="sm" disabled={busy} onClick={() => act("take")}>
+            Take conversation
+          </Button>
+        ) : null}
+      </header>
+      <div
+        ref={list}
+        className="min-h-0 flex-1 space-y-3 overflow-y-auto bg-slate-50 p-4"
+      >
+        {data.more && (
+          <button
+            className="mx-auto block text-xs text-blue-700"
+            onClick={() => page(data.messages[0].created_at)}
+          >
+            Older messages
+          </button>
+        )}
+        {data.messages.map((m) => (
+          <article
+            key={m.id}
+            className={
+              "w-fit max-w-[90%] rounded-xl p-3 text-sm shadow-sm sm:max-w-[78%] " +
+              (m.sender === "customer"
+                ? "rounded-tl-none border bg-white"
+                : "ml-auto rounded-tr-none bg-emerald-100")
+            }
+          >
+            <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">
+              {m.body}
+            </p>
+            <p
+              className={
+                "mt-1 text-[11px] " +
+                (["unknown", "failed"].includes(m.delivery)
+                  ? "text-red-700"
+                  : "text-slate-600")
+              }
+            >
+              {m.sender === "assistant"
+                ? "Assistant · "
+                : m.sender === "agent"
+                  ? "Team · "
+                  : ""}
+              {time(m.created_at)}
+              {m.sender !== "customer" ? " · " + m.delivery : ""}
+            </p>
+          </article>
+        ))}
+        {cursor && (
+          <button
+            className="mx-auto block text-xs text-blue-700"
+            onClick={() => page("")}
+          >
+            Latest messages
+          </button>
+        )}
+      </div>
+      {notice && (
+        <p role="alert" className="p-3 text-sm text-red-700">
+          {notice}
+        </p>
+      )}
+      {own && !closed && inbox.config.outbound && !cursor ? (
+        <form
+          className="flex items-end gap-2 border-t p-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (draft.trim()) void act("reply");
+          }}
+        >
+          <textarea
+            aria-label="Message"
+            placeholder="Write a reply…"
+            maxLength={4096}
+            value={draft}
+            disabled={busy}
+            onChange={(e) => {
+              write(e.target.value);
+              key.current = "";
+            }}
+            className="min-w-0 flex-1 resize-none rounded-lg border p-3 text-sm"
+            rows={2}
+          />
+          <Button disabled={!draft.trim() || busy} type="submit">
+            <Send size={15} />
+            Send
+          </Button>
+        </form>
+      ) : (
+        <p className="border-t p-4 text-sm text-slate-600">
+          {t.state === "stopped"
+            ? "Opted out. The customer can send START to resume."
+            : closed
+              ? "The 24-hour reply window has closed. Wait for a new customer message."
+              : cursor
+                ? "Return to the latest messages to reply."
+                : !inbox.config.outbound
+                  ? "Connect Meta to send replies."
+                  : t.owner_id
+                    ? "Another team member is handling this conversation."
+                    : "Take this conversation to pause automation and reply."}
+        </p>
+      )}
+    </div>
+  );
+}
+export function WhatsAppInbox() {
+  const [setup, toggle] = useState<boolean | null>(null),
+    [filter, select] = useState(""),
+    [id, open] = useState(""),
+    [cursor, page] = useState("");
+  const { data, error, mutate, isValidating } = useSWR<Inbox>(
+    api +
+      "?state=" +
+      filter +
+      (cursor ? "&before=" + encodeURIComponent(cursor) : ""),
+    request,
+    options,
+  );
+  const settings = setup ?? !data?.config.inbound;
+  return (
+    <div data-whatsapp-inbox="" className="mx-auto max-w-6xl text-slate-900">
+      <header className="mb-6 flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-center gap-3">
+          <span className="rounded-xl bg-emerald-100 p-3 text-emerald-800">
+            <MessageCircle size={24} />
+          </span>
+          <div>
+            <h1 className="text-xl font-semibold sm:text-2xl">
+              WhatsApp inbox
+            </h1>
+            <p className="mt-1 text-xs text-slate-600">
+              {phone} ·{" "}
+              {data?.config.automatic
+                ? "Auto-replies on"
+                : data?.config.outbound
+                  ? "Manual replies"
+                  : "Setup pending"}
+            </p>
+          </div>
+        </div>
+        <div className="flex gap-2">
+          <Button
+            variant="outline"
+            aria-label="Refresh inbox"
+            onClick={() => mutate()}
+          >
+            <RefreshCw
+              className={isValidating ? "animate-spin" : ""}
+              size={15}
+            />
+          </Button>
+          <Button variant="outline" onClick={() => toggle(!settings)}>
+            <Settings2 size={15} />
+            {settings ? "Inbox" : "Connection"}
+          </Button>
+        </div>
+      </header>
+      {error ? (
+        <p role="alert" className="rounded-xl border bg-white p-6 text-sm">
+          {error.message}
+        </p>
+      ) : !data ? (
+        <p role="status">Loading inbox…</p>
+      ) : settings ? (
+        <Setup config={data.config} />
+      ) : (
+        <section className="grid h-[calc(100dvh-245px)] min-h-[460px] overflow-hidden rounded-2xl border bg-white shadow-sm lg:grid-cols-[320px_minmax(0,1fr)]">
+          <aside
+            className={
+              (id ? "hidden lg:block " : "") + "min-w-0 overflow-auto border-r"
+            }
+          >
+            <div className="sticky top-0 border-b bg-white p-3">
+              <select
+                className="w-full rounded-lg border bg-white p-2 text-sm"
+                aria-label="Filter conversations"
+                value={filter}
+                onChange={(e) => {
+                  select(e.target.value);
+                  page("");
+                  open("");
+                }}
+              >
+                <option value="">All conversations</option>
+                <option value="mine">Assigned to me</option>
+                {Object.entries(labels).map(([k, v]) => (
+                  <option key={k} value={k}>
+                    {v}
+                  </option>
+                ))}
+              </select>
+            </div>
+            {!data.threads.length && (
+              <p className="p-6 text-sm text-slate-500">
+                No conversations here yet.
+              </p>
+            )}
+            {data.threads.map((t) => (
+              <button
+                key={t.id}
+                onClick={() => open(t.id)}
+                aria-pressed={id === t.id}
+                className="block w-full border-b p-4 text-left hover:bg-slate-50 aria-pressed:bg-blue-50"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="truncate font-semibold">
+                    {t.display_name}
+                  </span>
+                  <span className="shrink-0 text-[10px] text-slate-500">
+                    {time(t.last_activity)}
+                  </span>
+                </div>
+                <p className="my-1 truncate text-sm text-slate-500">
+                  {t.preview}
+                </p>
+                <p
+                  className={
+                    "text-xs font-medium " +
+                    (t.state === "waiting"
+                      ? "text-amber-800"
+                      : "text-emerald-800")
+                  }
+                >
+                  {t.owner_name || labels[t.state]}
+                </p>
+              </button>
+            ))}
+            {data.more && (
+              <Button
+                variant="ghost"
+                onClick={() => page(data.threads.at(-1)!.last_activity)}
+              >
+                Older conversations
+              </Button>
+            )}
+            {cursor && (
+              <Button variant="ghost" onClick={() => page("")}>
+                Newest
+              </Button>
+            )}
+          </aside>
+          {id ? (
+            <Conversation
+              key={id}
+              id={id}
+              back={() => open("")}
+              inbox={data}
+              reload={() => void mutate()}
+            />
+          ) : (
+            <div className="hidden place-content-center bg-slate-50 p-8 text-center lg:grid">
+              <MessageCircle
+                className="mx-auto mb-4 text-emerald-700"
+                size={32}
+              />
+              <h2 className="font-semibold">Select a conversation</h2>
+              <p className="mt-2 max-w-sm text-sm text-slate-600">
+                Take a request to pause automated replies. Resolve it when
+                you’re done.
+              </p>
+            </div>
+          )}
+        </section>
+      )}
+    </div>
+  );
+}

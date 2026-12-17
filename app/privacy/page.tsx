@@ -27,7 +27,7 @@ export default function PrivacyPage() {
               <p className="text-sm font-medium uppercase tracking-wider text-primary">Legal</p>
               <h1 className="mt-1 text-balance text-3xl font-semibold tracking-tight text-foreground lg:text-4xl">Privacy Policy</h1>
               <p className="mt-3 max-w-xl text-pretty leading-relaxed text-muted-foreground">How CoovantaOS collects, uses and protects your cooperative's data.</p>
-              <p className="mt-3 text-sm text-muted-foreground">Last updated: 15 December 2026</p>
+              <p className="mt-3 text-sm text-muted-foreground">Last updated: 17 December 2026</p>
             </div>
           </div>
         </div>
@@ -73,6 +73,14 @@ export default function PrivacyPage() {
 
             <h3 className="mt-4 text-lg font-medium text-foreground">d. Newsletters and enquiries</h3>
             <p className="text-muted-foreground">We use your email address to confirm your request and reply to enquiries. We send newsletters and product updates only when you opt in. You can unsubscribe using the link in any issue. This does not affect account, security or billing emails.</p>
+
+            <h3 className="mt-4 text-lg font-medium text-foreground">e. WhatsApp support</h3>
+            <p className="text-muted-foreground">
+              When you message us on WhatsApp, Meta delivers your messages to CoovantaOS. We store your WhatsApp
+              identifier, available profile name, message text and delivery information so our support team can respond.
+              Automated replies can answer common questions. Send AGENT to request a person or STOP to pause replies.
+              Send START to resume. Please keep passwords, verification codes and sensitive financial details out of chat.
+            </p>
 
             <h2 className="mt-8 text-xl font-semibold text-foreground">3. How We Use Your Information</h2>
             <p className="text-muted-foreground">We use data to:</p>
