@@ -23,7 +23,7 @@ import {
 } from "@/lib/whatsapp/menu";
 import { validPrices, type PlanPrices } from "@/lib/plan-prices";
 const api = "/api/super_admin/whatsapp";
-const callback = "https://coovantaos.com.ng/api/webhooks/whatsapp";
+const callback = "https://coovantaos.com.ng/api/whatsapp/webhook";
 const labels = {
   waiting: "Waiting",
   active: "In progress",
@@ -182,14 +182,15 @@ function Setup({ config }: { config: Config }) {
           </p>
           <ul className="space-y-1 break-all font-mono text-xs">
             {[
-              "PHONE_NUMBER_ID",
-              "BUSINESS_ACCOUNT_ID",
-              "APP_SECRET",
-              "VERIFY_TOKEN",
-              "ACCESS_TOKEN",
-              "AUTO_REPLY",
+              "WHATSAPP_PHONE_NUMBER_ID",
+              "WHATSAPP_BUSINESS_ACCOUNT_ID",
+              "META_APP_SECRET",
+              "WHATSAPP_VERIFY_TOKEN",
+              "WHATSAPP_ACCESS_TOKEN",
+              "WHATSAPP_GRAPH_API_VERSION",
+              "WHATSAPP_AUTOMATION_ENABLED",
             ].map((k) => (
-              <li key={k}>WHATSAPP_{k}</li>
+              <li key={k}>{k}</li>
             ))}
           </ul>
         </details>

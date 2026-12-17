@@ -19,7 +19,12 @@ const equal = (a: string, b: string) => {
     y = Buffer.from(b);
   return x.length === y.length && timingSafeEqual(x, y);
 };
+function publicHost(req: Request) {
+  const host = (req.headers.get("host") || new URL(req.url).host).toLowerCase();
+  return host === "coovantaos.com.ng" || host === "www.coovantaos.com.ng";
+}
 export function GET(req: Request) {
+  if (!publicHost(req)) return respond(404);
   const query = new URL(req.url).searchParams,
     token = process.env.WHATSAPP_VERIFY_TOKEN,
     challenge = query.get("hub.challenge");
@@ -151,8 +156,9 @@ async function change(value: Value, config: ReturnType<typeof waConfig>) {
   }
 }
 export async function POST(req: Request) {
+  if (!publicHost(req)) return respond(404);
   const config = waConfig(),
-    secret = process.env.WHATSAPP_APP_SECRET;
+    secret = process.env.META_APP_SECRET;
   if (!config.inbound || !secret) return respond(503);
   const sig = req.headers.get("x-hub-signature-256") || "";
   if (!/^sha256=[0-9a-f]{64}$/.test(sig)) return respond(403);

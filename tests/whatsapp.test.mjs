@@ -128,12 +128,12 @@ test("WhatsApp validates signed events, filters lines, uses live prices and addr
   });
   const sends = [];
   const env = {
-    WHATSAPP_APP_SECRET: "test-app",
+    META_APP_SECRET: "test-app",
     WHATSAPP_VERIFY_TOKEN: "test-verify",
     WHATSAPP_PHONE_NUMBER_ID: "123",
     WHATSAPP_BUSINESS_ACCOUNT_ID: "456",
     WHATSAPP_ACCESS_TOKEN: "test-token",
-    WHATSAPP_AUTO_REPLY: "false",
+    WHATSAPP_AUTOMATION_ENABLED: "false",
   };
   const previous = { ...process.env };
   Object.assign(process.env, env);
@@ -148,7 +148,7 @@ test("WhatsApp validates signed events, filters lines, uses live prices and addr
     return Response.json({ messages: [{ id: "out" }] });
   });
   const { GET, POST, intent, menu } = await bundle(
-    'export * from "./app/api/webhooks/whatsapp/route";export * from "./lib/whatsapp/menu"',
+    'export * from "./app/api/whatsapp/webhook/route";export * from "./lib/whatsapp/menu"',
     {
       "server-only": "",
       "@/lib/supabase/server":
@@ -157,7 +157,11 @@ test("WhatsApp validates signed events, filters lines, uses live prices and addr
         "export const currentPricing=async()=>({prices:{basic_monthly:23150,basic_annual:231500,standard_monthly:5,standard_annual:8,premium_monthly:9,premium_annual:10}})",
     },
   );
-  const url = "https://example.invalid/api/webhooks/whatsapp";
+  const url = "https://coovantaos.com.ng/api/whatsapp/webhook";
+  assert.equal(
+    GET(new Request("https://example.invalid/api/whatsapp/webhook")).status,
+    404,
+  );
   assert.equal(GET(new Request(url)).status, 403);
   assert.equal(
     await GET(
@@ -209,7 +213,7 @@ test("WhatsApp validates signed events, filters lines, uses live prices and addr
   value.metadata.phone_number_id = "123";
   await post();
   assert.equal(sends.length, 0);
-  process.env.WHATSAPP_AUTO_REPLY = "true";
+  process.env.WHATSAPP_AUTOMATION_ENABLED = "true";
   value.messages[0].id = "y";
   await post();
   assert.equal(sends.length, 1);

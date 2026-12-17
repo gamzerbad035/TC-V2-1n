@@ -7,12 +7,17 @@ export function waConfig() {
   const verified = !!process.env.WHATSAPP_VERIFY_TOKEN;
   const inbound =
     verified &&
-    !!process.env.WHATSAPP_APP_SECRET &&
+    !!process.env.META_APP_SECRET &&
     /^\d+$/.test(line) &&
     /^\d+$/.test(account);
-  const outbound = inbound && !!process.env.WHATSAPP_ACCESS_TOKEN;
-  const automatic = outbound && process.env.WHATSAPP_AUTO_REPLY === "true";
-  return { line, account, verified, inbound, outbound, automatic };
+  const version = process.env.WHATSAPP_GRAPH_API_VERSION || "v27.0";
+  const outbound =
+    inbound &&
+    !!process.env.WHATSAPP_ACCESS_TOKEN &&
+    /^v\d+\.\d+$/.test(version);
+  const automatic =
+    outbound && process.env.WHATSAPP_AUTOMATION_ENABLED === "true";
+  return { line, account, version, verified, inbound, outbound, automatic };
 }
 export const lineNumber = phone.replace(/\D/g, "");
 type Send = {
@@ -43,7 +48,11 @@ export async function sendReply(input: Send) {
     external: string | null = null;
   try {
     const r = await fetch(
-      "https://graph.facebook.com/v27.0/" + config.line + "/messages",
+      "https://graph.facebook.com/" +
+        config.version +
+        "/" +
+        config.line +
+        "/messages",
       {
         method: "POST",
         redirect: "error",
