@@ -36,7 +36,12 @@ export async function supportIdentity(
   if (portal === "platform") {
     const a = await platformActor();
     return a
-      ? { id: a.userId, name: a.name || "CoovantaOS support", org: null, portal }
+      ? {
+          id: a.userId,
+          name: a.name || "CoovantaOS support",
+          org: null,
+          portal,
+        }
       : null;
   }
   const a = await cooperativeActor();
@@ -70,10 +75,19 @@ async function agents(actor: SupportIdentity, inbox: boolean) {
       .eq("status", "active")
       .limit(100);
     if (r.error) throw Error("Agents unavailable");
-    return (r.data || []).map((x) => ({
-      id: x.user_id,
-      name: x.full_name || "CoovantaOS support",
-    }));
+    const officers = await db
+      .from("desk_officers")
+      .select("id,name")
+      .eq("state", "active")
+      .contains("permissions", ["live"]);
+    if (officers.error) throw Error("Agents unavailable");
+    return [
+      ...(r.data || []).map((x) => ({
+        id: x.user_id,
+        name: x.full_name || "CoovantaOS support",
+      })),
+      ...(officers.data || []),
+    ];
   }
   const [owners, staff, organization] = await Promise.all([
     db
@@ -132,11 +146,16 @@ const fail = (error: string, status: number) =>
     { error },
     { status, headers: { "Cache-Control": "no-store" } },
   );
-export function supportHandlers(portal: SupportPortal) {
+export function supportHandlers(
+  portal: SupportPortal,
+  deskIdentity?: (request: Request) => Promise<SupportIdentity | null>,
+) {
   return {
     GET: async (request: Request) => {
       try {
-        const a = await supportIdentity(portal);
+        const a = await (deskIdentity
+          ? deskIdentity(request)
+          : supportIdentity(portal));
         if (!a) return fail("Support access required.", 403);
         const url = new URL(request.url),
           inbox = url.searchParams.get("inbox") === "1",
@@ -218,7 +237,7 @@ export function supportHandlers(portal: SupportPortal) {
           q = q.eq("status", status);
         const [list, team, count] = await Promise.all([
           q,
-          agents(a, inbox),
+          deskIdentity ? [] : agents(a, inbox),
           waiting,
         ]);
         if (list.error || count.error) throw Error("Inbox unavailable");
@@ -254,7 +273,9 @@ export function supportHandlers(portal: SupportPortal) {
       try {
         if (request.headers.get("origin") !== new URL(request.url).origin)
           return fail("Request origin could not be verified.", 403);
-        const a = await supportIdentity(portal);
+        const a = await (deskIdentity
+          ? deskIdentity(request)
+          : supportIdentity(portal));
         if (!a) return fail("Support access required.", 403);
         const parsed = input.safeParse(await request.json());
         if (!parsed.success)
@@ -269,6 +290,21 @@ export function supportHandlers(portal: SupportPortal) {
           );
         if (d.action !== "start" && !d.id)
           return fail("Select a conversation.", 400);
+        if (deskIdentity) {
+          if (!["message", "claim", "resolve"].includes(d.action))
+            return fail("Access denied.", 403);
+          if (d.action === "resolve") {
+            const check = await createAdminClient()
+              .from("support_conversations")
+              .select("id")
+              .eq("id", d.id)
+              .eq("assigned_id", a.id)
+              .eq("channel", "platform")
+              .eq("status", "active")
+              .maybeSingle();
+            if (!check.data) return fail("Take this conversation first.", 403);
+          }
+        }
         if (d.action === "message" && (!d.body || !d.clientId))
           return fail("A message and retry ID are required.", 400);
         if (["claim", "assign", "resolve"].includes(d.action) && !scope.agent)
