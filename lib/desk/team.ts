@@ -54,7 +54,12 @@ export async function overview() {
       .limit(80),
   ]);
   if (team.error || events.error) throw Error();
-  return json({ team: team.data, events: events.data, host: deskHost() });
+  return json({
+    team: team.data,
+    events: events.data,
+    host: deskHost(),
+    receiving: !!process.env.RESEND_RECEIVING_API_KEY?.trim(),
+  });
 }
 export async function manage(
   owner: { id: string; name: string; email: string },

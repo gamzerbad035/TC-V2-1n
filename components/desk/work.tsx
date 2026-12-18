@@ -348,10 +348,14 @@ function TicketView({
 type Item = { id: string; email: string; subject: string; created_at: string };
 export function Mail({
   api,
+  receiving,
+  owner = false,
   permissions: p,
 }: {
   api: string;
   permissions: Right[];
+  receiving: boolean;
+  owner?: boolean;
 }) {
   const [c, set] = useState(p.includes("support") ? "support" : "enquiry"),
     [web, toggle] = useState(true);
@@ -375,13 +379,28 @@ export function Mail({
         <button className={tab} aria-pressed={web} onClick={() => toggle(true)}>
           Website messages
         </button>
-        <button
-          className={tab}
-          aria-pressed={!web}
-          onClick={() => toggle(false)}
-        >
-          Direct email
-        </button>
+        {receiving ? (
+          <button
+            className={tab}
+            aria-pressed={!web}
+            onClick={() => toggle(false)}
+          >
+            Direct email
+          </button>
+        ) : owner ? (
+          <a
+            href={"https://resend.com/inboxes/" + c + "@coovantaos.com.ng"}
+            target="_blank"
+            rel="noreferrer"
+            className="text-sm font-medium text-blue-700"
+          >
+            Open direct email in Resend ↗
+          </a>
+        ) : (
+          <span className="text-xs text-slate-500">
+            Direct email is managed separately by the owner.
+          </span>
+        )}
       </div>
       <Mailbox
         key={c + web}

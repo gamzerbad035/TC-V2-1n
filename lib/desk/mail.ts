@@ -49,7 +49,10 @@ export async function mailWork(
   if (id && !z.string().uuid().safeParse(id).success) return fail();
   const post = req.method === "POST";
   if (post && (!id || !a.permissions.includes("email_reply"))) return fail();
-  const inbox = () => new Resend(process.env.RESEND_API_KEY).emails.receiving;
+  const receivingKey = process.env.RESEND_RECEIVING_API_KEY?.trim();
+  if (!web && !receivingKey)
+    return fail("Direct email is managed in Resend.", 409);
+  const inbox = () => new Resend(receivingKey).emails.receiving;
   if (!id) {
     if (web) {
       const offset = Number(p.get("offset") || 0);
@@ -69,7 +72,7 @@ export async function mailWork(
         more: offset + 30 < (r.count || 0),
       });
     }
-    if (!process.env.RESEND_API_KEY) return providerError();
+
     const after = p.get("after");
     if (after && !z.string().uuid().safeParse(after).success) return fail();
     const { data, error } = await inbox().list({

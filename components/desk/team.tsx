@@ -26,6 +26,7 @@ export function Team() {
   const { data, error, mutate } = useSWR<{
     team: Officer[];
     host: string;
+    receiving: boolean;
     events: Event[];
   }>(api, call, { refreshInterval: 30000 });
   const [section, choose] = useState("Officers");
@@ -235,7 +236,9 @@ export function Team() {
       {section === "Tickets" && (
         <Tickets api={api} me="owner" owner canResolve />
       )}
-      {section === "Email" && <Mail api={api} permissions={keys} />}
+      {section === "Email" && (
+        <Mail owner receiving={data.receiving} api={api} permissions={keys} />
+      )}
       {section === "Activity" && (
         <section className={card}>
           <h2 className="mb-4 font-semibold">Recent activity · WAT</h2>
@@ -381,7 +384,8 @@ function Editor({
         {!validRights(p) && (
           <p className="text-red-700">
             Choose at least one permission. Replies require inbox access.
-            Resolution requires access to tickets, WhatsApp replies or live chat.
+            Resolution requires access to tickets, WhatsApp replies or live
+            chat.
           </p>
         )}
         <p className="text-xs leading-5 text-slate-500">
