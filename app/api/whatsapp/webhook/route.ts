@@ -2,6 +2,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { createAdminClient } from "@/lib/supabase/server";
 import { currentPricing } from "@/lib/pricing-server";
 import { intent, responseFor } from "@/lib/whatsapp/menu";
+import { metaErrorCode } from "@/lib/whatsapp/errors";
 import { lineNumber, sendReply, waConfig } from "@/lib/whatsapp/server";
 
 export const runtime = "nodejs";
@@ -59,7 +60,7 @@ type Value = {
     profile?: { name?: string };
   }[];
   messages?: Message[];
-  statuses?: { id?: string; status?: string }[];
+  statuses?: { id?: string; status?: string; errors?: { code?: unknown }[] }[];
 };
 const prior: Record<string, string[]> = {
   sent: ["pending", "accepted", "unknown"],
@@ -87,7 +88,12 @@ async function change(value: Value, config: ReturnType<typeof waConfig>) {
     if (!s.id || !s.status || !Object.hasOwn(prior, s.status)) continue;
     const updated = await db
       .from("wa_messages")
-      .update({ delivery: s.status })
+      .update({
+        delivery: s.status,
+        ...(s.status === "failed"
+          ? { meta_error_code: metaErrorCode(s.errors?.[0]?.code) }
+          : {}),
+      })
       .eq("provider_id", s.id)
       .neq("sender", "customer")
       .in("delivery", prior[s.status])
@@ -123,7 +129,17 @@ async function change(value: Value, config: ReturnType<typeof waConfig>) {
     const profile = value.contacts?.find(
       (c) => c.user_id === customer || c.wa_id === customer,
     );
+    // Never infer a phone from a scoped ID or a shared contact card.
+    const sender = m.from || profile?.wa_id;
+    const replyPhone =
+      m.from_user_id &&
+      sender &&
+      /^\d{6,16}$/.test(sender) &&
+      (!profile?.wa_id || profile.wa_id === sender)
+        ? sender
+        : null;
     const { data, error } = await db.rpc("wa_receive", {
+      p_reply_phone: replyPhone,
       p_line: config.line,
       p_customer: customer,
       p_name:
@@ -147,7 +163,7 @@ async function change(value: Value, config: ReturnType<typeof waConfig>) {
     if (reply)
       await sendReply({
         thread: data.thread,
-        customer,
+        customer: replyPhone || customer,
         actor: null,
         expected: data.state,
         key: "auto:" + m.id,

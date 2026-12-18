@@ -13,6 +13,7 @@ import {
   Settings2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { rejection } from "@/lib/whatsapp/errors";
 import { phone } from "@/lib/platform-contact";
 import {
   choices,
@@ -48,6 +49,7 @@ type Message = {
   sender: string;
   created_at: string;
   delivery: string;
+  meta_error_code?: number | null;
 };
 type Config = {
   verified: boolean;
@@ -65,6 +67,7 @@ const time = (d: string) =>
     minute: "2-digit",
   });
 const number = (id: string) => (/^\d+$/.test(id) ? "+" + id : id);
+class ReplyRejected extends Error {}
 async function request(url: string, input?: object) {
   const r = await fetch(url, {
     cache: "no-store",
@@ -78,6 +81,8 @@ async function request(url: string, input?: object) {
       : {}),
   });
   const data = await r.json().catch(() => null);
+  if (r.status === 409 && data?.rejected === true)
+    throw new ReplyRejected(data.error);
   if (!r.ok || !data)
     throw Error(
       data?.error ||
@@ -287,6 +292,8 @@ function Conversation({
         page("");
       }
     } catch (e) {
+      // Only a definitive rejection releases the key for a deliberate retry.
+      if (action === "reply" && e instanceof ReplyRejected) key.current = "";
       show(
         e instanceof Error
           ? e.message
@@ -389,6 +396,13 @@ function Conversation({
               {time(m.created_at)}
               {m.sender !== "customer" ? " · " + m.delivery : ""}
             </p>
+            {m.delivery === "failed" &&
+              m.meta_error_code &&
+              notice !== rejection(m.meta_error_code) && (
+                <p className="mt-1 max-w-sm text-xs text-red-800">
+                  {rejection(m.meta_error_code)}
+                </p>
+              )}
           </article>
         ))}
         {cursor && (
@@ -420,6 +434,7 @@ function Conversation({
             value={draft}
             disabled={busy}
             onChange={(e) => {
+              show("");
               write(e.target.value);
               key.current = "";
             }}
