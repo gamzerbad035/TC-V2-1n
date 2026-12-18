@@ -29,6 +29,7 @@ interface SendEmailParams {
   text?: string;
   unsubscribeUrl?: string;
   idempotencyKey?: string;
+  automatic?: boolean;
   threadId?: string;
   replyTo?: string;
   tags?: { name: string; value: string }[];
@@ -48,6 +49,7 @@ export async function sendEmail({
   text,
   unsubscribeUrl,
   idempotencyKey,
+  automatic,
   threadId,
   replyTo,
   tags,
@@ -67,6 +69,10 @@ export async function sendEmail({
     if (unsubscribeUrl && /^https:\/\/[^\s<>]+$/.test(unsubscribeUrl)) {
       headers["List-Unsubscribe"] = "<" + unsubscribeUrl + ">";
       headers["List-Unsubscribe-Post"] = "List-Unsubscribe=One-Click";
+    }
+    if (automatic) {
+      headers["Auto-Submitted"] = "auto-replied";
+      headers["X-Auto-Response-Suppress"] = "All";
     }
     if (threadId) {
       headers["In-Reply-To"] = threadId;
@@ -95,8 +101,8 @@ export async function sendEmail({
     }
 
     return { success: true, messageId: data?.id };
-  } catch (error) {
-    console.error("Email error:", error);
+  } catch {
+    console.error("Email delivery unavailable");
     return { success: false };
   }
 }
