@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { platformActor, recordAdminEvent } from "@/lib/console/server";
 import { createAdminClient } from "@/lib/supabase/server";
+import { rejection } from "@/lib/whatsapp/errors";
 import { waConfig, sendReply } from "@/lib/whatsapp/server";
 import { hasSameRequestOrigin } from "@/lib/request-origin";
 const json = (data: object, status = 200) =>
@@ -52,7 +53,7 @@ export async function GET(req: Request) {
       if (!thread.data) return fail("Conversation unavailable.", 404);
       let q = db
         .from("wa_messages")
-        .select("id,sender,body,delivery,created_at")
+        .select("id,sender,body,delivery,created_at,meta_error_code")
         .eq("thread_id", id);
       if (before) q = q.lt("created_at", before);
       const msgs = await q
@@ -121,7 +122,7 @@ export async function POST(req: Request) {
       fail("This conversation has changed. Refresh before continuing.", 409);
     if (input.action === "reply") {
       const t = await query()
-        .select("customer,last_inbound")
+        .select("customer,reply_phone,last_inbound")
         .eq("id", input.id)
         .eq("line_id", config.line)
         .eq("state", "active")
@@ -133,9 +134,13 @@ export async function POST(req: Request) {
         return fail("Connect Meta before sending a reply.", 409);
       if (Date.parse(t.data.last_inbound) + 86400000 <= Date.now())
         return fail("The 24-hour reply window has closed.", 409);
-      const result = await sendReply({
+      const {
+        status: result,
+        code,
+        http,
+      } = await sendReply({
         thread: input.id,
-        customer: t.data.customer,
+        customer: t.data.reply_phone || t.data.customer,
         actor: actor.userId,
         expected: "active",
         key: "agent:" + input.id + ":" + input.key,
@@ -150,13 +155,16 @@ export async function POST(req: Request) {
         actor,
         "whatsapp.reply",
         result === "accepted" ? "success" : "failure",
-        { thread: input.id, result },
+        { thread: input.id, result, code, http },
       );
+      if (result === "failed")
+        return json(
+          { error: rejection(code ?? null, http), rejected: true },
+          409,
+        );
       if (result !== "accepted")
         return fail(
-          result === "failed"
-            ? "Meta rejected this message. Check your connection settings."
-            : "Delivery is unconfirmed. Check the thread before sending again.",
+          "Delivery is unconfirmed. Check the thread before sending again.",
           409,
         );
     } else {

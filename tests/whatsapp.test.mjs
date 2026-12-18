@@ -36,7 +36,11 @@ test("WhatsApp inbox isolates chats, locks handoff, expires replies and handles 
   try {
     await db.exec(
       "create role anon;create role authenticated;create role service_role bypassrls;" +
-        readFileSync(migration, "utf8"),
+        readFileSync(migration, "utf8") +
+        readFileSync(
+          "supabase/migrations/20261218090500_whatsapp_reply_routing.sql",
+          "utf8",
+        ),
     );
     for (const role of ["anon", "authenticated"]) {
       await db.exec("set role " + role);
@@ -47,7 +51,7 @@ test("WhatsApp inbox isolates chats, locks handoff, expires replies and handles 
         );
       await assert.rejects(
         db.exec(
-          "select public.wa_receive('a','b','c',now(),'x','hi','menu',true)",
+          "select public.wa_receive('a','b','c',now(),'x','hi','menu',true,null)",
         ),
         /permission denied/,
       );
@@ -58,13 +62,26 @@ test("WhatsApp inbox isolates chats, locks handoff, expires replies and handles 
       (await db.query(sql, args)).rows[0]?.v;
     const recv = (id, intent = "menu", auto = true) =>
       query(
-        "select public.wa_receive('line','customer','Name',clock_timestamp(),$1,'hi',$2,$3) as v",
+        "select public.wa_receive('line','customer','Name',clock_timestamp(),$1,'hi',$2,$3,null) as v",
         [id, intent, auto],
       );
     const owner = "00000000-0000-4000-9000-000000000011";
     const { thread, state } = await recv("one");
     assert.equal(state, "bot");
     assert.equal(await recv("one"), null);
+    const receiveBoth = (id, age, phone) =>
+      query(
+        "select public.wa_receive('line','customer','Name',clock_timestamp()-$1::interval,$2,'hi','menu',true,$3) as v",
+        [age, id, phone],
+      );
+    const route = () => query("select reply_phone as v from public.wa_threads");
+    await receiveBoth("both", "0 seconds", "2348100000000");
+    assert.equal(await route(), "2348100000000");
+    await receiveBoth("both", "0 seconds", "2348100000001");
+    await receiveBoth("delayed", "10 minutes", "2348100000002");
+    assert.equal(await route(), "2348100000000");
+    await receiveBoth("hidden", "0 seconds", null);
+    assert.equal(await route(), null);
     const reserve = (who, expected, key) =>
       query("select public.wa_reserve($1,'line',$2,$3,$4,'Reply') as v", [
         thread,
@@ -233,6 +250,19 @@ test("WhatsApp validates signed events, filters lines, uses live prices and addr
   await post();
   assert.equal(sends[1][1].to, "2348100000000");
   assert.match(sends[1][1].text.body, /₦23,150/);
+  value.messages[0].from_user_id = "NG.100200";
+  value.messages[0].id = "both";
+  await post();
+  assert.equal(mock.calls.at(-2)[1].p_customer, "NG.100200");
+  assert.equal(mock.calls.at(-2)[1].p_reply_phone, "2348100000000");
+  assert.equal(sends[2][1].to, "2348100000000");
+  assert.equal(sends[2][1].recipient, undefined);
+  delete value.messages[0].from;
+  value.contacts = [{ user_id: "NG.999", wa_id: "2348200000000" }];
+  value.messages[0].id = "unrelated";
+  await post();
+  assert.equal(mock.calls.at(-2)[1].p_reply_phone, null);
+  assert.equal(sends[3][1].recipient, "NG.100200");
   assert.equal(intent("agent"), "human");
   assert.equal(intent("STOP"), "stop");
   assert.equal(intent("4"), "login");
@@ -263,4 +293,145 @@ test("WhatsApp rejects unsigned-in console requests before reading any contacts"
     ).status,
     403,
   );
+});
+test("Manual replies use server routing, redact Graph errors and never retry automatically", async (t) => {
+  const id = "11111111-1111-4111-8111-111111111111";
+  const env = {
+    META_APP_SECRET: "secret-fixture",
+    WHATSAPP_ACCESS_TOKEN: "  token-fixture  ",
+    WHATSAPP_VERIFY_TOKEN: "verify",
+    WHATSAPP_PHONE_NUMBER_ID: "123",
+    WHATSAPP_BUSINESS_ACCOUNT_ID: "456",
+    WHATSAPP_GRAPH_API_VERSION: "v27.0",
+  };
+  const previous = { ...process.env };
+  Object.assign(process.env, env);
+  t.after(() => {
+    for (const k in env)
+      if (previous[k] === undefined) delete process.env[k];
+      else process.env[k] = previous[k];
+    delete globalThis.__waAdmin;
+  });
+  let saved,
+    audit,
+    calls = 0,
+    response,
+    duplicate = false;
+  const thread = {
+    customer: "NG.100200",
+    reply_phone: "2348100000000",
+    last_inbound: new Date().toISOString(),
+  };
+  globalThis.__waAdmin = {
+    audit(d) {
+      audit = d;
+    },
+    rpc: async () => ({ data: duplicate ? null : id }),
+    from(table) {
+      return {
+        select() {
+          return this;
+        },
+        eq() {
+          return this;
+        },
+        update(values) {
+          saved = values;
+          return this;
+        },
+        maybeSingle: async () => ({
+          data: table === "super_admins" ? { id } : thread,
+        }),
+      };
+    },
+  };
+  const api = await bundle(
+    'export * from "./app/api/super_admin/whatsapp/route"',
+    {
+      "server-only": "",
+      "@/lib/console/server":
+        "export const platformActor=async()=>({userId:'owner'}),recordAdminEvent=async(...args)=>globalThis.__waAdmin.audit(args.at(-1))",
+      "@/lib/supabase/server":
+        "export const createAdminClient=()=>globalThis.__waAdmin",
+    },
+  );
+  let request;
+  t.mock.method(globalThis, "fetch", async (url, init) => {
+    calls++;
+    request = { url, ...init, body: JSON.parse(init.body) };
+    return response();
+  });
+  const post = async () =>
+    (
+      await api.POST(
+        new Request("https://example.invalid/api/super_admin/whatsapp", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            id,
+            action: "reply",
+            key: crypto.randomUUID(),
+            body: "private draft",
+            customer: "wrong-destination",
+          }),
+        }),
+      )
+    ).json();
+  response = () =>
+    Response.json(
+      {
+        error: {
+          code: 190,
+          message: "token-fixture",
+          error_data: { details: "private draft" },
+        },
+      },
+      { status: 401 },
+    );
+  const failure = await post();
+  assert.match(failure.error, /access token.*190/);
+  assert.equal(failure.rejected, true);
+  assert.equal(saved.meta_error_code, 190);
+  assert.doesNotMatch(
+    JSON.stringify([audit, saved, failure]),
+    /token-fixture|private draft|2348100000000/,
+  );
+  assert.equal(request.url, "https://graph.facebook.com/v27.0/123/messages");
+  assert.equal(request.headers.Authorization, "Bearer token-fixture");
+  assert.equal(
+    request.body.appsecret_proof,
+    createHmac("sha256", "secret-fixture")
+      .update("token-fixture")
+      .digest("hex"),
+  );
+  assert.equal(request.body.to, thread.reply_phone);
+  assert.equal(request.body.recipient, undefined);
+  assert.equal(calls, 1);
+  thread.reply_phone = null;
+  response = () =>
+    Response.json({ error: { code: "token-fixture" } }, { status: 400 });
+  assert.doesNotMatch((await post()).error, /token-fixture/);
+  assert.equal(saved.meta_error_code, null);
+  assert.equal(request.body.recipient, thread.customer);
+  assert.equal(request.body.to, undefined);
+  for (const fail of [
+    () => new Response("", { status: 408 }),
+    () => new Response("", { status: 503 }),
+    () => {
+      throw Error("timeout");
+    },
+  ]) {
+    response = fail;
+    assert.equal((await post()).rejected, undefined);
+    assert.equal(saved.delivery, "unknown");
+  }
+  assert.equal(calls, 5);
+  duplicate = true;
+  assert.equal((await post()).rejected, undefined);
+  assert.equal(calls, 5);
+  duplicate = false;
+  response = () => Response.json({ messages: [{ id: "wamid.fixture" }] });
+  assert.equal((await post()).ok, true);
+  assert.equal(saved.delivery, "accepted");
+  assert.equal(calls, 6);
 });

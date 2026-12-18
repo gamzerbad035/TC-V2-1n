@@ -1,4 +1,6 @@
 import "server-only";
+import { createHmac } from "node:crypto";
+import { metaErrorCode } from "./errors";
 import { createAdminClient } from "@/lib/supabase/server";
 import { phone } from "@/lib/platform-contact";
 export function waConfig() {
@@ -13,7 +15,7 @@ export function waConfig() {
   const version = process.env.WHATSAPP_GRAPH_API_VERSION || "v27.0";
   const outbound =
     inbound &&
-    !!process.env.WHATSAPP_ACCESS_TOKEN &&
+    !!process.env.WHATSAPP_ACCESS_TOKEN?.trim() &&
     /^v\d+\.\d+$/.test(version);
   const automatic =
     outbound && process.env.WHATSAPP_AUTOMATION_ENABLED === "true";
@@ -32,7 +34,7 @@ type Send = {
 export async function sendReply(input: Send) {
   const config = waConfig();
   if (!config.outbound || (!input.actor && !config.automatic))
-    return "disabled";
+    return { status: "disabled" };
   const db = createAdminClient();
   const { data: id, error } = await db.rpc("wa_reserve", {
     p_thread: input.thread,
@@ -43,7 +45,10 @@ export async function sendReply(input: Send) {
     p_body: input.body,
   });
   if (error) throw Error("Could not reserve message");
-  if (!id) return "conflict";
+  if (!id) return { status: "conflict" };
+  const token = process.env.WHATSAPP_ACCESS_TOKEN!.trim();
+  let code: number | null = null,
+    http: number | undefined;
   let status = "unknown",
     external: string | null = null;
   try {
@@ -60,9 +65,12 @@ export async function sendReply(input: Send) {
         signal: AbortSignal.timeout(8000),
         headers: {
           "Content-Type": "application/json",
-          Authorization: "Bearer " + process.env.WHATSAPP_ACCESS_TOKEN,
+          Authorization: "Bearer " + token,
         },
         body: JSON.stringify({
+          appsecret_proof: createHmac("sha256", process.env.META_APP_SECRET!)
+            .update(token)
+            .digest("hex"),
           messaging_product: "whatsapp",
           recipient_type: "individual",
           ...(/^\d+$/.test(input.customer)
@@ -76,13 +84,17 @@ export async function sendReply(input: Send) {
     if (r.ok && typeof result?.messages?.[0]?.id === "string") {
       external = result.messages[0].id;
       status = "accepted";
-    } else if (r.status >= 400 && r.status < 500) status = "failed";
+    } else if (r.status >= 400 && r.status < 500 && r.status !== 408) {
+      http = r.status;
+      code = metaErrorCode(result?.error?.code);
+      status = "failed";
+    }
   } catch {
     /* An ambiguous response must never cause an automatic resend. */
   }
   const saved = await db
     .from("wa_messages")
-    .update({ delivery: status, provider_id: external })
+    .update({ delivery: status, provider_id: external, meta_error_code: code })
     .eq("id", id);
   if (saved.error) status = "unknown";
   if (!input.actor && status !== "accepted") {
@@ -92,5 +104,5 @@ export async function sendReply(input: Send) {
       .eq("id", input.thread)
       .eq("state", "bot");
   }
-  return status;
+  return { status, code, http };
 }
