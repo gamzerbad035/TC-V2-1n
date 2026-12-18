@@ -1,3 +1,4 @@
+import { mailboxes } from "@/lib/platform-contact";
 import { CooperativePortalIdentity } from "@/components/auth/portal-host";
 import type React from "react"
 import Link from "@/components/shared/portal-link"
@@ -55,8 +56,8 @@ export function AuthShell({ title, description, icon, iconClassName, children }:
 
           <p className="mt-6 text-center text-xs text-muted-foreground">
             Need help? Email{" "}
-            <a href="mailto:info@coovantaos.com.ng" className="font-medium text-primary hover:underline">
-              info@coovantaos.com.ng
+            <a href={`mailto:${mailboxes.support.email}`} className="font-medium text-primary hover:underline">
+              {mailboxes.support.email}
             </a>
           </p>
         </div>

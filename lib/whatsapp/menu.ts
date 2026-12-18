@@ -1,4 +1,5 @@
-import { address, contact } from "../platform-contact";
+import { classify } from "./classifier";
+import { address, contact, mailboxes, phone } from "../platform-contact";
 import { type PlanPrices, tiers } from "../plan-prices";
 
 const site = "https://coovantaos.com.ng";
@@ -34,14 +35,22 @@ export type Intent =
   | "menu"
   | "start"
   | "stop"
+  | "contact"
+  | "overview"
   | "office";
 export function intent(input: string): Intent {
   const key = input
     .trim()
     .toLowerCase()
+    .replace(/\s+/g, " ")
     .replace(/[.!?]+$/, "")
     .trim();
-  if (/^(stop|unsubscribe|opt out|cancel messages)$/.test(key)) return "stop";
+  if (
+    /^(?:please )?(?:stop(?: messaging me| messages)?|unsubscribe|opt out|cancel messages)(?: please)?$/.test(
+      key,
+    )
+  )
+    return "stop";
   if (key === "start") return "start";
   if (
     /^(hello|hi|hey|menu|help|good (morning|afternoon|evening)|salam|assalamu alaikum|0)$/.test(
@@ -58,11 +67,11 @@ export function intent(input: string): Intent {
     choices.find(
       (c, i) =>
         key === c.id || key === String(i + 1) || key === c.title.toLowerCase(),
-    )?.id ?? "human"
+    )?.id ?? classify(key)
   );
 }
 export const welcome =
-  "Welcome to CoovantaOS. We help cooperatives manage members, savings, loans and reports. How can we help today?";
+  "Welcome to CoovantaOS. I’m the automated assistant. Ask a question, choose an option or reply AGENT to speak to our team.";
 export const hours =
   "Monday to Friday, 9 am–5 pm and Saturday, 10 am–2 pm (WAT).";
 export const caution = "Never share passwords, PINs or verification codes.";
@@ -124,6 +133,17 @@ export function replyText(topic: Intent, prices?: PlanPrices) {
         "/find-cooperative and open its sign-in page. If you’ve forgotten your password, use the reset option there.\n\n" +
         caution
       );
+    case "overview":
+      return (
+        "CoovantaOS helps cooperatives manage members, savings, loans and reports in one place. Explore the platform at " +
+        site +
+        "."
+      );
+    case "contact":
+      return [
+        ...Object.values(mailboxes).map((m) => m.title + " · " + m.email),
+        "Phone and WhatsApp · " + phone,
+      ].join("\n");
     case "office":
       return address + "\n" + hours + "\n" + contact;
     case "human":
@@ -133,7 +153,7 @@ export function replyText(topic: Intent, prices?: PlanPrices) {
         "\n\nOur team is available " +
         hours +
         " You can also email " +
-        contact +
+        mailboxes.support.email +
         "."
       );
     case "stop":

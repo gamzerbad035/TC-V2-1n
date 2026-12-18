@@ -1,4 +1,5 @@
 "use client";
+import { mailboxes, type ContactChannel } from "@/lib/platform-contact";
 import { useState } from "react";
 import useSWR from "swr";
 import { Button } from "@/components/ui/button";
@@ -17,6 +18,7 @@ type Item = {
   id?: string;
   email: string;
   message?: string;
+  channel?: ContactChannel;
   created_at?: string;
   resolved?: boolean;
   confirmed_at?: string;
@@ -160,6 +162,11 @@ export function Contacts({
                     timeZone: "Africa/Lagos",
                   })}
                 </p>
+                {item.channel && (
+                  <p className="mt-1 break-all text-xs font-medium text-primary">
+                    {mailboxes[item.channel].email}
+                  </p>
+                )}
                 {item.message && (
                   <p className="mt-3 whitespace-pre-wrap break-words leading-6">
                     {item.message}
@@ -225,6 +232,11 @@ export function Contacts({
             <DialogDescription className="break-all">
               To · {draft.item.email}
             </DialogDescription>
+            {draft.item.channel && (
+              <p className="break-all text-sm text-muted-foreground">
+                From · {mailboxes[draft.item.channel].email}
+              </p>
+            )}
             {draft.item.message && (
               <blockquote className="max-h-32 overflow-y-auto whitespace-pre-wrap break-words rounded-lg bg-slate-50 p-3 text-sm">
                 {draft.item.message}

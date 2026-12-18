@@ -1,3 +1,4 @@
+import { mailboxes, type ContactChannel } from "@/lib/platform-contact";
 import {
   BRAND_COLOR,
   BRAND_NAME,
@@ -22,6 +23,7 @@ const resend = {
 
 interface SendEmailParams {
   to: string;
+  channel?: ContactChannel;
   subject: string;
   html: string;
   text?: string;
@@ -40,6 +42,7 @@ function generateMessageId(prefix = "msg"): string {
 
 export async function sendEmail({
   to,
+  channel,
   subject,
   html,
   text,
@@ -70,8 +73,9 @@ export async function sendEmail({
       headers["References"] = threadId;
     }
 
+    const mailbox = channel ? mailboxes[channel] : null;
     const { data, error } = await resend.emails.send({
-      from: `${BRAND_NAME} <notifications@${BRAND_DOMAIN}>`,
+      from: mailbox ? `${mailbox.sender} <${mailbox.email}>` : `${BRAND_NAME} <notifications@${BRAND_DOMAIN}>`,
       to: [to],
       subject,
       html: html.startsWith(
@@ -80,13 +84,13 @@ export async function sendEmail({
         ? html
         : brandedMail(subject, html),
       ...(text ? { text: withContact(text) } : {}),
-      replyTo: replyTo || contact,
+      replyTo: replyTo || mailbox?.email || contact,
       headers,
       tags: tags || [{ name: "brand", value: BRAND_NAME.toLowerCase() }],
     }, idempotencyKey ? { idempotencyKey } : undefined);
 
     if (error || !data?.id) {
-      console.error("Email send error:", error);
+      console.error("Email send error", error?.name);
       return { success: false };
     }
 

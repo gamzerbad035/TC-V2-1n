@@ -1,3 +1,4 @@
+import { channels } from "@/lib/platform-contact";
 import { z } from "zod";
 import { sendEmail } from "@/lib/email";
 import { escapeMail, brandedMail } from "@/lib/email-brand";
@@ -29,7 +30,7 @@ export async function GET(req: Request) {
             .order("email")
         : db
             .from("website_enquiries")
-            .select("id,email,created_at,message,resolved", { count: "exact" })
+            .select("id,email,created_at,message,resolved,channel", { count: "exact" })
             .order("resolved")
             .order("created_at", { ascending: false })
             .order("id");
@@ -114,13 +115,14 @@ export async function POST(req: Request) {
       } else {
         const { data, error } = await db
           .from("website_enquiries")
-          .select("email")
+          .select("email,channel")
           .eq("id", recipient.id)
           .maybeSingle();
         if (error) return fail();
         if (!data) return reject("This enquiry is unavailable.", 409);
         sent = await sendEmail({
           to: data.email,
+          channel: z.enum(channels).parse(data.channel),
           subject: title,
           text: body,
           html: brandedMail(

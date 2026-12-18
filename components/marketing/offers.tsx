@@ -1,4 +1,5 @@
 "use client";
+import { mailboxes } from "@/lib/platform-contact";
 import useSWR from "swr";
 import { useState, useEffect } from "react";
 import { X } from "lucide-react";
@@ -100,7 +101,7 @@ export function Promotions({ user }: { user?: string }) {
         className="inline-block rounded-lg bg-blue-700 px-4 py-2 text-sm font-medium text-white"
         href={
           shown.cta === "contact"
-            ? "mailto:info@coovantaos.com.ng"
+            ? `mailto:${mailboxes.enquiry.email}`
             : user
               ? "/subscription"
               : "/auth/register-org"

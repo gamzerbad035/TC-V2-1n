@@ -280,6 +280,7 @@ test("website confirmation, scoped consent, deduplication, unsubscribe and campa
         "20261024142011_notification_email_delivery",
         "20261215120000_workspace_engagement",
         "20261215223000_website_newsletter",
+        "20261218112000_contact_channels",
       ].map((n) => "supabase/migrations/" + n + ".sql"),
     ])
       await db.exec(readFileSync(f, "utf8"));
@@ -291,7 +292,12 @@ test("website confirmation, scoped consent, deduplication, unsubscribe and campa
     await db.exec(`insert into newsletter_requests(token_hash,email,subscribe,message) values(repeat('a',64),'reader@example.invalid',true,null),(repeat('b',64),'visitor@example.invalid',false,'How do I register?');
  insert into newsletter_requests values(repeat('c',64),'expired@example.invalid',true,null,now()-interval '1 day');
  select confirm_newsletter_request(repeat('b',64));select confirm_newsletter_request(repeat('c',64));`);
-    assert.equal((await rows("select * from website_enquiries")).length, 1);
+    assert.deepEqual(await rows("select channel from website_enquiries"), [
+      { channel: "enquiry" },
+    ]);
+    await assert.rejects(
+      db.exec("update website_enquiries set channel='arbitrary'"),
+    );
     assert.equal(
       (await rows("select * from newsletter_subscribers")).length,
       0,
@@ -519,6 +525,7 @@ test("direct contact sends to the team, preserves replies and only acknowledges 
     };
     for (const bad of [
       { subject: "a\nbcc:x" },
+      { channel: "bad@example.invalid" },
       { email: "bad" },
       { turnstileToken: "" },
       { message: " " },
@@ -536,7 +543,8 @@ test("direct contact sends to the team, preserves replies and only acknowledges 
     assert.equal((await post(submit, data)).status, 200);
     const [first, staff, receipt] = s.sent;
     assert.equal(first.idempotencyKey, staff.idempotencyKey);
-    assert.equal(staff.to, "info@coovantaos.com.ng");
+    assert.equal(staff.to, "enquiry@coovantaos.com.ng");
+    assert.equal(receipt.channel, "enquiry");
     assert.equal(staff.replyTo, "visitor@example.invalid");
     assert.match(staff.html, /&lt;script&gt;/);
     assert.match(staff.text, /City/);
@@ -588,6 +596,28 @@ test("direct contact sends to the team, preserves replies and only acknowledges 
     assert.equal((await post(confirm, input)).status, 200);
     assert.equal(s.sent.at(-1).replyTo, "home@example.invalid");
     assert.equal(s.sent.at(-1).to, staff.to);
+    for (const channel of ["support", "info", "enquiry"]) {
+      assert.equal(
+        (await post(submit, { ...data, channel, subject: channel })).status,
+        200,
+      );
+      assert.equal(s.sent.at(-2).to, channel + "@coovantaos.com.ng");
+      assert.equal(s.sent.at(-1).channel, channel);
+      const saved = s.saved.at(-1);
+      assert.equal(saved.channel, channel);
+      assert.equal(
+        (
+          await post(send, {
+            ...draft,
+            channel: "invalid",
+            recipient: { kind: "enquiry", id: saved.id },
+          })
+        ).status,
+        200,
+      );
+      assert.equal(s.sent.at(-1).channel, channel);
+      assert.equal(s.sent.at(-1).to, staff.replyTo);
+    }
   } finally {
     delete globalThis.__direct;
   }
@@ -756,5 +786,49 @@ test("only platform owners can publish and new prices flow to the public catalog
     );
   } finally {
     delete globalThis.__catalog;
+  }
+});
+
+test("Resend sender and reply address follow the channel, leaving platform notifications intact", async () => {
+  const old = process.env.RESEND_API_KEY;
+  process.env.RESEND_API_KEY = "test-only";
+  try {
+    const { sendEmail } = await bundle(
+      'export {sendEmail} from "./lib/email"',
+      {
+        resend:
+          'export class Resend {emails={send:async mail=>{globalThis.__channelMail=mail;return {data:{id:"accepted"}}}}}',
+        react: "export function createElement(){}",
+      },
+    );
+    for (const [channel, name] of [
+      ["support", "CoovantaOS Support"],
+      ["enquiry", "CoovantaOS Enquiries"],
+      ["info", "CoovantaOS"],
+      [undefined, "CoovantaOS"],
+    ]) {
+      const sent = await sendEmail({
+        channel,
+        to: "customer@example.invalid",
+        subject: "Test",
+        text: "Hello",
+        html: "<p>Hello</p>",
+      });
+      assert.ok(sent.success);
+      const mail = globalThis.__channelMail;
+      assert.equal(
+        mail.from,
+        name + " <" + (channel || "notifications") + "@coovantaos.com.ng>",
+      );
+      assert.equal(mail.replyTo, (channel || "info") + "@coovantaos.com.ng");
+      for (const key of ["support", "enquiry", "info"]) {
+        assert.ok(mail.html.includes(key + "@coovantaos.com.ng"));
+        assert.ok(mail.text.includes(key + "@coovantaos.com.ng"));
+      }
+    }
+  } finally {
+    if (old === undefined) delete process.env.RESEND_API_KEY;
+    else process.env.RESEND_API_KEY = old;
+    delete globalThis.__channelMail;
   }
 });

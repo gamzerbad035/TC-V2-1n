@@ -1,3 +1,4 @@
+import { mailboxes } from "@/lib/platform-contact";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -146,7 +147,7 @@ export function UpgradePrompt({
         </div>
 
         <p className="text-xs text-center text-muted-foreground">
-          Questions about upgrading? Contact <strong>info@coovantaos.com.ng</strong>
+          Questions about upgrading? Contact <a href={`mailto:${mailboxes.enquiry.email}`} className="font-semibold hover:underline">{mailboxes.enquiry.email}</a>
         </p>
       </CardContent>
     </Card>

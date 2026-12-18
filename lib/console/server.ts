@@ -1,3 +1,4 @@
+import { mailboxes } from "@/lib/platform-contact";
 import { sendLoginEmail } from "@/lib/notification-email";
 import {
   verifiedPlatformActor,
@@ -83,7 +84,7 @@ export async function cooperativeActor() {
 }
 export const defaultConsoleSettings = {
   platform_name: "CoovantaOS",
-  support_email: "info@coovantaos.com.ng",
+  support_email: mailboxes.support.email,
   email_broadcasts_enabled: true,
   member_broadcasts_enabled: true,
   maintenance_notice: "",

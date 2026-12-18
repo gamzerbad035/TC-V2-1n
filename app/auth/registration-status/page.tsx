@@ -1,4 +1,5 @@
 "use client";
+import { mailboxes } from "@/lib/platform-contact";
 import { PublicHelp } from "@/components/support/public-help";
 import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
@@ -331,7 +332,7 @@ export default function RegistrationStatus() {
         <p className="mt-5 text-center text-sm text-slate-600">
           Need assistance?{" "}
           <a
-            href="mailto:info@coovantaos.com.ng"
+            href={`mailto:${mailboxes.support.email}`}
             className="font-medium text-primary hover:underline"
           >
             Contact support
