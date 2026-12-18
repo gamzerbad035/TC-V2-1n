@@ -1,3 +1,4 @@
+import { mailboxes, channels } from "@/lib/platform-contact";
 import { z } from "zod";
 import { allowAuthRequest, tokenHash } from "@/lib/auth-actions";
 import { guardTurnstile } from "@/lib/turnstile";
@@ -14,6 +15,7 @@ const line = (max: number) =>
     .regex(/^[^\x00-\x1f\x7f]*$/);
 const schema = z.object({
   requestId: z.string().uuid(),
+  channel: z.enum(channels).default("enquiry"),
   firstName: line(60).min(1),
   lastName: line(60).min(1),
   email: z.string().trim().toLowerCase().email().max(254),
@@ -45,7 +47,8 @@ export async function POST(req: Request) {
     const blocked = await guardTurnstile(req, body.turnstileToken, "contact");
     if (blocked) return blocked;
     const data = parsed.data;
-    const { email, subject } = data;
+    const { email, subject, channel } = data;
+    const mailbox = mailboxes[channel];
     const ip =
       process.env.VERCEL === "1"
         ? req.headers.get("x-vercel-forwarded-for")?.split(",")[0]?.trim()
@@ -69,10 +72,10 @@ export async function POST(req: Request) {
       "\n\n" +
       data.message;
     const key = tokenHash(JSON.stringify(data));
-    const sent = await notifyTeam(email, details, key, subject);
+    const sent = await notifyTeam(email, details, key, subject, channel);
     if (!sent.success)
       return fail(
-        "We couldn’t send your message. Please retry or email info@coovantaos.com.ng.",
+        `We couldn’t send your message. Please retry or email ${mailbox.email}.`,
         503,
       );
 
@@ -80,21 +83,24 @@ export async function POST(req: Request) {
     const id = key
       .slice(0, 32)
       .replace(/^(.{8})(.{4}).(.{3}).(.{3})(.{12})$/, "$1-$2-8$3-8$4-$5");
-    const receipt =
-      "Thank you for contacting CoovantaOS. We’ve received your message and usually reply within 24 hours.";
+    const receipt = `Thanks for contacting CoovantaOS. Your message has reached our team at ${mailbox.email}. We usually respond within 24 hours. You can reply to this email to add details. Please keep passwords, PINs and verification codes private.`;
     // Neither secondary action should prompt a second submission after provider acceptance.
     const [saved, ack] = await Promise.allSettled([
       Promise.resolve().then(() =>
         createAdminClient()
           .from("website_enquiries")
           .upsert(
-            { id, email, message: details },
+            { id, email, channel, message: details },
             { onConflict: "id", ignoreDuplicates: true },
           ),
       ),
       sendEmail({
         to: email,
-        subject: "We received your CoovantaOS enquiry",
+        channel,
+        subject:
+          channel === "support"
+            ? "We received your CoovantaOS support request"
+            : "Thanks for contacting CoovantaOS",
         text: receipt,
         html: brandedMail(
           "Thanks for getting in touch",

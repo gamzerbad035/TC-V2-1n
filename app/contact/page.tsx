@@ -1,6 +1,14 @@
 "use client";
 
-import { address, contact, phone, phoneHref } from "@/lib/platform-contact";
+import {
+  address,
+  phone,
+  phoneHref,
+  mailboxes,
+  whatsappHref,
+  channels as topics,
+  type ContactChannel,
+} from "@/lib/platform-contact";
 import { useTurnstile } from "@/components/auth/turnstile";
 import { PublicHelp } from "@/components/support/public-help";
 import { useEffect, useRef, useState } from "react";
@@ -9,6 +17,8 @@ import {
   CheckCircle2,
   Clock,
   HelpCircle,
+  Headphones,
+  Presentation,
   Loader2,
   Mail,
   MapPin,
@@ -24,12 +34,19 @@ import { SiteHeader } from "@/components/landing/site-header";
 import { SiteFooter } from "@/components/landing/site-footer";
 
 const channels = [
+  ...(["support", "enquiry", "info"] as const).map((key) => ({
+    icon: { support: Headphones, enquiry: Presentation, info: Mail }[key],
+    title: mailboxes[key].title,
+    lines: [mailboxes[key].email],
+    note: mailboxes[key].detail,
+    href: "mailto:" + mailboxes[key].email,
+  })),
   {
-    icon: Mail,
-    title: "Email us",
-    lines: [contact],
-    note: "For general inquiries and support",
-    href: `mailto:${contact}`,
+    icon: MessageSquare,
+    title: "WhatsApp",
+    lines: [phone],
+    href: whatsappHref,
+    note: "Chat with our support team",
   },
   {
     icon: Phone,
@@ -75,6 +92,7 @@ const faqs = [
 ];
 
 export default function ContactPage() {
+  const [channel, setChannel] = useState<ContactChannel>("enquiry");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitSuccess, setSubmitSuccess] = useState(false);
 
@@ -129,52 +147,17 @@ export default function ContactPage() {
 
       <main>
         <section className="border-b border-border bg-accent/40">
-          <div className="mx-auto max-w-7xl px-4 py-16 text-center sm:px-6 lg:px-8 lg:py-20">
+          <div className="mx-auto max-w-7xl px-4 py-10 text-center sm:px-6 lg:px-8 lg:py-14">
             <p className="text-sm font-medium uppercase tracking-wider text-primary">
               Contact
             </p>
             <h1 className="mx-auto mt-3 max-w-2xl text-balance text-4xl font-semibold tracking-tight text-foreground lg:text-5xl">
-              Let&apos;s talk about your cooperative
+              How can we help?
             </h1>
             <p className="mx-auto mt-5 max-w-2xl text-pretty text-lg leading-relaxed text-muted-foreground">
-              Have questions about CoovantaOS or want a demo? Our team is here
-              to help your cooperative succeed.
+              Get help with your account, explore our plans or arrange a demo
+              for your cooperative.
             </p>
-          </div>
-        </section>
-
-        <section
-          id="custom-solutions"
-          className="mx-auto max-w-7xl scroll-mt-24 px-4 pt-14 sm:px-6 lg:px-8"
-        >
-          <div className="rounded-2xl border border-border bg-accent/40 p-7 sm:p-10">
-            <p className="text-sm font-medium uppercase tracking-wider text-primary">
-              Custom solutions
-            </p>
-            <h2 className="mt-3 text-2xl font-semibold tracking-tight">
-              More features for your cooperative
-            </h2>
-            <p className="mt-3 max-w-3xl text-muted-foreground">
-              Basic, Standard and Premium are available at their published
-              prices. Contact sales to discuss requirements beyond those plans,
-              with a separately agreed scope, timeline and quote.
-            </p>
-            <ul className="mt-6 grid gap-4 sm:grid-cols-2">
-              {[
-                "Custom integrations with your existing tools",
-                "Data migration and onboarding support",
-                "Tailored reports and approval workflows",
-                "Staff training and rollout planning",
-              ].map((item) => (
-                <li key={item} className="flex gap-3 text-sm">
-                  <CheckCircle2 className="size-5 shrink-0 text-primary" />
-                  {item}
-                </li>
-              ))}
-            </ul>
-            <Button asChild className="mt-7">
-              <a href="#contact-form">Discuss your requirements</a>
-            </Button>
           </div>
         </section>
 
@@ -182,18 +165,17 @@ export default function ContactPage() {
           <div className="grid gap-10 lg:grid-cols-[2fr_3fr] lg:gap-14">
             <div>
               <h2 className="text-2xl font-semibold tracking-tight text-foreground">
-                Contact information
+                Contact our team
               </h2>
               <p className="mt-2 leading-relaxed text-muted-foreground">
-                Reach us through any of these channels. We typically respond
-                within 24 hours.
+                Choose the team you need. We usually reply within 24 hours.
               </p>
 
-              <ul className="mt-8 flex flex-col gap-3">
+              <ul className="mt-6 overflow-hidden rounded-2xl border border-border divide-y divide-border bg-card">
                 {channels.map((channel) => (
                   <li
                     key={channel.title}
-                    className="flex items-start gap-4 rounded-xl border border-border bg-card p-5"
+                    className="flex items-start gap-3 p-4 sm:gap-4 sm:p-5"
                   >
                     <span className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-accent text-primary">
                       <channel.icon className="size-5" aria-hidden="true" />
@@ -207,7 +189,7 @@ export default function ContactPage() {
                           <a
                             key={line}
                             href={channel.href}
-                            className="block break-words text-muted-foreground transition-colors hover:text-primary"
+                            className="mt-0.5 block text-sm font-medium text-primary [overflow-wrap:anywhere] hover:underline"
                           >
                             {line}
                           </a>
@@ -255,8 +237,8 @@ export default function ContactPage() {
                     Send us a message
                   </h2>
                   <p className="mt-2 leading-relaxed text-muted-foreground">
-                    Tell us how we can help. We’ll reply to the email address
-                    you provide.
+                    We’ll reply by email. Please leave out passwords, PINs and
+                    verification codes.
                   </p>
                   <form
                     className="mt-8 space-y-5"
@@ -267,6 +249,29 @@ export default function ContactPage() {
                       disabled={isSubmitting}
                       className="min-w-0 space-y-5"
                     >
+                      <div className="space-y-2">
+                        <Label htmlFor="channel">
+                          What do you need help with?
+                        </Label>
+                        <select
+                          id="channel"
+                          name="channel"
+                          value={channel}
+                          onChange={(e) =>
+                            setChannel(e.target.value as ContactChannel)
+                          }
+                          className="h-11 w-full rounded-md border border-input bg-background px-3 text-sm shadow-xs focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                          {topics.map((topic) => (
+                            <option key={topic} value={topic}>
+                              {mailboxes[topic].title}
+                            </option>
+                          ))}
+                        </select>
+                        <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">
+                          Your message goes to {mailboxes[channel].email}
+                        </p>
+                      </div>
                       <div className="grid gap-5 sm:grid-cols-2">
                         <div className="space-y-2">
                           <Label htmlFor="firstName">First name</Label>
@@ -385,6 +390,43 @@ export default function ContactPage() {
                 </>
               )}
             </div>
+          </div>
+        </section>
+
+        <section
+          id="custom-solutions"
+          className="mx-auto max-w-7xl scroll-mt-24 px-4 pb-14 sm:px-6 lg:px-8"
+        >
+          <div className="rounded-2xl border border-border bg-accent/40 p-7 sm:p-10">
+            <p className="text-sm font-medium uppercase tracking-wider text-primary">
+              Custom solutions
+            </p>
+            <h2 className="mt-3 text-2xl font-semibold tracking-tight">
+              More features for your cooperative
+            </h2>
+            <p className="mt-3 max-w-3xl text-muted-foreground">
+              Basic, Standard and Premium are available at their published
+              prices. Contact sales to discuss requirements beyond those plans,
+              with a separately agreed scope, timeline and quote.
+            </p>
+            <ul className="mt-6 grid gap-4 sm:grid-cols-2">
+              {[
+                "Custom integrations with your existing tools",
+                "Data migration and onboarding support",
+                "Tailored reports and approval workflows",
+                "Staff training and rollout planning",
+              ].map((item) => (
+                <li key={item} className="flex gap-3 text-sm">
+                  <CheckCircle2 className="size-5 shrink-0 text-primary" />
+                  {item}
+                </li>
+              ))}
+            </ul>
+            <Button asChild className="mt-7">
+              <a href="#contact-form" onClick={() => setChannel("enquiry")}>
+                Discuss your requirements
+              </a>
+            </Button>
           </div>
         </section>
 

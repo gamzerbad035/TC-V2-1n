@@ -17,6 +17,7 @@ import { rejection } from "@/lib/whatsapp/errors";
 import { phone } from "@/lib/platform-contact";
 import {
   choices,
+  intent,
   welcome,
   caution,
   responseFor,
@@ -92,6 +93,7 @@ async function request(url: string, input?: object) {
 }
 const options = { refreshInterval: 15000, shouldRetryOnError: false };
 function Setup({ config }: { config: Config }) {
+  const [question, setQuestion] = useState("");
   const [topic, pick] = useState<Intent>("menu");
   const [copy, setCopy] = useState("");
   const { data: prices } = useSWR<PlanPrices>(
@@ -212,10 +214,41 @@ function Setup({ config }: { config: Config }) {
       <aside className="min-w-0 border-t bg-[#edf4f2] p-5 sm:p-8 xl:border-l xl:border-t-0">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-sm font-semibold text-emerald-950">
-            Menu preview
+            Assistant preview
           </h2>
           <span className="text-xs text-emerald-900">No messages sent</span>
         </div>
+        <p className="mb-4 text-sm leading-6 text-emerald-950">
+          Common questions get a prepared answer. AGENT, sensitive requests and
+          unclear questions go to your team. Replies pause until you resolve the
+          conversation.
+        </p>
+        <form
+          className="mb-4 space-y-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            pick(intent(question));
+          }}
+        >
+          <label className="text-sm font-medium" htmlFor="preview-query">
+            Try a customer question
+          </label>
+          <input
+            id="preview-query"
+            value={question}
+            maxLength={300}
+            autoComplete="off"
+            onChange={(e) => {
+              setQuestion(e.target.value);
+              pick("menu");
+            }}
+            placeholder="How much is the Basic plan?"
+            className="w-full rounded-lg border bg-white p-2 text-sm"
+          />
+          <Button type="submit" disabled={!question.trim()} size="sm">
+            Preview reply
+          </Button>
+        </form>
         <div className="rounded-xl rounded-tl-none bg-white p-4 text-sm shadow-sm">
           <p className="mb-2 font-semibold text-emerald-800">CoovantaOS</p>
           <p className="leading-6">{welcome}</p>
@@ -225,7 +258,10 @@ function Setup({ config }: { config: Config }) {
               <button
                 aria-pressed={topic === c.id}
                 key={c.id}
-                onClick={() => pick(c.id)}
+                onClick={() => {
+                  setQuestion("");
+                  pick(c.id);
+                }}
                 className="flex w-full items-center justify-between gap-2 py-3 text-left font-medium text-emerald-800 hover:underline aria-pressed:font-bold"
               >
                 {c.title}
@@ -239,7 +275,8 @@ function Setup({ config }: { config: Config }) {
             role="status"
             className="mt-3 whitespace-pre-wrap break-words rounded-xl rounded-tl-none bg-white p-4 text-sm leading-6 shadow-sm"
           >
-            {responseFor(topic, prices)?.body}
+            {responseFor(topic, prices)?.body ??
+              "Replies paused. The customer can send START to resume."}
           </p>
         )}
       </aside>

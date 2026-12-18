@@ -435,3 +435,76 @@ test("Manual replies use server routing, redact Graph errors and never retry aut
   assert.equal(saved.delivery, "accepted");
   assert.equal(calls, 6);
 });
+
+test("Local FAQ answers, opt-out and staff escalation use only prepared responses", async () => {
+  const { intent, responseFor } = await bundle(
+    'export * from "./lib/whatsapp/menu"',
+  );
+  for (const [topic, examples] of Object.entries({
+    menu: ["Good morning!", "hello", "0"],
+    trial: [
+      "How do I register my cooperative?",
+      "How long is the free trial?",
+      "Can I sign up for a free trial?",
+    ],
+    pricing: [
+      "How much is the Basic plan?",
+      "What are your monthly fees?",
+      "How much does Premium cost per year?",
+      "Hi, please what is your pricing?",
+      "What plans are available?",
+    ],
+    contact: [
+      "How can I contact you?",
+      "What is your support email address?",
+      "Phone number",
+    ],
+    overview: ["What is CoovantaOS?", "What does CoovantaOS do?"],
+    office: ["Where is your office located?", "What are your working hours?"],
+    demo: ["Could I book a demo for my team?", "Please arrange a walkthrough"],
+    login: ["How can I reset my password?", "How do I sign in?"],
+    start: ["START"],
+    stop: ["STOP!", "please stop", "unsubscribe"],
+    human: [
+      "I need an agent",
+      "speak to a person please",
+      "Pricing and demo",
+      "I have a billing issue",
+      "my otp is 123456",
+      "refund my subscription",
+      "My login failed",
+      "How much is my loan balance?",
+      "transfer",
+      "my password is 4444",
+      "agent pricing",
+      "Can I send my BVN?",
+      "What is the weather?",
+      "https://example.invalid",
+      "[Attachment or unsupported message]",
+      "Hello please check my account",
+      "Pricing refund",
+      "My trial is locked",
+      "pricing demo",
+      "what is the loan fee?",
+      "password",
+      "login issue",
+      "I cannot register",
+    ],
+  }))
+    for (const question of examples)
+      assert.equal(intent(question), topic, question);
+  const prices = Object.fromEntries(
+    ["basic", "standard", "premium"].flatMap((t) => [
+      [t + "_monthly", 7321],
+      [t + "_annual", 81234],
+    ]),
+  );
+  assert.match(responseFor("pricing", prices).body, /₦7,321/);
+  assert.doesNotMatch(responseFor("pricing").body, /₦/);
+  for (const addr of ["info", "support", "enquiry"])
+    assert.ok(
+      responseFor("contact").body.includes(addr + "@coovantaos.com.ng"),
+    );
+  assert.equal(responseFor("stop"), null);
+  assert.match(responseFor("human").body, /support queue/);
+});

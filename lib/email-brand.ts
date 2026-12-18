@@ -1,4 +1,10 @@
-import { address, contact, phone, phoneHref } from "./platform-contact";
+import {
+  address,
+  contact,
+  phone,
+  phoneHref,
+  mailboxes,
+} from "./platform-contact";
 
 export { contact };
 export const BRAND_COLOR = "#0055E7";
@@ -20,7 +26,9 @@ export function withContact(text: string) {
     : [
         text + "\n",
         "CoovantaOS",
-        contact + " · " + phone,
+        "Support · " + mailboxes.support.email,
+        "Enquiries · " + mailboxes.enquiry.email,
+        "General · " + contact + " · " + phone,
         address,
         origin,
       ].join("\n");
@@ -40,7 +48,9 @@ export function brandedMail(title: string, content: string, subtitle?: string) {
  <h1 style="color:#062363;font-size:24px;line-height:1.3;margin:0 0 16px">${escapeMail(title)}</h1>${subtitle ? `<p style="color:#415674">${escapeMail(subtitle)}</p>` : ""}${content}</td></tr>
  <tr><td align="left" bgcolor="#eff5ff" style="padding:20px 26px;font-size:13px;line-height:1.85;color:#455b7b;border-top:1px solid #dce8fa">
  <a style="color:#062363;text-decoration:none;font-weight:700" href="${origin}">CoovantaOS</a><br>
- <a href="mailto:${contact}" style="color:${BRAND_COLOR}">${contact}</a> &nbsp;·&nbsp; <a href="${phoneHref}" style="color:${BRAND_COLOR};white-space:nowrap">${phone}</a><br>
+ Support &nbsp; <a href="mailto:${mailboxes.support.email}" style="color:${BRAND_COLOR}">${mailboxes.support.email}</a><br>
+ Enquiries &nbsp; <a href="mailto:${mailboxes.enquiry.email}" style="color:${BRAND_COLOR}">${mailboxes.enquiry.email}</a><br>
+ General &nbsp; <a href="mailto:${contact}" style="color:${BRAND_COLOR}">${contact}</a> &nbsp;·&nbsp; <a href="${phoneHref}" style="color:${BRAND_COLOR};white-space:nowrap">${phone}</a><br>
  ${escapeMail(address)}<br><a href="${origin}" style="color:${BRAND_COLOR}">${BRAND_DOMAIN}</a></td></tr>
  </table></td></tr></table></body></html>`;
 }

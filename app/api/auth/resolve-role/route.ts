@@ -1,3 +1,4 @@
+import { mailboxes } from "@/lib/platform-contact";
 import { requirePlatformHost } from "@/lib/tenant-host";
 import { administrativeAttempt } from "@/lib/administrative-attempt";
 import { signInDetails } from "@/lib/sign-in-location";
@@ -177,7 +178,7 @@ export async function POST(request: NextRequest) {
             message: "Your cooperative registration was rejected.",
             reason:
               org.rejection_reason ||
-              "Please contact info@coovantaos.com.ng for more information.",
+              `Please contact ${mailboxes.support.email} for more information.`,
           },
           { status: 403 },
         );

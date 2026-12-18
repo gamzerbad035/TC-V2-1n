@@ -112,6 +112,7 @@ export async function POST(req: Request) {
     if (error) throw error;
     const result = await sendEmail({
       to: email,
+      ...(message ? {channel: "enquiry" as const} : {}),
       subject,
       html,
       text: [instructions, message, url, note].filter(Boolean).join("\n\n"),

@@ -1,4 +1,4 @@
-import { address, contact, phone, phoneHref } from "@/lib/platform-contact";
+import { address, mailboxes, phone, phoneHref } from "@/lib/platform-contact";
 import { CookiePreferences } from "./cookie-preferences";
 import Link from "@/components/shared/navigation-link";
 import { Database, Mail, MapPin, Phone, ShieldCheck } from "lucide-react";
@@ -77,7 +77,9 @@ export function SiteFooter() {
                     </li>
                   ))}
                   {column.title === "Support & Legal" && (
-                    <li><CookiePreferences /></li>
+                    <li>
+                      <CookiePreferences />
+                    </li>
                   )}
                 </ul>
               </div>
@@ -86,13 +88,19 @@ export function SiteFooter() {
         </div>
 
         <div className="mt-12 grid items-start gap-4 border-t border-border pt-8 text-sm text-muted-foreground md:grid-cols-3">
-          <a
-            href={`mailto:${contact}`}
-            className="flex items-center gap-2 hover:text-primary"
-          >
-            <Mail className="size-4 shrink-0" aria-hidden="true" />
-            {contact}
-          </a>
+          <div className="min-w-0 space-y-2">
+            {Object.values(mailboxes).map(({ email, title }) => (
+              <a
+                key={email}
+                href={`mailto:${email}`}
+                aria-label={`${title} · ${email}`}
+                className="flex items-center gap-2 hover:text-primary"
+              >
+                <Mail className="size-4 shrink-0" aria-hidden="true" />
+                <span className="[overflow-wrap:anywhere]">{email}</span>
+              </a>
+            ))}
+          </div>
           <a
             href={phoneHref}
             className="flex items-center gap-2 hover:text-primary"
