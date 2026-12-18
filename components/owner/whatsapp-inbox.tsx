@@ -24,7 +24,7 @@ import {
   type Intent,
 } from "@/lib/whatsapp/menu";
 import { validPrices, type PlanPrices } from "@/lib/plan-prices";
-const api = "/api/super_admin/whatsapp";
+type DeskOptions = { desk?: boolean; canReply?: boolean; canResolve?: boolean };
 const callback = "https://coovantaos.com.ng/api/whatsapp/webhook";
 const labels = {
   waiting: "Waiting",
@@ -284,11 +284,19 @@ function Setup({ config }: { config: Config }) {
   );
 }
 function Conversation({
+  desk,
+  canReply,
+  canResolve,
+  api,
   id,
   back,
   inbox,
   reload,
 }: {
+  api: string;
+  desk: boolean;
+  canReply: boolean;
+  canResolve: boolean;
   id: string;
   back: () => void;
   inbox: Inbox;
@@ -372,7 +380,7 @@ function Conversation({
             </p>
           </div>
         </div>
-        {own ? (
+        {own && canReply ? (
           <div className="flex gap-2">
             <Button
               size="sm"
@@ -382,11 +390,17 @@ function Conversation({
             >
               Return to queue
             </Button>
-            <Button size="sm" disabled={busy} onClick={() => act("resolve")}>
-              Resolve
-            </Button>
+            {canResolve && (
+              <Button size="sm" disabled={busy} onClick={() => act("resolve")}>
+                Resolve
+              </Button>
+            )}
           </div>
-        ) : !t.owner_id && t.state !== "stopped" ? (
+        ) : !desk && t.owner_id && t.state === "active" ? (
+          <Button size="sm" disabled={busy} onClick={() => act("takeover")}>
+            Take over
+          </Button>
+        ) : canReply && !t.owner_id && t.state !== "stopped" ? (
           <Button size="sm" disabled={busy} onClick={() => act("take")}>
             Take conversation
           </Button>
@@ -456,7 +470,7 @@ function Conversation({
           {notice}
         </p>
       )}
-      {own && !closed && inbox.config.outbound && !cursor ? (
+      {own && canReply && !closed && inbox.config.outbound && !cursor ? (
         <form
           className="flex items-end gap-2 border-t p-3"
           onSubmit={(e) => {
@@ -495,13 +509,20 @@ function Conversation({
                   ? "Connect Meta to send replies."
                   : t.owner_id
                     ? "Another team member is handling this conversation."
-                    : "Take this conversation to pause automation and reply."}
+                    : !canReply
+                      ? "You have view-only access."
+                      : "Take this conversation to pause automation and reply."}
         </p>
       )}
     </div>
   );
 }
-export function WhatsAppInbox() {
+export function WhatsAppInbox({
+  desk = false,
+  canReply = true,
+  canResolve = true,
+}: DeskOptions = {}) {
+  const api = desk ? "/api/desk/whatsapp" : "/api/super_admin/whatsapp";
   const [setup, toggle] = useState<boolean | null>(null),
     [filter, select] = useState(""),
     [id, open] = useState(""),
@@ -514,7 +535,7 @@ export function WhatsAppInbox() {
     request,
     options,
   );
-  const settings = setup ?? !data?.config.inbound;
+  const settings = !desk && (setup ?? !data?.config.inbound);
   return (
     <div data-whatsapp-inbox="" className="mx-auto max-w-6xl text-slate-900">
       <header className="mb-6 flex flex-wrap items-center justify-between gap-4">
@@ -547,10 +568,12 @@ export function WhatsAppInbox() {
               size={15}
             />
           </Button>
-          <Button variant="outline" onClick={() => toggle(!settings)}>
-            <Settings2 size={15} />
-            {settings ? "Inbox" : "Connection"}
-          </Button>
+          {!desk && (
+            <Button variant="outline" onClick={() => toggle(!settings)}>
+              <Settings2 size={15} />
+              {settings ? "Inbox" : "Connection"}
+            </Button>
+          )}
         </div>
       </header>
       {error ? (
@@ -639,6 +662,10 @@ export function WhatsAppInbox() {
           </aside>
           {id ? (
             <Conversation
+              api={api}
+              desk={desk}
+              canReply={canReply}
+              canResolve={canResolve}
               key={id}
               id={id}
               back={() => open("")}

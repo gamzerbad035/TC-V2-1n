@@ -1,3 +1,4 @@
+import { staffHost } from "@/lib/desk/host";
 import { platformNetworkAllowed } from "@/lib/platform-network";
 import {
   resolveHostTenant,
@@ -25,6 +26,25 @@ export async function portalMiddleware(request: NextRequest) {
     request.headers.get("host") || request.nextUrl.host
   ).toLowerCase();
   const path = request.nextUrl.pathname.replace(/\/+$/, "") || "/";
+  const deskPath = /^\/(?:api\/)?desk(?:\/|$)/.test(path);
+  if (staffHost(host)) {
+    const result =
+      path === "/"
+        ? NextResponse.redirect("https://" + host + "/desk", 307)
+        : deskPath || path === "/manifest.json"
+          ? NextResponse.next()
+          : new NextResponse("Not found", { status: 404 });
+    result.headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
+    result.headers.set("Referrer-Policy", "no-referrer");
+    result.headers.set("Cache-Control", "private, no-store");
+    result.headers.set(
+      "Content-Security-Policy",
+      "frame-ancestors 'none'; form-action 'self'; base-uri 'self'",
+    );
+    return result;
+  }
+  if (deskPath || (host.startsWith("desk-") && host.split(".")[0].length > 40))
+    return new NextResponse("Not found", { status: 404 });
   const tenantLabel = tenantSubdomain(host);
   const privateHost = privateAdminHostShape(host) && platformHostAllowed(host);
   const strict = requiresTenantHost(host);

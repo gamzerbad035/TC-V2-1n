@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "build": "next build && node scripts/check-whatsapp.mjs",
+    "build": "next build && node scripts/check-whatsapp.mjs && node scripts/check-desk.mjs",
     "dev": "next dev",
     "lint": "eslint .",
     "start": "next start",

@@ -8,6 +8,7 @@ import { useState } from "react";
 
 import {
   Building2,
+  UsersRound,
   LayoutDashboard,
   LogOut,
   CheckSquare,
@@ -98,6 +99,12 @@ const items = [
     label: "Communications",
     icon: MessageSquare,
     group: "Operations",
+  },
+  {
+    href: "/auth/super_admin/team",
+    label: "Support team",
+    icon: UsersRound,
+    group: "Administration",
   },
   {
     href: "/auth/super_admin/activity",

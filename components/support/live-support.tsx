@@ -64,15 +64,19 @@ async function api(url: string, body?: unknown) {
   return data;
 }
 export function LiveSupport({
+  desk = false,
+  canResolve = true,
   portal,
   inbox = false,
   compact = false,
 }: {
+  desk?: boolean;
+  canResolve?: boolean;
   portal: SupportPortal;
   inbox?: boolean;
   compact?: boolean;
 }) {
-  const base = `/api/${portalPath[portal]}/live-support?inbox=${inbox ? "1" : "0"}`;
+  const base = `/api/${desk ? "desk" : portalPath[portal]}/live-support?inbox=${inbox ? "1" : "0"}`;
   const [data, setData] = useState<any>(null),
     [selected, setSelected] = useState<string | null>(null),
     [detail, setDetail] = useState<any>(null);
@@ -418,7 +422,7 @@ export function LiveSupport({
                           ? "Connected"
                           : "Join chat"}
                       </Button>
-                      {portal !== "staff" && (
+                      {!desk && portal !== "staff" && (
                         <select
                           aria-label="Assign support agent"
                           className="max-w-[180px] rounded-md border p-2 text-xs"
@@ -438,15 +442,19 @@ export function LiveSupport({
                           ))}
                         </select>
                       )}
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        disabled={busy}
-                        onClick={() => void action("resolve")}
-                      >
-                        <CheckCircle2 className="mr-1 h-3 w-3" />
-                        Resolve
-                      </Button>
+                      {canResolve &&
+                        (!desk ||
+                          conversation?.assigned_id === data?.actor?.id) && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={busy}
+                            onClick={() => void action("resolve")}
+                          >
+                            <CheckCircle2 className="mr-1 h-3 w-3" />
+                            Resolve
+                          </Button>
+                        )}
                     </>
                   )}
                   {!agent && conversation?.status === "assistant" && (
@@ -659,7 +667,18 @@ export function SupportLauncher() {
     };
   }, [portal, hidden]);
   // Registration provides inline help so a floating button never covers a field.
-  if (["/auth/login", "/staff/login", "/member/login", "/find-cooperative", "/contact"].includes(path) || path === "/auth/register-org" || path === "/auth/registration-status") return null;
+  if (
+    [
+      "/auth/login",
+      "/staff/login",
+      "/member/login",
+      "/find-cooperative",
+      "/contact",
+    ].includes(path) ||
+    path === "/auth/register-org" ||
+    path === "/auth/registration-status"
+  )
+    return null;
   // Public help has no dependency on authenticated support endpoints.
   if (
     !portal ||
@@ -669,7 +688,10 @@ export function SupportLauncher() {
     return <PublicHelp key={path} />;
   if (!access || hidden) return null;
   return (
-    <div data-help-overlay="" className="fixed bottom-5 right-5 z-50 flex flex-col items-end gap-3">
+    <div
+      data-help-overlay=""
+      className="fixed bottom-5 right-5 z-50 flex flex-col items-end gap-3"
+    >
       {open && (
         <div className="w-[min(420px,calc(100vw-32px))] max-h-[85vh] overflow-y-auto rounded-2xl shadow-2xl">
           <LiveSupport portal={access.portal} compact />

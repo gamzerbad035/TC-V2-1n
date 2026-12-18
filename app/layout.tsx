@@ -1,3 +1,4 @@
+import { staffHost } from "@/lib/desk/host";
 import { tenantSubdomain } from "@/lib/cooperative-domain-policy";
 import { resolveHostTenant } from "@/lib/tenant-host";
 import { headers } from "next/headers";
@@ -10,8 +11,15 @@ import type { Metadata, Viewport } from "next";
 import { Montserrat, Poppins } from "next/font/google";
 import "./globals.css";
 
-const montserrat = Montserrat({ subsets: ["latin"], variable: "--font-montserrat" });
-const poppins = Poppins({ subsets: ["latin"], weight: ["400", "500", "600", "700"], variable: "--font-poppins" });
+const montserrat = Montserrat({
+  subsets: ["latin"],
+  variable: "--font-montserrat",
+});
+const poppins = Poppins({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-poppins",
+});
 import { PWAInstallPrompt } from "@/components/pwa-install-prompt";
 import { Toaster } from "sonner";
 
@@ -50,10 +58,21 @@ export default async function RootLayout({
   children: React.ReactNode;
 }>) {
   const host = ((await headers()).get("host") || "").toLowerCase();
+  if (staffHost(host))
+    return (
+      <html lang="en">
+        <body className={poppins.className}>
+          <Toaster position="top-right" richColors />
+          {children}
+        </body>
+      </html>
+    );
   const tenant = tenantSubdomain(host) ? await resolveHostTenant(host) : null;
   return (
     <html lang="en">
-      <body className={`${montserrat.variable} ${poppins.variable} font-sans antialiased`}>
+      <body
+        className={`${montserrat.variable} ${poppins.variable} font-sans antialiased`}
+      >
         <PortalHostProvider
           host={host}
           cooperative={
