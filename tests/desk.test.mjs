@@ -300,3 +300,35 @@ test("Staff invitations, mandatory verification, scope checks, revocation and ow
     delete process.env.SUPPORT_DESK_HOST;
   }
 });
+test("The desk never reads mail with the sending key and filters each message against its permitted recipient", async () => {
+  const { mailWork } = await bundle('export * from "./lib/desk/mail"', {
+    ...mocks,
+    "@/lib/supabase/server": "export const createAdminClient=()=>({})",
+    resend: `export class Resend {
+ constructor(key){if(key!=="fixture-reading")throw Error("Wrong key")}
+ emails={receiving:{list:async()=>({data:{data:["support","enquiry","info"].map(c=>({to:[c+"@coovantaos.com.ng"],from:"customer@example.invalid",id:c,subject:c}))}}),get:async()=>({data:{to:["info@coovantaos.com.ng"],subject:"Private",from:"other@example.invalid"}})}}
+ }`,
+  });
+  const old = process.env.RESEND_RECEIVING_API_KEY;
+  try {
+    delete process.env.RESEND_RECEIVING_API_KEY;
+    const read = (channel, query = "") =>
+      mailWork(
+        new Request(
+          "https://" + host + "/?section=mail&channel=" + channel + query,
+        ),
+        { id, name: "Test", permissions: ["support"] },
+      );
+    assert.equal((await read("support")).status, 409);
+    process.env.RESEND_RECEIVING_API_KEY = "fixture-reading";
+    assert.equal((await read("enquiry")).status, 403);
+    assert.equal((await read("support", "&id=" + id)).status, 403);
+    assert.deepEqual(
+      (await (await read("support")).json()).items.map((m) => m.subject),
+      ["support"],
+    );
+  } finally {
+    if (old === undefined) delete process.env.RESEND_RECEIVING_API_KEY;
+    else process.env.RESEND_RECEIVING_API_KEY = old;
+  }
+});

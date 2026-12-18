@@ -12,6 +12,7 @@ type Profile = {
   id: string;
   name: string;
   title: string;
+  receiving: boolean;
   permissions: Right[];
 };
 const session = "/api/desk/session",
@@ -273,7 +274,13 @@ function Workspace({ me }: { me: Profile }) {
             canResolve={can("resolve")}
           />
         )}
-        {section === "Email" && <Mail api={api} permissions={me.permissions} />}
+        {section === "Email" && (
+          <Mail
+            receiving={me.receiving}
+            api={api}
+            permissions={me.permissions}
+          />
+        )}
         {section === "Tickets" && can("tickets") && (
           <Tickets api={api} me={me.id} canResolve={can("resolve")} />
         )}

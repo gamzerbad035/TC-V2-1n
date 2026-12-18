@@ -75,6 +75,7 @@ export async function GET(req: Request) {
       id: a.id,
       name: a.name,
       title: a.title,
+      receiving: !!process.env.RESEND_RECEIVING_API_KEY?.trim(),
       permissions: a.permissions,
     });
   } catch {

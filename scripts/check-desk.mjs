@@ -1,7 +1,11 @@
 // Check API capability only. Never read, store or print incoming messages.
-if (process.env.VERCEL_ENV === "production" && process.env.SUPPORT_DESK_HOST) {
+if (
+  process.env.VERCEL_ENV === "production" &&
+  process.env.SUPPORT_DESK_HOST &&
+  process.env.RESEND_RECEIVING_API_KEY
+) {
   try {
-    const key = process.env.RESEND_API_KEY;
+    const key = process.env.RESEND_RECEIVING_API_KEY.trim();
     if (!key) throw Error();
     const r = await fetch("https://api.resend.com/emails/receiving?limit=1", {
       headers: { Authorization: "Bearer " + key },
