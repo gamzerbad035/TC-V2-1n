@@ -5,10 +5,10 @@ alter table public.wa_threads add column reply_phone text
 alter table public.wa_messages add column meta_error_code integer
  check (meta_error_code between 1 and 99999999);
 
--- The default permits old webhook instances to continue calling with eight arguments.
-drop function public.wa_receive(text,text,text,timestamptz,text,text,text,boolean);
+-- Keep the eight-argument entry point for old deployments. PostgREST
+-- resolves the new overload only when p_reply_phone is explicitly supplied.
 create function public.wa_receive(p_line text,p_customer text,p_name text,p_time timestamptz,
- p_wamid text,p_body text,p_intent text,p_auto boolean, p_reply_phone text default null)
+ p_wamid text,p_body text,p_intent text,p_auto boolean, p_reply_phone text)
 returns jsonb language plpgsql security invoker set search_path='' as $$
 declare t public.wa_threads; mid uuid; next_state text; should_reply boolean := false;
 begin

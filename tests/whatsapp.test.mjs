@@ -51,7 +51,7 @@ test("WhatsApp inbox isolates chats, locks handoff, expires replies and handles 
         );
       await assert.rejects(
         db.exec(
-          "select public.wa_receive('a','b','c',now(),'x','hi','menu',true)",
+          "select public.wa_receive('a','b','c',now(),'x','hi','menu',true,null)",
         ),
         /permission denied/,
       );
@@ -62,7 +62,7 @@ test("WhatsApp inbox isolates chats, locks handoff, expires replies and handles 
       (await db.query(sql, args)).rows[0]?.v;
     const recv = (id, intent = "menu", auto = true) =>
       query(
-        "select public.wa_receive('line','customer','Name',clock_timestamp(),$1,'hi',$2,$3) as v",
+        "select public.wa_receive('line','customer','Name',clock_timestamp(),$1,'hi',$2,$3,null) as v",
         [id, intent, auto],
       );
     const owner = "00000000-0000-4000-9000-000000000011";
