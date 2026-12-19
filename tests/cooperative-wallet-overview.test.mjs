@@ -247,3 +247,62 @@ test("registration totals use Lagos day and month boundaries across a year chang
   assert.deepEqual(counts.months.map(b=>b.count),[1,0,0,0,0,1,1]);
   assert.equal(counts.months.at(-1).label,"Jan");
 });
+
+test("member overview keeps CoovantaOS and cooperative identity, personal savings routes and unavailable balances distinct", async () => {
+  const { Page } = await bundle(
+    'export {default as Page} from "./app/member/dashboard/page"',
+    {
+      "@/components/auth/portal-host":
+        'export const useApplicationPathname=()=>"/member/dashboard"',
+      "@/components/shared/navigation-link": 'export default "a"',
+      "@/components/shared/page-loading": "export const PageLoading=()=>null",
+      "@/lib/auth-feedback": "export const queueAuthNotice=()=>{}",
+      "next/navigation": "export const useRouter=()=>({})",
+      swr: "export default function useSWR(){return {data:globalThis.__memberOverview}}",
+    },
+  );
+  const data = {
+    member: { full_name: "Amina Bello", member_id: "MEM642", status: "active" },
+    organization: { name: "Sample Cooperative" },
+    wallet: { balance: 10004.33 },
+    totals: {
+      personal_savings: 300,
+      programme_savings: 100,
+      outstanding_loans: 0,
+      active_loans: 0,
+      pending_applications: 0,
+    },
+    loans: [],
+    applications: [],
+    announcements: [],
+    transactions: [],
+  };
+  globalThis.__memberOverview = data;
+  try {
+    const html = renderToStaticMarkup(React.createElement(Page));
+    assert.match(html, /CoovantaOS member overview/);
+    assert.match(html, /coovantaos-mark\.png/);
+    assert.doesNotMatch(html, /trustcoop/i);
+    assert.match(html, /Sample Cooperative/);
+    assert.match(html, /MEM642/);
+    assert.match(html, /₦10,004\.33/);
+    assert.match(html, /75%/);
+    assert.match(html, /25%/);
+    assert.match(html, /href="\/member\/savings\?tab=personal"/);
+    assert.match(html, /href="\/member\/savings\?tab=programmes"/);
+    assert.match(html, /href="\/member\/wallet\?fund=1"/);
+    globalThis.__memberOverview = {
+      ...data,
+      wallet: null,
+      totals: null,
+      partialError: true,
+      sections: { transactions: false },
+    };
+    const degraded = renderToStaticMarkup(React.createElement(Page));
+    assert.match(degraded, /Unavailable/);
+    assert.match(degraded, /Activity could not be loaded/);
+    assert.doesNotMatch(degraded, /₦0\.00/);
+  } finally {
+    delete globalThis.__memberOverview;
+  }
+});

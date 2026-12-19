@@ -17,6 +17,7 @@ import {
   Menu,
   LogOut,
   ChevronDown,
+  ChevronRight,
   Building2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -37,7 +38,6 @@ import { useSignOutConfirmation } from "@/components/shared/use-sign-out-confirm
 import { toast } from "sonner";
 
 export const memberNavigation = [
-  { href: "/member/live-support", label: "Live help", icon: MessageCircle },
   { href: "/member/dashboard", label: "Overview", icon: LayoutDashboard },
   { href: "/member/wallet", label: "Wallet", icon: Wallet },
   { href: "/member/savings", label: "Savings", icon: PiggyBank },
@@ -45,7 +45,31 @@ export const memberNavigation = [
   { href: "/member/services", label: "Cooperative offers", icon: Layers },
   { href: "/member/applications", label: "Applications", icon: ClipboardList },
   { href: "/member/profile", label: "My profile", icon: UserRound },
+  { href: "/member/live-support", label: "Live help", icon: MessageCircle },
 ];
+function MemberBrand() {
+  return (
+    <Link
+      href="/member/dashboard"
+      aria-label="CoovantaOS member overview"
+      className="inline-flex items-center gap-2 text-base font-semibold tracking-tight text-[#062363] sm:text-lg"
+    >
+      <img
+        src="/coovantaos-mark.png"
+        width="38"
+        height="38"
+        alt=""
+        className="size-9 object-contain sm:size-10"
+      />
+      <span>
+        Coovanta<span className="text-[#0055e7]">OS</span>
+        <span className="block text-[10px] font-medium uppercase tracking-[.18em] text-slate-500">
+          Member
+        </span>
+      </span>
+    </Link>
+  );
+}
 export function MemberNav({
   member,
   organization,
@@ -80,61 +104,91 @@ export function MemberNav({
       setBusy(false);
     }
   }
-  function links(mobile = false) {
+  const current = memberNavigation.find(
+    ({ href }) =>
+      path === href ||
+      path.startsWith(href + "/") ||
+      (href === "/member/profile" && path === "/member/complete-profile"),
+  );
+  function links() {
     return memberNavigation.map(({ href, label, icon: Icon }) => {
-      const active =
-        path === href ||
-        path.startsWith(href + "/") ||
-        (href === "/member/profile" && path === "/member/complete-profile");
+      const active = current?.href === href;
       return (
         <Link
           key={href}
           href={href}
           onClick={() => setOpen(false)}
           aria-current={active ? "page" : undefined}
-          className={`flex shrink-0 items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 ${mobile ? "w-full py-3.5" : ""} ${active ? "bg-[#173c3b] text-white shadow-sm" : "text-slate-500 hover:bg-slate-100 hover:text-slate-900"}`}
+          className={`relative flex items-center gap-3 rounded-xl px-4 py-3 text-sm transition-colors focus-visible:ring-2 focus-visible:ring-blue-600 ${active ? "bg-blue-50 font-semibold text-[#0055e7]" : "font-medium text-slate-600 hover:bg-slate-50 hover:text-[#062363]"}`}
         >
-          <Icon className="h-4 w-4" aria-hidden="true" />
+          <Icon size={18} aria-hidden="true" />
           {label}
         </Link>
       );
     });
   }
+  const signOutButton = (
+    <button
+      disabled={busy}
+      onClick={signOut}
+      className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-slate-600 hover:bg-slate-50"
+    >
+      <LogOut size={17} />
+      {busy ? "Signing out…" : "Sign out"}
+    </button>
+  );
   return (
     <>
       {signOutDialog}
-      <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/95 backdrop-blur-lg">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-4 sm:px-6">
-          <div className="flex min-w-0 items-center gap-3">
+      <aside className="member-sidebar fixed inset-y-0 left-0 z-40 hidden w-64 flex-col border-r border-slate-100 bg-white xl:flex">
+        <div className="flex h-[78px] shrink-0 items-center px-6">
+          <MemberBrand />
+        </div>
+        <nav
+          aria-label="Member navigation"
+          className="flex-1 space-y-1 overflow-y-auto px-3 py-4"
+        >
+          <p className="mb-3 px-4 text-[10px] font-semibold uppercase tracking-[.17em] text-slate-500">
+            My workspace
+          </p>
+          {links()}
+        </nav>
+        <div className="border-t border-slate-100 p-3">
+          <p
+            className="truncate px-4 pt-2 text-sm font-semibold text-[#062363]"
+            title={cooperative}
+          >
+            {cooperative}
+          </p>
+          <p className="mb-2 truncate px-4 text-xs text-slate-500">
+            {member?.member_id}
+          </p>
+          {signOutButton}
+        </div>
+      </aside>
+      <header className="sticky top-0 z-30 bg-[#f4f6fa]/95 backdrop-blur-lg">
+        <div className="mx-auto flex h-[72px] max-w-[1480px] items-center justify-between gap-2 px-3 sm:px-8">
+          <div className="flex min-w-0 items-center gap-2 xl:hidden">
             <Button
               variant="ghost"
               size="icon"
-              className="lg:hidden"
+              className="shrink-0 text-[#062363]"
               aria-label="Open member navigation"
+              aria-expanded={open}
               onClick={() => setOpen(true)}
             >
-              <Menu className="h-5 w-5" />
+              <Menu size={20} />
             </Button>
-            <Link
-              href="/member/dashboard"
-              aria-label="CoovantaOS member overview"
-              className="flex items-center gap-2.5"
-            >
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#173c3b] text-white">
-                <Layers className="h-5 w-5" />
-              </span>
-              <span className="text-lg font-bold tracking-tight text-[#173c3b]">
-                trustcoop<span className="ml-1 text-teal-500">.</span>
-              </span>
+            <MemberBrand />
+          </div>
+          <div className="hidden min-w-0 items-center gap-2 text-sm font-medium text-slate-600 xl:flex">
+            <Link href="/member/dashboard" className="hover:text-[#0055e7]">
+              Member workspace
             </Link>
-            <div className="ml-3 hidden min-w-0 border-l pl-5 md:block">
-              <p className="max-w-64 truncate text-xs font-semibold text-slate-700">
-                {cooperative}
-              </p>
-              <p className="mt-0.5 text-[10px] uppercase tracking-[.15em] text-slate-400">
-                Member workspace
-              </p>
-            </div>
+            <ChevronRight size={15} className="text-slate-400" />
+            <span className="truncate text-[#062363]">
+              {current?.label || cooperative}
+            </span>
           </div>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -143,14 +197,14 @@ export function MemberNav({
                 aria-label="Member account menu"
                 className="h-auto gap-2 px-2"
               >
-                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#edf2e6] font-semibold text-[#173c3b]">
+                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#062363] font-semibold text-white">
                   {name.charAt(0).toUpperCase()}
                 </span>
                 <span className="hidden max-w-40 text-left sm:block">
                   <span className="block truncate text-xs font-semibold">
                     {name}
                   </span>
-                  <span className="block text-[10px] font-normal text-slate-400">
+                  <span className="block text-[11px] font-normal text-slate-500">
                     {member?.member_id || "Membership"}
                   </span>
                 </span>
@@ -175,41 +229,28 @@ export function MemberNav({
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
-        <nav
-          aria-label="Member navigation"
-          className="mx-auto hidden max-w-7xl items-center gap-1 px-6 pb-3 lg:flex"
-        >
-          {links()}
-        </nav>
       </header>
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetContent
           side="left"
-          className="flex w-[min(90vw,340px)] flex-col overflow-y-auto"
+          className="flex w-[min(90vw,340px)] flex-col overflow-y-auto bg-white px-3 pb-4"
         >
           <SheetHeader className="text-left">
-            <SheetTitle>Member workspace</SheetTitle>
-            <SheetDescription className="flex items-center gap-2">
+            <SheetTitle className="sr-only">Member workspace</SheetTitle>
+            <MemberBrand />
+            <SheetDescription className="mt-3 flex items-center gap-2 [overflow-wrap:anywhere]">
               <Building2 className="h-4 w-4 shrink-0" />
               {cooperative}
             </SheetDescription>
           </SheetHeader>
-          <nav aria-label="Mobile member navigation" className="mt-7 space-y-1">
-            {links(true)}
+          <nav aria-label="Mobile member navigation" className="space-y-1">
+            {links()}
           </nav>
           <div className="mt-auto border-t pt-5">
             <p className="mb-3 text-xs text-slate-500">
               {name} · {member?.member_id}
             </p>
-            <Button
-              variant="outline"
-              onClick={signOut}
-              disabled={busy}
-              className="w-full justify-start"
-            >
-              <LogOut className="mr-2 h-4 w-4" />
-              {busy ? "Signing out…" : "Sign out"}
-            </Button>
+            {signOutButton}
           </div>
         </SheetContent>
       </Sheet>

@@ -1,8 +1,9 @@
 "use client";
 import { PageLoading } from "@/components/shared/page-loading";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import useSWR from "swr";
-import Link from "next/link";
+import Link from "@/components/shared/navigation-link";
+import { StatCard, panel, title } from "@/components/dashboard/fernly";
 import { useRouter } from "next/navigation";
 import {
   ArrowUpRight,
@@ -10,11 +11,13 @@ import {
   ArrowRight,
   Wallet,
   PiggyBank,
-  Landmark,
+  Eye,
+  EyeOff,
+  Plus,
+  Megaphone,
   RefreshCw,
   Layers,
-  CheckCircle2,
-  Clock3,
+  BadgeCheck,
   ClipboardList,
   UserRound,
 } from "lucide-react";
@@ -85,6 +88,7 @@ async function fetcher(url: string) {
 }
 export default function MemberDashboardPage() {
   const router = useRouter();
+  const [hidden, setHidden] = useState(false);
   const { data, error, isLoading, mutate, isValidating } = useSWR<Dashboard>(
     "/api/member/dashboard",
     fetcher,
@@ -97,12 +101,13 @@ export default function MemberDashboardPage() {
   useEffect(() => {
     if (error?.status === 401) router.replace("/member/login");
   }, [error, router]);
-  if (!data && isLoading) return <PageLoading label="Opening member dashboard" />;
+  if (!data && isLoading)
+    return <PageLoading label="Opening member dashboard" />;
   if (!data)
     return (
-      <main className="flex min-h-screen items-center justify-center bg-[#f6f7f3] p-6">
+      <main className="flex min-h-screen items-center justify-center bg-[#f4f6fa] p-6">
         <div className="w-full max-w-sm rounded-3xl border bg-white p-9 text-center">
-          <Layers className="mx-auto mb-5 h-9 w-9 text-teal-800" />
+          <Layers className="mx-auto mb-5 h-9 w-9 text-blue-700" />
           <h1 className="text-lg font-semibold">
             Unable to load your overview
           </h1>
@@ -120,63 +125,95 @@ export default function MemberDashboardPage() {
   const available = data.wallet?.balance;
   const payable = data.loans.filter((l) => loanIsPayable(l.status));
   const nextLoan = [...payable]
-    .filter((l) => l.next_payment_due_date)
+    .filter(
+      (l) =>
+        l.next_payment_due_date &&
+        Number.isFinite(Date.parse(l.next_payment_due_date)),
+    )
     .sort(
       (a, b) =>
         Date.parse(a.next_payment_due_date!) -
         Date.parse(b.next_payment_due_date!),
     )[0];
+  const amount = (value: unknown) => {
+    const formatted = money(value);
+    return hidden && formatted !== "Unavailable" ? "••••••" : formatted;
+  };
+  const outstanding = data.totals?.active_loans;
+  const pending = data.totals?.pending_applications;
   const stats = [
+    {
+      label: "Available wallet",
+      value: available,
+      note: "Open wallet",
+      href: "/member/wallet",
+    },
     {
       label: "Personal savings",
       value: data.totals?.personal_savings,
-      hint: "Your individual goals",
-      href: "/member/savings",
-      icon: PiggyBank,
+      note: "Personal goals",
+      href: "/member/savings?tab=personal",
     },
     {
       label: "Programme savings",
       value: data.totals?.programme_savings,
-      hint: "Held in cooperative programmes",
+      note: "Cooperative plans",
       href: "/member/savings?tab=programmes",
-      icon: Layers,
     },
     {
       label: "Outstanding loans",
       value: data.totals?.outstanding_loans,
-      hint: `${data.totals?.active_loans ?? "–"} active loans`,
+      note:
+        outstanding == null
+          ? "View loans"
+          : outstanding +
+            (outstanding === 1 ? " active loan" : " active loans"),
       href: "/member/loans",
-      icon: Landmark,
     },
   ];
   return (
-    <div className="min-h-screen bg-[#f6f7f3] text-slate-900">
+    <div className="min-h-screen bg-[#f4f6fa] text-[#18243b]">
       <MemberNav member={data.member} organization={data.organization} />
-      <main className="mx-auto max-w-7xl px-4 py-7 sm:px-6 sm:py-9">
-        <header className="mb-7 flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <p className="text-[10px] font-semibold uppercase tracking-[.18em] text-slate-400">
-              Your membership, at a glance
-            </p>
-            <h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">
-              Welcome back, {data.member.full_name?.split(" ")[0] || "member"}
-              <span className="text-teal-600">.</span>
+      <main className="fy-root mx-auto max-w-[1480px] px-4 pt-3 pb-24 sm:px-8">
+        <header className="mb-6 flex flex-wrap items-center justify-between gap-4">
+          <div className="min-w-0 [overflow-wrap:anywhere]">
+            <h1 className="text-3xl font-semibold tracking-tight sm:text-[36px]">
+              Welcome back,{" "}
+              {data.member.full_name?.trim().split(/\s+/)[0] || "member"}
             </h1>
-            <p className="mt-2 text-sm text-slate-500">
-              Make progress with {data.organization.name}.
+            <p className="mt-2 text-sm text-slate-600">
+              {data.organization.name} · {data.member.member_id}
             </p>
           </div>
-          <Button
-            variant="outline"
-            className="rounded-full bg-white text-xs"
-            onClick={() => mutate()}
-            disabled={isValidating}
-          >
-            <RefreshCw
-              className={`mr-2 h-3.5 w-3.5 ${isValidating ? "animate-spin" : ""}`}
-            />
-            {isValidating ? "Refreshing…" : "Refresh overview"}
-          </Button>
+          <div className="flex items-center gap-2">
+            <Link className="fy-primary" href="/member/wallet?fund=1">
+              <Plus size={17} />
+              Add money
+            </Link>
+            <button
+              type="button"
+              className="fy-primary fy-ghost"
+              onClick={() => setHidden(!hidden)}
+              aria-label={hidden ? "Show amounts" : "Hide amounts"}
+            >
+              {hidden ? <Eye size={17} /> : <EyeOff size={17} />}
+              {hidden ? "Show" : "Hide"}
+              <span className="hidden sm:inline">amounts</span>
+            </button>
+            <button
+              type="button"
+              className="fy-chip grid size-10 place-items-center rounded-full bg-white text-[#062363]"
+              aria-label="Refresh overview"
+              title="Refresh overview"
+              onClick={() => mutate()}
+              disabled={isValidating}
+            >
+              <RefreshCw
+                size={16}
+                className={isValidating ? "animate-spin" : ""}
+              />
+            </button>
+          </div>
         </header>
         {(error || data.partialError) && (
           <div
@@ -187,73 +224,46 @@ export default function MemberDashboardPage() {
             before relying on these balances.
           </div>
         )}
-        <div className="grid min-w-0 grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
-          <section
-            aria-label="Available wallet"
-            className="relative overflow-hidden rounded-3xl bg-[#173c3b] p-6 text-white sm:p-8"
-          >
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute -right-16 -top-20 h-64 w-64 rounded-full border-[35px] border-white/[.035]"
+        <div className="fy-grid">
+          {stats.map((item, i) => (
+            <StatCard
+              key={item.href}
+              area={"s" + (i + 1)}
+              label={item.label}
+              value={amount(item.value)}
+              note={item.note}
+              href={item.href}
+              hero={i === 0}
             />
-            <div className="relative flex items-center justify-between">
-              <p className="flex items-center gap-2 text-sm text-teal-100/80">
-                <Wallet className="h-4 w-4" />
-                Available wallet
-              </p>
-              <span className="rounded-full border border-white/15 px-3 py-1 text-[10px] tracking-widest text-teal-100">
-                NGN
-              </span>
-            </div>
-            <p className="relative mt-7 break-words text-4xl font-semibold tracking-tight tabular-nums sm:text-5xl">
-              {money(available)}
-            </p>
-            <p className="mt-3 max-w-md text-xs leading-5 text-teal-100/65">
-              Available for eligible wallet payments. Savings and loan balances
-              are shown separately.
-            </p>
-            <div className="mt-7 flex flex-wrap gap-3">
-              <Link
-                className="flex items-center gap-2 rounded-xl bg-[#d9ecb5] px-4 py-3 text-xs font-semibold text-[#173c3b]"
-                href="/member/wallet"
-              >
-                <ArrowDownLeft className="h-4 w-4" />
-                Add money
-              </Link>
-              <Link
-                className="flex items-center gap-2 rounded-xl border border-white/20 px-4 py-3 text-xs font-medium"
-                href="/member/wallet"
-              >
-                Open wallet
-                <ArrowUpRight className="h-4 w-4" />
-              </Link>
-            </div>
-          </section>
-          <section className="flex flex-col rounded-3xl border border-slate-200/80 bg-white p-6">
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-semibold">Your next steps</h2>
-              <span className="rounded-full bg-[#eef3e8] p-2">
-                <CheckCircle2 className="h-4 w-4 text-teal-800" />
-              </span>
-            </div>
-            <div className="mt-4 divide-y divide-slate-100">
+          ))}
+          <section
+            style={{ gridArea: "re" }}
+            className={panel + " flex flex-col"}
+          >
+            <h2 className={title}>Your next steps</h2>
+            <div className="mt-2 divide-y divide-slate-100">
               {!data.profileComplete ? (
                 <Task
                   href="/member/complete-profile"
                   title="Complete your profile"
-                  detail="Add the details needed for applications."
+                  detail="Add your application details."
                 />
               ) : (
                 <Task
                   href="/member/profile"
                   title="Profile ready"
-                  detail="Keep your contact and bank details current."
+                  detail="Review your account details."
                 />
               )}
               <Task
                 href="/member/applications"
-                title={`${data.totals?.pending_applications ?? "–"} pending service requests`}
-                detail="Follow decisions from your cooperative."
+                title={
+                  pending == null
+                    ? "View applications"
+                    : pending +
+                      (pending === 1 ? " pending request" : " pending requests")
+                }
+                detail="Track your applications."
               />
               {data.sections?.loans === false ? (
                 <p className="py-4 text-xs text-amber-700">
@@ -272,179 +282,158 @@ export default function MemberDashboardPage() {
                 <Task
                   href="/member/services"
                   title="Explore cooperative offers"
-                  detail="Find savings programmes, loans and services."
+                  detail="View loans, savings and services."
                 />
               )}
             </div>
           </section>
-        </div>
-        <section
-          aria-label="Savings and loans"
-          className="my-5 grid gap-4 md:grid-cols-3"
-        >
-          {stats.map((s) => (
-            <Link
-              key={s.label}
-              href={s.href}
-              className="group rounded-2xl border border-slate-200/80 bg-white p-5 transition hover:border-teal-300"
-            >
-              <div className="flex items-center justify-between">
-                <span className="flex items-center gap-2 text-xs text-slate-500">
-                  <s.icon className="h-4 w-4 text-teal-700" />
-                  {s.label}
-                </span>
-                <ArrowUpRight className="h-3.5 w-3.5 text-slate-300 group-hover:text-teal-700" />
-              </div>
-              <p className="mt-4 break-words text-2xl font-semibold tabular-nums">
-                {money(s.value)}
-              </p>
-              <p className="mt-1 text-xs text-slate-400">{s.hint}</p>
-            </Link>
-          ))}
-        </section>
-        <div className="grid min-w-0 grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
-          <div className="min-w-0 space-y-5">
-            <section className="overflow-hidden rounded-3xl border border-slate-200/80 bg-white">
-              <SectionTitle
-                title="Wallet activity"
-                detail="Your latest transactions"
-                href="/member/wallet"
-              />
-              <div className="divide-y divide-slate-100">
-                {data.sections?.transactions === false ? (
-                  <Empty text="Activity could not be loaded. Refresh to retry." />
-                ) : data.transactions.length ? (
-                  data.transactions.map((t) => (
-                    <div
-                      key={t.id}
-                      className="flex items-center gap-3 px-5 py-4 sm:px-6"
+          <section
+            style={{ gridArea: "an" }}
+            className={panel + " flex flex-col"}
+          >
+            <SectionTitle
+              title="Wallet activity"
+              detail="Your latest transactions"
+              href="/member/wallet"
+            />
+            <div className="mt-3 max-h-80 flex-1 divide-y divide-slate-100 overflow-auto">
+              {data.sections?.transactions === false ? (
+                <Empty text="Activity could not be loaded. Refresh to retry." />
+              ) : data.transactions.length ? (
+                data.transactions.map((t) => (
+                  <div
+                    key={t.id}
+                    className="flex flex-wrap items-center gap-2 py-3 sm:gap-3"
+                  >
+                    <span
+                      className={`rounded-full p-2.5 ${t.metadata?.direction === "credit" ? "bg-blue-50 text-blue-700" : "bg-slate-50 text-slate-500"}`}
                     >
-                      <span
-                        className={`rounded-xl p-2.5 ${t.metadata?.direction === "credit" ? "bg-[#edf4e5] text-teal-700" : "bg-slate-50 text-slate-500"}`}
-                      >
-                        {t.metadata?.direction === "credit" ? (
-                          <ArrowDownLeft className="h-4 w-4" />
-                        ) : (
-                          <ArrowUpRight className="h-4 w-4" />
-                        )}
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-medium">
-                          {t.description ||
-                            t.transaction_type.replaceAll("_", " ")}
-                        </p>
-                        <p className="mt-1 text-[11px] text-slate-400">
-                          {new Date(t.created_at).toLocaleDateString("en-NG", {
-                            day: "numeric",
-                            month: "short",
-                            timeZone: "Africa/Lagos",
-                          })}{" "}
-                          · <span className="capitalize">{t.status}</span>
-                        </p>
-                      </div>
-                      <p className="shrink-0 text-right text-xs font-semibold tabular-nums sm:text-sm">
-                        {t.metadata?.direction === "credit"
-                          ? "+"
-                          : t.metadata?.direction === "debit"
-                            ? "−"
-                            : ""}
-                        {money(t.amount)}
+                      {t.metadata?.direction === "credit" ? (
+                        <ArrowDownLeft className="h-4 w-4" />
+                      ) : (
+                        <ArrowUpRight className="h-4 w-4" />
+                      )}
+                    </span>
+                    <div className="min-w-24 flex-1">
+                      <p className="truncate text-sm font-medium">
+                        {t.description ||
+                          t.transaction_type.replaceAll("_", " ")}
+                      </p>
+                      <p className="mt-1 text-[11px] text-slate-500">
+                        {new Date(t.created_at).toLocaleDateString("en-NG", {
+                          day: "numeric",
+                          month: "short",
+                          timeZone: "Africa/Lagos",
+                        })}{" "}
+                        · <span className="capitalize">{t.status}</span>
                       </p>
                     </div>
-                  ))
-                ) : (
-                  <Empty text="Your first wallet transaction will appear here." />
-                )}
-              </div>
-            </section>
-            <section className="rounded-3xl border border-slate-200/80 bg-white">
-              <SectionTitle
-                title="Application tracker"
-                detail="Decisions and updates from your cooperative"
-                href="/member/applications"
-              />
-              {data.sections?.applications === false ? (
-                <Empty text="Applications are temporarily unavailable." />
-              ) : data.applications?.length ? (
-                <div className="divide-y divide-slate-100">
-                  {data.applications.slice(0, 3).map((a) => (
-                    <Link
-                      key={a.id}
-                      href="/member/applications"
-                      className="flex items-center justify-between gap-3 px-6 py-4"
-                    >
-                      <span className="min-w-0">
-                        <span className="block truncate text-sm font-medium">
-                          {a.cooperative_services?.service_name ||
-                            "Service application"}
-                        </span>
-                        <span className="mt-1 block text-[11px] text-slate-400">
-                          View request details
-                        </span>
-                      </span>
-                      <span
-                        className={`rounded-full px-3 py-1 text-[10px] font-medium capitalize ${a.status === "approved" ? "bg-teal-50 text-teal-800" : a.status === "rejected" ? "bg-red-50 text-red-700" : "bg-amber-50 text-amber-800"}`}
-                      >
-                        {a.status.replaceAll("_", " ")}
-                      </span>
-                    </Link>
-                  ))}
-                </div>
+                    <p className="ml-auto text-right text-xs font-semibold tabular-nums sm:text-sm">
+                      {t.metadata?.direction === "credit"
+                        ? "+"
+                        : t.metadata?.direction === "debit"
+                          ? "−"
+                          : ""}
+                      {amount(t.amount)}
+                    </p>
+                  </div>
+                ))
               ) : (
-                <Empty text="No service applications yet. Explore what your cooperative offers." />
+                <Empty
+                  icon={Wallet}
+                  text="Your first wallet transaction will appear here."
+                />
               )}
-            </section>
-          </div>
-          <aside className="min-w-0 space-y-5">
-            <section className="rounded-3xl border border-slate-200/80 bg-white p-6">
-              <p className="text-[10px] font-semibold uppercase tracking-[.14em] text-slate-400">
-                Membership card
-              </p>
-              <h2 className="mt-4 text-lg font-semibold">
-                {data.organization.name}
-              </h2>
-              <p className="mt-1 font-mono text-xs text-slate-400">
-                {data.member.member_id}
-              </p>
-              <div className="mt-5 flex items-center gap-2 border-t pt-4 text-xs font-medium text-teal-800">
-                <span className="h-1.5 w-1.5 rounded-full bg-teal-600" />
-                {memberStatusLabel(data.member.status)}
+            </div>
+          </section>
+          <section style={{ gridArea: "tm" }} className={panel}>
+            <SectionTitle
+              title="Application tracker"
+              detail="Decisions and updates from your cooperative"
+              href="/member/applications"
+            />
+            {data.sections?.applications === false ? (
+              <Empty text="Applications are temporarily unavailable." />
+            ) : data.applications?.length ? (
+              <div className="divide-y divide-slate-100">
+                {data.applications.slice(0, 3).map((a) => (
+                  <Link
+                    key={a.id}
+                    href="/member/applications"
+                    className="flex items-center justify-between gap-3 py-3"
+                  >
+                    <span className="min-w-0">
+                      <span className="block truncate text-sm font-medium">
+                        {a.cooperative_services?.service_name ||
+                          "Service application"}
+                      </span>
+                      <span className="mt-1 block text-[11px] text-slate-500">
+                        View request details
+                      </span>
+                    </span>
+                    <span
+                      className={`rounded-full px-3 py-1 text-[10px] font-medium capitalize ${a.status === "approved" ? "bg-blue-50 text-blue-700" : a.status === "rejected" ? "bg-red-50 text-red-700" : "bg-amber-50 text-amber-800"}`}
+                    >
+                      {a.status.replaceAll("_", " ")}
+                    </span>
+                  </Link>
+                ))}
               </div>
-            </section>
-            <section className="rounded-3xl bg-[#eaf0df] p-6">
-              <Layers className="h-6 w-6 text-teal-800" />
-              <h2 className="mt-4 text-lg font-semibold text-[#173c3b]">
-                Built around your goals
+            ) : (
+              <Empty
+                icon={ClipboardList}
+                text="You have no applications yet."
+              />
+            )}
+          </section>
+          <div className="fy-side">
+            <SavingsBreakdown totals={data.totals} hidden={hidden} />
+            <section
+              style={{ gridArea: "tr" }}
+              className={
+                panel +
+                " fy-swirl flex min-h-48 flex-col gap-4 [overflow-wrap:anywhere]"
+              }
+            >
+              <h2 className="flex items-center gap-2 text-sm font-medium text-blue-100">
+                <BadgeCheck size={17} />
+                Membership card
               </h2>
-              <p className="mt-2 text-xs leading-6 text-slate-600">
-                Explore the savings programmes, loan products and services your
-                cooperative makes available.
-              </p>
+              <div>
+                <p className="text-base font-semibold">
+                  {data.organization.name}
+                </p>
+                <p className="mt-1 font-mono text-sm text-blue-100">
+                  {data.member.member_id}
+                </p>
+              </div>
               <Link
-                href="/member/services"
-                className="mt-5 inline-flex items-center gap-2 text-xs font-semibold text-teal-900"
+                href="/member/profile"
+                className="mt-auto flex items-center justify-between gap-2 border-t border-white/20 pt-3 text-xs"
               >
-                Browse offers
-                <ArrowRight className="h-4 w-4" />
+                {memberStatusLabel(data.member.status)}
+                <ArrowUpRight size={16} />
               </Link>
             </section>
-            <section>
-              <h2 className="mb-3 px-1 text-sm font-semibold">
-                Cooperative updates
-              </h2>
-              {data.sections?.announcements === false ? (
-                <Empty text="Updates could not be loaded. Refresh to retry." />
-              ) : data.announcements?.length ? (
-                <AnnouncementsFeed announcements={data.announcements} />
-              ) : (
-                <div className="rounded-2xl border border-dashed border-slate-200 p-5 text-xs leading-6 text-slate-500">
-                  You’re up to date. New cooperative notices will appear here.
-                </div>
-              )}
-            </section>
-          </aside>
+          </div>
+          <section
+            style={{ gridArea: "pg" }}
+            className={panel + " [overflow-wrap:anywhere]"}
+          >
+            <h2 className={title + " mb-3"}>Cooperative updates</h2>
+            {data.sections?.announcements === false ? (
+              <Empty text="Updates could not be loaded. Refresh to retry." />
+            ) : data.announcements?.length ? (
+              <AnnouncementsFeed announcements={data.announcements} />
+            ) : (
+              <Empty
+                icon={Megaphone}
+                text="New notices from your cooperative will appear here."
+              />
+            )}
+          </section>
         </div>
-        <footer className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-5 text-[10px] text-slate-400">
+        <footer className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-5 text-[10px] text-slate-500">
           <span>CoovantaOS · Member workspace</span>
           <Link href="/member/profile" className="flex items-center gap-1">
             <UserRound className="h-3 w-3" />
@@ -467,13 +456,13 @@ function Task({
   return (
     <Link
       href={href}
-      className="group flex items-center justify-between gap-3 py-4"
+      className="group flex items-center justify-between gap-2 py-3"
     >
       <div>
-        <p className="text-xs font-semibold text-slate-700">{title}</p>
-        <p className="mt-1 text-[11px] leading-5 text-slate-400">{detail}</p>
+        <p className="text-[13px] font-semibold text-slate-800">{title}</p>
+        <p className="mt-1 text-xs leading-5 text-slate-500">{detail}</p>
       </div>
-      <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-slate-300 group-hover:text-teal-800" />
+      <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-slate-300 group-hover:text-blue-700" />
     </Link>
   );
 }
@@ -487,21 +476,102 @@ function SectionTitle({
   href: string;
 }) {
   return (
-    <div className="flex items-center justify-between gap-3 border-b border-slate-100 p-5 sm:px-6">
+    <div className="flex items-center justify-between gap-3 border-b border-slate-100 pb-3">
       <div>
-        <h2 className="text-sm font-semibold">{title}</h2>
-        <p className="mt-1 text-[11px] text-slate-400">{detail}</p>
+        <h2 className="text-[17px] font-semibold tracking-tight">{title}</h2>
+        <p className="mt-1 text-[11px] text-slate-500">{detail}</p>
       </div>
-      <Link
-        href={href}
-        className="shrink-0 text-[11px] font-semibold text-teal-800"
-      >
+      <Link href={href} className="shrink-0 text-xs font-medium text-blue-700">
         View all
         <ArrowUpRight className="ml-1 inline h-3 w-3" />
       </Link>
     </div>
   );
 }
-function Empty({ text }: { text: string }) {
-  return <p className="p-6 text-xs leading-6 text-slate-400">{text}</p>;
+function Empty({ text, icon: Icon }: { text: string; icon?: typeof Wallet }) {
+  return (
+    <div className="flex min-h-36 flex-col items-center justify-center gap-3 px-2 py-4 text-center text-xs leading-5 text-slate-500">
+      {Icon && (
+        <span className="grid size-11 place-items-center rounded-full bg-blue-50 text-[#0055e7]">
+          <Icon size={21} />
+        </span>
+      )}
+      <p className="max-w-60">{text}</p>
+    </div>
+  );
+}
+
+function SavingsBreakdown({
+  totals,
+  hidden,
+}: {
+  totals: Dashboard["totals"];
+  hidden: boolean;
+}) {
+  const personal = Number(totals?.personal_savings);
+  const programmes = Number(totals?.programme_savings);
+  const total = personal + programmes;
+  const available =
+    totals?.personal_savings != null &&
+    totals.programme_savings != null &&
+    Number.isFinite(total) &&
+    personal >= 0 &&
+    programmes >= 0;
+  const showChart = available && total > 0 && !hidden;
+  const pct = showChart ? Math.round((100 * personal) / total) : 0;
+  return (
+    <section
+      style={{ gridArea: "pr" }}
+      className={panel + " fy-grow flex flex-col gap-4"}
+    >
+      <h2 className={title}>Savings breakdown</h2>
+      <div className="my-auto flex flex-col items-center gap-4">
+        <div
+          className="grid size-32 place-items-center rounded-full bg-blue-50"
+          aria-hidden="true"
+          style={
+            showChart
+              ? {
+                  background:
+                    "conic-gradient(#0055e7 " +
+                    (100 * personal) / total +
+                    "%, #00b9f2 0)",
+                }
+              : undefined
+          }
+        >
+          <div className="grid size-24 place-items-center rounded-full bg-white text-[#0055e7]">
+            <PiggyBank size={34} strokeWidth={1.6} />
+          </div>
+        </div>
+        {showChart ? (
+          <div className="w-full space-y-2 text-xs">
+            {["Personal", "Programme"].map((label, i) => (
+              <p key={label} className="flex items-center gap-2">
+                <span
+                  className={
+                    "size-2.5 rounded-full " +
+                    (i ? "bg-[#00b9f2]" : "bg-[#0055e7]")
+                  }
+                />
+                {label}
+                <strong className="ml-auto">{i ? 100 - pct : pct}%</strong>
+              </p>
+            ))}
+          </div>
+        ) : (
+          <p className="text-center text-xs leading-5 text-slate-600">
+            {!available
+              ? "Savings details are unavailable."
+              : hidden
+                ? "Savings breakdown hidden."
+                : "Start a personal goal or join a savings programme."}
+          </p>
+        )}
+      </div>
+      <Link href="/member/services" className="fy-primary fy-ghost">
+        Browse offers <ArrowRight size={15} />
+      </Link>
+    </section>
+  );
 }

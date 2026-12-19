@@ -57,6 +57,9 @@ export default function MemberWalletPage() {
   const [paymentsEnabled, setPaymentsEnabled] = useState(false);
 
   useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("fund") === "1") {
+      setDepositDialogOpen(true);
+    }
     fetchWalletData();
   }, []);
 
@@ -241,14 +244,14 @@ export default function MemberWalletPage() {
         )}
 
         {/* Balance Cards */}
-        <div className="grid grid-cols-1 gap-4 mb-6 md:grid-cols-4 md:gap-6 md:mb-8">
-          <Card className="bg-gradient-to-br from-[#0055E7] to-[#1a0c5b] text-white">
+        <div className="fy-root grid grid-cols-1 gap-4 mb-6 sm:grid-cols-2 lg:grid-cols-4 md:mb-8 [&>[data-slot=card]]:rounded-[20px] [&_[data-slot=card-title]]:min-w-0 [&_[data-slot=card-title]]:text-[clamp(1rem,11cqi,1.7rem)] [&_[data-slot=card-title]]:tracking-tight [&_[data-slot=card-title]]:tabular-nums [&_[data-slot=card-title]]:[overflow-wrap:anywhere]">
+          <Card className="fy-hero relative border-0 text-white">
             <CardHeader className="pb-2">
-              <CardDescription className="text-blue-200">
+              <CardDescription className="flex items-center gap-2 text-blue-100">
+                <Wallet size={16} />
                 Available Balance
               </CardDescription>
-              <CardTitle className="text-3xl flex items-center gap-2">
-                <Wallet className="h-8 w-8" />
+              <CardTitle>
                 {formatCurrency(wallet?.balance || 0)}
               </CardTitle>
               {pendingBalance > 0 && (
@@ -336,7 +339,7 @@ export default function MemberWalletPage() {
           <Card>
             <CardHeader className="pb-2">
               <CardDescription>Total Deposits</CardDescription>
-              <CardTitle className="text-2xl text-green-600">
+              <CardTitle className="text-emerald-700">
                 {formatCurrency(wallet?.total_deposits || 0)}
               </CardTitle>
             </CardHeader>
@@ -350,7 +353,7 @@ export default function MemberWalletPage() {
           <Card>
             <CardHeader className="pb-2">
               <CardDescription>Total Withdrawals</CardDescription>
-              <CardTitle className="text-2xl text-red-600">
+              <CardTitle className="text-red-700">
                 {formatCurrency(wallet?.total_withdrawals || 0)}
               </CardTitle>
             </CardHeader>
@@ -361,10 +364,10 @@ export default function MemberWalletPage() {
             </CardContent>
           </Card>
 
-          <Card className="border-purple-200 bg-purple-50/50">
+          <Card>
             <CardHeader className="pb-2">
               <CardDescription>Total Savings</CardDescription>
-              <CardTitle className="text-2xl text-purple-600">
+              <CardTitle className="text-[#062363]">
                 {formatCurrency(totalSavings)}
               </CardTitle>
             </CardHeader>
@@ -375,7 +378,7 @@ export default function MemberWalletPage() {
               <Button
                 variant="link"
                 size="sm"
-                className="p-0 h-auto text-purple-600"
+                className="p-0 h-auto text-[#0055e7]"
                 onClick={() => router.push("/member/finance")}
               >
                 Manage Savings
