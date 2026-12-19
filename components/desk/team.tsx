@@ -64,19 +64,21 @@ export function Team() {
         </p>
       </div>
       <nav className="flex flex-wrap gap-1 border-b pb-3">
-        {["Officers", "Tickets", "Email", "Activity"].map((t) => (
-          <button
-            className={tab}
-            key={t}
-            aria-pressed={section === t}
-            onClick={() => {
-              choose(t);
-              open(0);
-            }}
-          >
-            {t}
-          </button>
-        ))}
+        {["Officers", "Email & tickets", "Website messages", "Activity"].map(
+          (t) => (
+            <button
+              className={tab}
+              key={t}
+              aria-pressed={section === t}
+              onClick={() => {
+                choose(t);
+                open(0);
+              }}
+            >
+              {t}
+            </button>
+          ),
+        )}
       </nav>
       {section === "Officers" && (
         <>
@@ -233,10 +235,10 @@ export function Team() {
           </p>
         </>
       )}
-      {section === "Tickets" && (
+      {section === "Email & tickets" && (
         <Tickets api={api} me="owner" owner canResolve />
       )}
-      {section === "Email" && (
+      {section === "Website messages" && (
         <Mail owner receiving={data.receiving} api={api} permissions={keys} />
       )}
       {section === "Activity" && (
@@ -383,7 +385,9 @@ function Editor({
         </fieldset>
         {!validRights(p) && (
           <p className="text-red-700">
-            Choose at least one permission. Replies require inbox access.
+            Choose at least one permission. Replies require inbox access. For
+            direct email, grant ticket access and the relevant mailbox. Add
+            reply and resolution permissions for officers who handle requests.
             Resolution requires access to tickets, WhatsApp replies or live
             chat.
           </p>

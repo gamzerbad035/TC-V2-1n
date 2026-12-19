@@ -451,3 +451,45 @@ body:has([data-cookie-notice], [data-registration]) [data-install-prompt] {
 body:has([data-whatsapp-inbox]) [data-help-overlay] {
   display: none;
 }
+
+/* Fernly dashboard layout adapted for the CoovantaOS Administrative portal. */
+.fy-root {
+ --fy-950:#062363; --fy-800:#0055e7; --fy-700:#065de6; --fy-600:#0076e9;
+ --fy-400:#00b9f2; --fy-soft:#eaf6ff; --fy-line:#cad8ef; --fy-deep:#062363;
+ --fy-swirl:#ffffff17; --fy-hatch:#d9e6f8;
+}
+.platform-console:has(.console-sidebar) main.fy-root {padding-top:12px}
+.platform-console:has(.console-sidebar) [data-slot="card"]{border-radius:20px}
+.fy-panel{box-shadow:0 2px 3px #06236303,0 8px 24px -15px #06236326;transition:transform .25s ease,box-shadow .25s ease}
+a.fy-panel:hover{transform:translateY(-3px);box-shadow:0 14px 32px -16px #06236347}
+.fy-primary{display:inline-flex;align-items:center;gap:7px;justify-content:center;padding:11px 16px;border-radius:999px;font-size:13px;font-weight:500}
+.fy-root :focus-visible{outline:3px solid #00b9f2;outline-offset:2px}
+@media(max-width:480px){.fy-root .fy-grid{gap:9px}.fy-root .fy-panel{padding:13px}.fy-root a.fy-panel .size-8{width:23px;height:23px}.fy-root .fy-primary{padding:10px;font-size:12px}}
+@media(prefers-reduced-motion:reduce){.fy-panel,.fy-root *{transition:none!important}a.fy-panel:hover{transform:none}}
+.fy-primary{color:#f2f8f4;background:linear-gradient(180deg,var(--fy-700),var(--fy-950))}
+.fy-primary:hover{background:linear-gradient(180deg,var(--fy-600),var(--fy-800))}
+.fy-ghost{color:var(--foreground);background:var(--card);box-shadow:inset 0 0 0 1.5px var(--fy-line)}
+.fy-ghost:hover{background:var(--fy-soft)}
+.fy-chip{box-shadow:inset 0 0 0 1.5px var(--fy-line)}.fy-chip:hover{background:var(--fy-soft)}
+.fy-hero{color:#f1f8f3;background:linear-gradient(135deg,var(--fy-800) 0%,var(--fy-950) 100%);box-shadow:0 14px 30px -16px color-mix(in srgb,var(--fy-950) 70%,transparent)}
+.fy-hero::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:radial-gradient(90% 80% at 100% 100%,color-mix(in srgb,var(--fy-400) 28%,transparent),transparent 60%)}
+.fy-swirl{position:relative;isolation:isolate;overflow:hidden;color:#eef6f1;background:var(--fy-deep)}
+.fy-swirl::before{content:"";position:absolute;inset:-40%;z-index:-1;background:
+  repeating-radial-gradient(circle at 78% 70%,transparent 0 14px,var(--fy-swirl) 15px 16px),
+  radial-gradient(70% 60% at 85% 85%,var(--fy-700),transparent 70%),
+  radial-gradient(60% 50% at 10% 0%,var(--fy-950),transparent 70%)}
+.fy-hatch{background:repeating-linear-gradient(-45deg,var(--fy-hatch) 0 2.4px,transparent 2.4px 8px);box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--fy-hatch) 35%,transparent)}
+.fy-sw-hatch{background:repeating-linear-gradient(-45deg,var(--fy-hatch) 0 2px,transparent 2px 5px);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--fy-hatch) 40%,transparent)}
+.fy-stem::after{content:"";position:absolute;left:50%;top:100%;width:1px;height:10px;transform:translateX(-50%);background:var(--fy-hatch)}
+.fy-grid{display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr));
+  grid-template-areas:"s1 s2" "s3 s4" "an an" "re re" "pr pr" "tm tm" "pg pg" "tr tr"}
+.fy-side{display:contents}
+@media (min-width:768px){.fy-grid{gap:16px;grid-template-areas:"s1 s2" "s3 s4" "an an" "re pr" "tm tm" "pg tr"}}
+@media (min-width:1280px){
+  .fy-grid{grid-template-columns:repeat(12,minmax(0,1fr));grid-template-areas:
+    "s1 s1 s1 s2 s2 s2 s3 s3 s3 s4 s4 s4" "an an an an an an re re re sd sd sd" "tm tm tm tm tm pg pg pg pg sd sd sd"}
+  .fy-grid{flex:1}
+  .fy-side{display:flex;flex-direction:column;gap:16px;grid-area:sd;min-width:0}
+  .fy-side>.fy-grow{flex:1}
+}
+.console-topbar input[type="search"]{padding:0 12px 0 42px}

@@ -1,7 +1,8 @@
 import { Resend } from "resend";
 import { allowAuthRequest } from "@/lib/auth-actions";
 import { sendEmail } from "@/lib/email";
-import { inboxReceipt } from "@/lib/inbox-receipt";
+import { createAdminClient } from "@/lib/supabase/server";
+import { inboundLetter, receipt } from "@/lib/inbox-receipt";
 
 export const runtime = "nodejs";
 const response = (status: number) =>
@@ -29,9 +30,16 @@ export async function POST(req: Request) {
   } catch {
     return response(403);
   }
-  const mail = inboxReceipt(event);
-  if (!mail) return response(200);
+  const item = inboundLetter(event);
+  if (!item) return response(200);
   try {
+    const { data: id, error } = await createAdminClient().rpc(
+      "desk_incoming",
+      item.params,
+    );
+    if (error || !Number.isSafeInteger(id) || id < 1) return response(503);
+    if (!item.acknowledge) return response(200);
+    const mail = { ...item.envelope, ...receipt(item.params.p_box, id) };
     if (!(await allowAuthRequest("inbound-receipt:" + mail.to, 6)))
       return response(200);
     const result = await sendEmail(mail);

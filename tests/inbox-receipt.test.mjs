@@ -35,9 +35,11 @@ function message(extra = {}) {
     type: "inbox.thread.created",
     created_at: received_at,
     data: {
+      inbox_id: crypto.randomUUID(),
       thread_id: crypto.randomUUID(),
       thread: { folder: "inbox" },
       email: {
+        id: crypto.randomUUID(),
         received_at,
         direction: "inbound",
         from: "Ada <ADA@example.org>",
@@ -50,7 +52,10 @@ function message(extra = {}) {
   };
 }
 test("Only first inbound messages to public team inboxes qualify. Avoid automatic loops and internal notices", async () => {
-  const { inboxReceipt } = await bundle('export * from "./lib/inbox-receipt"');
+  const { inboxReceipt: makeReceipt } = await bundle(
+    'export * from "./lib/inbox-receipt"',
+  );
+  const inboxReceipt = (m) => makeReceipt(m, 42);
   for (const channel of ["support", "enquiry", "info"]) {
     const m = message({
       to: [channel + "@coovantaos.com.ng"],
@@ -61,6 +66,8 @@ test("Only first inbound messages to public team inboxes qualify. Avoid automati
     assert.equal(r.channel, channel);
     assert.equal(r.to, "ada@example.org");
     assert.ok(r.automatic);
+    assert.match(r.subject, /COO-000042/);
+    assert.match(r.text, /COO-000042/);
     assert.match(r.html, /coovantaos-logo.png/);
     assert.match(r.text, /24 hours/);
     assert.doesNotMatch(JSON.stringify(r), /untrusted subject|not-the-sender/);
@@ -113,6 +120,8 @@ test("Signed Resend events use production only, a stable retry key, matching sen
     const { POST } = await bundle(
       'export * from "./app/api/webhooks/resend/route"',
       {
+        "@/lib/supabase/server":
+          "export const createAdminClient=()=>({rpc:async()=>({data:42})})",
         "@/lib/auth-actions":
           "export const allowAuthRequest=async()=>!globalThis.__limitedReceipt",
         resend:

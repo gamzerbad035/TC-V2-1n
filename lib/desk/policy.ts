@@ -6,7 +6,7 @@ export const rights = {
   enquiry: "Read enquiry email",
   email_reply: "Reply from permitted inboxes",
   tickets: "Manage tickets and internal notes",
-  resolve: "Resolve assigned tickets and chats",
+  resolve: "Resolve chats and close assigned tickets",
   lookup: "Look up cooperatives and subscriptions",
   diagnostics: "View WhatsApp delivery errors",
 } as const;
@@ -79,3 +79,17 @@ export const statuses = [
   "Resolved",
   "Closed",
 ] as const;
+
+export const ticketRef = (id: number) => "COO-" + String(id).padStart(6, "0");
+export function ticketAccess(
+  box: string | null,
+  rights: Right[],
+  owner = false,
+) {
+  return (
+    owner ||
+    (rights.includes("tickets") &&
+      (!box ||
+        ((box === "support" || box === "enquiry") && rights.includes(box))))
+  );
+}
