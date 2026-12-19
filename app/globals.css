@@ -291,12 +291,12 @@
 }
 
 .cooperative-console:has(.cooperative-sidebar) {
-  background: #f4f7f8;
+  background: #f4f6fa;
   min-height: 100vh;
   color: #18243b;
 }
 .cooperative-console:has(.cooperative-sidebar) > div {
-  background: #f4f7f8;
+  background: #f4f6fa;
 }
 .cooperative-console:has(.cooperative-sidebar) main {
   max-width: 1480px;
@@ -306,7 +306,7 @@
   letter-spacing: -0.035em;
 }
 .cooperative-console:has(.cooperative-sidebar) [data-slot="card"] {
-  border-color: #e1e8eb;
+  border-color: #e4e9f1;
   box-shadow: 0 2px 5px #17243b04;
   border-radius: 14px;
 }
@@ -458,7 +458,9 @@ body:has([data-whatsapp-inbox]) [data-help-overlay] {
  --fy-400:#00b9f2; --fy-soft:#eaf6ff; --fy-line:#cad8ef; --fy-deep:#062363;
  --fy-swirl:#ffffff17; --fy-hatch:#d9e6f8;
 }
+.cooperative-console:has(.cooperative-sidebar) main.fy-root,
 .platform-console:has(.console-sidebar) main.fy-root {padding-top:12px}
+.cooperative-console:has(.cooperative-sidebar) [data-slot="card"],
 .platform-console:has(.console-sidebar) [data-slot="card"]{border-radius:20px}
 .fy-panel{box-shadow:0 2px 3px #06236303,0 8px 24px -15px #06236326;transition:transform .25s ease,box-shadow .25s ease}
 a.fy-panel:hover{transform:translateY(-3px);box-shadow:0 14px 32px -16px #06236347}

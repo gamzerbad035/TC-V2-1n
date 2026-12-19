@@ -117,7 +117,7 @@ test("overview displays the current wallet amount and marks failed financial rea
   const { CooperativeOverview } = await bundle(
     'export {CooperativeOverview} from "./components/dashboard/overview"',
     {
-      "next/link": `import React from 'react';export default function Link(p){return React.createElement('a',{href:p.href},p.children)}`,
+      "next/link": `import React from 'react';export const useLinkStatus=()=>({pending:false});export default function Link(p){return React.createElement('a',{href:p.href},p.children)}`,
     },
   );
   const props = {
@@ -140,6 +140,16 @@ test("overview displays the current wallet amount and marks failed financial rea
     React.createElement(CooperativeOverview, props),
   );
   assert.match(html, /78,901,450\.35/);
+  assert.match(html, /Member registrations/);
+  assert.match(html, /auth\/cooperative\/members\/new/);
+  assert.doesNotMatch(html, /super_admin|auth\/cooperative\/(staff|reports)/);
+  const paid=renderToStaticMarkup(React.createElement(CooperativeOverview, {
+    ...props,organization:{...props.organization,status:"active",subscription_plan:"standard_monthly",subscription_end_date:"2099-01-01"},
+    stats:{...props.stats,activeMembers:2,pendingMembers:1}
+  }));
+  assert.match(paid,/67%/);
+  assert.match(paid,/auth\/cooperative\/staff/);
+  assert.match(paid,/auth\/cooperative\/reports/);
   html = renderToStaticMarkup(
     React.createElement(CooperativeOverview, {
       ...props,
@@ -160,7 +170,7 @@ test("overview page passes the shared balance through and preserves wallet failu
       {
         "@/lib/cooperative-wallet-snapshot": `export async function cooperativeWalletSnapshot(id){if(id!=='org-a')throw Error('Wrong tenant');if(globalThis.__overviewBalance.failed)throw Error('Database unavailable');return {wallet:{balance:globalThis.__overviewBalance.amount}}}`,
         "@/lib/admin-auth": `export async function getAdminSession(){return {organizationId:'org-a'}}`,
-        "@/lib/supabase/server": `export async function createClient(){return {auth:{getUser:async()=>({data:{user:{id:'owner'}}})}}}export function createAdminClient(){return {from(table){globalThis.__overviewBalance.tables.push(table);const q={select:()=>q,eq:()=>q,in:()=>q,order:()=>q,limit:()=>q,maybeSingle:async()=>({data:{id:'org-a',name:'Cooperative'},error:null}),then:resolve=>resolve({data:[],count:3,error:null})};return q}}}`,
+        "@/lib/supabase/server": `export async function createClient(){return {auth:{getUser:async()=>({data:{user:{id:'owner'}}})}}}export function createAdminClient(){return {from(table){globalThis.__overviewBalance.tables.push(table);const q={select:()=>q,eq:(col,v)=>{if(col==="organization_id"&&v!=="org-a")throw Error("Incorrect scope");return q},gte:()=>q,range:()=>q,in:()=>q,order:()=>q,limit:()=>q,maybeSingle:async()=>({data:{id:'org-a',name:'Cooperative'},error:null}),then:resolve=>resolve({data:[],count:3,error:null})};return q}}}`,
         "@/lib/cooperative-notices": `export async function loadCooperativeNotices(){return {announcements:[],failed:false}}`,
         "@/components/cooperative/service-notices": `export function ServiceNotices(){return null}`,
         "@/components/cooperative/registration-link-display": `export function RegistrationLinkDisplay(){return null}`,
@@ -224,4 +234,16 @@ test("member dashboard and wallet API use the same scoped balance and selected t
   } finally {
     delete globalThis.__memberSnapshot;
   }
+});
+
+test("registration totals use Lagos day and month boundaries across a year change",async()=>{
+  const {registrationSeries,addRegistrations}=await bundle('export * from "./lib/registration-series"');
+  const now=Date.parse("2026-12-31T23:30:00Z");
+  const counts=addRegistrations(registrationSeries(now),[
+    "2026-12-31T22:59:59Z","2026-12-31T23:00:00Z","2026-06-30T23:00:00Z",
+    "2026-06-30T22:59:59Z","2027-01-01T15:00:00Z","invalid",
+  ].map(created_at=>({created_at})),now);
+  assert.deepEqual(counts.days.map(b=>b.count),[0,0,0,0,0,1,1]);
+  assert.deepEqual(counts.months.map(b=>b.count),[1,0,0,0,0,1,1]);
+  assert.equal(counts.months.at(-1).label,"Jan");
 });

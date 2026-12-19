@@ -1,4 +1,4 @@
-import {Promotions} from "@/components/marketing/offers"
+import { Promotions } from "@/components/marketing/offers";
 import { cooperativeWalletSnapshot } from "@/lib/cooperative-wallet-snapshot";
 import { loadCooperativeNotices } from "@/lib/cooperative-notices";
 import { ServiceNotices } from "@/components/cooperative/service-notices";
@@ -8,6 +8,33 @@ import { createClient, createAdminClient } from "@/lib/supabase/server";
 import { getAdminSession } from "@/lib/admin-auth";
 import { CooperativeNav } from "@/components/cooperative/cooperative-nav";
 import { CooperativeOverview } from "@/components/dashboard/overview";
+import {
+  registrationSeries,
+  addRegistrations,
+} from "@/lib/registration-series";
+// Return only counts for the chart. Never send the full registration history to a browser.
+async function registrationHistory(
+  admin: ReturnType<typeof createAdminClient>,
+  organizationId: string,
+) {
+  const now = Date.now(),
+    series = registrationSeries(now);
+  const start = new Date(series.months[0].start).toISOString();
+  const batch = 500;
+  for (let offset = 0; ; offset += batch) {
+    const { data, error } = await admin
+      .from("members")
+      .select("created_at")
+      .eq("organization_id", organizationId)
+      .gte("created_at", start)
+      .order("created_at", { ascending: false })
+      .order("id")
+      .range(offset, offset + batch - 1);
+    if (error || !data) return null;
+    addRegistrations(series, data, now);
+    if (data.length < batch) return series;
+  }
+}
 export const dynamic = "force-dynamic";
 export default async function CooperativeDashboardPage() {
   const session = await getAdminSession();
@@ -23,41 +50,53 @@ export default async function CooperativeDashboardPage() {
     .eq("id", session.organizationId)
     .maybeSingle();
   if (!org) redirect("/auth/login");
-  const [members, pending, loans, contributions, applications, wallet, recent] =
-    await Promise.all([
-      admin
-        .from("members")
-        .select("id", { count: "exact", head: true })
-        .eq("organization_id", org.id),
-      admin
-        .from("members")
-        .select("id", { count: "exact", head: true })
-        .eq("organization_id", org.id)
-        .eq("status", "pending"),
-      admin
-        .from("loans")
-        .select("id", { count: "exact", head: true })
-        .eq("organization_id", org.id)
-        .in("status", ["active", "disbursed"]),
-      admin
-        .from("contributions")
-        .select("amount")
-        .eq("organization_id", org.id),
-      admin
-        .from("service_applications")
-        .select("id", { count: "exact", head: true })
-        .eq("organization_id", org.id)
-        .eq("status", "pending"),
-      cooperativeWalletSnapshot(org.id)
-        .then(({ wallet }) => ({ data: wallet, error: null }))
-        .catch(() => ({ data: null, error: true })),
-      admin
-        .from("members")
-        .select("id, full_name, member_id, status")
-        .eq("organization_id", org.id)
-        .order("created_at", { ascending: false })
-        .limit(5),
-    ]);
+  const [
+    members,
+    pending,
+    loans,
+    contributions,
+    applications,
+    wallet,
+    recent,
+    active,
+    series,
+  ] = await Promise.all([
+    admin
+      .from("members")
+      .select("id", { count: "exact", head: true })
+      .eq("organization_id", org.id),
+    admin
+      .from("members")
+      .select("id", { count: "exact", head: true })
+      .eq("organization_id", org.id)
+      .eq("status", "pending"),
+    admin
+      .from("loans")
+      .select("id", { count: "exact", head: true })
+      .eq("organization_id", org.id)
+      .in("status", ["active", "disbursed"]),
+    admin.from("contributions").select("amount").eq("organization_id", org.id),
+    admin
+      .from("service_applications")
+      .select("id", { count: "exact", head: true })
+      .eq("organization_id", org.id)
+      .eq("status", "pending"),
+    cooperativeWalletSnapshot(org.id)
+      .then(({ wallet }) => ({ data: wallet, error: null }))
+      .catch(() => ({ data: null, error: true })),
+    admin
+      .from("members")
+      .select("id, full_name, member_id, status")
+      .eq("organization_id", org.id)
+      .order("created_at", { ascending: false })
+      .limit(5),
+    admin
+      .from("members")
+      .select("id", { count: "exact", head: true })
+      .eq("organization_id", org.id)
+      .eq("status", "active"),
+    registrationHistory(admin, org.id),
+  ]);
   const initialNotices = await loadCooperativeNotices();
 
   return (
@@ -67,26 +106,44 @@ export default async function CooperativeDashboardPage() {
         organization={org}
         pendingCount={pending.count || 0}
       />
-      <section className="mx-auto max-w-7xl px-4 pt-6 sm:px-6">
-        <Promotions user={user.id}/>
-        <ServiceNotices organizationId={org.id} initialData={initialNotices} />
-      </section>
       <CooperativeOverview
+        series={series}
+        invite={
+          org.member_registration_id && (
+            <RegistrationLinkDisplay
+              memberRegistrationId={org.member_registration_id}
+              cooperativeId={org.cooperative_id}
+              cooperativeName={org.name}
+            />
+          )
+        }
+        notices={
+          <>
+            <Promotions user={user.id} />
+            <ServiceNotices
+              organizationId={org.id}
+              initialData={initialNotices}
+            />
+          </>
+        }
         organization={org}
         stats={{
-          totalMembers: members.count || 0,
-          activeLoans: loans.count || 0,
+          totalMembers: members.error ? null : members.count || 0,
+          activeMembers: active.error ? null : active.count || 0,
+          activeLoans: loans.error ? null : loans.count || 0,
           totalSavings: contributions.error
             ? null
             : contributions.data?.reduce(
                 (sum, row) => sum + Number(row.amount || 0),
                 0,
               ) || 0,
-          pendingApplications: applications.count || 0,
-          pendingMembers: pending.count || 0,
+          pendingApplications: applications.error
+            ? null
+            : applications.count || 0,
+          pendingMembers: pending.error ? null : pending.count || 0,
           walletBalance: wallet.error ? null : wallet.data!.balance,
         }}
-        recentMembers={recent.data || []}
+        recentMembers={recent.error ? null : recent.data || []}
         error={[
           members,
           pending,
@@ -95,18 +152,9 @@ export default async function CooperativeDashboardPage() {
           applications,
           wallet,
           recent,
+          active,
         ].some((r) => !!r.error)}
       />
-      {org.member_registration_id && (
-        <section className="mx-auto max-w-7xl px-4 pb-8 sm:px-6">
-          <RegistrationLinkDisplay
-            organizationId={org.id}
-            memberRegistrationId={org.member_registration_id}
-            cooperativeId={org.cooperative_id}
-            cooperativeName={org.name}
-          />
-        </section>
-      )}
     </div>
   );
 }

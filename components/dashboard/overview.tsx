@@ -1,19 +1,27 @@
-import Link from "next/link";
+import Link from "@/components/shared/navigation-link";
 import {
   ArrowUpRight,
-  Building2,
-  Users,
-  Wallet,
-  Landmark,
-  Clock3,
-  CheckCircle2,
-  Plus,
+  ArrowRight,
   FileText,
+  UserCheck,
+  Plus,
+  Wallet,
   Settings2,
-  ShieldCheck,
+  Inbox,
+  Users,
+  PiggyBank,
+  Headphones,
 } from "lucide-react";
-import {staffSubscriptionActive} from "@/lib/staff-permissions";
+import { staffSubscriptionActive } from "@/lib/staff-permissions";
+import {
+  SUBSCRIPTION_PLANS,
+  type SubscriptionPlan,
+} from "@/lib/utils/subscription";
 import type { ReactNode } from "react";
+import type { RegistrationSeries } from "@/lib/registration-series";
+import { circle, panel, title, Distribution, StatCard } from "./fernly";
+import { RegistrationChart } from "./registration-chart";
+const root = "/auth/cooperative";
 const money = (value: number | null) =>
   value === null
     ? "Unavailable"
@@ -22,90 +30,25 @@ const money = (value: number | null) =>
         currency: "NGN",
         maximumFractionDigits: 2,
       }).format(value);
-const number = (value: number) => new Intl.NumberFormat("en-NG").format(value);
-const date = (value?: string | null) =>
-  value
-    ? new Date(value).toLocaleDateString("en-NG", {
+const date = (s?: string | null) =>
+  s && Number.isFinite(Date.parse(s))
+    ? new Date(s).toLocaleDateString("en-GB", {
+        timeZone: "Africa/Lagos",
         day: "numeric",
         month: "short",
         year: "numeric",
-        timeZone: "Africa/Lagos",
       })
     : "Not set";
-export function Metric({
-  label,
-  value,
-  detail,
-  icon,
-  accent = false,
-}: {
-  label: string;
-  value: string;
-  detail: string;
-  icon: ReactNode;
-  accent?: boolean;
-}) {
-  return (
-    <div
-      className={`rounded-2xl border p-5 sm:p-6 ${accent ? "border-indigo-800 bg-[#10134b] text-white" : "border-border bg-card text-card-foreground"}`}
-    >
-      <div
-        className={`flex items-center justify-between text-sm ${accent ? "text-indigo-200" : "text-muted-foreground"}`}
-      >
-        <span>{label}</span>
-        <span
-          className={`rounded-xl p-2 ${accent ? "bg-white/10" : "bg-muted"}`}
-        >
-          {icon}
-        </span>
-      </div>
-      <div
-        className={`mt-5 whitespace-nowrap font-semibold tracking-tight tabular-nums ${value.length > 12 ? "text-xl sm:text-2xl" : value.length > 8 ? "text-2xl" : "text-3xl sm:text-4xl"}`}
-      >
-        {value}
-      </div>
-      <p
-        className={`mt-2 text-xs ${accent ? "text-indigo-200" : "text-muted-foreground"}`}
-      >
-        {detail}
-      </p>
-    </div>
-  );
-}
-function Action({
-  href,
-  title,
-  description,
-  icon,
-}: {
-  href: string;
-  title: string;
-  description: string;
-  icon: ReactNode;
-}) {
-  return (
-    <Link
-      href={href}
-      className="group flex min-w-0 items-center gap-4 rounded-xl border border-border bg-card p-4 transition hover:border-indigo-400 hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500"
-    >
-      <span className="rounded-xl bg-indigo-500/10 p-3 text-indigo-500">
-        {icon}
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block text-sm font-semibold">{title}</span>
-        <span className="mt-1 block text-xs text-muted-foreground">
-          {description}
-        </span>
-      </span>
-      <ArrowUpRight className="size-4 shrink-0 text-muted-foreground transition group-hover:text-indigo-500" />
-    </Link>
-  );
-}
 function Status({ value }: { value: string }) {
   const positive = ["active", "approved", "completed", "trial"].includes(value);
   return (
     <span
-      className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium capitalize ${positive ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400" : "bg-amber-500/10 text-amber-800 dark:text-amber-300"}`}
+      className={
+        "max-w-[42%] rounded-xl px-2 py-1 text-xs capitalize " +
+        (positive
+          ? "bg-emerald-50 text-emerald-800"
+          : "bg-amber-50 text-amber-800")
+      }
     >
       {value.replaceAll("_", " ")}
     </span>
@@ -125,203 +68,279 @@ export interface CooperativeOverviewProps {
   organization: {
     name: string;
     cooperative_id: string;
+    status?: string;
+    subscription_plan?: string;
     subscription_status: string;
     subscription_end_date?: string | null;
   };
   stats: {
-    totalMembers: number;
-    activeLoans: number;
+    totalMembers: number | null;
+    activeMembers?: number | null;
+    activeLoans: number | null;
     totalSavings: number | null;
-    pendingApplications: number;
-    pendingMembers: number;
+    pendingApplications: number | null;
+    pendingMembers: number | null;
     walletBalance: number | null;
   };
-  recentMembers: {
-    id: string;
-    full_name: string;
-    member_id: string;
-    status: string;
-  }[];
+  recentMembers:
+    | { id: string; full_name: string; member_id: string; status: string }[]
+    | null;
   error?: boolean;
+  series?: RegistrationSeries | null;
+  notices?: ReactNode;
+  invite?: ReactNode;
 }
 export function CooperativeOverview({
   organization: org,
-  stats,
+  stats: s,
   recentMembers,
   error,
+  series,
+  notices,
+  invite,
 }: CooperativeOverviewProps) {
+  const plan = SUBSCRIPTION_PLANS[org.subscription_plan as SubscriptionPlan];
+  const tools = [
+    { path: "/wallet", label: "Manage wallet", icon: Wallet },
+    { path: "/deposits", label: "Deposit requests", icon: ArrowRight },
+    { path: "/savings-requests", label: "Savings requests", icon: PiggyBank },
+    { path: "/inbox", label: "Inbox", icon: Inbox },
+    ...(staffSubscriptionActive(org)
+      ? [
+          { path: "/reports", label: "Financial reports", icon: FileText },
+          { path: "/staff", label: "Team and permissions", icon: Settings2 },
+        ]
+      : []),
+    { path: "/live-support", label: "Live support", icon: Headphones },
+  ];
   return (
-    <main className="mx-auto max-w-7xl space-y-7 px-4 py-7 sm:px-6 lg:py-10">
-      <header className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
-        <div>
-          <p className="mb-2 text-xs font-semibold uppercase tracking-[0.2em] text-indigo-500">
-            Cooperative overview · {org.cooperative_id}
-          </p>
-          <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
-            {org.name}
-          </h1>
-          <p className="mt-3 text-sm text-muted-foreground">
-            Your members, money, and next steps. All in one place.
+    <main className="fy-root mx-auto">
+      <header className="mb-6 flex flex-wrap items-center justify-between gap-4">
+        <div className="min-w-0">
+          <h1 className="text-3xl font-semibold sm:text-[36px]">Dashboard</h1>
+          <p className="mt-2 text-sm text-slate-500 [overflow-wrap:anywhere]">
+            {org.name} · {org.cooperative_id}
           </p>
         </div>
-        <Link
-          href="/auth/cooperative/members/new"
-          className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-[#0055E7] px-5 py-3 text-sm font-medium text-white hover:bg-indigo-900"
-        >
-          <Plus className="size-4" />
-          Add member
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          <Link href={root + "/members/new"} className="fy-primary">
+            <Plus size={18} />
+            Add member
+          </Link>
+          {invite}
+        </div>
       </header>
+      {notices}
       {error && (
         <p
           role="alert"
-          className="rounded-xl border border-amber-400/40 bg-amber-500/10 p-4 text-sm"
+          className="mb-4 rounded-xl bg-amber-50 p-4 text-sm text-amber-900"
         >
-          Some data could not be loaded. Totals may be incomplete. Please
-          refresh.
+          Some data could not be loaded. Refresh to try again.
         </p>
       )}
-      <section
-        aria-label="Cooperative totals"
-        className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
-      >
-        <Metric
-          accent
+      <div className="fy-grid" aria-label="Cooperative overview">
+        <StatCard
+          area="s1"
           label="Wallet balance"
-          value={money(stats.walletBalance)}
-          detail="Cooperative wallet"
-          icon={<Wallet className="size-5" />}
+          value={money(s.walletBalance)}
+          note="Cooperative wallet"
+          href={root + "/wallet"}
+          hero
         />
-        <Metric
+        <StatCard
+          area="s2"
           label="Members"
-          value={number(stats.totalMembers)}
-          detail={`${stats.pendingMembers} awaiting approval`}
-          icon={<Users className="size-5" />}
+          value={s.totalMembers ?? "Unavailable"}
+          note={
+            s.pendingMembers === null
+              ? "Member directory"
+              : s.pendingMembers.toLocaleString("en-NG") + " awaiting approval"
+          }
+          href={root + "/members"}
         />
-        <Metric
+        <StatCard
+          area="s3"
           label="Active loans"
-          value={number(stats.activeLoans)}
-          detail="Active and disbursed loans"
-          icon={<Landmark className="size-5" />}
+          value={s.activeLoans ?? "Unavailable"}
+          note="Active and disbursed"
+          href={root + "/applications"}
         />
-        <Metric
-          label="Total contributions"
-          value={money(stats.totalSavings)}
-          detail="Recorded in the contributions ledger"
-          icon={<Building2 className="size-5" />}
+        <StatCard
+          area="s4"
+          label="Contributions"
+          value={money(s.totalSavings)}
+          note="Total contributions"
+          href={root + "/member-savings"}
         />
-      </section>
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)]">
-        <div className="space-y-6">
-          <section className="rounded-2xl border bg-card p-5 sm:p-6">
-            <h2 className="text-lg font-semibold">Your next steps</h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Keep membership and applications moving.
-            </p>
-            <div className="mt-5 grid gap-3 sm:grid-cols-2">
-              <Action
-                href="/auth/cooperative/members"
-                title={`${stats.pendingMembers} member approvals`}
-                description="Review new registrations"
-                icon={<Users className="size-5" />}
-              />
-              <Action
-                href="/auth/cooperative/applications"
-                title={`${stats.pendingApplications} applications`}
-                description="Review pending requests"
-                icon={<FileText className="size-5" />}
-              />
+        <RegistrationChart
+          label="Member registrations"
+          series={series ?? null}
+        />
+        <section
+          style={{ gridArea: "re" }}
+          className={panel + " flex flex-col gap-3"}
+        >
+          <h2 className={title}>Review queue</h2>
+          {[
+            {
+              label: "Member approvals",
+              count: s.pendingMembers,
+              href: "/members",
+              icon: UserCheck,
+            },
+            {
+              label: "Applications",
+              count: s.pendingApplications,
+              href: "/applications",
+              icon: FileText,
+            },
+          ].map(({ label, count, href, icon: Icon }) => (
+            <Link
+              key={href}
+              href={root + href}
+              className="flex items-center gap-2 py-1.5 text-[13px] hover:text-blue-700"
+            >
+              <span className="grid size-8 shrink-0 place-items-center rounded-full bg-blue-50 text-blue-700">
+                <Icon size={16} />
+              </span>
+              {label}
+              <strong className="ml-auto text-base">{count ?? "—"}</strong>
+            </Link>
+          ))}
+          <Link
+            href={root + (s.pendingMembers ? "/members" : "/applications")}
+            className="fy-primary mt-auto"
+          >
+            {s.pendingMembers
+              ? "Review members"
+              : s.pendingApplications
+                ? "Review requests"
+                : "View applications"}
+            <ArrowRight size={15} />
+          </Link>
+        </section>
+        <div className="fy-side">
+          <section style={{ gridArea: "pr" }} className={panel + " fy-grow"}>
+            <h2 className={title}>Quick actions</h2>
+            <div className="mt-3 divide-y divide-slate-100">
+              {tools.map(({ path, label, icon: Icon }) => (
+                <Link
+                  key={path}
+                  href={root + path}
+                  className="group flex items-center gap-2.5 py-3 text-[13px] font-medium hover:text-blue-700"
+                >
+                  <Icon className="shrink-0 text-blue-600" size={17} />
+                  {label}
+                  <ArrowUpRight
+                    size={15}
+                    className="ml-auto shrink-0 text-slate-400 group-hover:text-blue-700"
+                  />
+                </Link>
+              ))}
             </div>
           </section>
-          <section className="overflow-hidden rounded-2xl border bg-card">
-            <div className="flex items-center justify-between border-b p-5 sm:p-6">
-              <div>
-                <h2 className="text-lg font-semibold">New members</h2>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Latest registrations in your cooperative
-                </p>
-              </div>
-              <Link
-                href="/auth/cooperative/members"
-                className="text-sm font-medium text-indigo-500 hover:underline"
-              >
-                View all ↗
-              </Link>
-            </div>
-            {recentMembers.length ? (
-              <div className="divide-y">
-                {recentMembers.map((member) => (
-                  <Link
-                    href={`/auth/cooperative/members/${member.id}`}
-                    key={member.id}
-                    className="flex items-center gap-3 p-5 hover:bg-muted/50 sm:px-6"
-                  >
-                    <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-indigo-500/10 text-sm font-semibold text-indigo-500">
-                      {(member.full_name || "M").slice(0, 2).toUpperCase()}
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-semibold">
-                        {member.full_name || "New member"}
-                      </p>
-                      <p className="mt-1 font-mono text-xs text-muted-foreground">
-                        {member.member_id}
-                      </p>
-                    </div>
-                    <Status value={member.status} />
-                  </Link>
-                ))}
-              </div>
-            ) : (
-              <div className="p-10 text-center text-sm text-muted-foreground">
-                Your newest members will appear here. Add your first member to
-                get started.
-              </div>
-            )}
-          </section>
-        </div>
-        <aside className="space-y-5">
-          <section className="rounded-2xl border bg-card p-6">
+          <section
+            style={{ gridArea: "tr" }}
+            className={panel + " fy-swirl flex min-h-48 flex-col"}
+          >
             <div className="flex items-center justify-between gap-2">
-              <h2 className="font-semibold">Your subscription</h2>
-              <Status value={org.subscription_status} />
+              <h2 className={title}>Subscription</h2>
+              <Status value={org.subscription_status || "Unknown"} />
             </div>
-            <p className="mt-5 text-xs text-muted-foreground">
-              Subscription end date
+            <p className="mt-5 text-lg font-semibold tracking-tight">
+              {plan?.name || "Current plan"}
             </p>
-            <p className="mt-1 text-xl font-semibold">
-              {date(org.subscription_end_date)}
+            <p className="mb-5 mt-1 text-xs text-blue-100">
+              End date · {date(org.subscription_end_date)}
             </p>
             <Link
-              href="/auth/cooperative/subscription"
-              className="mt-5 block rounded-lg border py-2.5 text-center text-sm font-medium hover:bg-muted"
+              href={root + "/subscription"}
+              className="mt-auto flex items-center justify-between gap-2 border-t border-white/20 pt-3 text-sm font-medium"
             >
               View plan and billing
+              <ArrowUpRight size={17} />
             </Link>
           </section>
-          <section className="space-y-3">
-            <h2 className="px-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              Everyday tools
-            </h2>
-            <Action
-              href="/auth/cooperative/wallet"
-              title="Manage wallet"
-              description="Deposits, withdrawals, and balances"
-              icon={<Wallet className="size-5" />}
-            />
-            {staffSubscriptionActive(org) && <><Action
-              href="/auth/cooperative/reports"
-              title="Financial reports"
-              description="Review and export your records"
-              icon={<FileText className="size-5" />}
-            />
-            <Action
-              href="/auth/cooperative/staff"
-              title="Team and permissions"
-              description="Manage the people who help you"
-              icon={<Settings2 className="size-5" />}
-            /></>}
+        </div>
+        <section style={{ gridArea: "tm" }} className={panel}>
+          <div className="flex items-center justify-between gap-2">
+            <h2 className={title}>New members</h2>
+            <Link
+              href={root + "/members"}
+              className="text-xs font-medium text-blue-700"
+            >
+              View all
+            </Link>
+          </div>
+          {recentMembers?.length ? (
+            <ul className="mt-3 divide-y divide-slate-100">
+              {recentMembers.map((m) => (
+                <li key={m.id}>
+                  <Link
+                    href={root + "/members/" + m.id}
+                    className="flex items-center gap-3 py-2.5 hover:text-blue-700"
+                  >
+                    <span className="grid size-9 shrink-0 place-items-center rounded-full bg-blue-50 text-sm font-semibold text-blue-700">
+                      {(m.full_name || "M")
+                        .trim()
+                        .split(/\s+/)
+                        .slice(0, 2)
+                        .map((part) => part[0])
+                        .join("")
+                        .toUpperCase()}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-medium">
+                        {m.full_name || "New member"}
+                      </span>
+                      <span className="block truncate text-xs text-slate-500">
+                        {m.member_id}
+                      </span>
+                    </span>
+                    <Status value={m.status || "Unknown"} />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <div className="grid min-h-44 place-content-center justify-items-center gap-3 text-center text-sm text-slate-500">
+              <Users size={28} className="text-blue-600" />
+              {recentMembers
+                ? "New members will appear here when they register."
+                : "Could not load recent members."}
+            </div>
+          )}
+        </section>
+        {s.totalMembers !== null &&
+        s.activeMembers != null &&
+        s.pendingMembers !== null &&
+        s.totalMembers >= s.activeMembers + s.pendingMembers ? (
+          <Distribution
+            total={s.totalMembers}
+            active={s.activeMembers}
+            secondary={s.pendingMembers}
+            secondaryLabel="Pending"
+            label="Membership"
+            href={root + "/members"}
+          />
+        ) : (
+          <section style={{ gridArea: "pg" }} className={panel}>
+            <div className="flex items-center justify-between">
+              <h2 className={title}>Membership</h2>
+              <Link
+                className={circle}
+                href={root + "/members"}
+                aria-label="Manage members"
+              >
+                <ArrowUpRight size={16} />
+              </Link>
+            </div>
+            <p className="mt-4 text-sm text-slate-500">
+              Member status counts could not be loaded.
+            </p>
           </section>
-        </aside>
+        )}
       </div>
     </main>
   );

@@ -3,199 +3,136 @@
 import { portalHref } from "@/lib/portal-domains";
 import { useEffect, useState } from "react";
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Copy, Check, QrCode, Share2, ExternalLink, Info } from "lucide-react";
+import { Check, Copy, ExternalLink, Share2, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 
 interface RegistrationLinkDisplayProps {
-  organizationId: string;
   memberRegistrationId: string;
   cooperativeName: string;
   cooperativeId: string;
 }
-
 export function RegistrationLinkDisplay({
-  organizationId,
   memberRegistrationId,
   cooperativeName,
   cooperativeId,
 }: RegistrationLinkDisplayProps) {
-  const [copied, setCopied] = useState(false);
-
-  // The server and first browser render share this relative link.
-  const [baseUrl, setBaseUrl] = useState("");
-  useEffect(() => setBaseUrl(window.location.origin), []);
-  const registrationPath = `/member/signup?reg_id=${encodeURIComponent(memberRegistrationId)}`;
-  const registrationLink = baseUrl ? new URL(portalHref(registrationPath, baseUrl), baseUrl).href : registrationPath;
-  const shortLink = registrationLink;
-
-  const handleCopyLink = () => {
-    navigator.clipboard.writeText(
-      new URL(registrationLink, window.location.origin).href,
-    );
-    setCopied(true);
-    toast.success("Registration link copied to clipboard!");
-    setTimeout(() => setCopied(false), 2000);
-  };
-
-  const handleOpenLink = () => {
-    window.open(registrationLink, "_blank", "noopener,noreferrer");
-  };
-
-  const handleShareLink = () => {
-    if (navigator.share) {
-      navigator
-        .share({
-          title: `Join ${cooperativeName} on CoovantaOS`,
-          text: `Join our cooperative and manage your membership with CoovantaOS`,
-          url: new URL(registrationLink, window.location.origin).href,
-        })
-        .catch((err) => console.error("Share error:", err));
-    } else {
-      toast.info("Share feature not available on this device");
+  const [copied, setCopied] = useState(""),
+    [base, setBase] = useState(""),
+    [native, setNative] = useState(false);
+  useEffect(() => {
+    setBase(window.location.origin);
+    setNative(typeof navigator.share === "function");
+  }, []);
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(""), 2000);
+    return () => clearTimeout(timer);
+  }, [copied]);
+  const path =
+    "/member/signup?reg_id=" + encodeURIComponent(memberRegistrationId);
+  const link = base ? new URL(portalHref(path, base), base).href : path;
+  async function copy(value: string) {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopied(value);
+      toast.success(
+        value === link ? "Registration link copied" : "Registration ID copied",
+      );
+    } catch {
+      toast.error("Select the text and copy it manually.");
     }
-  };
-
+  }
+  async function share() {
+    try {
+      await navigator.share({
+        title: "Join " + cooperativeName,
+        text: "Register as a member of " + cooperativeName + " on CoovantaOS.",
+        url: link,
+      });
+    } catch (error) {
+      if ((error as Error).name !== "AbortError")
+        toast.error("Could not share the invitation. Copy the link instead.");
+    }
+  }
   return (
-    <Card className="border-blue-200 bg-gradient-to-br from-blue-50 to-indigo-50">
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <Share2 className="h-5 w-5 text-blue-600" />
-          Member Registration Link
-        </CardTitle>
-        <CardDescription>
-          Share this link with members to allow them to register with your
-          cooperative
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-6">
-        {/* Link Display */}
-        <div className="space-y-2">
-          <Label htmlFor="registration-link" className="text-sm font-semibold">
-            Registration Link
-          </Label>
-          <div className="flex gap-2">
-            <Input
-              id="registration-link"
-              readOnly
-              value={shortLink}
-              className="font-mono text-sm bg-white"
-              onClick={(e) => e.currentTarget.select()}
-            />
-            <Button
-              onClick={handleCopyLink}
-              variant="outline"
-              size="sm"
-              className="flex items-center gap-2 shrink-0"
+    <Dialog>
+      <DialogTrigger asChild>
+        <button type="button" className="fy-primary fy-ghost">
+          <UserPlus size={17} />
+          Invite members
+        </button>
+      </DialogTrigger>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto rounded-[20px] sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>Invite members</DialogTitle>
+          <DialogDescription className="[overflow-wrap:anywhere]">
+            Share the registration link or ID with people joining{" "}
+            {cooperativeName} ({cooperativeId}).
+          </DialogDescription>
+        </DialogHeader>
+        {[
+          ["Registration link", link],
+          ["Registration ID", memberRegistrationId],
+        ].map(([label, value]) => (
+          <div key={label} className="min-w-0">
+            <label
+              className="mb-1.5 block text-sm font-medium"
+              htmlFor={
+                label === "Registration link"
+                  ? "registration-link"
+                  : "registration-id"
+              }
             >
-              {copied ? (
-                <>
-                  <Check className="h-4 w-4" />
-                  Copied
-                </>
-              ) : (
-                <>
-                  <Copy className="h-4 w-4" />
-                  Copy
-                </>
-              )}
-            </Button>
-          </div>
-        </div>
-
-        {/* Registration ID Display */}
-        <div className="space-y-2">
-          <Label className="text-sm font-semibold">Registration ID</Label>
-          <div className="p-4 bg-white rounded-lg border border-blue-200 flex items-center justify-between">
-            <div>
-              <p className="text-sm text-muted-foreground">
-                Share this ID with members
-              </p>
-              <p className="font-mono font-bold text-lg text-blue-600">
-                {memberRegistrationId}
-              </p>
+              {label}
+            </label>
+            <div className="flex items-center gap-2">
+              <Input
+                id={
+                  label === "Registration link"
+                    ? "registration-link"
+                    : "registration-id"
+                }
+                readOnly
+                className="min-w-0 flex-1"
+                value={value}
+                onFocus={(e) => e.currentTarget.select()}
+              />
+              <Button
+                variant="outline"
+                aria-label={"Copy " + label.toLowerCase()}
+                disabled={!base}
+                onClick={() => void copy(value)}
+              >
+                {copied === value ? <Check /> : <Copy />}
+                {copied === value ? "Copied" : "Copy"}
+              </Button>
             </div>
-            <Button
-              onClick={() => {
-                navigator.clipboard.writeText(memberRegistrationId);
-                toast.success("Registration ID copied!");
-              }}
-              variant="ghost"
-              size="sm"
-            >
-              <Copy className="h-4 w-4" />
+          </div>
+        ))}
+        <div className="flex flex-wrap gap-2 pt-2">
+          <Button asChild variant="outline">
+            <a href={link} target="_blank" rel="noopener noreferrer">
+              <ExternalLink />
+              Open signup page
+            </a>
+          </Button>
+          {native && (
+            <Button onClick={() => void share()}>
+              <Share2 />
+              Share
             </Button>
-          </div>
+          )}
         </div>
-
-        {/* Cooperative Info */}
-        <div className="p-4 bg-white rounded-lg border border-blue-200 space-y-2">
-          <p className="text-sm font-semibold text-muted-foreground">
-            Your Cooperative
-          </p>
-          <div className="space-y-1">
-            <p className="font-medium">{cooperativeName}</p>
-            <p className="text-sm text-muted-foreground">
-              Cooperative ID: {cooperativeId}
-            </p>
-          </div>
-        </div>
-
-        {/* Quick Actions */}
-        <div className="flex gap-2 flex-wrap">
-          <Button
-            onClick={handleOpenLink}
-            variant="secondary"
-            size="sm"
-            className="flex items-center gap-2"
-          >
-            <ExternalLink className="h-4 w-4" />
-            Test Link
-          </Button>
-          <Button
-            onClick={handleShareLink}
-            variant="secondary"
-            size="sm"
-            className="flex items-center gap-2"
-          >
-            <Share2 className="h-4 w-4" />
-            Share
-          </Button>
-        </div>
-
-        {/* Instructions */}
-        <Alert className="bg-blue-50 border-blue-200">
-          <Info className="h-4 w-4 text-blue-600" />
-          <AlertDescription className="ml-2 text-sm text-blue-700">
-            <strong>How to use:</strong> Share the registration link or
-            Registration ID with members. They can paste either the full link in
-            their browser or enter the Registration ID on the signup page. Each
-            member will create their own account using this link.
-          </AlertDescription>
-        </Alert>
-
-        {/* URL Format Info */}
-        <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg text-sm">
-          <p className="font-semibold text-amber-900 mb-1">Full URL Format:</p>
-          <p className="font-mono text-xs text-amber-800 break-all">
-            {registrationLink}
-          </p>
-          <p className="text-xs text-amber-700 mt-2">
-            This registration ID can be reused. Share a link using your deployed
-            site address for members on other devices. Each person who clicks it
-            will create their own account.
-          </p>
-        </div>
-      </CardContent>
-    </Card>
+      </DialogContent>
+    </Dialog>
   );
 }
