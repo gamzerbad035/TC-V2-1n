@@ -149,7 +149,8 @@ middleware.ts   delegates to lib/supabase/proxy.ts
 - **Supabase:** `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_JWT_SECRET`
 - **Auth:** `JWT_SECRET`, `SUPER_ADMIN_JWT_SECRET`, `MFA_SECRET`, `SUPER_ADMIN_MFA_ENABLED`
 - **Payments:** `PAYSTACK_SECRET_KEY`, `NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY`
-- **Messaging:** `RESEND_API_KEY`, `TERMII_API_KEY`, `TERMII_SENDER_ID`
+- **Messaging:** `RESEND_API_KEY`, `TERMII_API_KEY`, `TERMII_SENDER_ID` (N-Alert). Configure Termii delivery reports at `https://www.coovantaos.com.ng/api/termii/webhook`. If the signing secret differs from the API key, use `TERMII_WEBHOOK_SECRET` in Production. Never put credentials in the callback URL.
+- **Cooperative SMS** requires an active Standard (500 units per Lagos calendar month) or Premium (unlimited monthly units) plan. Only owner-initiated transactional member notices and member-requested profile verification codes use Termii. Administrative notifications remain email-only. A unit counts one message segment per unique number. Clear pre-delivery rejections release units. Timeouts and unconfirmed requests keep their reservations to avoid duplicate charges. Reconcile uncertain sends in Termii before resubmitting. No live dispatch on Vercel preview deployments.
 - **Platform:** `NEXT_PUBLIC_SITE_URL`, `CRON_SECRET`, `BLOB_READ_WRITE_TOKEN`
 
 ---

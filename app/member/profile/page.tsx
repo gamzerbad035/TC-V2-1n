@@ -1,5 +1,6 @@
 "use client"
 
+import {PhoneCheck} from "@/components/member/phone-check"
 import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
 import { MemberNav } from "@/components/member/member-nav"
@@ -340,6 +341,7 @@ export default function MemberProfilePage() {
                     {formData.phone && !/^[0-9+\-\s()]{10,15}$/.test(formData.phone) && (
                       <p className="text-xs text-red-500">Phone number should be 10-15 digits</p>
                     )}
+                    {organization?.memberSms && member.phone && <PhoneCheck key={member.phone} changed={formData.phone!==member.phone} verified={member.phone_verified} onVerified={()=>setMember({...member,phone_verified:true})}/>}
                   </div>
                   <div className="space-y-2">
                     <Label>Date of Birth</Label>

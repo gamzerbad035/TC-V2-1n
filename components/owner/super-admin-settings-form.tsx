@@ -58,7 +58,6 @@ export function SuperAdminSettingsForm({
       "email_notifications_enabled",
       true,
     ),
-    sms_notifications_enabled: getSetting("sms_notifications_enabled", false),
     two_factor_auth_enabled: getSetting("two_factor_auth_enabled", false),
     sso_enabled: getSetting("sso_enabled", false),
     maintenance_mode: getSetting("maintenance_mode", false),
@@ -189,24 +188,6 @@ export function SuperAdminSettingsForm({
                         setSettings({
                           ...settings,
                           email_notifications_enabled: checked,
-                        })
-                      }
-                    />
-                  </div>
-
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <Label>SMS Notifications</Label>
-                      <p className="text-sm text-muted-foreground">
-                        Send system SMS globally
-                      </p>
-                    </div>
-                    <Switch
-                      checked={settings.sms_notifications_enabled}
-                      onCheckedChange={(checked) =>
-                        setSettings({
-                          ...settings,
-                          sms_notifications_enabled: checked,
                         })
                       }
                     />

@@ -18,7 +18,6 @@ export async function GET() {
       integrations: {
         email: !!process.env.RESEND_API_KEY,
         payments: !!process.env.PAYSTACK_SECRET_KEY,
-        sms: !!process.env.TERMII_API_KEY,
       },
     });
   } catch {
