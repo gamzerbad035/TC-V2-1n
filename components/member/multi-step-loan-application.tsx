@@ -1,4 +1,7 @@
 "use client";
+import { LoanQuotePreview } from "@/components/shared/loan-quote-preview";
+import { productQuote } from "@/lib/loan-quote";
+import { ProductGallery } from "@/components/shared/product-gallery";
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -44,6 +47,11 @@ interface LoanType {
   requires_guarantor?: boolean;
   num_guarantors_required?: number;
   interest_rate: number;
+  interest_type?: string;
+  processing_fee_percent?: number;
+  requires_collateral?: boolean;
+  images?: string[];
+  min_savings_percent?: number;
   min_amount: number;
   max_amount: number;
   min_duration_months: number;
@@ -133,7 +141,9 @@ export function MultiStepLoanApplication({
   const [errors, setErrors] = useState<string[]>([]);
 
   const [formData, setFormData] = useState<FormData>({
-    loanTypeId: loanTypes.some((type) => type.id === initialLoanTypeId) ? initialLoanTypeId : "",
+    loanTypeId: loanTypes.some((type) => type.id === initialLoanTypeId)
+      ? initialLoanTypeId
+      : "",
     amount: "",
     duration: "",
     purpose: "",
@@ -163,6 +173,42 @@ export function MultiStepLoanApplication({
 
   const selectedType = loanTypes.find((lt) => lt.id === formData.loanTypeId);
 
+  const requested = Number(formData.amount),
+    months = Number(formData.duration);
+  let estimate = null,
+    problem = "";
+  if (selectedType) {
+    if (
+      selectedType.requires_collateral ||
+      !["flat", "fixed", "reducing"].includes(
+        selectedType.interest_type || "flat",
+      )
+    )
+      problem =
+        "Contact your cooperative to arrange a collateral or specialist review for this product.";
+    else if (
+      formData.amount &&
+      (requested < selectedType.min_amount ||
+        requested > selectedType.max_amount)
+    )
+      problem = "Enter an amount within the product limits.";
+    else if (
+      formData.duration &&
+      (months < selectedType.min_duration_months ||
+        months > selectedType.max_duration_months)
+    )
+      problem = "Select a term within the product limits.";
+    else if (requested && months)
+      try {
+        estimate = productQuote(requested, selectedType, months);
+      } catch {
+        problem =
+          "Check the amount and duration. Enter no more than two decimal places.";
+      }
+  }
+  const guarantors =
+    Number(selectedType?.num_guarantors_required) ||
+    (selectedType?.requires_guarantor ? 1 : 0);
   const totalSteps = 5;
   const progress = (currentStep / totalSteps) * 100;
 
@@ -179,6 +225,9 @@ export function MultiStepLoanApplication({
 
     switch (step) {
       case 1:
+        if (problem) newErrors.push(problem);
+        if (!problem && formData.amount && formData.duration && !estimate)
+          newErrors.push("Enter valid loan terms.");
         if (!formData.loanTypeId) newErrors.push("Please select a loan type");
         if (!formData.amount) newErrors.push("Please enter loan amount");
         if (!formData.duration)
@@ -212,6 +261,16 @@ export function MultiStepLoanApplication({
           (!formData.guarantorPhone || formData.guarantorPhone.length < 10)
         )
           newErrors.push("Valid guarantor phone number is required");
+        if (
+          guarantors === 2 &&
+          (!formData.guarantor2Name.trim() ||
+            formData.guarantor2Phone.replace(/\D/g, "").length < 10 ||
+            formData.guarantor2Phone.replace(/\D/g, "") ===
+              formData.guarantorPhone.replace(/\D/g, ""))
+        )
+          newErrors.push(
+            "Enter a different second guarantor’s name and valid phone number.",
+          );
         break;
 
       case 4:
@@ -232,23 +291,35 @@ export function MultiStepLoanApplication({
     }
 
     setErrors(newErrors);
+    if (newErrors.length)
+      document
+        .getElementById("loan-progress")
+        ?.scrollIntoView({ block: "start" });
     return newErrors.length === 0;
   };
 
   const handleNext = () => {
     if (validateStep(currentStep)) {
       setCurrentStep((prev) => Math.min(prev + 1, totalSteps));
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      document
+        .getElementById("loan-progress")
+        ?.scrollIntoView({ block: "start" });
     }
   };
 
   const handleBack = () => {
     setCurrentStep((prev) => Math.max(prev - 1, 1));
     setErrors([]);
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    document
+      .getElementById("loan-progress")
+      ?.scrollIntoView({ block: "start" });
   };
 
   const handleSubmit = async () => {
+    if (!estimate) {
+      setErrors([problem || "Review your quote first."]);
+      return;
+    }
     if (!validateStep(5)) return;
 
     setLoading(true);
@@ -261,6 +332,7 @@ export function MultiStepLoanApplication({
         credentials: "include",
         body: JSON.stringify({
           loanTypeId: formData.loanTypeId,
+          quoteReference: estimate.reference,
           amount: formData.amount,
           duration: formData.duration,
           purpose: formData.purpose,
@@ -270,6 +342,12 @@ export function MultiStepLoanApplication({
           employerAddress: formData.employerAddress,
           monthlyIncome: formData.monthlyIncome,
           guarantorName: formData.guarantorName,
+          ...(guarantors === 2
+            ? {
+                guarantor2Name: formData.guarantor2Name,
+                guarantor2Phone: formData.guarantor2Phone,
+              }
+            : {}),
           guarantorPhone: formData.guarantorPhone,
           guarantorEmail: formData.guarantorEmail,
           guarantorAddress: formData.guarantorAddress,
@@ -286,6 +364,9 @@ export function MultiStepLoanApplication({
 
       if (!res.ok) {
         setErrors([data.error || "Failed to submit application"]);
+        document
+          .getElementById("loan-progress")
+          ?.scrollIntoView({ block: "start" });
         return;
       }
 
@@ -314,11 +395,29 @@ export function MultiStepLoanApplication({
               <Select
                 value={formData.loanTypeId}
                 onValueChange={(value) =>
-                  setFormData({ ...formData, loanTypeId: value })
+                  setFormData({
+                    ...formData,
+                    loanTypeId: value,
+                    duration: "",
+                    guarantorName: "",
+                    guarantorPhone: "",
+                    guarantorEmail: "",
+                    guarantorAddress: "",
+                    guarantorRelationship: "",
+                    guarantorOccupation: "",
+                    guarantor2Name: "",
+                    guarantor2Phone: "",
+                    acceptTerms: false,
+                  })
                 }
               >
-                <SelectTrigger id="loanType">
-                  <SelectValue placeholder="Select loan type" />
+                <SelectTrigger
+                  className="w-full min-w-0 [&_span]:truncate"
+                  id="loanType"
+                >
+                  <SelectValue placeholder="Select loan type">
+                    {selectedType?.name}
+                  </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   {loanTypes.map((type) => (
@@ -326,7 +425,7 @@ export function MultiStepLoanApplication({
                       <div className="flex flex-col">
                         <span className="font-medium">{type.name}</span>
                         <span className="text-xs text-muted-foreground">
-                          {type.interest_rate}% interest · ₦
+                          {type.interest_rate}% per year · ₦
                           {type.min_amount.toLocaleString()} - ₦
                           {type.max_amount.toLocaleString()}
                         </span>
@@ -337,6 +436,37 @@ export function MultiStepLoanApplication({
               </Select>
             </div>
 
+            {selectedType && (
+              <div className="space-y-2">
+                <ProductGallery
+                  name={selectedType.name}
+                  images={selectedType.images}
+                />
+                <div className="rounded-xl bg-blue-50 p-3 text-sm text-[#062363]">
+                  <p className="font-semibold">
+                    {selectedType.interest_rate}% per year ·{" "}
+                    {selectedType.interest_type === "reducing"
+                      ? "Reducing balance"
+                      : "Flat rate"}
+                  </p>
+                  <p className="mt-1 text-xs leading-5">
+                    {selectedType.processing_fee_percent || 0}% one-time fee ·{" "}
+                    {selectedType.min_duration_months}–
+                    {selectedType.max_duration_months} months ·{" "}
+                    {guarantors === 0
+                      ? "No guarantor required"
+                      : guarantors === 1
+                        ? "One guarantor"
+                        : "Two guarantors"}
+                    {Number(selectedType.min_savings_percent) > 0
+                      ? " · Minimum savings " +
+                        selectedType.min_savings_percent +
+                        "%"
+                      : ""}
+                  </p>
+                </div>
+              </div>
+            )}
             <div className="grid gap-4 md:grid-cols-2">
               <div className="space-y-2">
                 <Label htmlFor="amount">Loan Amount (₦) *</Label>
@@ -346,7 +476,11 @@ export function MultiStepLoanApplication({
                   placeholder="Enter amount"
                   value={formData.amount}
                   onChange={(e) =>
-                    setFormData({ ...formData, amount: e.target.value })
+                    setFormData({
+                      ...formData,
+                      amount: e.target.value,
+                      acceptTerms: false,
+                    })
                   }
                   min={selectedType?.min_amount}
                   max={selectedType?.max_amount}
@@ -364,7 +498,11 @@ export function MultiStepLoanApplication({
                 <Select
                   value={formData.duration}
                   onValueChange={(value) =>
-                    setFormData({ ...formData, duration: value })
+                    setFormData({
+                      ...formData,
+                      duration: value,
+                      acceptTerms: false,
+                    })
                   }
                 >
                   <SelectTrigger id="duration">
@@ -380,22 +518,30 @@ export function MultiStepLoanApplication({
                             1,
                         },
                         (_, i) => selectedType.min_duration_months + i,
-                      )
-                        .filter(
-                          (m) =>
-                            m % 3 === 0 ||
-                            m === selectedType.min_duration_months,
-                        )
-                        .map((months) => (
-                          <SelectItem key={months} value={months.toString()}>
-                            {months} months
-                          </SelectItem>
-                        ))}
+                      ).map((months) => (
+                        <SelectItem key={months} value={months.toString()}>
+                          {months} months
+                        </SelectItem>
+                      ))}
                   </SelectContent>
                 </Select>
               </div>
             </div>
 
+            {problem ? (
+              <p
+                role="alert"
+                className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900"
+              >
+                {problem}
+              </p>
+            ) : estimate && selectedType ? (
+              <LoanQuotePreview
+                terms={selectedType}
+                principal={requested}
+                months={months}
+              />
+            ) : null}
             <div className="space-y-2">
               <Label htmlFor="purpose">
                 Purpose of Loan * (Min 20 characters)
@@ -502,13 +648,20 @@ export function MultiStepLoanApplication({
         );
 
       case 3:
+        if (!guarantors)
+          return (
+            <p className="rounded-xl bg-blue-50 p-4 text-sm text-blue-900">
+              This product does not require a guarantor. Continue to your bank
+              details.
+            </p>
+          );
         return (
           <div className="space-y-4">
             <Alert>
               <Users className="h-4 w-4" />
               <AlertDescription>
-                Your guarantor will receive a notification to approve standing
-                as guarantor for your loan application.
+                Confirm consent before sharing contact details for your{" "}
+                {guarantors === 2 ? "two guarantors" : "guarantor"}.
               </AlertDescription>
             </Alert>
 
@@ -600,6 +753,35 @@ export function MultiStepLoanApplication({
                 />
               </div>
             </div>
+            {guarantors === 2 && (
+              <div className="grid gap-3 rounded-xl border p-3 sm:grid-cols-2">
+                <label className="text-sm font-medium">
+                  Second guarantor’s name
+                  <Input
+                    value={formData.guarantor2Name}
+                    onChange={(e) =>
+                      setFormData({
+                        ...formData,
+                        guarantor2Name: e.target.value,
+                      })
+                    }
+                  />
+                </label>
+                <label className="text-sm font-medium">
+                  Second guarantor’s phone
+                  <Input
+                    type="tel"
+                    value={formData.guarantor2Phone}
+                    onChange={(e) =>
+                      setFormData({
+                        ...formData,
+                        guarantor2Phone: e.target.value,
+                      })
+                    }
+                  />
+                </label>
+              </div>
+            )}
           </div>
         );
 
@@ -687,7 +869,7 @@ export function MultiStepLoanApplication({
 
       case 5:
         return (
-          <div className="space-y-6">
+          <div className="min-w-0 space-y-5 [&_[data-slot=select-trigger]]:max-w-full [&_[data-slot=card]]:min-w-0">
             <Alert>
               <CheckCircle2 className="h-4 w-4" />
               <AlertDescription>
@@ -726,6 +908,13 @@ export function MultiStepLoanApplication({
               </CardContent>
             </Card>
 
+            {estimate && selectedType && (
+              <LoanQuotePreview
+                terms={selectedType}
+                principal={requested}
+                months={months}
+              />
+            )}
             {/* Personal Details Summary */}
             <Card>
               <CardHeader>
@@ -747,22 +936,33 @@ export function MultiStepLoanApplication({
               </CardContent>
             </Card>
 
-            {/* Guarantor Summary */}
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-base">Guarantor</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-2 text-sm">
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">Name:</span>
-                  <span className="font-medium">{formData.guarantorName}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">Phone:</span>
-                  <span className="font-medium">{formData.guarantorPhone}</span>
-                </div>
-              </CardContent>
-            </Card>
+            {guarantors > 0 && (
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-base">Guarantor</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-2 text-sm">
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">Name:</span>
+                    <span className="font-medium">
+                      {formData.guarantorName}
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">Phone:</span>
+                    <span className="font-medium">
+                      {formData.guarantorPhone}
+                    </span>
+                  </div>
+                  {guarantors === 2 && (
+                    <p>
+                      Second guarantor · {formData.guarantor2Name} ·{" "}
+                      {formData.guarantor2Phone}
+                    </p>
+                  )}
+                </CardContent>
+              </Card>
+            )}
 
             {/* Terms and Conditions */}
             <div className="flex items-start gap-3 p-4 rounded-lg border bg-muted/30">
@@ -795,12 +995,16 @@ export function MultiStepLoanApplication({
 
   return (
     <div className="max-w-3xl mx-auto space-y-6">
-      {/* Progress Header */}
-      <Card>
-        <CardContent className="pt-6">
+      <Card
+        id="loan-progress"
+        className="rounded-2xl border-blue-100 bg-blue-50/50 py-4"
+      >
+        <CardContent className="px-4">
           <div className="space-y-4">
             <div className="flex items-center justify-between">
-              <h3 className="font-semibold">Loan Application</h3>
+              <h3 className="font-semibold text-[#062363]">
+                {selectedType?.name || "Choose a product"}
+              </h3>
               <Badge variant="secondary">
                 Step {currentStep} of {totalSteps}
               </Badge>
@@ -873,7 +1077,7 @@ export function MultiStepLoanApplication({
           </CardDescription>
         </CardHeader>
         <CardContent>{renderStep()}</CardContent>
-        <CardFooter className="flex justify-between gap-3">
+        <CardFooter className="flex flex-wrap justify-between gap-3">
           <Button
             onClick={handleBack}
             variant="outline"

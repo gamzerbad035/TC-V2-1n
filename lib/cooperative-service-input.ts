@@ -1,3 +1,4 @@
+import { validPhotoUrl } from "@/lib/product-photo";
 import { serviceQuestions } from "@/lib/service-application";
 export function cooperativeServiceInput(body: any) {
   if (!body || typeof body !== "object" || Array.isArray(body))
@@ -62,16 +63,20 @@ export function cooperativeServiceInput(body: any) {
       body.required_documents ?? body.requirements,
     );
   if (body.images !== undefined || body.image_url !== undefined) {
-    const url =
-      body.images !== undefined ? body.images?.[0] || null : body.image_url;
+    const photos =
+      body.images !== undefined
+        ? body.images
+        : body.image_url
+          ? [body.image_url]
+          : [];
     if (
-      url !== null &&
-      (typeof url !== "string" ||
-        url.length > 2000 ||
-        !/^https?:\/\//i.test(url))
+      !Array.isArray(photos) ||
+      photos.length > 4 ||
+      !photos.every(validPhotoUrl)
     )
-      throw Error("Enter a valid image URL.");
-    output.image_url = url;
+      throw Error("Select up to four valid product images.");
+    output.images = photos;
+    output.image_url = photos[0] || null;
   }
   return output;
 }

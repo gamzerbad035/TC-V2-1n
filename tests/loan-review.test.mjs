@@ -19,7 +19,7 @@ async function bundle(entry, mocks = {}) {
     },
     tsconfig: root + "tsconfig.json",
     jsx: "automatic",
-    external: ["react", "react-dom/server", "react/jsx-runtime"],
+    external: ["react", "react-dom/server", "react/jsx-runtime", "sharp"],
     plugins: [
       {
         name: "staff-mocks",
@@ -379,4 +379,129 @@ test("approval summary displays the recorded repayment terms without repricing a
   assert.match(html, /9,166\.67/);
   assert.doesNotMatch(html, /112,000\.00/);
   assert.match(html, /future applications/);
+});
+
+test("flat and monthly reducing quotes reconcile principal, annual interest and a non-interest-bearing fee to the kobo", async () => {
+  const { productQuote } = await bundle("export * from './lib/loan-quote'");
+  const quote = productQuote(
+    100000,
+    { interest_type: "flat", interest_rate: 2.2, processing_fee_percent: 1 },
+    12,
+  );
+  assert.deepEqual(
+    [quote.totalInterest, quote.feeAmount, quote.totalAmount],
+    [2200, 1000, 103200],
+  );
+  const amortized = productQuote(
+    100000,
+    { interest_type: "reducing", interest_rate: 12, processing_fee_percent: 1 },
+    12,
+  );
+  assert.equal(amortized.schedule[0].interestAmount, 1000);
+  assert.equal(amortized.schedule[1].interestAmount, 921.15);
+  assert.equal(
+    amortized.totalInterest,
+    productQuote(100000, { interest_type: "reducing", interest_rate: 12 }, 12)
+      .totalInterest,
+  );
+  const cents = (n) => Math.round(n * 100);
+  for (const method of ["reducing", "flat"])
+    for (const rate of [0, 2.2, 12, 27.46])
+      for (const months of [1, 3, 7, 12, 47, 120]) {
+        const q = productQuote(
+          98001.91,
+          {
+            interest_type: method,
+            interest_rate: rate,
+            processing_fee_percent: 2.2,
+          },
+          months,
+        );
+        let balance = cents(q.totalAmount);
+        for (const row of q.schedule) {
+          assert.equal(
+            cents(row.totalAmount),
+            cents(row.principalAmount) +
+              cents(row.interestAmount) +
+              cents(row.feeAmount),
+          );
+          balance -= cents(row.totalAmount);
+          assert.equal(cents(row.balance), balance);
+          assert.ok(
+            row.interestAmount >= 0 &&
+              row.principalAmount >= 0 &&
+              row.feeAmount >= 0,
+          );
+        }
+        for (const [k, v] of [
+          ["principalAmount", q.principal],
+          ["feeAmount", q.feeAmount],
+          ["interestAmount", q.totalInterest],
+        ])
+          assert.equal(
+            q.schedule.reduce((s, r) => s + cents(r[k]), 0),
+            cents(v),
+          );
+        assert.equal(balance, 0);
+      }
+  assert.throws(() =>
+    productQuote(1000, { interest_type: "compound", interest_rate: 10 }, 12),
+  );
+  assert.throws(() =>
+    productQuote(1000, { interest_rate: 10, processing_fee_percent: -1 }, 12),
+  );
+});
+
+test("product photo uploads require ownership, re-encode real images and scope reads to the signed-in cooperative", async () => {
+  const s = { owner: null, member: null };
+  globalThis.__photoTest = s;
+  const { GET, POST, cooperativeServiceInput } = await bundle(
+    "export {GET,POST} from './app/api/upload/route';export {cooperativeServiceInput} from './lib/cooperative-service-input'",
+    {
+      "@/lib/staff-owner":
+        "export const staffOwner=async()=>globalThis.__photoTest.owner",
+      "@/lib/member-auth":
+        "export const getMemberSession=async()=>globalThis.__photoTest.member",
+      "@/lib/auth-actions": "export const allowAuthRequest=async()=>true",
+      "@/lib/supabase/server": `export const createAdminClient=()=>({from(){const s=globalThis.__photoTest;const q={insert(data){s.saved={...data,id:crypto.randomUUID()};return q},select:()=>q,single:()=>({data:s.saved}),eq(k,v){s[k]=v;return q},maybeSingle:()=>({data:s.organization_id===s.saved.organization_id&&s.id===s.saved.id?s.saved:null})};return q}})`,
+    },
+  );
+  const upload = (data) => {
+    const body = new FormData();
+    body.set("file", new Blob([data], { type: "image/png" }), "x.png");
+    return POST(
+      new Request("https://example.org/api/upload", { method: "POST", body }),
+    );
+  };
+  try {
+    assert.equal((await upload("abc")).status, 403);
+    s.owner = { organizationId: "A" };
+    assert.equal((await upload("not an image")).status, 400);
+    const r = await upload(readFileSync("public/coovantaos-mark.png"));
+    assert.equal(r.status, 200);
+    const { url } = await r.json();
+    const photos = [url, "/api/upload?photo=" + crypto.randomUUID()];
+    assert.deepEqual(cooperativeServiceInput({ images: photos }), {
+      images: photos,
+      image_url: url,
+    });
+    assert.throws(() =>
+      cooperativeServiceInput({ images: [url, "javascript:bad"] }),
+    );
+    const read = () => GET(new Request("https://example.org" + url));
+    s.owner = null;
+    s.member = { organizationId: "B" };
+    assert.equal((await read()).status, 404);
+    s.member = { organizationId: "A" };
+    const photo = await read();
+    assert.equal(photo.status, 200);
+    assert.equal(
+      Buffer.from(await photo.arrayBuffer())
+        .subarray(8, 12)
+        .toString(),
+      "WEBP",
+    );
+  } finally {
+    delete globalThis.__photoTest;
+  }
 });

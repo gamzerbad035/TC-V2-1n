@@ -1,3 +1,8 @@
+import {
+  validDuties,
+  primaryRole,
+  assignedDuties,
+} from "@/lib/staff-permissions";
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/server";
 import { staffOwner, staffSeatUsage } from "@/lib/staff-owner";
@@ -34,6 +39,7 @@ export async function GET() {
       staff: (data || []).map(({ permissions, ...row }) => ({
         ...row,
         retired: Boolean(permissions?.retired),
+        duties: assignedDuties(row.role, permissions?.duties),
       })),
       seats: await staffSeatUsage(
         actor.organizationId,
@@ -69,6 +75,14 @@ export async function POST(request: Request) {
         { status: 429 },
       );
     const body = await request.json();
+    if (body.duties !== undefined) {
+      if (!validDuties(body.duties))
+        return NextResponse.json(
+          { error: "Select valid staff responsibilities." },
+          { status: 400 },
+        );
+      body.role = primaryRole(body.duties);
+    }
     const email = normalizeEmail(body.email);
     if (
       !email ||
@@ -161,7 +175,10 @@ export async function POST(request: Request) {
         phone: body.phone?.trim() || null,
         role: body.role,
         status: "inactive",
-        permissions: { session_version: crypto.randomUUID() },
+        permissions: {
+          duties: body.duties ?? [body.role],
+          session_version: crypto.randomUUID(),
+        },
       })
       .select(STAFF_FIELDS)
       .single();
@@ -201,10 +218,12 @@ export async function POST(request: Request) {
     const invitationSent = await deliverStaffInvitation(email, link, {
       organizationId: actor.organizationId,
       role: body.role,
+      duties: body.duties,
     }).catch(() => false);
     await recordAdminEvent(request, actor, "staff.created", "success", {
       staffId: row.id,
       role: body.role,
+      duties: body.duties ?? [body.role],
       invitationSent,
     });
     const { permissions, ...visibleStaff } = staff;

@@ -1,4 +1,5 @@
 "use client";
+import { type Duty, dutyLabel, DUTIES } from "@/lib/staff-permissions";
 import { useApplicationPathname } from "@/components/auth/portal-host";
 import { queueAuthNotice } from "@/lib/auth-feedback";
 import Link from "@/components/shared/navigation-link";
@@ -85,11 +86,13 @@ export function StaffNav({
   staffName,
   staffEmail,
   staffRole,
+  duties,
   organizationName,
 }: {
   staffName: string;
   staffEmail: string;
   staffRole: string;
+  duties?: Duty[];
   organizationName: string;
 }) {
   const path = useApplicationPathname(),
@@ -97,7 +100,9 @@ export function StaffNav({
   const [open, setOpen] = useState(false),
     [busy, setBusy] = useState(false);
   const { confirmSignOut, signOutDialog } = useSignOutConfirmation();
-  const links = items.filter((item) => staffCan(staffRole, item.permission));
+  const links = items.filter((item) =>
+    staffCan({ role: staffRole, duties }, item.permission),
+  );
   const logout = async () => {
     if (busy || !(await confirmSignOut())) return;
     setBusy(true);
@@ -161,7 +166,11 @@ export function StaffNav({
               {organizationName}
             </p>
             <p className="text-xs text-slate-500">
-              {isStaffRole(staffRole) ? STAFF_ROLES[staffRole].label : "Staff"}
+              {duties
+                ? dutyLabel(duties)
+                : isStaffRole(staffRole)
+                  ? STAFF_ROLES[staffRole].label
+                  : "Staff"}
             </p>
           </div>
           <Sheet open={open} onOpenChange={setOpen}>

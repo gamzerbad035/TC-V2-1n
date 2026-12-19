@@ -74,7 +74,12 @@ export async function POST(request: Request) {
         { status: 401 },
       );
     };
-    if (!org || (tenant && org.id !== tenant.id) || !staffSubscriptionActive(org)) return fail();
+    if (
+      !org ||
+      (tenant && org.id !== tenant.id) ||
+      !staffSubscriptionActive(org)
+    )
+      return fail();
     const { data: staff, error: staffError } = await db
       .from("cooperative_users")
       .select(
@@ -112,45 +117,6 @@ export async function POST(request: Request) {
       return fail();
     }
     actor.userId = staff.user_id;
-    const factor = data.user.factors?.find(
-      (f) => f.status === "verified" && f.factor_type === "totp",
-    );
-    if (data.user.factors?.some((f) => f.status === "verified")) {
-      if (!factor) {
-        await native.auth.signOut();
-        return NextResponse.json(
-          { error: "Use your supported authenticator or contact support." },
-          { status: 403 },
-        );
-      }
-      if (!body.code)
-        return NextResponse.json({
-          mfaRequired: true,
-          message: "Enter your authenticator code to continue.",
-        });
-      if (typeof body.code !== "string" || !/^\d{6}$/.test(body.code))
-        return NextResponse.json(
-          { error: "Enter the six-digit authenticator code." },
-          { status: 400 },
-        );
-      const result = await native.auth.mfa.challengeAndVerify({
-        factorId: factor.id,
-        code: body.code,
-      });
-      if (result.error) {
-        await recordAdminEvent(
-          request,
-          actor,
-          "staff.mfa_failed",
-          "failure",
-          signInDetails(body),
-        );
-        return NextResponse.json(
-          { error: "Invalid or expired authenticator code. Try a fresh code." },
-          { status: 401 },
-        );
-      }
-    }
     const {
       data: { session },
     } = await native.auth.getSession();

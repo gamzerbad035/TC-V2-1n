@@ -1,3 +1,8 @@
+import {
+  validDuties,
+  primaryRole,
+  assignedDuties,
+} from "@/lib/staff-permissions";
 import { staffSeatUsage } from "@/lib/staff-seats";
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/server";
@@ -19,6 +24,14 @@ export async function PATCH(
       );
     const { id } = await params;
     const body = await request.json();
+    if (body.duties !== undefined) {
+      if (!validDuties(body.duties))
+        return NextResponse.json(
+          { error: "Select valid staff responsibilities." },
+          { status: 400 },
+        );
+      body.role = primaryRole(body.duties);
+    }
     if (
       (body.role !== undefined && !isStaffRole(body.role)) ||
       (body.status !== undefined &&
@@ -98,6 +111,7 @@ export async function PATCH(
         ...(body.status ? { status: body.status } : {}),
         permissions: {
           ...(staff.permissions || {}),
+          ...(body.role ? { duties: body.duties ?? [body.role] } : {}),
           session_version: crypto.randomUUID(),
         },
         updated_at: new Date().toISOString(),
@@ -110,6 +124,12 @@ export async function PATCH(
     await recordAdminEvent(request, actor, "staff.access_updated", "success", {
       staffId: id,
       previousRole: staff.role,
+      previousDuties: assignedDuties(staff.role, staff.permissions?.duties),
+      duties:
+        body.duties ??
+        (body.role
+          ? [body.role]
+          : assignedDuties(staff.role, staff.permissions?.duties)),
       role: data.role,
       status: data.status,
     });

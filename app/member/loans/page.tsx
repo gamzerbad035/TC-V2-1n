@@ -80,8 +80,9 @@ export default function MemberLoansPage() {
 
       if (!typesRes.ok || typesData.error) {
         console.error("Loan types error:", typesData.error);
-        setError("Your cooperative’s loan products could not be loaded. Please retry.");
-
+        setError(
+          "Your cooperative’s loan products could not be loaded. Please retry.",
+        );
       }
 
       setMember(loansData.member);
@@ -91,13 +92,18 @@ export default function MemberLoansPage() {
       setLoanTypes(availableTypes);
       if (!handledOffer.current && typesRes.ok && !typesData.error) {
         handledOffer.current = true;
-        const product = new URLSearchParams(window.location.search).get("product");
+        const product = new URLSearchParams(window.location.search).get(
+          "product",
+        );
         if (product) {
           if (availableTypes.some((type: any) => type.id === product)) {
             setInitialLoanTypeId(product);
-            if (["active", "approved"].includes(loansData.member?.status)) setApplyDialogOpen(true);
+            if (["active", "approved"].includes(loansData.member?.status))
+              setApplyDialogOpen(true);
           } else {
-            setError("This loan offer is no longer available from your cooperative. Choose a current product.");
+            setError(
+              "This loan offer is no longer available from your cooperative. Choose a current product.",
+            );
           }
         }
       }
@@ -175,7 +181,7 @@ export default function MemberLoansPage() {
       <MemberNav member={member} organization={organization} />
 
       <main className="container mx-auto px-4 py-6 md:py-8">
-        <div className="flex items-center justify-between mb-6">
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="text-2xl font-bold text-foreground md:text-3xl">
               My Loans
@@ -191,7 +197,7 @@ export default function MemberLoansPage() {
                 Apply for a loan
               </Button>
             </DialogTrigger>
-            <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+            <DialogContent className="max-h-[92dvh] overflow-y-auto rounded-2xl bg-white p-3 sm:max-w-3xl sm:p-6 [&>*]:min-w-0 max-sm:[&_[data-slot=card-content]]:px-3 max-sm:[&_[data-slot=card-header]]:px-3 max-sm:[&_[data-slot=card-footer]]:px-3">
               <DialogHeader>
                 <DialogTitle>Loan application</DialogTitle>
                 <DialogDescription>
@@ -340,7 +346,12 @@ export default function MemberLoansPage() {
   );
 }
 
-function LoansList({ loans, formatCurrency, getStatusBadge, onRepaymentSuccess }: any) {
+function LoansList({
+  loans,
+  formatCurrency,
+  getStatusBadge,
+  onRepaymentSuccess,
+}: any) {
   if (loans.length === 0) {
     return (
       <Card>
@@ -382,13 +393,30 @@ function LoansList({ loans, formatCurrency, getStatusBadge, onRepaymentSuccess }
               </div>
               <div>
                 <p className="text-xs text-muted-foreground">Interest</p>
-                <p className="font-semibold">{loan.interest_rate}%</p>
+                <p className="font-semibold">{loan.interest_rate}% p.a.</p>
               </div>
               <div>
                 <p className="text-xs text-muted-foreground">Duration</p>
                 <p className="font-semibold">{loan.duration_months} months</p>
               </div>
             </div>
+            {loan.pricing_snapshot && (
+              <div className="mt-3 rounded-xl bg-blue-50 p-3 text-xs leading-6 text-[#062363]">
+                <p>
+                  {loan.pricing_snapshot.method === "reducing"
+                    ? "Reducing balance"
+                    : "Flat rate"}{" "}
+                  · Interest{" "}
+                  {formatCurrency(loan.pricing_snapshot.totalInterest)} · Fee{" "}
+                  {formatCurrency(loan.pricing_snapshot.feeAmount)}
+                </p>
+                <p className="font-semibold">
+                  Total {formatCurrency(loan.total_amount)} · Monthly{" "}
+                  {formatCurrency(loan.monthly_payment)} · Final{" "}
+                  {formatCurrency(loan.pricing_snapshot.finalPayment)}
+                </p>
+              </div>
+            )}
             {loanIsPayable(loan.status) && (
               <div className="mt-4 pt-4 border-t">
                 <div className="flex justify-between text-sm">
@@ -397,7 +425,13 @@ function LoansList({ loans, formatCurrency, getStatusBadge, onRepaymentSuccess }
                     {formatCurrency(loan.balance)}
                   </span>
                 </div>
-                <div className="mt-3 flex justify-end"><LoanRepaymentDialog loan={loan} remainingBalance={Number(loan.balance || 0)} onSuccess={onRepaymentSuccess} /></div>
+                <div className="mt-3 flex justify-end">
+                  <LoanRepaymentDialog
+                    loan={loan}
+                    remainingBalance={Number(loan.balance || 0)}
+                    onSuccess={onRepaymentSuccess}
+                  />
+                </div>
                 <div className="flex justify-between text-sm">
                   <span>Monthly Payment:</span>
                   <span>{formatCurrency(loan.monthly_payment)}</span>

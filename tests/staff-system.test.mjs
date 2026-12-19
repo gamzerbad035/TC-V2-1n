@@ -62,7 +62,7 @@ test("all five staff roles have explicit grants; unknown roles and lower/expired
 });
 const dbMock = `export function createAdminClient(){return {from(table){const s=globalThis.__staffTest;const filters=[];const q={select(){return q},eq(k,v){filters.push([k,v]);s.filters.push([table,k,v]);return q},order(){return q},maybeSingle:async()=>({data:(s.tables[table]||[]).find(r=>filters.every(([k,v])=>r[k]===v))||null,error:s.dbError}),single:async()=>({data:(s.tables[table]||[]).find(r=>filters.every(([k,v])=>r[k]===v))||null,error:s.dbError}),then(resolve){return resolve({data:(s.tables[table]||[]).filter(r=>filters.every(([k,v])=>r[k]===v)),error:s.dbError})}};return q;}}}
 export async function createClient(){const s=globalThis.__staffTest;return {auth:{getUser:async()=>({data:{user:s.user},error:s.authError}),getSession:async()=>({data:{session:s.native?{access_token:s.native}:null}}),mfa:{getAuthenticatorAssuranceLevel:async()=>({data:{currentLevel:s.aal},error:null})}}}}`;
-test("staff grants require the native session, current tenant identity, MFA, active licence, unchanged access version and allocated seat", async () => {
+test("staff grants require the native session, current tenant identity, active licence, unchanged access version and allocated seat", async () => {
   process.env.JWT_SECRET =
     "staff-test-secret-which-is-longer-than-32-characters";
   const s = {
@@ -153,7 +153,10 @@ test("staff grants require the native session, current tenant identity, MFA, act
       .setProtectedHeader({ alg: "HS256" })
       .sign(new TextEncoder().encode(process.env.JWT_SECRET));
     s.user.factors = [{ status: "verified", factor_type: "totp" }];
-    assert.equal(await m.getStaffSession(), null);
+    assert.ok(
+      await m.getStaffSession(),
+      "cooperative staff do not require a second factor",
+    );
     s.aal = "aal2";
     assert.ok(await m.getStaffSession());
     org.subscription_plan = "basic_monthly";
@@ -321,6 +324,22 @@ test("owner staff changes are tenant-scoped, owner-protected, validated and revo
     assert.equal(row.role, "auditor");
     assert.notEqual(row.permissions.session_version, "old");
     assert.notEqual(row.permissions.session_version, "forged");
+    const prior = row.permissions.session_version;
+    assert.equal(
+      (
+        await PATCH(
+          req({ duties: ["loan_officer", "auditor"] }),
+          params("staff-a"),
+        )
+      ).status,
+      200,
+    );
+    assert.deepEqual(row.permissions.duties, ["loan_officer", "auditor"]);
+    assert.notEqual(row.permissions.session_version, prior);
+    assert.equal(
+      (await PATCH(req({ duties: ["owner"] }), params("staff-a"))).status,
+      400,
+    );
     row.user_id = "owner";
     assert.equal(
       (await PATCH(req({ status: "suspended" }), params("staff-a"))).status,
@@ -514,4 +533,45 @@ test("legacy owner approval uses the atomic cooperative decision RPC and never t
   } finally {
     delete globalThis.__ownerLoan;
   }
+});
+
+test("one staff seat combines approved duties without inheriting all primary role privileges", async () => {
+  const p = await bundle("export * from './lib/staff-permissions'");
+  const a = {
+    role: "loan_officer",
+    duties: ["assessment", "auditor", "support"],
+  };
+  for (const grant of [
+    "members",
+    "loans",
+    "recommend",
+    "audit",
+    "support",
+    "reports",
+  ])
+    assert.ok(p.staffCan(a, grant));
+  assert.equal(p.staffCan(a, "decide_loans"), false);
+  assert.equal(
+    p.staffCan(
+      { role: "loan_officer", duties: ["auditor", "loan_officer"] },
+      "decide_loans",
+    ),
+    true,
+  );
+  assert.equal(
+    p.staffCan({ role: "cashier", duties: ["support"] }, "transactions"),
+    false,
+  );
+  assert.equal(
+    p.staffCan({ role: "cashier", duties: ["admin"] }, "support"),
+    false,
+  );
+  for (const invalid of [
+    [],
+    ["owner"],
+    ["admin", "cashier"],
+    ["support", "support"],
+    ["__proto__"],
+  ])
+    assert.equal(p.validDuties(invalid), false);
 });

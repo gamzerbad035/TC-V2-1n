@@ -13,7 +13,7 @@ import {
   type SupportPortal,
 } from "@/lib/support-policy";
 import { staffSeatUsage } from "@/lib/staff-seats";
-import { staffSubscriptionActive } from "@/lib/staff-permissions";
+import { staffCan, staffSubscriptionActive } from "@/lib/staff-permissions";
 import { supportAnswer } from "@/lib/support-ai";
 export async function supportIdentity(
   portal: SupportPortal,
@@ -28,7 +28,7 @@ export async function supportIdentity(
   if (jar.has("member_session")) return null;
   if (portal === "staff") {
     const s = await getStaffSession();
-    return s?.role === "admin"
+    return s && staffCan(s, "support")
       ? { id: s.staffDbId, name: s.fullName, org: s.organizationId, portal }
       : null;
   }
@@ -97,10 +97,9 @@ async function agents(actor: SupportIdentity, inbox: boolean) {
       .eq("status", "active"),
     db
       .from("cooperative_users")
-      .select("id,full_name,permissions,is_primary_admin")
+      .select("id,full_name,permissions,is_primary_admin,role")
       .eq("organization_id", scope.org)
-      .eq("status", "active")
-      .eq("role", "admin"),
+      .eq("status", "active"),
     db
       .from("organizations")
       .select(
@@ -125,6 +124,10 @@ async function agents(actor: SupportIdentity, inbox: boolean) {
       .filter(
         (x) =>
           allocated.allowedIds.includes(x.id) &&
+          staffCan(
+            { role: x.role, duties: x.permissions?.duties },
+            "support",
+          ) &&
           !x.permissions?.retired &&
           !x.is_primary_admin,
       )

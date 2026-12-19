@@ -20,9 +20,11 @@ export async function staffWorkspace(
   staffOnly = false,
   loanStatus = "all",
 ) {
-  if (!staffCan(session.role, section)) throw Error("Forbidden");
+  if (!staffCan(session, section)) throw Error("Forbidden");
   const db = createAdminClient();
   const org = session.organizationId;
+  const paymentDesk =
+    staffCan(session, "transactions") && !staffCan(session, "reports");
   const { data: organization, error: orgError } = await db
     .from("organizations")
     .select("subscription_plan")
@@ -33,7 +35,7 @@ export async function staffWorkspace(
   const since = new Date(Date.now() - policy.days * 86400000).toISOString();
   if (section === "overview" || section === "reports") {
     const specs: { label: string; query: PromiseLike<any> }[] = [];
-    if (staffCan(session.role, "members"))
+    if (staffCan(session, "members"))
       specs.push({
         label: "Members",
         query: db
@@ -42,7 +44,7 @@ export async function staffWorkspace(
           .eq("organization_id", org)
           .in("status", ["active", "approved"]),
       });
-    if (staffCan(session.role, "loans")) {
+    if (staffCan(session, "loans")) {
       specs.push({
         label: "Pending loans",
         query: db
@@ -60,7 +62,7 @@ export async function staffWorkspace(
           .in("status", ["active", "disbursed", "defaulted"]),
       });
     }
-    if (staffCan(session.role, "support"))
+    if (staffCan(session, "support"))
       specs.push({
         label: "Waiting support chats",
         query: db
@@ -70,26 +72,25 @@ export async function staffWorkspace(
           .eq("channel", "members")
           .eq("status", "waiting"),
       });
-    if (staffCan(session.role, "transactions")) {
+    if (staffCan(session, "transactions")) {
       let countQuery = db
         .from("transactions")
         .select("id", { count: "exact", head: true })
         .eq("organization_id", org)
         .eq("status", "completed")
         .gte("created_at", new Date(Date.now() - 30 * 86400000).toISOString());
-      if (session.role === "cashier")
+      if (paymentDesk)
         countQuery = countQuery
           .not("member_id", "is", null)
           .eq("transaction_type", "deposit");
       if ((await walletMode(org)) === "test") {
         specs.push({
-          label:
-            session.role === "cashier"
-              ? "Completed deposits · last 30 days"
-              : "Completed ledger entries · last 30 days",
+          label: paymentDesk
+            ? "Completed deposits · last 30 days"
+            : "Completed ledger entries · last 30 days",
           query: staffTestLedger(
             org,
-            session.role,
+            paymentDesk ? "cashier" : session.role,
             new Date(Date.now() - 30 * 86400000).toISOString(),
             1,
             true,
@@ -97,10 +98,9 @@ export async function staffWorkspace(
         });
       } else
         specs.push({
-          label:
-            session.role === "cashier"
-              ? "Completed deposits · last 30 days"
-              : "Completed ledger entries · last 30 days",
+          label: paymentDesk
+            ? "Completed deposits · last 30 days"
+            : "Completed ledger entries · last 30 days",
           query: countQuery,
         });
     }
@@ -117,10 +117,15 @@ export async function staffWorkspace(
     return { metrics: results, rows: [], count: 0, days: policy.days };
   }
   const canExport =
-    staffCan(session.role, "reports") && (section !== "audit" || policy.export);
+    staffCan(session, "reports") && (section !== "audit" || policy.export);
   if (section === "transactions" && (await walletMode(org)) === "test")
     return {
-      ...(await staffTestLedger(org, session.role, since, page)),
+      ...(await staffTestLedger(
+        org,
+        paymentDesk ? "cashier" : session.role,
+        since,
+        page,
+      )),
       page,
       pageSize: 25,
       days: policy.days,
@@ -172,7 +177,7 @@ export async function staffWorkspace(
       .eq("organization_id", org)
       .gte("created_at", since)
       .order("created_at", { ascending: false });
-    if (session.role === "cashier")
+    if (paymentDesk)
       query = query
         .not("member_id", "is", null)
         .eq("transaction_type", "deposit")

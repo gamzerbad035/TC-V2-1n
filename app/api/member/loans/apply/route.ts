@@ -1,5 +1,5 @@
 import { sendActivitySMS } from "@/lib/activity-sms";
-import { annualFlatLoanQuote } from "@/lib/loan-quote";
+import { productQuote } from "@/lib/loan-quote";
 import { type NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/server";
 import { getMemberSession } from "@/lib/member-auth";
@@ -145,25 +145,29 @@ export async function POST(request: NextRequest) {
       );
     if (
       (loanType.interest_type &&
-        !["flat", "fixed"].includes(loanType.interest_type)) ||
-      loanType.requires_collateral ||
-      Number(loanType.processing_fee_percent) > 0
+        !["flat", "fixed", "reducing"].includes(loanType.interest_type)) ||
+      loanType.requires_collateral
     )
       return NextResponse.json(
         {
           error:
-            "This product needs an administrator-assisted quote. Contact your cooperative before applying.",
+            "Contact your cooperative to review collateral or non-standard terms before applying.",
         },
         { status: 409 },
       );
     if (
       Number(loanType.num_guarantors_required) > 1 &&
-      (!body.guarantor2Name || !body.guarantor2Phone)
+      (typeof body.guarantor2Name !== "string" ||
+        !body.guarantor2Name.trim() ||
+        typeof body.guarantor2Phone !== "string" ||
+        body.guarantor2Phone.replace(/\D/g, "").length < 10 ||
+        body.guarantor2Phone.replace(/\D/g, "") ===
+          String(guarantorPhone).replace(/\D/g, ""))
     )
       return NextResponse.json(
         {
           error:
-            "This loan requires a second guarantor. Contact your cooperative for the assisted application.",
+            "Enter a different second guarantor’s name and valid phone number.",
         },
         { status: 400 },
       );
@@ -240,11 +244,7 @@ export async function POST(request: NextRequest) {
     // Calculate loan details
     let quote;
     try {
-      quote = annualFlatLoanQuote(
-        loanAmount,
-        Number(loanType.interest_rate),
-        durationMonths,
-      );
+      quote = productQuote(loanAmount, loanType, durationMonths);
     } catch {
       return NextResponse.json(
         {
@@ -254,6 +254,19 @@ export async function POST(request: NextRequest) {
         { status: 400 },
       );
     }
+    if (
+      (body.quoteReference !== undefined ||
+        quote.feeRate > 0 ||
+        quote.method === "reducing") &&
+      body.quoteReference !== quote.reference
+    )
+      return NextResponse.json(
+        {
+          error:
+            "Loan terms have changed. Reopen the application and review the updated repayment estimate.",
+        },
+        { status: 409 },
+      );
     const { totalAmount, monthlyPayment } = quote;
 
     // Prepare loan data
@@ -264,6 +277,7 @@ export async function POST(request: NextRequest) {
       loan_amount: loanAmount,
       interest_rate: loanType.interest_rate,
       duration_months: durationMonths,
+      pricing_snapshot: quote.snapshot,
       total_amount: totalAmount,
       monthly_payment: monthlyPayment,
       balance: totalAmount,
@@ -318,7 +332,7 @@ export async function POST(request: NextRequest) {
       member: member.id,
       event: "loan.applied",
       reference: loan.id,
-      amount: Number(loan.amount),
+      amount: Number(loan.loan_amount),
     });
     return NextResponse.json({
       success: true,
