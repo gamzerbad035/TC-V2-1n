@@ -495,3 +495,15 @@ a.fy-panel:hover{transform:translateY(-3px);box-shadow:0 14px 32px -16px #062363
   .fy-side>.fy-grow{flex:1}
 }
 .console-topbar input[type="search"]{padding:0 12px 0 42px}
+
+/* Only signed-in member pages render this navigation. */
+div:has(> .member-sidebar) { background: #f4f6fa; }
+@media (min-width:1280px) {
+  div:has(> .member-sidebar) { padding-left:16rem; }
+}
+body:has(.member-sidebar) [data-help-overlay] > button {
+  background: #0055e7;
+}
+body:has(.member-sidebar) [data-help-overlay] > button:hover {
+  background: #062363;
+}
