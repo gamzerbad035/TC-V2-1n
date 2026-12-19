@@ -1,4 +1,5 @@
 "use client";
+import { ProductGallery } from "@/components/shared/product-gallery";
 
 import { useEffect, useState, useRef } from "react";
 import { useRouter, useParams } from "next/navigation";
@@ -243,18 +244,26 @@ export default function ApplyServicePage() {
                 <CardDescription>{service.description}</CardDescription>
               </CardHeader>
               <CardContent className="space-y-6">
-                {service.image_url && (
-                  <div className="h-48 overflow-hidden rounded-lg">
-                    <img
-                      src={service.image_url || "/placeholder.svg"}
-                      alt={service.service_name}
-                      className="w-full h-full object-cover"
-                    />
-                  </div>
-                )}
+                <div className="px-4">
+                  <ProductGallery
+                    images={service.images}
+                    cover={service.image_url}
+                    name={service.service_name}
+                  />
+                </div>
 
                 <div className="grid gap-4 md:grid-cols-2">
-                  {service.price && (
+                  {Number(service.interest_rate) > 0 && (
+                    <div className="rounded-xl bg-blue-50 p-3 text-sm text-[#062363]">
+                      Listed rate · {service.interest_rate}%
+                    </div>
+                  )}
+                  {Number(service.repayment_period_months) > 0 && (
+                    <div className="rounded-xl bg-blue-50 p-3 text-sm text-[#062363]">
+                      Term · {service.repayment_period_months} months
+                    </div>
+                  )}
+                  {Number(service.price) > 0 && (
                     <div className="p-3 bg-muted rounded-lg">
                       <p className="text-sm text-muted-foreground">Price</p>
                       <p className="text-lg font-semibold text-primary">

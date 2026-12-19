@@ -1,3 +1,4 @@
+import { validPhotoUrl } from "@/lib/product-photo";
 import { z } from "zod";
 export const loanProductInput = z
   .object({
@@ -6,27 +7,27 @@ export const loanProductInput = z
     description: z.string().trim().max(5000).optional(),
     interest_rate: z.coerce.number().finite().min(0).max(100).multipleOf(0.01),
     interest_type: z
-      .enum(["flat", "fixed"])
-      .transform(() => "flat" as const)
+      .enum(["flat", "fixed", "reducing"])
+      .transform((v) => (v === "fixed" ? ("flat" as const) : v))
       .default("flat"),
     min_amount: z.coerce.number().finite().positive(),
     max_amount: z.coerce.number().finite().positive(),
     min_duration_months: z.coerce.number().int().min(1).max(600),
     max_duration_months: z.coerce.number().int().min(1).max(600),
-    processing_fee_percent: z.coerce.number().min(0).max(100).default(0),
+    processing_fee_percent: z.coerce
+      .number()
+      .min(0)
+      .max(100)
+      .multipleOf(0.01)
+      .default(0),
     requires_guarantor: z.boolean().default(false),
     num_guarantors_required: z.coerce.number().int().min(0).max(2).default(0),
     min_savings_percent: z.coerce.number().min(0).max(100).default(0),
     status: z.enum(["active", "inactive"]).default("active"),
     images: z
-      .array(
-        z
-          .string()
-          .url()
-          .refine((v) => /^https?:\/\//.test(v)),
-      )
+      .array(z.string().refine(validPhotoUrl, "Invalid product photo"))
       .max(4)
-      .default([]),
+      .optional(),
   })
   .refine(
     (v) =>

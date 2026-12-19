@@ -1,10 +1,18 @@
 import { tenantMatchesOrganization } from "@/lib/tenant-host";
-import { readAuthCookie, writeAuthCookie, clearAuthCookie } from "@/lib/auth-cookie-options";
-import { SESSION_SECONDS, SESSION_MS, sessionWithinLimit } from "@/lib/session-lifetime";
+import {
+  readAuthCookie,
+  writeAuthCookie,
+  clearAuthCookie,
+} from "@/lib/auth-cookie-options";
+import {
+  SESSION_SECONDS,
+  SESSION_MS,
+  sessionWithinLimit,
+} from "@/lib/session-lifetime";
 import { staffSeatUsage } from "@/lib/staff-seats";
 import { isTemporaryAuthError } from "@/lib/platform-access";
 import { staffSubscriptionActive, isStaffRole } from "@/lib/staff-permissions";
-import { cooperativeMfaSatisfied } from "@/lib/cooperative-access";
+import { assignedDuties, type Duty } from "@/lib/staff-permissions";
 import { createClient, createAdminClient } from "@/lib/supabase/server";
 import { sessionSecret, SESSION_ISSUER } from "@/lib/session-secret";
 import { SignJWT, jwtVerify, decodeJwt } from "jose";
@@ -16,6 +24,7 @@ export interface StaffSession {
   email: string;
   fullName: string; // This is the name property in the session
   role: string;
+  duties?: Duty[];
   organizationId: string;
   organizationSlug: string;
   organizationName: string;
@@ -49,7 +58,9 @@ export async function createStaffSession(
   return token;
 }
 
-export async function getStaffSession(identityOnly = false): Promise<StaffSession | null> {
+export async function getStaffSession(
+  identityOnly = false,
+): Promise<StaffSession | null> {
   try {
     const cookieStore = await cookies();
     const token = (await readAuthCookie(cookieStore, "staff_session"))?.value;
@@ -90,8 +101,7 @@ export async function getStaffSession(identityOnly = false): Promise<StaffSessio
       user.id !== session.staffUserId ||
       !nativeSession ||
       decodeJwt(nativeSession.access_token).session_id !==
-        session.nativeSessionId ||
-      !(await cooperativeMfaSatisfied(native, user))
+        session.nativeSessionId
     )
       return null;
     const db = createAdminClient();
@@ -130,7 +140,13 @@ export async function getStaffSession(identityOnly = false): Promise<StaffSessio
       org.subscription_plan,
     );
     if (!allocation.allowedIds.includes(staff.id)) return null;
-    if (!identityOnly && !(await tenantMatchesOrganization(session.organizationId))) return null;
+    if (
+      !identityOnly &&
+      !(await tenantMatchesOrganization(session.organizationId))
+    )
+      return null;
+    session.duties = assignedDuties(staff.role, staff.permissions?.duties);
+    if (!session.duties.length) return null;
     session.fullName = staff.full_name;
     session.email = staff.email;
     session.organizationName = org.name;

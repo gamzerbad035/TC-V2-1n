@@ -24,7 +24,13 @@ import {
   DialogDescription,
   DialogFooter,
 } from "@/components/ui/dialog";
-import { STAFF_ROLES, isStaffRole, staffPlan } from "@/lib/staff-permissions";
+import {
+  DUTIES,
+  dutyLabel,
+  dutyGrants,
+  type Duty,
+  staffPlan,
+} from "@/lib/staff-permissions";
 import { toast } from "sonner";
 interface Props {
   staff?: any[];
@@ -35,7 +41,7 @@ interface Props {
   currentUserId: string;
   plan?: string;
 }
-const blank = { full_name: "", email: "", phone: "", role: "loan_officer" };
+const blank = { full_name: "", email: "", phone: "", duties: [] as Duty[] };
 export function CooperativeStaffManagement({
   cooperativeId,
   currentUserId,
@@ -50,7 +56,7 @@ export function CooperativeStaffManagement({
     [filter, setFilter] = useState("all"),
     [error, setError] = useState(""),
     [change, setChange] = useState<any>(null),
-    [role, setRole] = useState(""),
+    [duties, setDuties] = useState<Duty[]>([]),
     [loginUrl, setLoginUrl] = useState("/staff/login");
   const busy = useRef(false);
   useEffect(() => {
@@ -76,7 +82,7 @@ export function CooperativeStaffManagement({
   const seats = data?.seats;
   const rows = staff.filter(
     (row: any) =>
-      (filter === "all" || row.role === filter) &&
+      (filter === "all" || row.duties?.includes(filter)) &&
       `${row.full_name} ${row.email}`
         .toLowerCase()
         .includes(search.toLowerCase()),
@@ -101,6 +107,8 @@ export function CooperativeStaffManagement({
   };
   const create = () =>
     run(async () => {
+      if (!form.duties.length)
+        throw Error("Select at least one responsibility.");
       const response = await fetch("/api/cooperative/staff", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -115,6 +123,8 @@ export function CooperativeStaffManagement({
   const update = () =>
     run(async () => {
       if (!change) return;
+      if (change.action === "role" && !duties.length)
+        throw Error("Select at least one responsibility.");
       const response = await fetch(`/api/cooperative/staff/${change.row.id}`, {
         method: change.action === "retire" ? "DELETE" : "PATCH",
         headers: { "Content-Type": "application/json" },
@@ -122,7 +132,9 @@ export function CooperativeStaffManagement({
           change.action === "retire"
             ? undefined
             : JSON.stringify(
-                change.action === "role" ? { role } : { status: change.action },
+                change.action === "role"
+                  ? { duties }
+                  : { status: change.action },
               ),
       });
       const result = await response.json();
@@ -176,7 +188,7 @@ export function CooperativeStaffManagement({
           },
           {
             label: "Defined responsibilities",
-            value: Object.keys(STAFF_ROLES).length,
+            value: Object.keys(DUTIES).length,
           },
         ].map((card) => (
           <div key={card.label} className="rounded-2xl border bg-white p-6">
@@ -185,23 +197,23 @@ export function CooperativeStaffManagement({
           </div>
         ))}
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-teal-950 p-6 text-white">
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-[#062363] p-6 text-white">
         <div>
-          <p className="text-xs uppercase tracking-wider text-teal-300">
+          <p className="text-xs uppercase tracking-wider text-blue-300">
             Staff access
           </p>
           <p className="mt-2 font-mono text-xl">{cooperativeId}</p>
-          <p className="mt-2 break-all text-xs text-teal-100">{loginUrl}</p>
-          <p className="mt-2 max-w-2xl text-xs leading-5 text-teal-200">
+          <p className="mt-2 break-all text-xs text-blue-100">{loginUrl}</p>
+          <p className="mt-2 max-w-2xl text-xs leading-5 text-blue-200">
             Staff use their own verified email and password. Setup links are
             emailed directly. Member passwords are separate. Suspending or
-            changing a role revokes previous staff sessions.
+            changing responsibilities revokes previous staff sessions.
           </p>
         </div>
         <Button
           variant="outline"
           onClick={copy}
-          className="bg-white text-teal-950"
+          className="bg-white text-blue-950"
         >
           <Copy className="mr-2 h-4 w-4" />
           Copy login instructions
@@ -275,13 +287,13 @@ export function CooperativeStaffManagement({
             className="max-w-xs"
           />
           <select
-            aria-label="Filter staff role"
+            aria-label="Filter staff responsibilities"
             value={filter}
             onChange={(event) => setFilter(event.target.value)}
             className="rounded-md border bg-white px-3 text-sm"
           >
-            <option value="all">All roles</option>
-            {Object.entries(STAFF_ROLES).map(([key, value]) => (
+            <option value="all">All responsibilities</option>
+            {Object.entries(DUTIES).map(([key, value]) => (
               <option key={key} value={key}>
                 {value.label}
               </option>
@@ -289,7 +301,7 @@ export function CooperativeStaffManagement({
           </select>
           <Link
             href="/auth/cooperative/staff-monitoring"
-            className="ml-auto self-center text-sm text-teal-800 underline"
+            className="ml-auto self-center text-sm text-blue-800 underline"
           >
             Staff activity & assessments
           </Link>
@@ -339,22 +351,21 @@ export function CooperativeStaffManagement({
                         <p>
                           {protectedAccount
                             ? "Cooperative owner"
-                            : isStaffRole(row.role)
-                              ? STAFF_ROLES[
-                                  row.role as keyof typeof STAFF_ROLES
-                                ].label
-                              : "Unsupported legacy role"}
+                            : row.duties?.length
+                              ? dutyLabel(row.duties)
+                              : "No assigned tasks"}
                         </p>
-                        <p className="mt-1 text-xs text-slate-400">
-                          {!protectedAccount && isStaffRole(row.role)
-                            ? STAFF_ROLES[row.role as keyof typeof STAFF_ROLES]
-                                .description
-                            : ""}
-                        </p>
+                        {!protectedAccount && row.duties?.length > 0 && (
+                          <p className="mt-1 text-xs text-slate-500">
+                            {dutyGrants(row.duties).includes("decide_loans")
+                              ? "Can approve or decline loans"
+                              : "No loan decisions"}
+                          </p>
+                        )}
                       </td>
                       <td className="p-4">
                         <span
-                          className={`rounded-full px-3 py-1 text-xs ${row.status === "active" && !row.retired ? "bg-teal-50 text-teal-800" : "bg-slate-100 text-slate-500"}`}
+                          className={`rounded-full px-3 py-1 text-xs ${row.status === "active" && !row.retired ? "bg-blue-50 text-blue-800" : "bg-slate-100 text-slate-500"}`}
                         >
                           {row.retired
                             ? "Retired"
@@ -386,12 +397,12 @@ export function CooperativeStaffManagement({
                               variant="outline"
                               disabled={pending}
                               onClick={() => {
-                                setRole(row.role);
+                                setDuties(row.duties || []);
                                 setChange({ row, action: "role" });
                                 setError("");
                               }}
                             >
-                              Change role
+                              Edit responsibilities
                             </Button>
                             <Button
                               size="sm"
@@ -452,9 +463,9 @@ export function CooperativeStaffManagement({
         )}
       </section>
       <section className="grid gap-4 md:grid-cols-3 xl:grid-cols-5">
-        {Object.entries(STAFF_ROLES).map(([key, value]) => (
+        {Object.entries(DUTIES).map(([key, value]) => (
           <div key={key} className="rounded-xl border bg-white p-5">
-            <ShieldCheck className="mb-3 h-5 w-5 text-teal-700" />
+            <ShieldCheck className="mb-3 h-5 w-5 text-blue-700" />
             <h3 className="text-sm font-semibold">{value.label}</h3>
             <p className="mt-2 text-xs leading-5 text-slate-500">
               {value.description}
@@ -468,7 +479,7 @@ export function CooperativeStaffManagement({
           if (!busy.current) setOpen(value);
         }}
       >
-        <DialogContent>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>Add staff access</DialogTitle>
             <DialogDescription>
@@ -500,27 +511,14 @@ export function CooperativeStaffManagement({
                 />
               </div>
             ))}
-            <div className="space-y-2">
-              <Label htmlFor="new-staff-role">Responsibility</Label>
-              <select
-                id="new-staff-role"
-                value={form.role}
-                disabled={pending}
-                onChange={(event) =>
-                  setForm({ ...form, role: event.target.value })
-                }
-                className="w-full rounded-md border p-2"
-              >
-                {Object.entries(STAFF_ROLES).map(([key, value]) => (
-                  <option key={key} value={key}>
-                    {value.label}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <Responsibilities
+              value={form.duties}
+              disabled={pending}
+              set={(duties) => setForm({ ...form, duties })}
+            />
             <p className="text-xs text-slate-500">
-              The setup link can also reset an existing CoovantaOS login for this
-              email. Only its recipient can complete setup.
+              The setup link can also reset an existing CoovantaOS login for
+              this email. Only its recipient can complete setup.
             </p>
             {error && (
               <p role="alert" className="text-sm text-red-700">
@@ -551,7 +549,7 @@ export function CooperativeStaffManagement({
           if (!value && !busy.current) setChange(null);
         }}
       >
-        <DialogContent>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>
               {change?.action === "invite"
@@ -559,7 +557,7 @@ export function CooperativeStaffManagement({
                 : change?.action === "retire"
                   ? "Retire staff access"
                   : change?.action === "role"
-                    ? "Change responsibility"
+                    ? "Edit responsibilities"
                     : "Confirm access change"}
             </DialogTitle>
             <DialogDescription>
@@ -568,20 +566,11 @@ export function CooperativeStaffManagement({
           </DialogHeader>
           {change?.action === "role" ? (
             <div className="space-y-2">
-              <Label htmlFor="change-staff-role">New responsibility</Label>
-              <select
-                id="change-staff-role"
-                className="w-full rounded-md border p-2"
-                value={role}
+              <Responsibilities
+                value={duties}
                 disabled={pending}
-                onChange={(event) => setRole(event.target.value)}
-              >
-                {Object.entries(STAFF_ROLES).map(([key, value]) => (
-                  <option key={key} value={key}>
-                    {value.label}
-                  </option>
-                ))}
-              </select>
+                set={setDuties}
+              />
               <p className="text-sm text-slate-500">
                 Existing staff sessions will stop working. The staff member must
                 sign in again.
@@ -623,5 +612,109 @@ export function CooperativeStaffManagement({
         </DialogContent>
       </Dialog>
     </div>
+  );
+}
+
+function Responsibilities({
+  value,
+  set,
+  disabled,
+}: {
+  value: Duty[];
+  set: (v: Duty[]) => void;
+  disabled: boolean;
+}) {
+  const access = dutyGrants(value);
+  return (
+    <fieldset disabled={disabled} className="space-y-3">
+      <legend className="font-semibold text-[#062363]">
+        Responsibilities · {value.length} selected
+      </legend>
+      <p className="text-xs text-slate-600">
+        Choose one or more duties for this staff seat. Operations administrator
+        includes every duty and is selected on its own.
+      </p>
+      <div className="grid gap-2 sm:grid-cols-2">
+        {(
+          [
+            "support",
+            "cashier",
+            "assessment",
+            "loan_officer",
+            "account_officer",
+            "auditor",
+            "admin",
+          ] as Duty[]
+        ).map((k) => {
+          const checked = value.includes(k);
+          return (
+            <label
+              key={k}
+              className={
+                "flex cursor-pointer items-start gap-3 rounded-xl border p-3 " +
+                (checked ? "border-blue-500 bg-blue-50" : "bg-white")
+              }
+            >
+              <input
+                type="checkbox"
+                className="mt-1 size-4 shrink-0 accent-blue-700"
+                checked={checked}
+                onChange={() =>
+                  set(
+                    checked
+                      ? value.filter((v) => v !== k)
+                      : k === "admin"
+                        ? [k]
+                        : [...value.filter((v) => v !== "admin"), k],
+                  )
+                }
+              />
+              <span>
+                <span className="block text-sm font-medium">
+                  {DUTIES[k].label}
+                </span>
+                <span className="mt-1 block text-xs leading-5 text-slate-600">
+                  {DUTIES[k].description}
+                </span>
+              </span>
+            </label>
+          );
+        })}
+      </div>
+      {value.length > 0 && (
+        <div
+          className="rounded-xl bg-slate-50 p-3 text-xs leading-5 text-slate-700"
+          aria-live="polite"
+        >
+          <strong>Combined access</strong>
+          <p>
+            {access
+              .map(
+                (k) =>
+                  ({
+                    overview: "Overview",
+                    support: "Live support",
+                    members: "Members",
+                    loans: "Loan records",
+                    recommend: "Assessments",
+                    decide_loans: "Loan decisions",
+                    transactions: access.includes("reports")
+                      ? "Transactions"
+                      : "Verified deposits",
+                    audit: "Activity history",
+                    reports: "Reports and exports",
+                  })[k],
+              )
+              .join(" · ")}
+          </p>
+          {access.includes("decide_loans") && (
+            <p className="mt-1 font-medium text-amber-800">
+              This staff member can approve or decline loans. Only the owner can
+              release funds.
+            </p>
+          )}
+        </div>
+      )}
+    </fieldset>
   );
 }

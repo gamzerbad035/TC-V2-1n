@@ -56,7 +56,30 @@ import {
   ImageIcon,
 } from "lucide-react";
 import { toast } from "sonner";
-import Image from "next/image";
+import { LoanQuotePreview } from "@/components/shared/loan-quote-preview";
+// Keep the original 5 MB input limit while sending smaller requests to the server.
+async function uploadPhoto(file: File) {
+  if (file.size < 3500000) return file;
+  const source = await createImageBitmap(file);
+  try {
+    const canvas = document.createElement("canvas");
+    const scale = Math.min(1, 1600 / Math.max(source.width, source.height));
+    canvas.width = Math.max(1, Math.round(source.width * scale));
+    canvas.height = Math.max(1, Math.round(source.height * scale));
+    const context = canvas.getContext("2d");
+    if (!context) throw Error("Unable to prepare image.");
+    context.drawImage(source, 0, 0, canvas.width, canvas.height);
+    return new Promise<Blob>((resolve, reject) =>
+      canvas.toBlob(
+        (b) => (b ? resolve(b) : reject(Error("Try a smaller image."))),
+        "image/webp",
+        0.86,
+      ),
+    );
+  } finally {
+    source.close();
+  }
+}
 
 interface LoanType {
   id: string;
@@ -109,6 +132,9 @@ export function ProductsServicesManager({ organizationId }: Props) {
     id: string;
   } | null>(null);
 
+  const [loanImages, setLoanImages] = useState<string[]>([]);
+  const [loanUploading, setLoanUploading] = useState(false);
+  const loanFileInputRef = useRef<HTMLInputElement>(null);
   // Loan form state
   const [loanDialogOpen, setLoanDialogOpen] = useState(false);
   const [editingLoan, setEditingLoan] = useState<LoanType | null>(null);
@@ -164,14 +190,18 @@ export function ProductsServicesManager({ organizationId }: Props) {
       return;
     }
 
-    const filesToUpload = Array.from(files).slice(0, remainingSlots);
+    if (files.length > remainingSlots) {
+      toast.error("Select up to " + remainingSlots + " more photos.");
+      return;
+    }
+    const filesToUpload = Array.from(files);
     setUploading(true);
 
     try {
       const uploadPromises = filesToUpload.map(async (file) => {
         // Validate file type
-        if (!file.type.startsWith("image/")) {
-          throw new Error(`${file.name} is not an image file`);
+        if (!["image/jpeg", "image/webp", "image/png"].includes(file.type)) {
+          throw new Error(`${file.name} must be a JPEG, WebP or PNG file`);
         }
         // Validate file size (max 5MB)
         if (file.size > 5 * 1024 * 1024) {
@@ -179,7 +209,7 @@ export function ProductsServicesManager({ organizationId }: Props) {
         }
 
         const formData = new FormData();
-        formData.append("file", file);
+        formData.append("file", await uploadPhoto(file), "product");
 
         const response = await fetch("/api/upload", {
           method: "POST",
@@ -187,15 +217,29 @@ export function ProductsServicesManager({ organizationId }: Props) {
         });
 
         if (!response.ok) {
-          const error = await response.json();
-          throw new Error(error.error || "Upload failed");
+          const error = await response.json().catch(() => ({}));
+          throw new Error(
+            error.error ||
+              "Unable to upload. Try a smaller photo or sign in again.",
+          );
         }
 
         const { url } = await response.json();
         return url;
       });
 
-      const uploadedUrls = await Promise.all(uploadPromises);
+      const results = await Promise.allSettled(uploadPromises);
+      const uploadedUrls = results.flatMap((r) =>
+        r.status === "fulfilled" ? [r.value] : [],
+      );
+      const failure = results.find((r) => r.status === "rejected");
+      if (failure)
+        toast.error(
+          failure.reason instanceof Error
+            ? failure.reason.message
+            : "Could not upload one or more photos.",
+        );
+      if (!uploadedUrls.length) return;
       setImages([...currentImages, ...uploadedUrls]);
       toast.success(`${uploadedUrls.length} image(s) uploaded successfully`);
     } catch (error) {
@@ -207,28 +251,8 @@ export function ProductsServicesManager({ organizationId }: Props) {
     }
   };
 
-  const handleRemoveImage = async (
-    url: string,
-    currentImages: string[],
-    setImages: (images: string[]) => void,
-  ) => {
-    try {
-      // Delete from blob storage
-      await fetch("/api/upload/delete", {
-        method: "DELETE",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url }),
-      });
-
-      setImages(currentImages.filter((img) => img !== url));
-      toast.success("Image removed");
-    } catch (error) {
-      // Still remove from local state even if delete fails
-      setImages(currentImages.filter((img) => img !== url));
-    }
-  };
-
   const resetLoanForm = () => {
+    setLoanImages([]);
     setLoanForm({
       name: "",
       code: "",
@@ -283,7 +307,7 @@ export function ProductsServicesManager({ organizationId }: Props) {
       min_savings_percent: loan.min_savings_percent || 0,
       status: loan.status,
     });
-    setServiceImages(loan.images || []);
+    setLoanImages(loan.images || []);
     setLoanDialogOpen(true);
   };
 
@@ -302,7 +326,11 @@ export function ProductsServicesManager({ organizationId }: Props) {
       status: service.status,
     });
     setServiceImages(
-      service.image_url ? [service.image_url] : service.images || [],
+      service.images?.length
+        ? service.images
+        : service.image_url
+          ? [service.image_url]
+          : [],
     );
     setServiceDialogOpen(true);
   };
@@ -401,6 +429,7 @@ export function ProductsServicesManager({ organizationId }: Props) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...loanForm,
+          images: loanImages,
           name: loanForm.name.trim(),
           code: loanForm.code?.trim().toUpperCase() || undefined,
           description: loanForm.description?.trim() || undefined,
@@ -565,23 +594,24 @@ export function ProductsServicesManager({ organizationId }: Props) {
     fileInputRef: React.RefObject<HTMLInputElement>;
   }) => (
     <div className="space-y-3">
-      <Label>Product Images (Max {MAX_IMAGES})</Label>
-      <div className="grid grid-cols-2 gap-3">
+      <Label>Product photos · up to {MAX_IMAGES}</Label>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {images.map((url, index) => (
           <div
             key={index}
             className="relative group aspect-video rounded-lg overflow-hidden border"
           >
-            <Image
+            <img
               src={url || "/placeholder.svg"}
               alt={`Product image ${index + 1}`}
-              fill
-              className="object-cover"
+              className="size-full object-contain"
             />
             <button
               type="button"
-              onClick={() => handleRemoveImage(url, images, setImages)}
-              className="absolute top-1 right-1 p-1 bg-destructive text-destructive-foreground rounded-full opacity-0 group-hover:opacity-100 transition-opacity"
+              aria-label={"Remove photo " + (index + 1)}
+              disabled={uploading}
+              onClick={() => setImages(images.filter((_, i) => i !== index))}
+              className="absolute top-1 right-1 p-1 bg-destructive text-destructive-foreground rounded-full shadow-sm"
             >
               <X className="h-4 w-4" />
             </button>
@@ -608,7 +638,7 @@ export function ProductsServicesManager({ organizationId }: Props) {
       <input
         ref={fileInputRef}
         type="file"
-        accept="image/*"
+        accept="image/jpeg,image/webp,image/png"
         multiple
         className="hidden"
         onChange={(e) =>
@@ -616,7 +646,8 @@ export function ProductsServicesManager({ organizationId }: Props) {
         }
       />
       <p className="text-xs text-muted-foreground">
-        {images.length}/{MAX_IMAGES} images uploaded. Max 5MB per image.
+        {images.length}/{MAX_IMAGES} photos · JPEG, PNG or WebP, up to 5 MB
+        each. The first photo is the cover.
       </p>
     </div>
   );
@@ -634,7 +665,7 @@ export function ProductsServicesManager({ organizationId }: Props) {
         </p>
       )}
       <Tabs defaultValue="loans" className="w-full">
-        <TabsList className="grid w-full grid-cols-2">
+        <TabsList className="grid h-auto w-full grid-cols-2 [&_button]:h-auto [&_button]:whitespace-normal [&_button]:py-2 max-sm:[&_button]:text-xs max-sm:[&_svg]:hidden">
           <TabsTrigger value="loans" className="flex items-center gap-2">
             <CreditCard className="h-4 w-4" />
             Loan Products ({loans.length})
@@ -647,7 +678,7 @@ export function ProductsServicesManager({ organizationId }: Props) {
 
         {/* Loan Products Tab */}
         <TabsContent value="loans" className="space-y-6">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="text-xl font-semibold">Loan Products</h2>
               <p className="text-sm text-muted-foreground">
@@ -657,6 +688,7 @@ export function ProductsServicesManager({ organizationId }: Props) {
             <Dialog
               open={loanDialogOpen}
               onOpenChange={(open) => {
+                if (loanUploading || loanLoading) return;
                 setLoanDialogOpen(open);
                 if (!open) resetLoanForm();
               }}
@@ -667,18 +699,29 @@ export function ProductsServicesManager({ organizationId }: Props) {
                   Add Loan Product
                 </Button>
               </DialogTrigger>
-              <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+              <DialogContent className="w-[calc(100%-1.25rem)] max-h-[90dvh] overflow-y-auto rounded-2xl bg-white sm:max-w-3xl [&_input]:min-w-0 [&_input]:bg-white [&_label]:leading-5 [&_[data-slot=select-trigger]]:w-full">
                 <DialogHeader>
                   <DialogTitle>
                     {editingLoan ? "Edit Loan Product" : "Create Loan Product"}
                   </DialogTitle>
                   <DialogDescription>
-                    Configure the loan product terms and requirements
+                    Set the borrowing limits and check the repayment example
+                    before publishing. For savings contributions, use Savings
+                    programmes.
                   </DialogDescription>
                 </DialogHeader>
 
                 <div className="grid gap-6 py-4">
-                  <div className="grid grid-cols-2 gap-4">
+                  <ImageUploadSection
+                    images={loanImages}
+                    setImages={setLoanImages}
+                    uploading={loanUploading}
+                    setUploading={setLoanUploading}
+                    fileInputRef={
+                      loanFileInputRef as React.RefObject<HTMLInputElement>
+                    }
+                  />
+                  <div className="grid gap-4 sm:grid-cols-2">
                     <div className="space-y-2">
                       <Label htmlFor="loan-name">Product Name *</Label>
                       <Input
@@ -721,14 +764,14 @@ export function ProductsServicesManager({ organizationId }: Props) {
                     />
                   </div>
 
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className="grid gap-4 sm:grid-cols-2">
                     <div className="space-y-2">
-                      <Label htmlFor="interest-rate">Interest Rate (%)</Label>
+                      <Label htmlFor="interest-rate">Annual interest (%)</Label>
                       <Input
                         id="interest-rate"
                         type="number"
                         min="0"
-                        step="0.1"
+                        step="0.01"
                         value={loanForm.interest_rate}
                         onChange={(e) =>
                           setLoanForm({
@@ -740,7 +783,7 @@ export function ProductsServicesManager({ organizationId }: Props) {
                       />
                     </div>
                     <div className="space-y-2">
-                      <Label htmlFor="interest-type">Interest Type</Label>
+                      <Label htmlFor="interest-type">Calculation method</Label>
                       <Select
                         value={loanForm.interest_type}
                         onValueChange={(value) =>
@@ -760,7 +803,7 @@ export function ProductsServicesManager({ organizationId }: Props) {
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className="grid gap-4 sm:grid-cols-2">
                     <div className="space-y-2">
                       <Label htmlFor="min-amount">Minimum Amount (₦)</Label>
                       <Input
@@ -793,7 +836,7 @@ export function ProductsServicesManager({ organizationId }: Props) {
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className="grid gap-4 sm:grid-cols-2">
                     <div className="space-y-2">
                       <Label htmlFor="min-duration">
                         Min Duration (Months)
@@ -832,14 +875,14 @@ export function ProductsServicesManager({ organizationId }: Props) {
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className="grid gap-4 sm:grid-cols-2">
                     <div className="space-y-2">
-                      <Label htmlFor="processing-fee">Processing Fee (%)</Label>
+                      <Label htmlFor="processing-fee">One-time fee (%)</Label>
                       <Input
                         id="processing-fee"
                         type="number"
                         min="0"
-                        step="0.1"
+                        step="0.01"
                         value={loanForm.processing_fee_percent}
                         onChange={(e) =>
                           setLoanForm({
@@ -852,6 +895,18 @@ export function ProductsServicesManager({ organizationId }: Props) {
                     </div>
                   </div>
 
+                  <LoanQuotePreview
+                    example
+                    principal={Math.min(
+                      loanForm.max_amount,
+                      Math.max(loanForm.min_amount, 100000),
+                    )}
+                    months={Math.min(
+                      loanForm.max_duration_months,
+                      Math.max(loanForm.min_duration_months, 12),
+                    )}
+                    terms={loanForm}
+                  />
                   <div className="flex items-center justify-between rounded-lg border p-4">
                     <div className="space-y-0.5">
                       <Label>Requires Guarantor</Label>
@@ -878,6 +933,7 @@ export function ProductsServicesManager({ organizationId }: Props) {
                       </Label>
                       <Input
                         id="num-guarantors"
+                        max="2"
                         type="number"
                         min="1"
                         value={loanForm.num_guarantors_required}
@@ -914,11 +970,18 @@ export function ProductsServicesManager({ organizationId }: Props) {
                 <div className="flex justify-end gap-3">
                   <Button
                     variant="outline"
-                    onClick={() => setLoanDialogOpen(false)}
+                    disabled={loanUploading || loanLoading}
+                    onClick={() => {
+                      resetLoanForm();
+                      setLoanDialogOpen(false);
+                    }}
                   >
                     Cancel
                   </Button>
-                  <Button onClick={handleSaveLoan} disabled={loanLoading}>
+                  <Button
+                    onClick={handleSaveLoan}
+                    disabled={loanLoading || loanUploading}
+                  >
                     {loanLoading
                       ? "Saving..."
                       : editingLoan
@@ -960,11 +1023,10 @@ export function ProductsServicesManager({ organizationId }: Props) {
                         <div className="flex items-center gap-3">
                           {loan.images && loan.images[0] ? (
                             <div className="relative h-10 w-10 rounded overflow-hidden">
-                              <Image
+                              <img
                                 src={loan.images[0] || "/placeholder.svg"}
                                 alt={loan.name}
-                                fill
-                                className="object-cover"
+                                className="size-full object-contain"
                               />
                             </div>
                           ) : (
@@ -983,10 +1045,13 @@ export function ProductsServicesManager({ organizationId }: Props) {
                         </div>
                       </TableCell>
                       <TableCell>
-                        {loan.interest_rate}%{" "}
+                        {loan.interest_rate}% p.a.{" "}
                         {loan.interest_type === "reducing"
                           ? "(Reducing)"
                           : "(Flat)"}
+                        <span className="block text-xs text-slate-500">
+                          {loan.processing_fee_percent || 0}% one-time fee
+                        </span>
                       </TableCell>
                       <TableCell>
                         ₦{loan.min_amount.toLocaleString()} - ₦
@@ -1036,7 +1101,7 @@ export function ProductsServicesManager({ organizationId }: Props) {
 
         {/* Other Services Tab */}
         <TabsContent value="services" className="space-y-6">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="text-xl font-semibold">Other Services</h2>
               <p className="text-sm text-muted-foreground">
@@ -1046,6 +1111,7 @@ export function ProductsServicesManager({ organizationId }: Props) {
             <Dialog
               open={serviceDialogOpen}
               onOpenChange={(open) => {
+                if (serviceImageUploading || serviceLoading) return;
                 setServiceDialogOpen(open);
                 if (!open) resetServiceForm();
               }}
@@ -1056,13 +1122,15 @@ export function ProductsServicesManager({ organizationId }: Props) {
                   Add Service
                 </Button>
               </DialogTrigger>
-              <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+              <DialogContent className="w-[calc(100%-1.25rem)] max-h-[90dvh] overflow-y-auto rounded-2xl bg-white sm:max-w-3xl [&_input]:min-w-0 [&_input]:bg-white [&_label]:leading-5 [&_[data-slot=select-trigger]]:w-full">
                 <DialogHeader>
                   <DialogTitle>
                     {editingService ? "Edit Service" : "Create Service"}
                   </DialogTitle>
                   <DialogDescription>
-                    Configure the service details and requirements
+                    Show members what is included and how to apply. For a
+                    service with interest, state the rate period and calculation
+                    in the description.
                   </DialogDescription>
                 </DialogHeader>
 
@@ -1077,7 +1145,7 @@ export function ProductsServicesManager({ organizationId }: Props) {
                     }
                   />
 
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className="grid gap-4 sm:grid-cols-2">
                     <div className="space-y-2">
                       <Label htmlFor="service-name">Service Name *</Label>
                       <Input
@@ -1132,7 +1200,7 @@ export function ProductsServicesManager({ organizationId }: Props) {
                     />
                   </div>
 
-                  <div className="grid grid-cols-3 gap-4">
+                  <div className="grid gap-4 sm:grid-cols-3">
                     <div className="space-y-2">
                       <Label htmlFor="service-price">Price/Fee (₦)</Label>
                       <Input
@@ -1150,13 +1218,13 @@ export function ProductsServicesManager({ organizationId }: Props) {
                     </div>
                     <div className="space-y-2">
                       <Label htmlFor="service-interest">
-                        Interest Rate (%)
+                        Interest rate (%)
                       </Label>
                       <Input
                         id="service-interest"
                         type="number"
                         min="0"
-                        step="0.1"
+                        step="0.01"
                         value={serviceForm.interest_rate}
                         onChange={(e) =>
                           setServiceForm({
@@ -1260,7 +1328,11 @@ export function ProductsServicesManager({ organizationId }: Props) {
                 <div className="flex justify-end gap-3">
                   <Button
                     variant="outline"
-                    onClick={() => setServiceDialogOpen(false)}
+                    disabled={serviceImageUploading || serviceLoading}
+                    onClick={() => {
+                      resetServiceForm();
+                      setServiceDialogOpen(false);
+                    }}
                   >
                     Cancel
                   </Button>
@@ -1308,13 +1380,12 @@ export function ProductsServicesManager({ organizationId }: Props) {
                     <TableRow key={service.id}>
                       <TableCell>
                         <div className="flex items-center gap-3">
-                          {service.images && service.images[0] ? (
+                          {service.images?.[0] || service.image_url ? (
                             <div className="relative h-10 w-10 rounded overflow-hidden">
-                              <Image
-                                src={service.images[0] || "/placeholder.svg"}
+                              <img
+                                src={service.images?.[0] || service.image_url}
                                 alt={service.service_name}
-                                fill
-                                className="object-cover"
+                                className="size-full object-contain"
                               />
                             </div>
                           ) : (

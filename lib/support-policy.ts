@@ -59,7 +59,7 @@ export const SUPPORT_QUESTIONS = [
   {
     question: "How do staff help members?",
     answer:
-      "The cooperative owner and Operations administrators can handle member conversations in Live support. Owners can assign a conversation to an eligible Operations administrator by name.",
+      "Cooperative owners and staff with Member support access can handle live conversations. Owners can assign conversations to eligible staff by name.",
   },
   {
     question: "Why is a feature locked?",

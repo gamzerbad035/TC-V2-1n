@@ -1,4 +1,5 @@
 "use client";
+import { type Duty, dutyLabel, DUTIES } from "@/lib/staff-permissions";
 import { SectionLoading } from "@/components/shared/page-loading";
 import {
   LoanAssessments,
@@ -95,6 +96,7 @@ function status(value: string) {
 export function StaffWorkspace({
   section,
   role,
+  duties,
   name,
   organizationName,
   endpoint = "/api/staff/workspace",
@@ -102,6 +104,7 @@ export function StaffWorkspace({
 }: {
   section: StaffSection;
   role: string;
+  duties?: Duty[];
   name: string;
   organizationName: string;
   endpoint?: string;
@@ -117,7 +120,7 @@ export function StaffWorkspace({
     [error, setError] = useState("");
   const [loanStatus, setLoanStatus] = useState("pending");
   const [confirmed, setConfirmed] = useState(false);
-  const canDecide = staffCan(role, "decide_loans");
+  const canDecide = staffCan({ role: role, duties }, "decide_loans");
   const {
     data: review,
     error: reviewError,
@@ -307,7 +310,9 @@ export function StaffWorkspace({
                         },
                       ] as const
                     )
-                      .filter((item) => staffCan(role, item.section))
+                      .filter((item) =>
+                        staffCan({ role: role, duties }, item.section),
+                      )
                       .map((item) => (
                         <Link
                           key={item.href}
@@ -328,10 +333,18 @@ export function StaffWorkspace({
                     Your responsibility
                   </p>
                   <h2 className="mt-3 text-lg font-semibold">
-                    {isStaffRole(role) ? STAFF_ROLES[role].label : "Staff"}
+                    {duties
+                      ? dutyLabel(duties)
+                      : isStaffRole(role)
+                        ? STAFF_ROLES[role].label
+                        : "Staff"}
                   </h2>
                   <p className="mt-3 text-sm leading-6 text-teal-100">
-                    {isStaffRole(role) ? STAFF_ROLES[role].description : ""}
+                    {duties
+                      ? duties.map((d) => DUTIES[d].description).join(" ")
+                      : isStaffRole(role)
+                        ? STAFF_ROLES[role].description
+                        : ""}
                   </p>
                   <p className="mt-5 border-t border-white/15 pt-4 text-xs leading-5 text-teal-200">
                     Approval, funding and repayment are separate actions. Your
@@ -471,7 +484,7 @@ export function StaffWorkspace({
                             <td className="px-5 py-4">{status(row.status)}</td>
                             <td className="px-5 py-4">
                               {row.status === "pending" &&
-                              staffCan(role, "recommend") ? (
+                              staffCan({ role: role, duties }, "recommend") ? (
                                 <Button
                                   variant="outline"
                                   size="sm"
@@ -494,9 +507,10 @@ export function StaffWorkspace({
                                     : "Read only"}
                                 </span>
                               )}
-                              {staffCan(role, "recommend") && (
-                                <LoanAssessmentHistory loanId={row.id} />
-                              )}
+                              {staffCan(
+                                { role: role, duties },
+                                "recommend",
+                              ) && <LoanAssessmentHistory loanId={row.id} />}
                             </td>
                           </>
                         ) : section === "transactions" ? (

@@ -13,6 +13,7 @@ test("A conversation has one ticket, retries preserve closure and a later custom
           "20261217121000_whatsapp_inbox",
           "20261218161000_support_officers",
           "20261219095500_email_tickets",
+          "20261219150000_random_ticket_references",
         ]
           .map((m) => readFileSync("supabase/migrations/" + m + ".sql", "utf8"))
           .join("\n"),
@@ -49,6 +50,7 @@ test("A conversation has one ticket, retries preserve closure and a later custom
         )
       ).n;
     const id = await receive("one");
+    assert.match(String(id), /^[1-9][0-9]{8}$/);
     assert.equal(id, await receive("one"));
     const version = await one(
       "select updated_at::text as stamp from desk_tickets where id=$1",

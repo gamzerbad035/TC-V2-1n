@@ -1,4 +1,8 @@
-import { flatLoanInstallments, loanInstallmentDate } from "@/lib/loan-quote";
+import {
+  productQuote,
+  flatLoanInstallments,
+  loanInstallmentDate,
+} from "@/lib/loan-quote";
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/server";
 import { getMemberSession } from "@/lib/member-auth";
@@ -139,11 +143,36 @@ export async function POST(request: NextRequest) {
         },
         { status: 409 },
       );
-    const scheduleItems = flatLoanInstallments(
-      principal,
-      totalAmount,
-      months,
-    ).map((item) => {
+    const saved = loan.pricing_snapshot;
+    const agreed = saved
+      ? productQuote(
+          principal,
+          {
+            interest_type: saved.method,
+            interest_rate: saved.annualRate,
+            processing_fee_percent: saved.feeRate,
+          },
+          months,
+        )
+      : null;
+    if (
+      agreed &&
+      (saved.version !== 1 ||
+        agreed.totalAmount !== totalAmount ||
+        agreed.feeAmount !== saved.feeAmount ||
+        agreed.totalInterest !== saved.totalInterest)
+    )
+      return NextResponse.json(
+        { error: "Recorded totals require cooperative review." },
+        { status: 409 },
+      );
+    const rows =
+      agreed?.schedule ??
+      flatLoanInstallments(principal, totalAmount, months).map((row) => ({
+        ...row,
+        feeAmount: 0,
+      }));
+    const scheduleItems = rows.map((item) => {
       return {
         loan_id: loanId,
         organization_id: loan.organization_id,
@@ -155,6 +184,7 @@ export async function POST(request: NextRequest) {
         ),
         principal_amount: item.principalAmount,
         interest_amount: item.interestAmount,
+        fee_amount: item.feeAmount,
         total_amount: item.totalAmount,
         amount_paid: 0,
         balance: item.balance,

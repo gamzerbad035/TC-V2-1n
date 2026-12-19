@@ -6,7 +6,6 @@ import { queueAuthNotice } from "@/lib/auth-feedback";
 
 import {
   requestSignInLocation,
-  pendingSignInLocation,
   clearSignInLocation,
 } from "@/lib/request-sign-in-location";
 import type React from "react";
@@ -46,8 +45,7 @@ export default function StaffLoginPage() {
   );
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [mfaRequired, setMfaRequired] = useState(false);
-  const [code, setCode] = useState("");
+
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [errorDetails, setErrorDetails] = useState<{
@@ -67,9 +65,7 @@ export default function StaffLoginPage() {
     setIsLoading(true);
 
     try {
-      const loginLocation = mfaRequired
-        ? pendingSignInLocation()
-        : await requestSignInLocation();
+      const loginLocation = await requestSignInLocation();
       const response = await authRequest("/api/staff/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -78,7 +74,6 @@ export default function StaffLoginPage() {
           cooperativeId,
           email,
           password,
-          code,
           signInLocation: loginLocation,
         }),
       });
@@ -86,11 +81,6 @@ export default function StaffLoginPage() {
       const data = await response.json();
       bot.reset();
 
-      if (data.mfaRequired) {
-        setMfaRequired(true);
-        setIsLoading(false);
-        return;
-      }
       if (!response.ok) {
         setErrorDetails({
           message: data.message || data.error || "Login failed",
@@ -131,23 +121,6 @@ export default function StaffLoginPage() {
         </Alert>
       )}
       <form onSubmit={handleLogin} className="space-y-5">
-        {mfaRequired && (
-          <div className="space-y-2">
-            <Label htmlFor="staff-code">Authenticator code</Label>
-            <Input
-              id="staff-code"
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              maxLength={6}
-              value={code}
-              onChange={(event) =>
-                setCode(event.target.value.replace(/\D/g, ""))
-              }
-              required
-              className={inputClass}
-            />
-          </div>
-        )}
         <div className="space-y-2">
           <Label htmlFor="cooperativeId" className="text-slate-800">
             Cooperative ID

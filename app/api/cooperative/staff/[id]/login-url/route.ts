@@ -1,4 +1,4 @@
-import {staffSubscriptionActive} from "@/lib/staff-permissions";
+import { staffSubscriptionActive } from "@/lib/staff-permissions";
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/server";
 import { staffOwner } from "@/lib/staff-owner";
@@ -74,6 +74,7 @@ export async function POST(
     const sent = await deliverStaffInvitation(staff.email, link, {
       organizationId: actor.organizationId,
       role: staff.role,
+      duties: staff.permissions?.duties,
     });
     if (!sent) throw Error("Delivery failed");
     await recordAdminEvent(

@@ -12,7 +12,7 @@ export async function staffLegacyRead(
   try {
     const { session, denied } = await staffAccess(section);
     if (denied) return denied;
-    if (csv && !staffCan(session!.role, "reports"))
+    if (csv && !staffCan(session!, "reports"))
       return NextResponse.json(
         { error: "Your role does not include record exports." },
         { status: 403 },

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { annualFlatLoanQuote, flatLoanInstallments } from "@/lib/loan-quote";
+import { productQuote } from "@/lib/loan-quote";
 import {
   Card,
   CardContent,
@@ -55,6 +55,7 @@ interface RepaymentScheduleItem {
   dueDate: Date;
   principalAmount: number;
   interestAmount: number;
+  feeAmount: number;
   totalAmount: number;
   balance: number;
 }
@@ -64,6 +65,7 @@ interface LoanCalculation {
   interestRate: number;
   durationMonths: number;
   totalInterest: number;
+  feeAmount: number;
   totalAmount: number;
   monthlyPayment: number;
   schedule: RepaymentScheduleItem[];
@@ -97,32 +99,23 @@ export function InteractiveLoanCalculator({
 
     const principal = Number(loanAmount);
     const months = Number(duration);
-    if (
-      (selectedType.interest_type &&
-        !["flat", "fixed"].includes(selectedType.interest_type)) ||
-      Number(selectedType.processing_fee_percent) > 0
-    ) {
-      setCalculation(null);
-      return;
-    }
     let quote;
     try {
-      quote = annualFlatLoanQuote(
-        principal,
-        Number(selectedType.interest_rate),
-        months,
-      );
+      if (
+        principal < selectedType.min_amount ||
+        principal > selectedType.max_amount ||
+        months < selectedType.min_duration_months ||
+        months > selectedType.max_duration_months
+      )
+        throw Error();
+      quote = productQuote(principal, selectedType, months);
     } catch {
       setCalculation(null);
       return;
     }
     const { totalInterest, totalAmount, monthlyPayment } = quote;
     const today = new Date();
-    const schedule: RepaymentScheduleItem[] = flatLoanInstallments(
-      principal,
-      totalAmount,
-      months,
-    ).map((item) => ({
+    const schedule: RepaymentScheduleItem[] = quote.schedule.map((item) => ({
       ...item,
       dueDate: addMonths(today, item.installmentNumber),
     }));
@@ -132,6 +125,7 @@ export function InteractiveLoanCalculator({
       interestRate: selectedType.interest_rate,
       durationMonths: months,
       totalInterest,
+      feeAmount: quote.feeAmount,
       totalAmount,
       monthlyPayment,
       schedule,
@@ -142,10 +136,10 @@ export function InteractiveLoanCalculator({
     if (!calculation) return;
 
     let csv =
-      "Installment,Due Date,Principal (₦),Interest (₦),Total (₦),Balance (₦)\n";
+      "Installment,Due Date,Principal (₦),Interest (₦),Fee (₦),Total (₦),Balance (₦)\n";
 
     calculation.schedule.forEach((item) => {
-      csv += `${item.installmentNumber},${format(item.dueDate, "dd/MM/yyyy")},${item.principalAmount.toFixed(2)},${item.interestAmount.toFixed(2)},${item.totalAmount.toFixed(2)},${item.balance.toFixed(2)}\n`;
+      csv += `${item.installmentNumber},${format(item.dueDate, "dd/MM/yyyy")},${item.principalAmount.toFixed(2)},${item.interestAmount.toFixed(2)},${item.feeAmount.toFixed(2)},${item.totalAmount.toFixed(2)},${item.balance.toFixed(2)}\n`;
     });
 
     const blob = new Blob([csv], { type: "text/csv" });
@@ -161,8 +155,8 @@ export function InteractiveLoanCalculator({
     return new Intl.NumberFormat("en-NG", {
       style: "currency",
       currency: "NGN",
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 0,
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
     }).format(amount);
   };
 
@@ -179,14 +173,14 @@ export function InteractiveLoanCalculator({
             Calculate your monthly payments and see your complete repayment
             schedule
           </CardDescription>
-          {selectedType &&
-            ((selectedType.interest_type &&
-              !["flat", "fixed"].includes(selectedType.interest_type)) ||
-              Number(selectedType.processing_fee_percent) > 0) && (
-              <p role="status" className="text-sm text-muted-foreground">
-                Contact your cooperative for an assisted quote for this product.
-              </p>
-            )}
+          {selectedType && (
+            <p className="text-xs text-blue-700">
+              {selectedType.interest_type === "reducing"
+                ? "Reducing balance"
+                : "Flat rate"}{" "}
+              · {selectedType.processing_fee_percent || 0}% one-time fee
+            </p>
+          )}
         </CardHeader>
         <CardContent className="space-y-4">
           {/* Loan Type */}
@@ -252,18 +246,13 @@ export function InteractiveLoanCalculator({
                           1,
                       },
                       (_, i) => selectedType.min_duration_months + i,
-                    )
-                      .filter(
-                        (m) =>
-                          m % 3 === 0 || m === selectedType.min_duration_months,
-                      )
-                      .map((months) => (
-                        <SelectItem key={months} value={months.toString()}>
-                          {months} months ({Math.floor(months / 12)} year
-                          {months >= 24 ? "s" : ""}{" "}
-                          {months % 12 > 0 ? `${months % 12} months` : ""})
-                        </SelectItem>
-                      ))}
+                    ).map((months) => (
+                      <SelectItem key={months} value={months.toString()}>
+                        {months} months ({Math.floor(months / 12)} year
+                        {months >= 24 ? "s" : ""}{" "}
+                        {months % 12 > 0 ? `${months % 12} months` : ""})
+                      </SelectItem>
+                    ))}
                 </SelectContent>
               </Select>
             </div>
@@ -308,6 +297,9 @@ export function InteractiveLoanCalculator({
                 </div>
                 <p className="text-2xl font-bold">
                   {formatCurrency(calculation.totalInterest)}
+                  <span className="block text-xs text-slate-600">
+                    Fee {formatCurrency(calculation.feeAmount)}
+                  </span>
                 </p>
               </CardContent>
             </Card>
@@ -372,6 +364,7 @@ export function InteractiveLoanCalculator({
                         <TableHead>Due Date</TableHead>
                         <TableHead className="text-right">Principal</TableHead>
                         <TableHead className="text-right">Interest</TableHead>
+                        <TableHead>Fee</TableHead>
                         <TableHead className="text-right">Total</TableHead>
                         <TableHead className="text-right">Balance</TableHead>
                       </TableRow>
@@ -392,6 +385,9 @@ export function InteractiveLoanCalculator({
                           </TableCell>
                           <TableCell className="text-right font-mono text-orange-600">
                             {formatCurrency(item.interestAmount)}
+                          </TableCell>
+                          <TableCell className="text-right font-mono">
+                            {formatCurrency(item.feeAmount)}
                           </TableCell>
                           <TableCell className="text-right font-mono font-semibold">
                             {formatCurrency(item.totalAmount)}
@@ -423,6 +419,9 @@ export function InteractiveLoanCalculator({
                     </p>
                     <p className="text-lg font-bold text-orange-600">
                       {formatCurrency(calculation.totalInterest)}
+                      <span className="block text-xs text-slate-600">
+                        Fee {formatCurrency(calculation.feeAmount)}
+                      </span>
                     </p>
                   </div>
                   <div>

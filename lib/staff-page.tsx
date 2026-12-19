@@ -13,12 +13,14 @@ export async function staffPage(section: StaffSection) {
         staffName={session.fullName}
         staffEmail={session.email}
         staffRole={session.role}
+        duties={session.duties}
         organizationName={session.organizationName}
       />
-      {staffCan(session.role, section) ? (
+      {staffCan(session, section) ? (
         <StaffWorkspace
           section={section}
           role={session.role}
+          duties={session.duties}
           name={session.fullName}
           organizationName={session.organizationName}
         />

@@ -530,6 +530,20 @@ test("loan submissions use the cooperative annual flat rate, require active tena
   );
   assert.equal(s.insert.total_amount, 1026.25);
   assert.equal(s.insert.interest_rate, 5.25);
+  s.product.processing_fee_percent = 1;
+  assert.equal((await submit({ quoteReference: "stale" })).status, 409);
+  assert.equal(
+    (
+      await submit({
+        quoteReference: "1200/12/flat/5.25/1/1275",
+        total_amount: 1,
+      })
+    ).status,
+    200,
+  );
+  assert.equal(s.insert.total_amount, 1275);
+  assert.equal(s.insert.pricing_snapshot.feeAmount, 12);
+  assert.equal(s.insert.pricing_snapshot.totalInterest, 63);
   s.product.interest_type = "compound";
   assert.equal((await submit()).status, 409);
   delete globalThis.__loanQuote;

@@ -11,7 +11,7 @@ export async function staffAccess(permission: StaffPermission) {
         { status: 401 },
       ),
     };
-  if (!staffCan(session.role, permission))
+  if (!staffCan(session, permission))
     return {
       session: null,
       denied: NextResponse.json(

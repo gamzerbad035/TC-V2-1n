@@ -4,6 +4,12 @@ type Terms = {
   duration_months: number;
   total_amount?: number | null;
   monthly_payment?: number | null;
+  pricing_snapshot?: {
+    method: string;
+    feeAmount: number;
+    totalInterest: number;
+    finalPayment: number;
+  };
 };
 export function LoanReviewTerms({ loan }: { loan: Terms }) {
   const money = (value: number | null | undefined) =>
@@ -19,6 +25,18 @@ export function LoanReviewTerms({ loan }: { loan: Terms }) {
       <dl className="grid gap-5 rounded-xl border bg-card p-5 sm:grid-cols-2">
         {[
           ["Principal", money(loan.loan_amount)],
+          ...(loan.pricing_snapshot
+            ? [
+                [
+                  "Method",
+                  loan.pricing_snapshot.method === "reducing"
+                    ? "Reducing balance"
+                    : "Flat rate",
+                ],
+                ["Processing fee", money(loan.pricing_snapshot.feeAmount)],
+                ["Final payment", money(loan.pricing_snapshot.finalPayment)],
+              ]
+            : []),
           ["Recorded interest rate", `${loan.interest_rate}% per year`],
           ["Duration", `${loan.duration_months} months`],
           ["Total repayment", money(loan.total_amount)],
@@ -28,7 +46,8 @@ export function LoanReviewTerms({ loan }: { loan: Terms }) {
             money(
               loan.total_amount == null
                 ? undefined
-                : loan.total_amount - loan.loan_amount,
+                : (loan.pricing_snapshot?.totalInterest ??
+                    loan.total_amount - loan.loan_amount),
             ),
           ],
         ].map(([label, value]) => (
