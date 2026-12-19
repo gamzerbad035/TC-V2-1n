@@ -4,7 +4,6 @@ import { Organization } from "@/lib/types"
 import {
   canAddMember,
   canAddAdmin,
-  canSendSMS,
   canAccessAdvancedReporting,
   canExportData,
   hasRoleBasedAccess,
@@ -93,37 +92,6 @@ export async function checkAdminLimit(
     return createSubscriptionError(
       getFeatureRestrictionMessage(access),
       "ADMIN_LIMIT_REACHED"
-    )
-  }
-
-  return null
-}
-
-/**
- * Check SMS limit before sending
- */
-export async function checkSMSLimit(
-  organization: Organization
-): Promise<NextResponse<ApiResponse> | null> {
-  const supabase = await createClient()
-
-  // Get current month SMS count from usage tracking
-  const currentMonth = new Date().toISOString().substring(0, 7) // YYYY-MM
-
-  const { data: usage } = await supabase
-    .from("subscription_usage")
-    .select("sms_sent_count")
-    .eq("organization_id", organization.id)
-    .eq("tracking_period", currentMonth)
-    .single()
-
-  const currentCount = usage?.sms_sent_count || 0
-  const access = canSendSMS(organization, currentCount)
-
-  if (!access.canAccess) {
-    return createSubscriptionError(
-      getFeatureRestrictionMessage(access),
-      "SMS_LIMIT_REACHED"
     )
   }
 
@@ -254,42 +222,6 @@ export function checkAPIAccessFeature(
   }
 
   return null
-}
-
-/**
- * Track SMS usage
- */
-export async function trackSMSUsage(
-  organizationId: string,
-  count: number = 1
-): Promise<void> {
-  const supabase = await createClient()
-  const currentMonth = new Date().toISOString().substring(0, 7)
-
-  // Update or insert usage record
-  const { data: existing } = await supabase
-    .from("subscription_usage")
-    .select("sms_sent_count")
-    .eq("organization_id", organizationId)
-    .eq("tracking_period", currentMonth)
-    .single()
-
-  if (existing) {
-    await supabase
-      .from("subscription_usage")
-      .update({
-        sms_sent_count: (existing.sms_sent_count || 0) + count,
-        last_updated: new Date().toISOString(),
-      })
-      .eq("organization_id", organizationId)
-      .eq("tracking_period", currentMonth)
-  } else {
-    await supabase.from("subscription_usage").insert({
-      organization_id: organizationId,
-      tracking_period: currentMonth,
-      sms_sent_count: count,
-    })
-  }
 }
 
 /**

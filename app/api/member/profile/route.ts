@@ -1,3 +1,4 @@
+import {staffSubscriptionActive} from "@/lib/staff-permissions"
 import { publicMember } from "@/lib/public-member"
 import { type NextRequest, NextResponse } from "next/server"
 import { createAdminClient } from "@/lib/supabase/server"
@@ -21,12 +22,12 @@ export async function GET() {
 
     const { data: organization } = await supabase
       .from("organizations")
-      .select("id,name,cooperative_id")
+      .select("id,name,cooperative_id,status,subscription_plan,subscription_status,subscription_end_date")
       .eq("id", session.organizationId)
       .single()
 
     if (!organization) return NextResponse.json({ error: "Your cooperative information could not be loaded." }, { status: 503 })
-    return NextResponse.json({ member: member ? publicMember(member) : null, organization })
+    return NextResponse.json({ member: member ? publicMember(member) : null, organization:{id:organization.id,name:organization.name,cooperative_id:organization.cooperative_id,memberSms:staffSubscriptionActive(organization)} })
   } catch (error) {
     console.error("Profile GET error:", error)
     return NextResponse.json({ error: "Internal server error" }, { status: 500 })

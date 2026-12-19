@@ -186,7 +186,7 @@ function PlanCard({ tier, isSelected, billingCycle, onSelect, isPopular }: PlanC
     standard: {
       title: "Standard",
       subtitle: "For growing cooperatives",
-      highlights: ["Up to 500 members", "SMS notifications", "Advanced reporting", "5 admin users"],
+      highlights: ["Up to 500 members", "500 member SMS units per month", "Advanced reporting", "5 admin users"],
     },
     premium: {
       title: "Premium",

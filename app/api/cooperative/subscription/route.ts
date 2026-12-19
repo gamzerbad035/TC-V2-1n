@@ -1,3 +1,5 @@
+import { smsUsage } from "@/lib/sms";
+import { getSubscriptionLimits } from "@/lib/utils/subscription-access";
 import { NextResponse } from "next/server";
 import { cooperativeActor } from "@/lib/console/server";
 import { createAdminClient } from "@/lib/supabase/server";
@@ -40,8 +42,10 @@ export async function GET(request: Request) {
       { status: 503 },
     );
   const o = organization.data;
-  // No usage tracking table is installed. Do not query a nonexistent relation or
-  // report an invented zero for usage that the system cannot measure.
+  const { hasSMSNotifications, smsLimit } = getSubscriptionLimits(
+    o.subscription_plan,
+  );
+  const smsUsed = hasSMSNotifications ? await smsUsage(org) : null;
   return NextResponse.json({
     plan: o.subscription_plan,
     status: o.subscription_status,
@@ -49,7 +53,8 @@ export async function GET(request: Request) {
     endDate: o.subscription_end_date,
     memberCount: members.count ?? 0,
     adminCount: admins.count ?? 0,
-    smsUsed: null,
-    smsUsageAvailable: false,
+    smsUsed,
+    smsLimit,
+    smsUsageAvailable: smsUsed !== null,
   });
 }

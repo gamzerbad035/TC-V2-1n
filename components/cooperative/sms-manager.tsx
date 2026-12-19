@@ -1,47 +1,33 @@
 "use client";
-
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+  MessageSquareText,
+  Users,
+  Send,
+  RefreshCw,
+  ShieldCheck,
+  Search,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  MessageSquare,
-  Send,
-  Users,
-  History,
-  CheckCircle2,
-  XCircle,
-  Phone,
-  UserPlus,
-  Trash2,
-  AlertCircle,
-  Loader2,
-} from "lucide-react";
-import { useToast } from "@/hooks/use-toast";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Badge } from "@/components/ui/badge";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import {
+  memberNotice,
+  smsParts,
+  smsPhone,
+  type SmsTotals,
+} from "@/lib/sms-policy";
 
-interface Member {
+type Member = {
   id: string;
   full_name: string;
-  phone: string;
-  email: string;
   member_id: string;
-}
-
-interface SMSHistory {
+  phone: string;
+};
+type History = {
   id: string;
   title: string;
   message: string;
@@ -49,584 +35,394 @@ interface SMSHistory {
   status: string;
   sender_name: string;
   target_audience: string;
-}
-
-interface SMSManagerProps {
+  summary?: SmsTotals;
+};
+type Props = {
+  members: Member[];
+  smsHistory: History[];
   organizationId: string;
   organizationName: string;
-  members: Member[];
-  smsHistory: SMSHistory[];
-  senderName: string;
-  disabled?: boolean;
-}
-
-function isValidNigerianPhone(phone: string): boolean {
-  if (!phone) return false;
-  const cleaned = phone.replace(/\D/g, "");
-  if (cleaned.length === 11 && cleaned.startsWith("0")) return true;
-  if (cleaned.length === 13 && cleaned.startsWith("234")) return true;
-  if (cleaned.length === 10) return true;
-  return false;
-}
-
-function formatPhoneDisplay(phone: string): string {
-  const cleaned = phone.replace(/\D/g, "");
-  if (cleaned.startsWith("234")) {
-    return (
-      "+234 " +
-      cleaned.substring(3, 6) +
-      " " +
-      cleaned.substring(6, 9) +
-      " " +
-      cleaned.substring(9)
-    );
-  }
-  if (cleaned.startsWith("0")) {
-    return (
-      cleaned.substring(0, 4) +
-      " " +
-      cleaned.substring(4, 7) +
-      " " +
-      cleaned.substring(7)
-    );
-  }
-  return phone;
-}
+  usage: number | null;
+  limit: number | null;
+  disabled: boolean;
+};
 
 export function SMSManager({
-  organizationId,
-  organizationName,
   members,
   smsHistory,
-  senderName,
-  disabled = false,
-}: SMSManagerProps) {
-  const { toast } = useToast();
+  organizationId,
+  organizationName,
+  usage,
+  limit,
+  disabled,
+}: Props) {
   const router = useRouter();
-  const [sending, setSending] = useState(false);
-  const [title, setTitle] = useState("");
-  const [message, setMessage] = useState("");
-  const [sendResult, setSendResult] = useState<{
-    success: boolean;
-    message: string;
-  } | null>(null);
-
-  const [recipientMode, setRecipientMode] = useState<
-    "all" | "select" | "manual"
-  >("manual");
-  const [selectedMembers, setSelectedMembers] = useState<string[]>([]);
-
-  const [manualPhone, setManualPhone] = useState("");
-  const [manualPhones, setManualPhones] = useState<string[]>([]);
-
-  const membersWithValidPhone = members.filter(
-    (m) => m.phone && isValidNigerianPhone(m.phone),
+  const [title, setTitle] = useState(""),
+    [message, setMessage] = useState(""),
+    [filter, setFilter] = useState("");
+  const [selected, setSelected] = useState<string[]>([]),
+    [busy, setBusy] = useState(false),
+    [result, setResult] = useState("");
+  const [review, setReview] = useState(false);
+  const dispatch = useRef(""),
+    guard = useRef(false);
+  const rows = members.filter((m) =>
+    [m.full_name, m.member_id, m.phone, smsPhone(m.phone)]
+      .join(" ")
+      .toLowerCase()
+      .includes(filter.trim().toLowerCase()),
   );
-
-  const handleAddManualPhone = () => {
-    if (!manualPhone.trim()) return;
-
-    if (!isValidNigerianPhone(manualPhone)) {
-      toast({
-        title: "Invalid phone number",
-        description:
-          "Please enter a valid Nigerian phone number (e.g., 08012345678 or +2348012345678)",
-        variant: "destructive",
-      });
-      return;
-    }
-
-    const cleaned = manualPhone.replace(/\D/g, "");
-    if (manualPhones.includes(cleaned)) {
-      toast({
-        title: "Duplicate number",
-        description: "This phone number has already been added",
-        variant: "destructive",
-      });
-      return;
-    }
-
-    setManualPhones([...manualPhones, cleaned]);
-    setManualPhone("");
-  };
-
-  const handleRemoveManualPhone = (phone: string) => {
-    setManualPhones(manualPhones.filter((p) => p !== phone));
-  };
-
-  const handleSendSMS = async () => {
-    if (disabled) return;
-    setSendResult(null);
-
-    if (!message.trim()) {
-      toast({
-        title: "Message required",
-        description: "Please enter a message to send",
-        variant: "destructive",
-      });
-      return;
-    }
-
-    if (recipientMode === "all" && membersWithValidPhone.length === 0) {
-      toast({
-        title: "No recipients",
-        description:
-          "No members have valid phone numbers. Try entering a phone number manually.",
-        variant: "destructive",
-      });
-      return;
-    }
-
-    if (recipientMode === "select" && selectedMembers.length === 0) {
-      toast({
-        title: "No recipients",
-        description: "Please select at least one member",
-        variant: "destructive",
-      });
-      return;
-    }
-
-    if (recipientMode === "manual" && manualPhones.length === 0) {
-      toast({
-        title: "No recipients",
-        description: "Please add at least one phone number",
-        variant: "destructive",
-      });
-      return;
-    }
-
-    setSending(true);
-
+  const contacts = members.filter((m) => selected.includes(m.id));
+  const phones = contacts.map((m) => smsPhone(m.phone)),
+    count = new Set(phones).size;
+  const preview = message.trim() ? memberNotice(organizationName, message) : "";
+  const { units, unicode } = smsParts(preview);
+  const total = units * count;
+  const remaining = limit === null ? null : Math.max(0, limit - (usage ?? 0));
+  const over = remaining !== null && total > remaining;
+  const ready =
+    !disabled &&
+    count > 0 &&
+    contacts.length <= 500 &&
+    !!preview &&
+    !busy &&
+    !over;
+  const all = !!rows.length && rows.every((m) => selected.includes(m.id));
+  const selectRows = () =>
+    setSelected(
+      all
+        ? selected.filter((id) => !rows.some((m) => m.id === id))
+        : [...new Set([...selected, ...rows.map((m) => m.id)])].slice(0, 500),
+    );
+  function edit() {
+    setReview(false);
+    setResult("");
+    dispatch.current = "";
+  }
+  async function send() {
+    if (guard.current || !ready || !review || !dispatch.current) return;
+    guard.current = true;
+    setBusy(true);
+    setResult("");
     try {
-      const response = await fetch("/api/cooperative/sms/send", {
+      const res = await fetch("/api/cooperative/sms/send", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           organizationId,
-          title: title || "Notification",
+          title,
           message,
-          sendToAll: recipientMode === "all",
-          memberIds: recipientMode === "select" ? selectedMembers : [],
-          manualPhones: recipientMode === "manual" ? manualPhones : [],
-          senderName,
+          preview,
+          memberIds: contacts.map((m) => m.id),
+          phones,
+          requestId: dispatch.current,
         }),
       });
-
-      const data = await response.json();
-      if (data.warning)
-        toast({
-          title: "Activity history unavailable",
-          description: data.warning,
-          variant: "destructive",
-        });
-      if (response.ok) router.refresh();
-
-      if (response.ok && data.success) {
-        setSendResult({
-          success: true,
-          message:
-            data.message || `SMS sent to ${data.recipientCount} recipient(s)`,
-        });
-        toast({
-          title: "SMS request accepted",
-          description:
-            data.message ||
-            `Message sent to ${data.recipientCount} recipient(s)`,
-        });
-        setTitle("");
-        setMessage("");
-        setSelectedMembers([]);
-        setManualPhones([]);
-      } else {
-        const errorMsg = data.error || data.message || "Failed to send SMS";
-        setSendResult({ success: false, message: errorMsg });
-        toast({
-          title: "Failed to send SMS",
-          description: errorMsg,
-          variant: "destructive",
-        });
+      const data = await res.json();
+      if (!res.ok) {
+        setResult(data.error || "Check history before retrying.");
+        return;
       }
-    } catch (error) {
-      const errorMsg =
-        error instanceof Error
-          ? error.message
-          : "Network error. Please try again.";
-      setSendResult({ success: false, message: errorMsg });
-      toast({
-        title: "Error",
-        description: errorMsg,
-        variant: "destructive",
-      });
+      setResult(data.message);
+      setSelected([]);
+      setReview(false);
+      setMessage("");
+      setTitle("");
+      setFilter("");
+      dispatch.current = "";
+    } catch {
+      setResult(
+        "We couldn’t confirm the request. Check SMS history before trying again.",
+      );
     } finally {
-      setSending(false);
+      setBusy(false);
+      guard.current = false;
+      router.refresh();
     }
-  };
-
-  const toggleMember = (memberId: string) => {
-    setSelectedMembers((prev) =>
-      prev.includes(memberId)
-        ? prev.filter((id) => id !== memberId)
-        : [...prev, memberId],
-    );
-  };
-
-  const characterCount = message.length;
-  const smsCount = Math.ceil(characterCount / 160) || 1;
-
-  const getRecipientCount = () => {
-    if (recipientMode === "all") return membersWithValidPhone.length;
-    if (recipientMode === "select") return selectedMembers.length;
-    if (recipientMode === "manual") return manualPhones.length;
-    return 0;
-  };
-
-  const isButtonDisabled = sending || !message.trim();
-
+  }
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold">Send SMS to Members</h1>
-        <p className="text-muted-foreground">
-          Send custom messages to your cooperative members
+    <section className="min-w-0 space-y-5 text-slate-900">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <div className="rounded-xl bg-blue-50 p-3 text-blue-700">
+            <MessageSquareText />
+          </div>
+          <div>
+            <h1 className="font-semibold text-2xl tracking-tight">
+              Member SMS
+            </h1>
+            <p className="text-sm text-slate-600">
+              Service notices from {organizationName}
+            </p>
+          </div>
+        </div>
+        <Button variant="outline" size="sm" onClick={() => router.refresh()}>
+          <RefreshCw className="mr-1 size-4" /> Refresh
+        </Button>
+      </div>
+      <div className="rounded-2xl bg-[#092756] p-5 text-white grid gap-5 sm:grid-cols-2 sm:items-center">
+        <div>
+          <p className="text-xs font-medium text-blue-100">
+            {limit === null ? "Premium" : "Standard"} · This month
+          </p>
+          <p className="mt-1 text-xl font-semibold">
+            {usage === null
+              ? "Usage unavailable"
+              : remaining === null
+                ? usage + " units used · Unlimited"
+                : remaining + " units left"}
+          </p>
+          {limit !== null && usage !== null && (
+            <>
+              <div className="mt-3 h-1.5 rounded-full bg-white/20">
+                <div
+                  className="h-full rounded-full bg-sky-300"
+                  style={{ width: Math.min(100, (100 * usage) / limit) + "%" }}
+                />
+              </div>
+              <p className="mt-2 text-xs text-blue-100">
+                {usage} of {limit} units used or reserved
+              </p>
+            </>
+          )}
+        </div>
+        <p className="text-sm leading-6 text-blue-50 sm:border-l sm:border-white/20 sm:pl-5">
+          Notices and verification codes share this allowance. Usage resets on
+          the first day of the month at midnight in Lagos.
         </p>
       </div>
-
-      {/* Send Result Alert */}
-      {sendResult && (
-        <Alert variant={sendResult.success ? "default" : "destructive"}>
-          {sendResult.success ? (
-            <CheckCircle2 className="h-4 w-4" />
-          ) : (
-            <AlertCircle className="h-4 w-4" />
-          )}
-          <AlertTitle>{sendResult.success ? "Success" : "Error"}</AlertTitle>
-          <AlertDescription>{sendResult.message}</AlertDescription>
-        </Alert>
+      {result && (
+        <div role="status" className="rounded-xl border bg-white p-4 text-sm">
+          {result}
+        </div>
       )}
-
-      <Tabs defaultValue="send" className="w-full">
-        <TabsList className="grid w-full grid-cols-2">
-          <TabsTrigger value="send">
-            <MessageSquare className="mr-2 h-4 w-4" />
-            Send SMS
-          </TabsTrigger>
-          <TabsTrigger value="history">
-            <History className="mr-2 h-4 w-4" />
-            SMS History
-          </TabsTrigger>
+      <Tabs defaultValue="compose" className="space-y-4">
+        <TabsList>
+          <TabsTrigger value="compose">New notice</TabsTrigger>
+          <TabsTrigger value="history">SMS history</TabsTrigger>
         </TabsList>
-
-        <TabsContent value="send" className="space-y-4">
-          <Card>
-            <CardHeader>
-              <CardTitle>Compose Message</CardTitle>
-              <CardDescription>
-                Create and send SMS messages to your members
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="title">Message Title (Optional)</Label>
-                <Input
-                  id="title"
-                  placeholder="e.g., Monthly Meeting Reminder"
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                />
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="message">Message *</Label>
-                <Textarea
-                  id="message"
-                  placeholder="Enter your message here..."
-                  value={message}
-                  onChange={(e) => setMessage(e.target.value)}
-                  rows={6}
-                  className="resize-none"
-                />
-                <div className="flex justify-between text-sm text-muted-foreground">
-                  <span>{characterCount} characters</span>
-                  <span>
-                    {smsCount} SMS unit{smsCount !== 1 ? "s" : ""}
-                  </span>
-                </div>
-              </div>
-
-              <div className="space-y-4 rounded-lg border p-4">
-                <Label className="text-base font-semibold">
-                  Select Recipients
-                </Label>
-
-                <RadioGroup
-                  value={recipientMode}
-                  onValueChange={(v) =>
-                    setRecipientMode(v as "all" | "select" | "manual")
-                  }
-                >
-                  <div className="flex items-center space-x-2">
-                    <RadioGroupItem value="manual" id="manual" />
-                    <Label
-                      htmlFor="manual"
-                      className="cursor-pointer flex items-center gap-2"
-                    >
-                      <Phone className="h-4 w-4" />
-                      Enter phone numbers manually
-                    </Label>
-                  </div>
-
-                  <div className="flex items-center space-x-2">
-                    <RadioGroupItem value="select" id="select" />
-                    <Label
-                      htmlFor="select"
-                      className="cursor-pointer flex items-center gap-2"
-                    >
-                      <CheckCircle2 className="h-4 w-4" />
-                      Select specific members ({
-                        membersWithValidPhone.length
-                      }{" "}
-                      available)
-                    </Label>
-                  </div>
-
-                  <div className="flex items-center space-x-2">
-                    <RadioGroupItem value="all" id="all" />
-                    <Label
-                      htmlFor="all"
-                      className="cursor-pointer flex items-center gap-2"
-                    >
-                      <Users className="h-4 w-4" />
-                      Send to all members with valid phone (
-                      {membersWithValidPhone.length})
-                    </Label>
-                  </div>
-                </RadioGroup>
-
-                {recipientMode === "manual" && (
-                  <div className="space-y-3 mt-4 p-3 bg-muted/50 rounded-lg">
-                    <Label className="text-sm font-medium">
-                      Enter phone numbers (e.g., 08012345678)
-                    </Label>
-
-                    <div className="flex gap-2">
-                      <Input
-                        placeholder="08012345678"
-                        value={manualPhone}
-                        onChange={(e) => setManualPhone(e.target.value)}
-                        onKeyDown={(e) =>
-                          e.key === "Enter" &&
-                          (e.preventDefault(), handleAddManualPhone())
-                        }
-                        className="flex-1"
-                      />
-                      <Button
-                        type="button"
-                        onClick={handleAddManualPhone}
-                        size="default"
-                      >
-                        <UserPlus className="h-4 w-4 mr-2" />
-                        Add
-                      </Button>
-                    </div>
-
-                    {manualPhones.length > 0 ? (
-                      <div className="flex flex-wrap gap-2 mt-2">
-                        {manualPhones.map((phone) => (
-                          <Badge
-                            key={phone}
-                            variant="secondary"
-                            className="flex items-center gap-1 py-1.5 px-3"
-                          >
-                            <Phone className="h-3 w-3" />
-                            {formatPhoneDisplay(phone)}
-                            <button
-                              onClick={() => handleRemoveManualPhone(phone)}
-                              className="ml-1 hover:text-destructive"
-                            >
-                              <Trash2 className="h-3 w-3" />
-                            </button>
-                          </Badge>
-                        ))}
-                      </div>
-                    ) : (
-                      <p className="text-sm text-muted-foreground italic">
-                        No phone numbers added yet. Add at least one to send.
+        <TabsContent value="compose">
+          <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+            <div className="min-w-0 space-y-4 rounded-2xl border bg-white p-5">
+              {review ? (
+                <>
+                  <h2 className="font-semibold">Review recipients</h2>
+                  <p className="text-sm text-slate-600">
+                    Only the message in the preview will be sent. This action
+                    cannot be undone.
+                  </p>
+                  <div className="max-h-64 divide-y overflow-auto">
+                    {contacts.map((m) => (
+                      <p className="py-2 text-sm" key={m.id}>
+                        {m.full_name} · +{smsPhone(m.phone)}
                       </p>
-                    )}
-                    <p className="text-sm font-medium text-primary">
-                      {manualPhones.length} phone number(s) added
-                    </p>
+                    ))}
                   </div>
-                )}
-
-                {recipientMode === "select" && (
-                  <div className="space-y-2 mt-4">
-                    <Label className="text-sm text-muted-foreground">
-                      Select Members ({membersWithValidPhone.length} with valid
-                      phone)
-                    </Label>
-                    <div className="max-h-64 space-y-2 overflow-y-auto rounded border p-3">
-                      {membersWithValidPhone.length === 0 ? (
-                        <p className="text-sm text-muted-foreground py-4 text-center">
-                          No members with valid phone numbers. Try entering
-                          phone numbers manually.
-                        </p>
-                      ) : (
-                        membersWithValidPhone.map((member) => (
-                          <div
-                            key={member.id}
-                            className="flex items-center space-x-2 hover:bg-muted/50 p-1 rounded"
-                          >
-                            <Checkbox
-                              id={member.id}
-                              checked={selectedMembers.includes(member.id)}
-                              onCheckedChange={() => toggleMember(member.id)}
-                            />
-                            <Label
-                              htmlFor={member.id}
-                              className="cursor-pointer flex-1 flex justify-between"
-                            >
-                              <span className="font-medium">
-                                {member.full_name}
-                              </span>
-                              <span className="text-sm text-muted-foreground">
-                                {formatPhoneDisplay(member.phone)}
-                              </span>
-                            </Label>
-                          </div>
-                        ))
-                      )}
-                    </div>
-                    <p className="text-sm text-muted-foreground">
-                      {selectedMembers.length} member(s) selected
-                    </p>
-                  </div>
-                )}
-
-                {recipientMode === "all" &&
-                  membersWithValidPhone.length === 0 && (
-                    <Alert className="mt-4" variant="destructive">
-                      <AlertCircle className="h-4 w-4" />
-                      <AlertDescription>
-                        No members have valid phone numbers. Switch to "Enter
-                        phone numbers manually" to send SMS.
-                      </AlertDescription>
-                    </Alert>
-                  )}
-              </div>
-
-              {/* Summary and send button */}
-              <div className="rounded-lg bg-primary/5 border border-primary/20 p-4">
-                <div className="flex flex-col gap-4 sm:flex-row sm:justify-between sm:items-center">
-                  <div className="flex-1">
-                    <p className="font-medium">Ready to send</p>
-                    <p className="text-sm text-muted-foreground">
-                      {getRecipientCount()} recipient(s) | {smsCount} SMS
-                      unit(s)
-                    </p>
-                    {getRecipientCount() === 0 && (
-                      <p className="text-sm text-destructive mt-1">
-                        Add recipients to enable sending
-                      </p>
-                    )}
-                  </div>
-                  <Button
-                    onClick={handleSendSMS}
-                    disabled={
-                      disabled || isButtonDisabled || getRecipientCount() === 0
-                    }
-                    size="lg"
-                    className="w-full sm:w-auto sm:min-w-[140px]"
-                    type="button"
-                  >
-                    {sending ? (
-                      <>
-                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                        Sending...
-                      </>
-                    ) : (
-                      <>
-                        <Send className="mr-2 h-4 w-4" />
-                        Send SMS
-                      </>
-                    )}
+                  <Button variant="outline" disabled={busy} onClick={edit}>
+                    Edit notice
                   </Button>
-                </div>
+                </>
+              ) : (
+                <>
+                  <div className="flex items-center justify-between gap-2">
+                    <h2 className="flex gap-2 items-center font-semibold">
+                      <Users className="size-4" />
+                      Recipients
+                    </h2>
+                    <button
+                      className="text-sm font-medium text-blue-700"
+                      disabled={!rows.length}
+                      onClick={selectRows}
+                    >
+                      {all
+                        ? "Deselect"
+                        : rows.length > 500
+                          ? "Select first 500"
+                          : filter
+                            ? "Select matches"
+                            : "Select all"}
+                    </button>
+                  </div>
+                  <div className="relative">
+                    <Search className="absolute top-3 left-3 size-4 text-slate-500" />
+                    <Input
+                      className="pl-9"
+                      placeholder="Find a member by name, ID or phone"
+                      aria-label="Search members"
+                      value={filter}
+                      onChange={(e) => setFilter(e.target.value)}
+                    />
+                  </div>
+                  <div className="max-h-48 overflow-auto divide-y">
+                    {rows.map((m) => (
+                      <label
+                        key={m.id}
+                        className="flex gap-3 py-2 items-center cursor-pointer"
+                      >
+                        <input
+                          type="checkbox"
+                          className="size-4 accent-blue-700"
+                          checked={selected.includes(m.id)}
+                          disabled={
+                            selected.length >= 500 && !selected.includes(m.id)
+                          }
+                          onChange={(e) =>
+                            setSelected(
+                              e.target.checked
+                                ? [...selected, m.id]
+                                : selected.filter((id) => id !== m.id),
+                            )
+                          }
+                        />
+                        <span className="text-sm font-medium">
+                          {m.full_name}
+                          <span className="block text-xs text-slate-500">
+                            {m.member_id} · +{smsPhone(m.phone)}
+                          </span>
+                        </span>
+                      </label>
+                    ))}
+                    {!rows.length && (
+                      <p className="text-sm text-slate-500">
+                        {members.length
+                          ? "No matches."
+                          : "No active members with a valid Nigerian mobile number."}
+                      </p>
+                    )}
+                  </div>
+                  <p className="text-xs text-slate-500">
+                    {contacts.length} selected · Up to 500 per send. Shared
+                    numbers receive one copy.
+                  </p>
+                  <div className="space-y-2">
+                    <Label htmlFor="title">Internal title (optional)</Label>
+                    <Input
+                      id="title"
+                      value={title}
+                      maxLength={120}
+                      placeholder="For your SMS history"
+                      onChange={(e) => setTitle(e.target.value)}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="notice">Service notice</Label>
+                    <Textarea
+                      id="notice"
+                      rows={5}
+                      maxLength={640}
+                      placeholder="Your contribution statement is ready. Sign in to view it."
+                      value={message}
+                      onChange={(e) => setMessage(e.target.value)}
+                    />
+                    <p className="text-xs text-slate-500">
+                      {message.length}/640 ·{" "}
+                      {unicode ? "Unicode" : "Standard text"}
+                    </p>
+                  </div>
+                </>
+              )}
+            </div>
+            <div className="space-y-4 rounded-2xl border bg-white p-5 min-w-0">
+              <h2 className="font-semibold">Message preview</h2>
+              <div className="space-y-2 rounded-xl bg-slate-50 p-4">
+                <p className="text-xs font-semibold text-blue-700">N-Alert</p>
+                <p className="rounded-xl rounded-tl-none border bg-white p-3 text-sm leading-6 whitespace-pre-wrap [overflow-wrap:anywhere]">
+                  {preview ||
+                    "Your cooperative name and notice will appear here."}
+                </p>
               </div>
-            </CardContent>
-          </Card>
-        </TabsContent>
-
-        <TabsContent value="history" className="space-y-4">
-          <Card>
-            <CardHeader>
-              <CardTitle>SMS History</CardTitle>
-              <CardDescription>
-                View your previously sent messages
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <p className="mb-4 text-xs text-muted-foreground">
-                Accepted means the provider received the request; it does not
-                confirm handset delivery.
+              <dl className="text-sm space-y-3">
+                {[
+                  ["Unique numbers", count],
+                  ["Units per number", units],
+                  ["Total SMS units", total],
+                ].map(([k, v]) => (
+                  <div
+                    key={k}
+                    className="flex justify-between gap-1 last:border-t last:pt-3 last:font-semibold"
+                  >
+                    <dt>{k}</dt>
+                    <dd>{v}</dd>
+                  </div>
+                ))}
+              </dl>
+              <p className="flex gap-2 text-xs text-slate-600 leading-5">
+                <ShieldCheck className="size-4 shrink-0 mt-0.5" />
+                Use this sender for account and service updates only. Exclude
+                promotions, passwords and private financial details.
               </p>
-              {smsHistory.length === 0 ? (
-                <div className="py-8 text-center text-muted-foreground">
-                  <MessageSquare className="mx-auto mb-2 h-12 w-12 opacity-50" />
-                  <p>No SMS dispatches recorded yet</p>
+              {over && (
+                <p role="alert" className="text-sm text-red-700">
+                  This notice exceeds your monthly allowance. Shorten it or
+                  choose fewer recipients.
+                </p>
+              )}
+              <Button
+                className="w-full gap-2"
+                disabled={!ready}
+                onClick={
+                  review
+                    ? send
+                    : () => {
+                        dispatch.current = crypto.randomUUID();
+                        setResult("");
+                        setReview(true);
+                      }
+                }
+              >
+                <Send className="size-4" />
+                {busy
+                  ? "Submitting…"
+                  : review
+                    ? "Send to " + count + " number" + (count === 1 ? "" : "s")
+                    : "Review notice"}
+              </Button>
+            </div>
+          </div>
+        </TabsContent>
+        <TabsContent value="history" className="space-y-3">
+          <p className="text-sm text-slate-600">
+            The 20 most recent notices. Pending means delivery has not been
+            confirmed.
+          </p>
+          {!smsHistory.length && (
+            <p className="rounded-xl border bg-white p-6 text-sm">
+              No notices sent yet.
+            </p>
+          )}
+          {smsHistory.map((h) => (
+            <article
+              key={h.id}
+              className="space-y-3 rounded-xl border bg-white p-5 text-sm [overflow-wrap:anywhere]"
+            >
+              <h3 className="font-semibold">{h.title}</h3>
+              <p className="text-xs text-slate-500">
+                {new Date(h.created_at).toLocaleString("en-GB", {
+                  timeZone: "Africa/Lagos",
+                })}{" "}
+                WAT · {h.sender_name} · {h.target_audience}
+              </p>
+              <p className="whitespace-pre-wrap">{h.message}</p>
+              {h.summary ? (
+                <div className="flex flex-wrap gap-3 text-xs font-medium">
+                  <span className="text-emerald-700">
+                    {h.summary.delivered} delivered
+                  </span>
+                  <span className="text-amber-700">
+                    {h.summary.pending} pending
+                  </span>
+                  <span className="text-red-700">
+                    {h.summary.failed} failed
+                  </span>
+                  <span>{h.summary.used} units</span>
                 </div>
               ) : (
-                <div className="space-y-4">
-                  {smsHistory.map((sms) => (
-                    <div
-                      key={sms.id}
-                      className="rounded-lg border p-4 space-y-2"
-                    >
-                      <div className="flex items-start justify-between">
-                        <div>
-                          <h4 className="font-semibold">{sms.title}</h4>
-                          <p className="text-sm text-muted-foreground">
-                            {new Intl.DateTimeFormat("en-GB", {
-                              dateStyle: "medium",
-                              timeStyle: "short",
-                              timeZone: "Africa/Lagos",
-                            }).format(new Date(sms.created_at))}{" "}
-                            · WAT
-                          </p>
-                        </div>
-                        <Badge
-                          variant={
-                            ["sent", "accepted", "partial"].includes(sms.status)
-                              ? "default"
-                              : "secondary"
-                          }
-                        >
-                          {["sent", "accepted", "partial"].includes(
-                            sms.status,
-                          ) ? (
-                            <CheckCircle2 className="mr-1 h-3 w-3" />
-                          ) : (
-                            <XCircle className="mr-1 h-3 w-3" />
-                          )}
-                          {sms.status}
-                        </Badge>
-                      </div>
-                      <p className="text-sm">{sms.message}</p>
-                      <div className="flex items-center gap-4 text-xs text-muted-foreground">
-                        <span className="flex items-center gap-1">
-                          <Users className="h-3 w-3" />
-                          {sms.target_audience}
-                        </span>
-                        <span>Sent by: {sms.sender_name}</span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
+                <p>{h.status}</p>
               )}
-            </CardContent>
-          </Card>
+            </article>
+          ))}
         </TabsContent>
       </Tabs>
-    </div>
+    </section>
   );
 }

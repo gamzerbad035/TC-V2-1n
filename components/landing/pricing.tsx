@@ -35,7 +35,7 @@ const plans: Plan[] = [
     features: [
       "Everything in Basic, plus:",
       "Unlimited savings & loan products",
-      "SMS broadcasts (500/month)",
+      "500 member SMS units per month",
       "Advanced reporting & analytics",
       "Up to 5 admin users",
       "Priority email & phone support",
@@ -49,7 +49,7 @@ const plans: Plan[] = [
     members: "Unlimited members",
     features: [
       "Everything in Standard, plus:",
-      "Unlimited SMS broadcasts",
+      "Unlimited member SMS",
       "Unlimited admin users",
       "Multi-branch management",
       "Custom branding & API access",
@@ -84,7 +84,7 @@ const comparison: { feature: string; values: [Cell, Cell, Cell] }[] = [
   { feature: "Member management", values: [true, true, true] },
   { feature: "Savings tracking", values: ["Basic", "Full", "Full"] },
   { feature: "Loan management", values: ["Basic", "Full", "Full"] },
-  { feature: "SMS broadcasts", values: [false, "500/month", "Unlimited"] },
+  { feature: "Member SMS units", values: [false, "500/month", "Unlimited"] },
   { feature: "Reporting", values: ["Basic", "Advanced", "Custom"] },
   { feature: "Role-based access", values: [false, true, true] },
   { feature: "Audit trail", values: [false, true, "Advanced"] },

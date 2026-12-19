@@ -243,7 +243,11 @@ test("SMS history reflects provider responses, rejects balance-only success, and
       "next/server": `export const NextResponse={json:(data,init)=>new Response(JSON.stringify(data),{...init,headers:{"content-type":"application/json"}})}`,
       "@/lib/staff-owner": `export async function staffOwner(){return {userId:'owner',organizationId:'org-a',organization:{name:'A',status:'active',subscription_status:'active',subscription_end_date:'2099-01-01',subscription_plan:'premium_monthly'}}}`,
       "@/lib/utils/subscription-access": `export function getSubscriptionLimits(){return {hasSMSNotifications:true}}`,
-      "@/lib/supabase/server": `export function createAdminClient(){return {from(){throw Error('Unexpected broadcast write')}}}`,
+      "@/lib/supabase/server": `export function createAdminClient(){return {rpc:async()=>({data:'reserved'}),from(table){
+if(table==='members'){const m={select:()=>m,eq:()=>m,in:()=>m,then:resolve=>resolve({data:[{id:'11111111-1111-4111-8111-111111111111',phone:'08012345678'},{id:'11111111-1111-4111-8111-111111111112',phone:'+2348012345678'}]})};return m}
+if(table==='member_sms_units'){const q={update:()=>q,eq:()=>q,select:()=>q,single:async()=>({data:{position:0}})};return q}
+throw Error('Unexpected broadcast write')}}}`,
+      "@/lib/auth-actions": `export const allowAuthRequest=async()=>true`,
       "@/lib/console/server": `export async function recordAdminEvent(request,actor,event,outcome,details){globalThis.__smsActivity.events.push({actor,event,outcome,details});return true}`,
     },
   );
@@ -251,7 +255,7 @@ test("SMS history reflects provider responses, rejects balance-only success, and
   const originalKey = process.env.TERMII_API_KEY,
     originalSender = process.env.TERMII_SENDER_ID;
   process.env.TERMII_API_KEY = "fixture";
-  process.env.TERMII_SENDER_ID = "fixture";
+  process.env.TERMII_SENDER_ID = "N-Alert";
   globalThis.fetch = async () => {
     state.calls++;
     return Response.json(
@@ -265,7 +269,13 @@ test("SMS history reflects provider responses, rejects balance-only success, and
         organizationId,
         title: "Notice",
         message: "Maintenance notice",
-        manualPhones: ["08012345678"],
+        requestId: crypto.randomUUID(),
+        memberIds: [
+          "11111111-1111-4111-8111-111111111111",
+          "11111111-1111-4111-8111-111111111112",
+        ],
+        phones: ["2348012345678", "2348012345678"],
+        preview: "A: Maintenance notice",
       }),
     });
   try {
@@ -273,7 +283,7 @@ test("SMS history reflects provider responses, rejects balance-only success, and
     let result = await response.json();
     assert.equal(result.success, false);
     assert.equal(state.events[0].details.accepted_count, 0);
-    assert.equal(state.events[0].outcome, "failure");
+    assert.equal(state.events[0].outcome, "info");
     state.accepted = true;
     response = await POST(request());
     result = await response.json();
@@ -281,7 +291,7 @@ test("SMS history reflects provider responses, rejects balance-only success, and
     assert.equal(result.historySaved, true);
     assert.equal(state.events[1].event, "sms.dispatch");
     assert.equal(state.events[1].details.status, "accepted");
-    assert.equal(state.events[1].details.message, "Maintenance notice");
+    assert.equal(state.events[1].details.message, "A: Maintenance notice");
     assert.equal(JSON.stringify(state.events).includes("08012345678"), false);
     assert.equal((await POST(request("other-org"))).status, 403);
     assert.equal(state.calls, 2);
