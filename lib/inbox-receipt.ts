@@ -1,15 +1,19 @@
+import { ticketRef } from "./desk/policy";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { channels, mailboxes, type ContactChannel } from "./platform-contact";
 import { brandedMail, escapeMail } from "./email-brand";
 
 const event = z.object({
-  type: z.literal("inbox.thread.created"),
+  type: z.enum(["inbox.thread.created", "inbox.email.received"]),
   created_at: z.string().datetime({ offset: true }),
   data: z.object({
+    inbox_id: z.string().uuid(),
+    email_id: z.string().uuid().optional(),
     thread_id: z.string().uuid(),
     thread: z.object({ folder: z.literal("inbox") }),
     email: z.object({
+      id: z.string().uuid(),
       direction: z.literal("inbound"),
       from: z.string().max(512),
       to: z.array(z.string().max(512)).min(1),
@@ -22,7 +26,7 @@ const event = z.object({
 
 // The webhook carries display names. Only use a single, validated address.
 // Never echo the subject, display name or customer-supplied HTML in a receipt.
-function mailbox(value: string) {
+export function mailbox(value: string) {
   if (/[\r\n\0]/.test(value)) return "";
   const raw = value.trim();
   const email = (raw.match(/^[^<>]*<([^<>]+)>$/)?.[1] || raw)
@@ -42,9 +46,12 @@ const messages = {
     "Thank you for your interest in CoovantaOS. Our team has received your enquiry and will get back to you by email.",
   info: "Thank you for writing to CoovantaOS. We’ve received your message and will direct it to the right person on our team.",
 };
-export function receipt(channel: ContactChannel) {
+export function receipt(channel: ContactChannel, ticket: number) {
   const paragraphs = [
     messages[channel],
+    "Your ticket ID is " +
+      ticketRef(ticket) +
+      ". Please keep this reference for follow-up.",
     "We usually respond within 24 hours. If you have more details to add, please reply to this email.",
     "For your security, please keep passwords, PINs and verification codes private.",
     "Kind regards,\n" +
@@ -52,7 +59,7 @@ export function receipt(channel: ContactChannel) {
   ];
   return {
     channel,
-    subject: subjects[channel],
+    subject: "[" + ticketRef(ticket) + "] " + subjects[channel],
     automatic: true,
     text: paragraphs.join("\n\n"),
     html: brandedMail(
@@ -67,15 +74,16 @@ export function receipt(channel: ContactChannel) {
   };
 }
 
-export function inboxReceipt(payload: unknown, now = Date.now()) {
+export function inboundLetter(payload: unknown, now = Date.now()) {
   const parsed = event.safeParse(payload);
   if (!parsed.success) return null;
-  const { email, thread_id } = parsed.data.data;
+  const { email, thread_id, inbox_id, email_id } = parsed.data.data;
+  if (email_id && email_id !== email.id) return null;
   // Do not send delayed receipts for old conversations or replayed historical events.
   for (const value of [parsed.data.created_at, email.received_at]) {
     if (!value) continue;
     const age = now - Date.parse(value);
-    if (!Number.isFinite(age) || age < -60000 || age > 2 * 60 * 60 * 1000)
+    if (!Number.isFinite(age) || age < -60000 || age > 48 * 60 * 60 * 1000)
       return null;
   }
   const to = mailbox(email.from);
@@ -88,7 +96,7 @@ export function inboxReceipt(payload: unknown, now = Date.now()) {
   )
     return null;
   if (
-    /^\s*(?:(?:re|aw|sv|rép)\s*:|(?:automatic|automated|auto)[ -]?(?:repl(?:y|ies)|response|acknowledg(?:e)?ment)|out of (?:the )?office|undeliverable|delivery (?:status|failure|failed)|mail delivery|returned mail|vacation (?:reply|response)|we received your coovantaos|thank you for (?:contacting coovantaos|your coovantaos enquiry))/i.test(
+    /^\s*(?:(?:automatic|automated|auto)[ -]?(?:repl(?:y|ies)|response|acknowledg(?:e)?ment)|out of (?:the )?office|undeliverable|delivery (?:status|failure|failed)|mail delivery|returned mail|vacation (?:reply|response)|we received your coovantaos|thank you for (?:contacting coovantaos|your coovantaos enquiry))/i.test(
       email.subject || "",
     )
   )
@@ -105,12 +113,43 @@ export function inboxReceipt(payload: unknown, now = Date.now()) {
   const threadId =
     match && /^[\x21-\x7e]+$/.test(id) ? "<" + match[1] + ">" : undefined;
   const unique = createHash("sha256")
-    .update(to + "\n" + (threadId || thread_id))
+    .update(to + "\n" + (threadId || email.id))
     .digest("hex");
+  const subject =
+    email.subject
+      ?.replace(/[\x00-\x1f]+/g, " ")
+      .trim()
+      .slice(0, 180) || "Email request";
+  const ref = subject.match(/\[COO-(\d{6,15})\]/i);
+  const received = email.received_at || parsed.data.created_at;
   return {
-    to,
-    threadId,
-    idempotencyKey: "inbox-receipt-" + unique,
-    ...receipt(channel),
+    params: {
+      p_key: unique,
+      p_box: channel,
+      p_from: to,
+      p_inbox: inbox_id,
+      p_thread: thread_id,
+      p_email: email.id,
+      p_subject: subject,
+      p_reference: ref ? Number(ref[1]) : null,
+      p_message: threadId || null,
+      p_received: received,
+    },
+    acknowledge:
+      parsed.data.type === "inbox.thread.created" &&
+      !ref &&
+      !/^\s*(?:re|aw|sv|rép)\s*:/i.test(subject) &&
+      now - Date.parse(received) < 7200000,
+    envelope: { to, threadId, idempotencyKey: "inbox-receipt-" + unique },
   };
+}
+export function inboxReceipt(
+  payload: unknown,
+  ticket: number,
+  now = Date.now(),
+) {
+  const item = inboundLetter(payload, now);
+  return item?.acknowledge
+    ? { ...item.envelope, ...receipt(item.params.p_box, ticket) }
+    : null;
 }

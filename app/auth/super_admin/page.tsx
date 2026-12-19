@@ -7,7 +7,7 @@ import {
 import { requirePlatformActor } from "@/lib/console/page-access";
 import { createAdminClient } from "@/lib/supabase/server";
 import { OwnerNav } from "@/components/owner/owner-nav";
-import { PlatformOverview } from "@/components/dashboard/overview";
+import { PlatformOverview } from "@/components/ui/fernly-project-dashboard";
 export const dynamic = "force-dynamic";
 export default async function OwnerDashboardPage() {
   const { user } = await requirePlatformActor();
@@ -39,7 +39,17 @@ export default async function OwnerDashboardPage() {
         }
       />
       <PlatformOverview
-        organizations={rows}
+        now={now}
+        organizations={rows.map(
+          ({ id, name, cooperative_id, created_at, status, billing }) => ({
+            id,
+            name,
+            cooperative_id,
+            created_at,
+            status,
+            billing,
+          }),
+        )}
         members={members.count || 0}
         loans={loans.count || 0}
         error={!!(organizations.error || members.error || loans.error)}

@@ -203,8 +203,8 @@ function Workspace({ me }: { me: Profile }) {
   const tabs = [
     can("whatsapp") && "WhatsApp",
     can("live") && "Live support",
-    (can("support") || can("enquiry")) && "Email",
-    can("tickets") && "Tickets",
+    (can("support") || can("enquiry")) && "Website messages",
+    can("tickets") && "Email & tickets",
     can("lookup") && "Cooperatives",
     can("diagnostics") && "Diagnostics",
   ].filter((s): s is string => !!s);
@@ -274,14 +274,14 @@ function Workspace({ me }: { me: Profile }) {
             canResolve={can("resolve")}
           />
         )}
-        {section === "Email" && (
+        {section === "Website messages" && (
           <Mail
             receiving={me.receiving}
             api={api}
             permissions={me.permissions}
           />
         )}
-        {section === "Tickets" && can("tickets") && (
+        {section === "Email & tickets" && can("tickets") && (
           <Tickets api={api} me={me.id} canResolve={can("resolve")} />
         )}
         {(section === "Diagnostics" || section === "Cooperatives") && (
