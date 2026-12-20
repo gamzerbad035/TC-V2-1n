@@ -490,7 +490,7 @@ test("staff creation checks ownership, payload tenant and seats, reserves inacti
 });
 
 test("legacy owner approval uses the atomic cooperative decision RPC and never trusts staff-supplied actor or tenant", async () => {
-  const s = { actor: null, calls: [] };
+  const s = { actor: null, calls: [], alerts: [] };
   globalThis.__ownerLoan = s;
   try {
     const { POST } = await bundle(
@@ -499,7 +499,17 @@ test("legacy owner approval uses the atomic cooperative decision RPC and never t
         "next/server": `export const NextResponse={json:(b,o)=>Response.json(b,o)}`,
         "@/lib/staff-owner": `export async function staffOwner(){return globalThis.__ownerLoan.actor}`,
         "@/lib/console/server": `export async function recordAdminEvent(){}`,
-        "@/lib/supabase/server": `export function createAdminClient(){return {rpc:async(name,args)=>{globalThis.__ownerLoan.calls.push({name,args});return {data:{status:'approved'},error:null}}}}`,
+        "@/lib/activity-sms": `export async function sendActivitySMS(input){globalThis.__ownerLoan.alerts.push(input)}`,
+        "@/lib/supabase/server": `export function createAdminClient(){return {
+          rpc:async(name,args)=>{globalThis.__ownerLoan.calls.push({name,args});return {data:{status:'approved',replayed:globalThis.__ownerLoan.calls.length>1},error:null}},
+          from(table){const filters={};return {
+            select(fields){this.fields=fields;return this},
+            eq(k,v){filters[k]=v;return this},
+            async maybeSingle(){
+              return {data:table==="loans" && this.fields==="member_id,loan_amount" && filters.organization_id==="org-a" && filters.id==="loan-a" ? {member_id:"member-a",loan_amount:"12500"}:null}
+            }
+          }}
+        }}`,
       },
     );
     const req = () =>
@@ -527,9 +537,19 @@ test("legacy owner approval uses the atomic cooperative decision RPC and never t
     assert.equal(s.calls[0].args.p_org, "org-a");
     assert.equal(s.calls[0].args.p_actor, "owner-a");
     assert.equal(s.calls[0].args.p_action, "approve");
+    assert.equal((await POST(req(), params)).status, 200);
+    assert.deepEqual(s.alerts, [
+      {
+        org: "org-a",
+        member: "member-a",
+        amount: 12500,
+        reference: "loan-a",
+        event: "loan.approved",
+      },
+    ]);
     s.actor.organization.subscription_end_date = "2000-01-01";
     assert.equal((await POST(req(), params)).status, 403);
-    assert.equal(s.calls.length, 1);
+    assert.equal(s.calls.length, 2);
   } finally {
     delete globalThis.__ownerLoan;
   }
