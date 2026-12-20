@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
+import { SuggestedReplies } from "./suggested-replies";
 import { PublicHelp } from "./public-help";
 import { SUPPORT_QUESTIONS } from "@/lib/support-policy";
 import type { SupportPortal } from "@/lib/support-policy";
@@ -90,6 +91,7 @@ export function LiveSupport({
   const resumed = useRef(false);
   const historyLoaded = useRef(false);
   const retry = useRef<{ text: string; id: string } | null>(null),
+    input = useRef<HTMLTextAreaElement>(null),
     end = useRef<HTMLDivElement>(null),
     seq = useRef(0),
     seen = useRef<Map<string, string>>(new Map());
@@ -187,7 +189,7 @@ export function LiveSupport({
   async function send(e: React.FormEvent) {
     e.preventDefault();
     const text = draft.trim();
-    if (!text || busy) return;
+    if (!text || busy || (agent && !assigned)) return;
     if (retry.current?.text !== text)
       retry.current = { text, id: crypto.randomUUID() };
     if (await action("message", { body: text, clientId: retry.current.id })) {
@@ -211,6 +213,11 @@ export function LiveSupport({
   const messages = [...older, ...(detail?.messages || [])].filter(
     (m, i, all) => all.findIndex((x) => x.id === m.id) === i,
   );
+  const assigned =
+    !!data?.actor?.id &&
+    conversation?.id === selected &&
+    conversation?.status === "active" &&
+    conversation?.assigned_id === data.actor.id;
   const list = (data?.conversations || []).filter((c: Conversation) =>
     `${c.requester_name} ${c.id} ${c.organization?.name || ""} ${c.organization?.cooperative_id || ""}`
       .toLowerCase()
@@ -559,19 +566,35 @@ export function LiveSupport({
                 </div>
               ) : (
                 <form onSubmit={send} className="border-t bg-white p-3">
+                  {agent && assigned && (
+                    <SuggestedReplies
+                      key={selected}
+                      audience={
+                        portal === "platform" ? "cooperative" : "member"
+                      }
+                      incoming={
+                        messages.findLast(
+                          (m: Message) => m.sender_role === "requester",
+                        )?.body ?? ""
+                      }
+                      draft={draft}
+                      input={input}
+                      limit={4000}
+                      disabled={busy}
+                      onInsert={setDraft}
+                    />
+                  )}
                   <div className="flex items-end gap-2">
                     <textarea
+                      ref={input}
                       aria-label="Your message"
                       value={draft}
                       onChange={(e) => setDraft(e.target.value)}
                       maxLength={4000}
                       rows={2}
-                      disabled={
-                        busy ||
-                        (agent && conversation?.assigned_id !== data?.actor?.id)
-                      }
+                      disabled={busy || (agent && !assigned)}
                       placeholder={
-                        agent && conversation?.assigned_id !== data?.actor?.id
+                        agent && !assigned
                           ? "Join this chat to reply…"
                           : "Write your message…"
                       }
@@ -580,11 +603,7 @@ export function LiveSupport({
                     <Button
                       type="submit"
                       aria-label="Send message"
-                      disabled={
-                        busy ||
-                        !draft.trim() ||
-                        (agent && conversation?.assigned_id !== data?.actor?.id)
-                      }
+                      disabled={busy || !draft.trim() || (agent && !assigned)}
                       className="h-11 w-11 bg-emerald-700"
                     >
                       {busy ? (
