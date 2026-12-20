@@ -41,20 +41,23 @@ export async function GET() {
       mode = snapshot.mode;
     if (!organization) throw Error("Cooperative information unavailable");
 
-    // Get general transactions (wallet transactions table may not exist)
-    let transactions = [];
-    const { data: generalTransactions, error: txError } = await supabase
-      .from("transactions")
-      .select("*")
-      .eq("member_id", member.id)
-      .eq("organization_id", organizationId)
-      .order("created_at", { ascending: false })
-      .limit(20);
+    // Match the dashboard ledger. An internal transfer has two entries.
+    const { data: generalTransactions, error: txError } =
+      mode === "test" || !wallet.id
+        ? { data: [], error: null }
+        : await supabase
+            .from("transactions")
+            .select(
+              "id,transaction_type,amount,status,created_at,description,reference_number,balance_after,metadata",
+            )
+            .eq("wallet_id", wallet.id)
+            .eq("member_id", member.id)
+            .eq("organization_id", organizationId)
+            .order("created_at", { ascending: false })
+            .limit(20);
 
     if (txError) throw Error("Wallet activity unavailable");
-    if (!txError && generalTransactions) {
-      transactions = generalTransactions;
-    }
+    const transactions = generalTransactions || [];
 
     // Get pending deposits to show as pending balance
     const pendingDeposits = transactions.filter(

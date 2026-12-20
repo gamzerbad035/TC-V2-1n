@@ -148,6 +148,7 @@ export async function GET() {
         name: organization.name,
         cooperative_id: organization.cooperative_id,
       },
+      testMode: walletResult.mode === "test",
       wallet: walletResult.error ? null : walletResult.data,
       loans: loansResult.data || [],
       applications: applicationsResult.data || [],

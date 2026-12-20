@@ -1,4 +1,6 @@
 "use client";
+import { InboxButton, InboxPreview } from "./inbox-preview";
+import { WorkspaceGuide } from "@/components/shared/workspace-guide";
 import { useApplicationPathname } from "@/components/auth/portal-host";
 import { queueAuthNotice } from "@/lib/auth-feedback";
 import { useSignOutConfirmation } from "@/components/shared/use-sign-out-confirmation";
@@ -33,7 +35,7 @@ import {
   Lock,
   Inbox,
   Headphones,
-  Bell,
+  ArrowRightLeft,
   Search,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -78,19 +80,19 @@ const links = [
   },
   {
     path: "/deposits",
-    label: "Deposit requests",
-    icon: Wallet,
+    label: "Member transactions",
+    icon: ArrowRightLeft,
     group: "Finance",
   },
   {
     path: "/withdrawal-requests",
-    label: "Withdrawals",
+    label: "Personal withdrawals",
     icon: ArrowUpFromLine,
     group: "Finance",
   },
   {
     path: "/loan-types",
-    label: "Loan products",
+    label: "Loans & services",
     icon: CreditCard,
     group: "Finance",
   },
@@ -108,7 +110,7 @@ const links = [
   },
   {
     path: "/savings-requests",
-    label: "Savings requests",
+    label: "Programme withdrawals",
     icon: FileText,
     group: "Finance",
   },
@@ -173,7 +175,7 @@ export function CooperativeNav({
   organizationName,
 }: {
   user?: User;
-  organization?: Organization;
+  organization?: Partial<Organization>;
   pendingCount?: number;
   organizationName?: string;
 }) {
@@ -195,23 +197,19 @@ export function CooperativeNav({
   const currentPath =
     pathname === "/auth/cooperative/dashboard" ? "/auth/cooperative" : pathname;
   const dashboard = currentPath === "/auth/cooperative";
-  const [notifications, showNotifications] = useState(false);
+
   useEffect(() => {
     function close(e: KeyboardEvent) {
       if (e.key === "Escape") {
         setOpen(false);
         setFilter("");
-        showNotifications(false);
       }
     }
     window.addEventListener("keydown", close);
     return () => window.removeEventListener("keydown", close);
   }, []);
   const [preview, setPreview] = useState(""),
-    [count, setCount] = useState(0),
-    [latest, setLatest] = useState<
-      { key: string; date: string; title: string }[]
-    >([]);
+    [count, setCount] = useState(0);
   useEffect(() => {
     let alive = true;
     function refresh() {
@@ -220,7 +218,6 @@ export function CooperativeNav({
         .then((d) => {
           if (alive) {
             setCount(d?.unread || 0);
-            setLatest(d?.latest || []);
           }
         })
         .catch(() => {});
@@ -239,7 +236,18 @@ export function CooperativeNav({
     };
   }, []);
   const matches = links.filter((l) =>
-    l.label.toLowerCase().includes(filter.trim().toLowerCase()),
+    (
+      l.label +
+      (l.path === "/deposits"
+        ? " deposits payments"
+        : l.path === "/savings-requests"
+          ? " savings requests"
+          : l.path === "/loan-types"
+            ? " loan products"
+            : "")
+    )
+      .toLowerCase()
+      .includes(filter.trim().toLowerCase()),
   );
   const visible = links.filter((l) => !l.paid || paid),
     locked = links.filter((l) => l.paid && !paid);
@@ -260,6 +268,12 @@ export function CooperativeNav({
   return (
     <>
       {signOutDialog}
+      <InboxPreview
+        onOpen={() => {
+          setOpen(false);
+          setFilter("");
+        }}
+      />
       <>
         {open && (
           <button
@@ -319,20 +333,32 @@ export function CooperativeNav({
                       {l.group}
                     </p>
                   )}
-                  <Link
-                    href={href}
-                    onClick={() => setOpen(false)}
-                    aria-current={active ? "page" : undefined}
-                    className={`relative flex min-h-10 items-center gap-3 px-6 py-2 text-[13px] transition-colors ${active ? "bg-blue-50 font-semibold text-[#0055e7] before:absolute before:left-0 before:h-8 before:w-1 before:rounded-r-full before:bg-blue-600" : "text-slate-600 hover:bg-slate-50 hover:text-blue-700"}`}
-                  >
-                    <Icon className="h-4 w-4 shrink-0" />
-                    {l.label}
-                    {l.path === "/members" && pendingCount > 0 ? (
-                      <span className="ml-auto rounded bg-amber-100 px-1.5 text-xs text-amber-800">
-                        {pendingCount}
-                      </span>
-                    ) : null}
-                  </Link>
+                  {l.path === "/inbox" ? (
+                    <InboxButton className="flex min-h-10 w-full items-center gap-3 px-6 py-2 text-[13px] text-slate-600 hover:bg-blue-50 hover:text-blue-700">
+                      <Icon size={16} />
+                      Inbox
+                      {count > 0 && (
+                        <span className="ml-auto text-xs font-semibold text-blue-700">
+                          {count}
+                        </span>
+                      )}
+                    </InboxButton>
+                  ) : (
+                    <Link
+                      href={href}
+                      onClick={() => setOpen(false)}
+                      aria-current={active ? "page" : undefined}
+                      className={`relative flex min-h-10 items-center gap-3 px-6 py-2 text-[13px] transition-colors ${active ? "bg-blue-50 font-semibold text-[#0055e7] before:absolute before:left-0 before:h-8 before:w-1 before:rounded-r-full before:bg-blue-600" : "text-slate-600 hover:bg-slate-50 hover:text-blue-700"}`}
+                    >
+                      <Icon className="h-4 w-4 shrink-0" />
+                      {l.label}
+                      {l.path === "/members" && pendingCount > 0 ? (
+                        <span className="ml-auto rounded bg-amber-100 px-1.5 text-xs text-amber-800">
+                          {pendingCount}
+                        </span>
+                      ) : null}
+                    </Link>
+                  )}
                 </div>
               );
             })}
@@ -457,6 +483,14 @@ export function CooperativeNav({
                         <Lock size={14} />
                         {item.label}
                       </button>
+                    ) : item.path === "/inbox" ? (
+                      <InboxButton
+                        key={item.path}
+                        className="flex w-full items-center gap-2 rounded-xl p-2.5 hover:bg-blue-50"
+                      >
+                        <Inbox size={16} />
+                        Inbox
+                      </InboxButton>
                     ) : (
                       <Link
                         key={item.path}
@@ -474,10 +508,16 @@ export function CooperativeNav({
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-2 sm:gap-3">
-            <Link
-              href="/auth/cooperative/inbox"
+            <WorkspaceGuide
+              role="cooperative"
+              path={currentPath}
+              account={user?.id}
+              home={dashboard}
+              paid={paid}
+            />
+            <InboxButton
               className="relative grid size-10 place-items-center rounded-full bg-white text-[#062363] shadow-sm"
-              aria-label={"Inbox, " + count + " unread"}
+              label={"Inbox, " + count + " unread"}
             >
               <Inbox size={19} />
               {count > 0 && (
@@ -485,59 +525,7 @@ export function CooperativeNav({
                   {count > 99 ? "99+" : count}
                 </span>
               )}
-            </Link>
-            {dashboard && latest.length > 0 && (
-              <div
-                className="relative"
-                onBlur={(e) => {
-                  if (!e.currentTarget.contains(e.relatedTarget))
-                    showNotifications(false);
-                }}
-              >
-                <button
-                  aria-expanded={notifications}
-                  aria-label="Latest notifications"
-                  className="grid size-10 place-items-center rounded-full bg-white text-blue-700 shadow-sm"
-                  onClick={() => showNotifications(!notifications)}
-                >
-                  <Bell size={17} />
-                </button>
-                {notifications && (
-                  <section
-                    aria-label="Unread notifications"
-                    className="absolute -right-11 top-12 max-h-[65vh] w-[min(360px,calc(100vw-32px))] overflow-auto rounded-2xl border bg-white p-4 text-sm shadow-lg"
-                  >
-                    <h2 className="mb-2 font-semibold">Latest notifications</h2>
-                    {latest.map((m) => (
-                      <Link
-                        className="block border-t py-3 [overflow-wrap:anywhere] hover:text-blue-700"
-                        key={m.key}
-                        href={
-                          "/auth/cooperative/inbox?message=" +
-                          encodeURIComponent(m.key)
-                        }
-                      >
-                        {m.title}
-                        <time className="mt-1 block text-xs text-slate-500">
-                          {new Date(m.date).toLocaleString("en-GB", {
-                            dateStyle: "medium",
-                            timeStyle: "short",
-                            timeZone: "Africa/Lagos",
-                          })}{" "}
-                          WAT
-                        </time>
-                      </Link>
-                    ))}
-                    <Link
-                      href="/auth/cooperative/inbox"
-                      className="text-blue-700"
-                    >
-                      View inbox ({count})
-                    </Link>
-                  </section>
-                )}
-              </div>
-            )}
+            </InboxButton>
             <span
               className="hidden max-w-44 truncate text-xs text-slate-600 md:block"
               title={name}

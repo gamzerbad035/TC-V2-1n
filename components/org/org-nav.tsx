@@ -88,7 +88,7 @@ export function OrgNav({ user, organization }: OrgNavProps) {
     },
     {
       href: "/auth/cooperative/deposits",
-      label: "Deposits",
+      label: "Member transactions",
       icon: ArrowDownLeft,
       requiresFeature: null,
     },

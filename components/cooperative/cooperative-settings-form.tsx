@@ -47,12 +47,17 @@ import { useRouter } from "next/navigation";
 
 interface CooperativeSettingsFormProps {
   organization: any;
+  initialTab?: string;
 }
 
 export function CooperativeSettingsForm({
   organization,
+  initialTab,
 }: CooperativeSettingsFormProps) {
   const router = useRouter();
+  const [tab, setTab] = useState(
+    initialTab === "payment" ? "payment" : "profile",
+  );
   const [loading, setLoading] = useState(false);
   const [formData, setFormData] = useState({
     // Organization Profile
@@ -142,7 +147,7 @@ export function CooperativeSettingsForm({
 
   return (
     <div>
-      <Tabs defaultValue="profile" className="space-y-6">
+      <Tabs value={tab} onValueChange={setTab} className="space-y-6">
         <TabsList className="grid w-full grid-cols-3 sm:grid-cols-6 h-auto p-1">
           <TabsTrigger value="profile" className="text-xs sm:text-sm">
             Profile
@@ -474,22 +479,23 @@ export function CooperativeSettingsForm({
         </TabsContent>
 
         <TabsContent value="payment" className="space-y-6">
-          <CooperativeReceivingAccount organizationId={organization.id} />
-
           <PaystackSettingsForm organizationId={organization.id} />
+          <CooperativeReceivingAccount organizationId={organization.id} />
         </TabsContent>
 
-        <div className="flex justify-end">
-          <Button
-            type="button"
-            onClick={handleSubmit}
-            disabled={loading}
-            size="lg"
-          >
-            <Save className="mr-2 h-4 w-4" />
-            {loading ? "Saving..." : "Save preferences & policies"}
-          </Button>
-        </div>
+        {["contact", "policies"].includes(tab) && (
+          <div className="flex justify-end">
+            <Button
+              type="button"
+              onClick={handleSubmit}
+              disabled={loading}
+              size="lg"
+            >
+              <Save className="mr-2 h-4 w-4" />
+              {loading ? "Saving..." : "Save preferences & policies"}
+            </Button>
+          </div>
+        )}
       </Tabs>
     </div>
   );

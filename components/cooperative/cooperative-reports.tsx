@@ -1,852 +1,430 @@
-"use client"
-
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
-import { useToast } from "@/hooks/use-toast"
-import Link from "next/link"
-import { useState } from "react"
+"use client";
+import { useState } from "react";
 import {
-  Users,
-  TrendingUp,
-  Wallet,
+  BarChart,
+  Bar,
+  CartesianGrid,
+  XAxis,
+  YAxis,
+  Tooltip,
+  ResponsiveContainer,
+  PieChart,
+  Pie,
+  Cell,
+} from "recharts";
+import {
   ArrowUpRight,
-  ArrowDownRight,
-  Download,
-  PiggyBank,
-  AlertTriangle,
-  Activity,
-  FileText,
-  Eye,
-  Loader2,
-  ChevronDown,
-} from "lucide-react"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
+  Printer,
+  Users,
+  Landmark,
+  ArrowDownLeft,
+  Wallet,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import Link from "@/components/shared/navigation-link";
+import { ExportButton } from "./export-button";
+import { money, type Period, type summary } from "@/lib/reporting/records";
 
-interface Props {
-  organization: any
-  members: any[]
-  loans: any[]
-  transactions: any[]
-  auditLogs?: any[]
+const colors = [
+  "#0055e7",
+  "#00a68c",
+  "#f5ad38",
+  "#798fb1",
+  "#773ed6",
+  "#e46465",
+];
+const compact = new Intl.NumberFormat("en-NG", {
+  notation: "compact",
+  maximumFractionDigits: 1,
+});
+const panel =
+  "min-w-0 rounded-[20px] border border-slate-200 bg-white p-5 shadow-sm sm:p-6";
+const field =
+  "h-10 min-w-0 rounded-xl border bg-white px-3 text-sm text-slate-800";
+function formatDate(key: string) {
+  const d = new Date(key);
+  return key.length === 4
+    ? key
+    : d.toLocaleDateString("en-GB", {
+        timeZone: "UTC",
+        month: "short",
+        ...(key.length === 7 ? { year: "2-digit" } : { day: "numeric" }),
+      });
 }
-
-export function CooperativeReports({ organization, members, loans, transactions, auditLogs = [] }: Props) {
-  const { toast } = useToast()
-  const [exportLoading, setExportLoading] = useState<string | null>(null)
-  const formatCurrency = (amount: number) => {
-    return new Intl.NumberFormat("en-NG", { style: "currency", currency: "NGN", minimumFractionDigits: 0 }).format(
-      amount,
-    )
-  }
-
-  const handleExport = async (
-    type: "full" | "members" | "loans" | "transactions" | "summary",
-    retryCount: number = 0
-  ) => {
-    setExportLoading(type)
-    try {
-      const url = type === "full" ? `/api/cooperative/export/report` : `/api/cooperative/export/${type}`
-
-      console.log(`[v0] Initiating ${type} export...`)
-
-      const response = await fetch(url, {
-        method: "GET",
-        headers: {
-          "Accept": "text/csv",
-        },
-      })
-
-      // Handle HTTP errors with detailed feedback
-      if (!response.ok) {
-        let errorMessage = `Export failed with status ${response.status}`
-        let errorCode = "UNKNOWN"
-        let errorDetails = ""
-
-        try {
-          const errorData = await response.json()
-          errorMessage = errorData.error || errorMessage
-          errorCode = errorData.code || errorCode
-          errorDetails = errorData.details || ""
-          const requestId = errorData.requestId
-          
-          // Log detailed error for debugging
-          console.error(`[v0] Export error [${requestId}]:`, {
-            status: response.status,
-            code: errorCode,
-            message: errorMessage,
-            details: errorDetails,
-          })
-
-          // Provide specific error messages
-          let userMessage = errorMessage
-          if (response.status === 401) {
-            userMessage = "You are not logged in. Please log in and try again."
-          } else if (response.status === 403) {
-            userMessage = "You don't have permission to export this data. Only organization admins can export."
-          } else if (response.status === 404) {
-            userMessage = "Organization not found. Please refresh and try again."
-          } else if (response.status === 400 && errorCode === "VALIDATION_ERROR") {
-            userMessage = `Data validation failed: ${errorMessage}`
-          } else if (response.status === 500 && retryCount < 2) {
-            // Retry on server errors (up to 3 attempts total)
-            console.log(`[v0] Retrying export (attempt ${retryCount + 2}/3)...`)
-            await new Promise((resolve) => setTimeout(resolve, 1000 * (retryCount + 1)))
-            return handleExport(type, retryCount + 1)
-          }
-
-          throw new Error(userMessage)
-        } catch (jsonError) {
-          // If JSON parsing fails, use generic message
-          if (jsonError instanceof Error && jsonError.message.includes("Unexpected token")) {
-            throw new Error(
-              `Server error (status ${response.status}). Please try again or contact support.`
-            )
-          }
-          throw jsonError
-        }
-      }
-
-      // Validate response has content
-      if (response.headers.get("content-length") === "0") {
-        throw new Error("Export returned empty data. Please try again.")
-      }
-
-      // Handle blob errors
-      let blob: Blob
-      try {
-        blob = await response.blob()
-      } catch (blobError) {
-        console.error("[v0] Failed to create blob:", blobError)
-        throw new Error("Failed to download file. The export may have been too large. Try exporting a smaller dataset.")
-      }
-
-      // Validate blob is not empty and is correct type
-      if (blob.size === 0) {
-        throw new Error("Downloaded file is empty. Please try again.")
-      }
-
-      if (!blob.type.includes("text") && !blob.type.includes("csv")) {
-        console.warn("[v0] Unexpected blob type:", blob.type)
-      }
-
-      // Create download link
-      const downloadUrl = window.URL.createObjectURL(blob)
-      const link = document.createElement("a")
-
-      try {
-        // Sanitize filename
-        const sanitizedOrgName = organization.name
-          .replace(/[/\\:*?"<>|]/g, "_")
-          .replace(/\s+/g, "_")
-          .substring(0, 200)
-
-        link.href = downloadUrl
-        link.download = `${sanitizedOrgName}_${type}-export_${new Date().toISOString().split("T")[0]}.csv`
-        document.body.appendChild(link)
-        link.click()
-
-        console.log(`[v0] Export download triggered: ${link.download}`)
-
-        toast({
-          title: "✓ Export Successful",
-          description: `${
-            type === "full"
-              ? "Full cooperative report"
-              : type.charAt(0).toUpperCase() + type.slice(1)
-          } exported successfully. Check your downloads.`,
-          variant: "default",
-        })
-      } finally {
-        document.body.removeChild(link)
-        window.URL.revokeObjectURL(downloadUrl)
-      }
-    } catch (error) {
-      const errorMessage = error instanceof Error ? error.message : `Failed to export ${type}`
-      console.error(`[v0] Export failed for ${type}:`, error)
-
-      toast({
-        title: "✗ Export Failed",
-        description: errorMessage,
-        variant: "destructive",
-      })
-    } finally {
-      setExportLoading(null)
-    }
-  }
-
-  // Calculate key metrics
-  const totalMembers = members.length
-  const activeMembers = members.filter((m) => m.status === "active").length
-  const pendingMembers = members.filter((m) => m.status === "pending").length
-
-  const totalLoanAmount = loans.reduce((sum, l) => sum + (Number.parseFloat(l.amount) || 0), 0)
-  const activeLoans = loans.filter((l) => l.status === "active")
-  const activeLoanAmount = activeLoans.reduce((sum, l) => sum + (Number.parseFloat(l.amount) || 0), 0)
-  const paidLoans = loans.filter((l) => l.status === "paid")
-  const defaultedLoans = loans.filter((l) => l.status === "defaulted")
-  const pendingLoanApprovals = loans.filter((l) => l.status === "pending").length
-
-  const totalDeposits = transactions
-    .filter((t) => t.transaction_type === "deposit" && t.status === "completed")
-    .reduce((sum, t) => sum + (Number.parseFloat(t.amount) || 0), 0)
-
-  const totalRepayments = transactions
-    .filter((t) => t.transaction_type === "loan_repayment" && t.status === "completed")
-    .reduce((sum, t) => sum + (Number.parseFloat(t.amount) || 0), 0)
-
-  const totalSavings = members.reduce((sum, m) => sum + (Number.parseFloat(m.account_balance) || 0), 0)
-
-  // Calculate repayment rate
-  const totalExpectedRepayments = activeLoans.reduce((sum, l) => {
-    const interest = (Number.parseFloat(l.amount) || 0) * ((Number.parseFloat(l.interest_rate) || 0) / 100)
-    return sum + (Number.parseFloat(l.amount) || 0) + interest
-  }, 0)
-  const repaymentRate = totalExpectedRepayments > 0 ? ((totalRepayments / totalExpectedRepayments) * 100).toFixed(1) : 0
-
-  // Monthly trends
-  const thisMonth = new Date()
-  const thisMonthStart = new Date(thisMonth.getFullYear(), thisMonth.getMonth(), 1)
-  const lastMonthStart = new Date(thisMonth.getFullYear(), thisMonth.getMonth() - 1, 1)
-
-  const thisMonthLoans = loans.filter((l) => new Date(l.created_at) >= thisMonthStart).length
-  const lastMonthLoans = loans.filter((l) => {
-    const d = new Date(l.created_at)
-    return d >= lastMonthStart && d < thisMonthStart
-  }).length
-
-  const loanGrowth =
-    lastMonthLoans > 0
-      ? (((thisMonthLoans - lastMonthLoans) / lastMonthLoans) * 100).toFixed(1)
-      : thisMonthLoans > 0
-        ? 100
-        : 0
-
-  // Audit log stats
-  const todayActivities = auditLogs.filter((log) => {
-    const logDate = new Date(log.created_at).toDateString()
-    const today = new Date().toDateString()
-    return logDate === today
-  }).length
-
-  const uniqueActors = new Set(auditLogs.map((log) => log.actor_name || log.staff_name || "System")).size
-
-  const getActionColor = (action: string) => {
-    if (!action) return "bg-gray-100 text-gray-700"
-    const actionLower = action.toLowerCase()
-    if (actionLower.includes("approve") || actionLower.includes("success"))
-      return "bg-emerald-100 text-emerald-700"
-    if (actionLower.includes("reject") || actionLower.includes("delete") || actionLower.includes("fail"))
-      return "bg-red-100 text-red-700"
-    if (actionLower.includes("create") || actionLower.includes("add")) return "bg-blue-100 text-blue-700"
-    if (actionLower.includes("update") || actionLower.includes("edit")) return "bg-amber-100 text-amber-700"
-    if (actionLower.includes("login")) return "bg-purple-100 text-purple-700"
-    return "bg-gray-100 text-gray-700"
-  }
-
+type Data = ReturnType<typeof summary>;
+export function CooperativeReports({
+  data,
+  period,
+  name,
+  today,
+}: {
+  data: Data;
+  period: Period;
+  name: string;
+  today: string;
+}) {
+  const [chart, setChart] = useState("Payments"),
+    [view, setView] = useState("Members"),
+    [type, choose] = useState("summary");
+  const { stats, trend } = data;
+  const finance = chart === "Payments";
+  const segments =
+    view === "Loans"
+      ? data.loanStatus
+      : view === "Members"
+        ? data.memberStatus
+        : data.entryStatus;
+  const count = segments.reduce((n, d) => n + d.value, 0);
+  const keys = finance
+    ? (["deposits", "repayments"] as const)
+    : (["registrations"] as const);
+  const empty = finance
+    ? !stats.deposits && !stats.repayments
+    : !stats.registrations;
   return (
-    <Tabs defaultValue="overview" className="space-y-6">
-      <div className="flex items-center justify-between">
-        <TabsList>
-          <TabsTrigger value="overview">Overview</TabsTrigger>
-          <TabsTrigger value="loans">Loans</TabsTrigger>
-          <TabsTrigger value="members">Members</TabsTrigger>
-          <TabsTrigger value="transactions">Transactions</TabsTrigger>
-          <TabsTrigger value="activity">
-            <Activity className="mr-2 h-4 w-4" />
-            Activity Logs
-          </TabsTrigger>
-        </TabsList>
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="outline" size="sm" disabled={exportLoading !== null}>
-              {exportLoading ? (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              ) : (
-                <Download className="mr-2 h-4 w-4" />
-              )}
-              Export
-              <ChevronDown className="ml-2 h-3 w-3" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-48">
-            <DropdownMenuLabel>Export Options</DropdownMenuLabel>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
-              onClick={() => handleExport("full")}
-              disabled={exportLoading !== null}
-              className="cursor-pointer"
-            >
-              <FileText className="mr-2 h-4 w-4" />
-              Full Report
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              onClick={() => handleExport("summary")}
-              disabled={exportLoading !== null}
-              className="cursor-pointer"
-            >
-              <FileText className="mr-2 h-4 w-4" />
-              Summary Only
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
-              onClick={() => handleExport("members")}
-              disabled={exportLoading !== null}
-              className="cursor-pointer"
-            >
-              <Users className="mr-2 h-4 w-4" />
-              Members ({members.length})
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              onClick={() => handleExport("loans")}
-              disabled={exportLoading !== null}
-              className="cursor-pointer"
-            >
-              <Wallet className="mr-2 h-4 w-4" />
-              Loans ({loans.length})
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              onClick={() => handleExport("transactions")}
-              disabled={exportLoading !== null}
-              className="cursor-pointer"
-            >
-              <TrendingUp className="mr-2 h-4 w-4" />
-              Transactions ({transactions.length})
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </div>
-
-      <TabsContent value="overview" className="space-y-6">
-        {/* Key Metrics */}
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-sm font-medium text-muted-foreground">Total Members</CardTitle>
-              <Users className="h-5 w-5 text-primary" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-3xl font-bold">{totalMembers}</div>
-              <p className="text-xs text-muted-foreground">
-                {activeMembers} active, {pendingMembers} pending
-              </p>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-sm font-medium text-muted-foreground">Total Savings</CardTitle>
-              <PiggyBank className="h-5 w-5 text-green-500" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-3xl font-bold">{formatCurrency(totalSavings)}</div>
-              <p className="text-xs text-muted-foreground">{formatCurrency(totalDeposits)} total deposits</p>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-sm font-medium text-muted-foreground">Active Loans</CardTitle>
-              <TrendingUp className="h-5 w-5 text-blue-500" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-3xl font-bold">{formatCurrency(activeLoanAmount)}</div>
-              <div className="flex items-center gap-1 text-xs text-muted-foreground">
-                {Number(loanGrowth) >= 0 ? (
-                  <ArrowUpRight className="h-3 w-3 text-green-500" />
-                ) : (
-                  <ArrowDownRight className="h-3 w-3 text-red-500" />
-                )}
-                <span className={Number(loanGrowth) >= 0 ? "text-green-500" : "text-red-500"}>{loanGrowth}%</span>
-                <span>vs last month</span>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-sm font-medium text-muted-foreground">Repayment Rate</CardTitle>
-              <Wallet className="h-5 w-5 text-purple-500" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-3xl font-bold">{repaymentRate}%</div>
-              <p className="text-xs text-muted-foreground">{formatCurrency(totalRepayments)} collected</p>
-            </CardContent>
-          </Card>
+    <article className="space-y-5 text-slate-900" data-report="">
+      <header className="flex flex-wrap items-center justify-between gap-4">
+        <div className="min-w-0">
+          <h1 className="text-3xl font-semibold tracking-tight">Reports</h1>
+          <p className="mt-1 text-sm text-slate-500 [overflow-wrap:anywhere]">
+            {name} · {period.from || "Beginning"} – {period.to || today} · WAT
+          </p>
         </div>
-
-        {/* Alerts */}
-        {(pendingLoanApprovals > 0 || defaultedLoans.length > 0) && (
-          <Card className="border-orange-200 bg-orange-50">
-            <CardContent className="p-4">
-              <div className="flex items-start gap-3">
-                <AlertTriangle className="h-5 w-5 text-orange-600" />
-                <div className="space-y-1">
-                  {pendingLoanApprovals > 0 && (
-                    <p className="text-sm text-orange-800">
-                      {pendingLoanApprovals} loan application(s) pending approval
-                    </p>
-                  )}
-                  {defaultedLoans.length > 0 && (
-                    <p className="text-sm text-orange-800">{defaultedLoans.length} loan(s) marked as defaulted</p>
-                  )}
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        )}
-
-        {/* Summary Cards */}
-        <div className="grid gap-6 md:grid-cols-2">
-          <Card>
-            <CardHeader>
-              <CardTitle>Loan Portfolio</CardTitle>
-              <CardDescription>Distribution by status</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-4">
-                {["pending", "active", "paid", "defaulted", "rejected"].map((status) => {
-                  const count = loans.filter((l) => l.status === status).length
-                  const amount = loans
-                    .filter((l) => l.status === status)
-                    .reduce((sum, l) => sum + (Number.parseFloat(l.amount) || 0), 0)
-                  const percentage = loans.length > 0 ? ((count / loans.length) * 100).toFixed(1) : 0
-                  return (
-                    <div key={status} className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <Badge
-                          variant={
-                            status === "active"
-                              ? "default"
-                              : status === "paid"
-                                ? "outline"
-                                : status === "defaulted"
-                                  ? "destructive"
-                                  : "secondary"
-                          }
-                        >
-                          {status}
-                        </Badge>
-                        <span className="text-sm text-muted-foreground">
-                          {count} loan{count !== 1 ? "s" : ""}
-                        </span>
-                      </div>
-                      <div className="text-right">
-                        <span className="text-sm font-medium">{formatCurrency(amount)}</span>
-                        <span className="ml-2 text-xs text-muted-foreground">({percentage}%)</span>
-                      </div>
-                    </div>
-                  )
-                })}
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle>Member Activity</CardTitle>
-              <CardDescription>Status distribution</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-4">
-                {["active", "pending", "suspended", "inactive"].map((status) => {
-                  const count = members.filter((m) => m.status === status).length
-                  const percentage = members.length > 0 ? ((count / members.length) * 100).toFixed(1) : 0
-                  return (
-                    <div key={status} className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <Badge variant={status === "active" ? "default" : "secondary"}>{status}</Badge>
-                        <span className="text-sm text-muted-foreground">
-                          {count} member{count !== 1 ? "s" : ""}
-                        </span>
-                      </div>
-                      <span className="text-sm font-medium">{percentage}%</span>
-                    </div>
-                  )
-                })}
-              </div>
-            </CardContent>
-          </Card>
+        <div className="flex min-w-0 flex-wrap items-center gap-2 print:hidden">
+          <select
+            aria-label="Export dataset"
+            className={field}
+            value={type}
+            onChange={(e) => choose(e.target.value)}
+          >
+            <option value="summary">Summary</option>
+            <option value="members">Member directory</option>
+            <option value="loans">Loan records</option>
+            <option value="member-transactions">Member transactions</option>
+            <option value="transactions">All wallet entries</option>
+            <option value="report">Full report</option>
+          </select>
+          <ExportButton type={type} period={period} mode={data.mode} />
+          <Button
+            type="button"
+            variant="outline"
+            aria-label="Print report or save as PDF"
+            title="Print or save as PDF"
+            onClick={() => window.print()}
+          >
+            <Printer size={17} />
+          </Button>
         </div>
-      </TabsContent>
-
-      <TabsContent value="loans" className="space-y-6">
-        <div className="grid gap-4 md:grid-cols-3">
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm text-muted-foreground">Total Disbursed</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{formatCurrency(totalLoanAmount)}</div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm text-muted-foreground">Outstanding</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold text-orange-600">{formatCurrency(activeLoanAmount)}</div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm text-muted-foreground">Repaid</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold text-green-600">{formatCurrency(totalRepayments)}</div>
-            </CardContent>
-          </Card>
-        </div>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>Recent Loans</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-3">
-              {loans.slice(0, 10).map((loan) => (
-                <div key={loan.id} className="flex items-center justify-between rounded-lg border p-3">
-                  <div>
-                    <p className="font-medium">{formatCurrency(loan.amount)}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {loan.duration_months} months @ {loan.interest_rate}%
-                    </p>
-                  </div>
-                  <Badge
-                    variant={
-                      loan.status === "active"
-                        ? "default"
-                        : loan.status === "paid"
-                          ? "outline"
-                          : loan.status === "defaulted"
-                            ? "destructive"
-                            : "secondary"
-                    }
-                  >
-                    {loan.status}
-                  </Badge>
-                </div>
+      </header>
+      {data.mode === "test" && (
+        <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
+          Test mode · Wallet figures are simulated. Member registrations and
+          loan records belong to the cooperative.
+        </p>
+      )}
+      <form
+        method="get"
+        className="flex flex-wrap items-end gap-3 print:hidden"
+      >
+        {(["from", "to"] as const).map((k) => (
+          <label
+            key={k}
+            className="grid min-w-0 gap-1 text-xs font-medium capitalize text-slate-600"
+          >
+            {k}
+            <input
+              name={k}
+              type="date"
+              className={field}
+              defaultValue={period[k]}
+              max={today}
+              min="1900-01-01"
+            />
+          </label>
+        ))}
+        <Button
+          className="h-10 rounded-xl bg-[#062363] text-white"
+          type="submit"
+        >
+          Apply dates
+        </Button>
+        <Link
+          href="/auth/cooperative/reports"
+          className="p-2 text-sm font-medium text-blue-700"
+        >
+          All time
+        </Link>
+        <p className="w-full text-xs leading-5 text-slate-500">
+          Filter by registration date, loan creation date and wallet entry date.
+          Downloads use the applied dates.
+        </p>
+      </form>
+      <dl className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {[
+          {
+            label: "Member deposits",
+            v: money(stats.deposits),
+            note: "Completed credits after fees",
+            icon: ArrowDownLeft,
+          },
+          {
+            label: "Loan repayments",
+            v: money(stats.repayments),
+            note: "From member wallets",
+            icon: Wallet,
+          },
+          {
+            label: "Registrations",
+            v: stats.registrations,
+            note: stats.active + " currently active",
+            icon: Users,
+          },
+          {
+            label: "Outstanding now",
+            v: money(stats.outstanding),
+            note: stats.open + " open loans created in period",
+            icon: Landmark,
+          },
+        ].map(({ label, v, note, icon: Icon }, i) => (
+          <div
+            key={label}
+            className={
+              "min-w-0 rounded-[20px] border p-5 " +
+              (i ? "bg-white" : "bg-[#062363] text-white")
+            }
+          >
+            <dt className="flex items-center justify-between gap-2 text-sm">
+              {label}
+              <Icon
+                size={17}
+                className={i ? "text-blue-600" : "text-blue-200"}
+              />
+            </dt>
+            <dd className="my-2 text-2xl font-semibold tracking-tight tabular-nums [overflow-wrap:anywhere]">
+              {v}
+            </dd>
+            <dd
+              className={"text-xs " + (i ? "text-slate-500" : "text-blue-100")}
+            >
+              {note}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1.8fr)_minmax(285px,1fr)]">
+        <section className={panel}>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="font-semibold text-[#062363]">Member activity</h2>
+            <div className="flex rounded-xl bg-slate-100 p-1 print:hidden">
+              {["Payments", "Registrations"].map((v) => (
+                <button
+                  key={v}
+                  aria-pressed={chart === v}
+                  onClick={() => setChart(v)}
+                  className={
+                    "rounded-lg px-3 py-2 text-xs font-medium " +
+                    (chart === v
+                      ? "bg-white text-blue-700 shadow-sm"
+                      : "text-slate-600")
+                  }
+                >
+                  {v}
+                </button>
               ))}
             </div>
-          </CardContent>
-        </Card>
-      </TabsContent>
-
-      <TabsContent value="members" className="space-y-6">
-        <div className="grid gap-4 md:grid-cols-4">
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm text-muted-foreground">Total Members</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{totalMembers}</div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm text-muted-foreground">Active</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold text-green-600">{activeMembers}</div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm text-muted-foreground">Pending</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold text-orange-600">{pendingMembers}</div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm text-muted-foreground">Avg Balance</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">
-                {formatCurrency(activeMembers > 0 ? totalSavings / activeMembers : 0)}
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>Top Savers</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-3">
-              {members
-                .sort((a, b) => (Number(b.account_balance) || 0) - (Number(a.account_balance) || 0))
-                .slice(0, 10)
-                .map((member, index) => (
-                  <div key={member.id} className="flex items-center justify-between rounded-lg border p-3">
-                    <div className="flex items-center gap-3">
-                      <span className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/10 text-sm font-medium">
-                        {index + 1}
-                      </span>
-                      <div>
-                        <p className="font-medium">{member.full_name}</p>
-                        <p className="text-xs text-muted-foreground">{member.member_id}</p>
-                      </div>
-                    </div>
-                    <span className="font-bold text-green-600">{formatCurrency(member.account_balance || 0)}</span>
-                  </div>
-                ))}
-            </div>
-          </CardContent>
-        </Card>
-      </TabsContent>
-
-      <TabsContent value="transactions" className="space-y-6">
-        <div className="grid gap-4 md:grid-cols-4">
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm text-muted-foreground">Deposits</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold text-green-600">{formatCurrency(totalDeposits)}</div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm text-muted-foreground">Repayments</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold text-blue-600">{formatCurrency(totalRepayments)}</div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm text-muted-foreground">Total Transactions</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{transactions.length}</div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm text-muted-foreground">Pending</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold text-orange-600">
-                {transactions.filter((t) => t.status === "pending").length}
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>Recent Transactions</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-3">
-              {transactions.slice(0, 15).map((tx) => (
-                <div key={tx.id} className="flex items-center justify-between rounded-lg border p-3">
-                  <div>
-                    <Badge variant="outline">{tx.transaction_type.replace("_", " ")}</Badge>
-                    <p className="mt-1 text-xs text-muted-foreground">{new Date(tx.created_at).toLocaleDateString()}</p>
-                  </div>
-                  <div className="text-right">
-                    <p
-                      className={`font-bold ${tx.transaction_type === "deposit" ? "text-green-600" : "text-blue-600"}`}
-                    >
-                      {formatCurrency(tx.amount)}
-                    </p>
-                    <Badge variant={tx.status === "completed" ? "default" : "secondary"} className="text-xs">
-                      {tx.status}
-                    </Badge>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-      </TabsContent>
-
-      <TabsContent value="activity" className="space-y-6">
-        {/* Activity Stats */}
-        <div className="grid gap-4 md:grid-cols-3">
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm text-muted-foreground">Total Activities</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{auditLogs.length}</div>
-              <p className="text-xs text-muted-foreground mt-1">System-wide actions</p>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm text-muted-foreground">Today's Activities</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold text-blue-600">{todayActivities}</div>
-              <p className="text-xs text-muted-foreground mt-1">Actions today</p>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm text-muted-foreground">Active Users</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold text-purple-600">{uniqueActors}</div>
-              <p className="text-xs text-muted-foreground mt-1">Unique actors</p>
-            </CardContent>
-          </Card>
-        </div>
-
-        {/* Recent Activity */}
-        <Card>
-          <CardHeader>
-            <div className="flex items-center justify-between">
-              <div>
-                <CardTitle className="flex items-center gap-2">
-                  <FileText className="h-5 w-5 text-primary" />
-                  Recent System Activity
-                </CardTitle>
-                <CardDescription>Latest 50 actions across the system</CardDescription>
-              </div>
-              <Button variant="outline" size="sm" asChild>
-                <Link href="/auth/cooperative/audit-logs">
-                  <Eye className="mr-2 h-4 w-4" />
-                  View All Logs
-                </Link>
-              </Button>
-            </div>
-          </CardHeader>
-          <CardContent>
-            {auditLogs.length === 0 ? (
-              <div className="py-12 text-center">
-                <Activity className="mx-auto mb-4 h-12 w-12 text-muted-foreground/50" />
-                <p className="text-muted-foreground">No activity logs available</p>
-                <p className="mt-1 text-sm text-muted-foreground">System activities will appear here</p>
+          </div>
+          <div className="mt-4 flex flex-wrap gap-4">
+            {keys.map((k, i) => (
+              <span
+                key={k}
+                className="flex items-center gap-2 text-xs capitalize text-slate-600"
+              >
+                <span
+                  className="size-2.5 rounded-sm"
+                  style={{ background: colors[i] }}
+                />
+                {k}
+                {finance ? " (NGN)" : ""}
+              </span>
+            ))}
+          </div>
+          <div className="mt-5 h-64 min-w-0">
+            {empty ? (
+              <div className="grid h-full place-items-center rounded-xl bg-slate-50 px-4 text-center text-sm text-slate-500">
+                {finance
+                  ? "No completed member deposits or loan repayments in this period."
+                  : "No registrations in this period."}
               </div>
             ) : (
-              <div className="space-y-2 max-h-[600px] overflow-y-auto">
-                {auditLogs.slice(0, 50).map((log, index) => (
-                  <div
-                    key={`${log.source}-${log.id}-${index}`}
-                    className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 rounded-lg border p-3 hover:bg-muted/50 transition-colors"
-                  >
-                    <div className="flex-1 space-y-1">
-                      <p className="text-sm font-medium text-foreground">
-                        {log.action || log.action_description || "System Action"}
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        by{" "}
-                        <span className="font-medium">
-                          {log.actor_name || log.staff_name || log.member_name || "System"}
-                        </span>
-                        {log.target_name && (
-                          <span>
-                            {" "}
-                            on <span className="font-medium">{log.target_name}</span>
-                          </span>
-                        )}
-                      </p>
-                      {(log.details || log.description) && (
-                        <p className="text-xs text-muted-foreground/80">{log.details || log.description}</p>
-                      )}
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <Badge variant="outline" className={getActionColor(log.action || log.action_description || "")}>
-                        {log.action_type || log.action_category || "action"}
-                      </Badge>
-                      <span className="whitespace-nowrap text-xs text-muted-foreground">
-                        {new Date(log.created_at).toLocaleDateString("en-GB", {
-                          month: "short",
-                          day: "numeric",
-                          hour: "2-digit",
-                          minute: "2-digit",
-                        })}
-                      </span>
-                    </div>
-                  </div>
-                ))}
-              </div>
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart
+                  data={trend}
+                  accessibilityLayer
+                  margin={{ top: 10, right: 8, bottom: 0, left: -6 }}
+                  barCategoryGap="25%"
+                >
+                  <CartesianGrid
+                    strokeDasharray="4 5"
+                    stroke="#dfe7f4"
+                    vertical={false}
+                  />
+                  <XAxis
+                    dataKey="date"
+                    tickFormatter={formatDate}
+                    tick={{ fill: "#65738c", fontSize: 11 }}
+                    axisLine={false}
+                    tickLine={false}
+                    minTickGap={18}
+                    tickMargin={10}
+                  />
+                  <YAxis
+                    width={60}
+                    allowDecimals={finance}
+                    tickFormatter={(v) => compact.format(v)}
+                    tick={{ fill: "#65738c", fontSize: 11 }}
+                    axisLine={false}
+                    tickLine={false}
+                  />
+                  <Tooltip
+                    cursor={{ fill: "#f4f8ff" }}
+                    formatter={(v) => (finance ? money(Number(v)) : Number(v))}
+                    contentStyle={{
+                      borderRadius: 12,
+                      border: "1px solid #e1e9f7",
+                      fontSize: 12,
+                    }}
+                  />
+                  {keys.map((k, i) => (
+                    <Bar
+                      key={k}
+                      name={k[0].toUpperCase() + k.slice(1)}
+                      dataKey={k}
+                      maxBarSize={46}
+                      fill={colors[i]}
+                      radius={[5, 5, 0, 0]}
+                      isAnimationActive={false}
+                    />
+                  ))}
+                </BarChart>
+              </ResponsiveContainer>
             )}
-          </CardContent>
-        </Card>
-
-        {/* Activity Breakdown by Type */}
-        <div className="grid gap-6 md:grid-cols-2">
-          <Card>
-            <CardHeader>
-              <CardTitle>Activity by Type</CardTitle>
-              <CardDescription>Breakdown of action types</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-3">
-                {["create", "update", "delete", "approve", "reject", "login", "view"].map((type) => {
-                  const count = auditLogs.filter(
-                    (log) =>
-                      log.action_type === type ||
-                      (log.action && log.action.toLowerCase().includes(type)) ||
-                      log.action_category === type,
-                  ).length
-                  const percentage = auditLogs.length > 0 ? ((count / auditLogs.length) * 100).toFixed(1) : "0"
-                  return (
-                    <div key={type} className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <Badge variant="outline" className="capitalize">
-                          {type}
-                        </Badge>
-                        <span className="text-sm text-muted-foreground">
-                          {count} action{count !== 1 ? "s" : ""}
-                        </span>
-                      </div>
-                      <span className="text-sm font-medium">{percentage}%</span>
-                    </div>
-                  )
-                })}
+          </div>
+        </section>
+        <section className={panel}>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-semibold text-[#062363]">{view} by status</h2>
+            <select
+              aria-label="Status breakdown"
+              className={field + " print:hidden"}
+              value={view}
+              onChange={(e) => setView(e.target.value)}
+            >
+              {["Members", "Loans", "Transactions"].map((k) => (
+                <option key={k}>{k}</option>
+              ))}
+            </select>
+          </div>
+          {count ? (
+            <>
+              <div className="relative mx-auto mt-4 h-44">
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie
+                      data={segments}
+                      nameKey="name"
+                      dataKey="value"
+                      innerRadius="72%"
+                      outerRadius="96%"
+                      stroke="white"
+                      isAnimationActive={false}
+                    >
+                      {segments.map((s, i) => (
+                        <Cell key={s.name} fill={colors[i % colors.length]} />
+                      ))}
+                    </Pie>
+                  </PieChart>
+                </ResponsiveContainer>
+                <div className="pointer-events-none absolute inset-0 grid place-content-center text-center">
+                  <strong className="text-3xl font-semibold">{count}</strong>
+                  <span className="text-xs text-slate-500">Total</span>
+                </div>
               </div>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle>Activity by Category</CardTitle>
-              <CardDescription>Actions across different modules</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-3">
-                {["member", "loan", "transaction", "settings", "staff", "sms", "report"].map((category) => {
-                  const count = auditLogs.filter(
-                    (log) =>
-                      log.action_category === category ||
-                      (log.action && log.action.toLowerCase().includes(category)) ||
-                      log.target_type === category,
-                  ).length
-                  const percentage = auditLogs.length > 0 ? ((count / auditLogs.length) * 100).toFixed(1) : "0"
-                  return (
-                    <div key={category} className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <Badge variant="outline" className="capitalize">
-                          {category}
-                        </Badge>
-                        <span className="text-sm text-muted-foreground">
-                          {count} action{count !== 1 ? "s" : ""}
-                        </span>
-                      </div>
-                      <span className="text-sm font-medium">{percentage}%</span>
-                    </div>
-                  )
-                })}
-              </div>
-            </CardContent>
-          </Card>
+              <ul className="mt-4 space-y-2">
+                {segments.map((s, i) => (
+                  <li
+                    key={s.name}
+                    className="flex items-center gap-2 text-sm capitalize"
+                  >
+                    <span
+                      className="size-2.5 rounded-full"
+                      style={{ background: colors[i % colors.length] }}
+                    />
+                    {s.name}
+                    <span className="ml-auto text-slate-500">
+                      {Math.round((100 * s.value) / count)}%
+                    </span>
+                    <strong>{s.value}</strong>
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : (
+            <p className="my-12 text-center text-sm text-slate-500">
+              No {view.toLowerCase()} in this period.
+            </p>
+          )}
+        </section>
+      </div>
+      <details className={panel}>
+        <summary className="cursor-pointer font-semibold text-[#062363]">
+          Figures behind the chart
+        </summary>
+        <div className="mt-4 max-h-80 overflow-auto">
+          <table className="w-full text-right text-sm tabular-nums">
+            <thead>
+              <tr>
+                {["Period", "Registrations", "Deposits", "Loan repayments"].map(
+                  (h) => (
+                    <th className="p-2 first:text-left" key={h}>
+                      {h}
+                    </th>
+                  ),
+                )}
+              </tr>
+            </thead>
+            <tbody>
+              {trend.map((r) => (
+                <tr key={r.date} className="border-t">
+                  <td className="p-2 text-left">{r.date}</td>
+                  <td className="p-2">{r.registrations}</td>
+                  <td className="p-2">{money(r.deposits)}</td>
+                  <td className="p-2">{money(r.repayments)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
-      </TabsContent>
-    </Tabs>
-  )
+      </details>
+      <nav
+        aria-label="Related records"
+        className="flex flex-wrap gap-4 text-sm text-blue-700 print:hidden"
+      >
+        {[
+          ["Members", "members"],
+          ["Loan applications", "applications"],
+          ["Member transactions", "deposits"],
+          ["Activity history", "audit-logs"],
+        ].map(([t, path]) => (
+          <Link
+            key={path}
+            className="flex items-center gap-1"
+            href={"/auth/cooperative/" + path}
+          >
+            {t}
+            <ArrowUpRight size={15} />
+          </Link>
+        ))}
+      </nav>
+    </article>
+  );
 }

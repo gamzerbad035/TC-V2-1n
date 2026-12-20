@@ -1,3 +1,5 @@
+import Link from "@/components/shared/navigation-link";
+import { getAdminSession } from "@/lib/admin-auth";
 import { cooperativeWalletSnapshot } from "@/lib/cooperative-wallet-snapshot";
 import { CooperativeReceivingAccount } from "@/components/cooperative/receiving-account";
 import { BankTransferReceipts } from "@/components/cooperative/bank-receipts";
@@ -33,28 +35,7 @@ export default async function CooperativeWalletPage() {
   } = await supabase.auth.getUser();
   if (!user) redirect("/auth/login");
 
-  // Check if user is org admin — use adminClient to bypass RLS
-  const { data: orgAdmin } = await adminClient
-    .from("organization_admins")
-    .select("organization_id")
-    .eq("user_id", user.id)
-    .maybeSingle();
-
-  let organizationId = orgAdmin?.organization_id;
-
-  if (!organizationId) {
-    const { data: coopUser } = await adminClient
-      .from("cooperative_users")
-      .select("organization_id")
-      .eq("user_id", user.id)
-      .in("role", ["admin", "cooperative_admin"])
-      .maybeSingle();
-
-    organizationId = coopUser?.organization_id;
-  }
-
-  if (!organizationId) redirect("/auth/login");
-
+  const { organizationId } = await getAdminSession();
   // Get organization
   const { data: organization } = await adminClient
     .from("organizations")
@@ -67,17 +48,25 @@ export default async function CooperativeWalletPage() {
   const snapshot = await cooperativeWalletSnapshot(organization.id);
   const mode = snapshot.mode;
   let wallet: Record<string, any> = snapshot.wallet;
-  const [{ data: liveFunds, error: fundsError }, { data: liveOperations }] =
-    await Promise.all([
-      adminClient.rpc("cooperative_funds_summary", { p_org: organization.id }),
-      adminClient
-        .from("cooperative_wallet_operations")
-        .select("id,reference,kind,status,amount")
-        .eq("organization_id", organization.id)
-        .order("created_at", { ascending: false })
-        .limit(25),
-    ]);
-  const { data: intents } = await adminClient
+  const [
+    { data: liveFunds, error: fundsError },
+    { data: liveOperations, error: operationsError },
+  ] = await Promise.all([
+    mode === "test"
+      ? { data: null, error: null }
+      : adminClient.rpc("cooperative_funds_summary", {
+          p_org: organization.id,
+        }),
+    mode === "test"
+      ? { data: [], error: null }
+      : adminClient
+          .from("cooperative_wallet_operations")
+          .select("id,reference,kind,status,amount")
+          .eq("organization_id", organization.id)
+          .order("created_at", { ascending: false })
+          .limit(25),
+  ]);
+  const { data: intents, error: intentsError } = await adminClient
     .from("cooperative_payment_intents")
     .select("id,reference,amount")
     .eq("organization_id", organization.id)
@@ -85,13 +74,16 @@ export default async function CooperativeWalletPage() {
     .order("created_at", { ascending: false })
     .limit(5);
   // Get recent transactions
-  let { data: transactions } = await adminClient
-    .from("transactions")
-    .select("*, members(full_name, member_id)")
-    .eq("organization_id", organization.id)
-    .eq("wallet_id", wallet?.id || "00000000-0000-0000-0000-000000000000")
-    .order("created_at", { ascending: false })
-    .limit(20);
+  let { data: transactions, error: activityError } =
+    mode === "test"
+      ? { data: [], error: null }
+      : await adminClient
+          .from("transactions")
+          .select("*, members(full_name, member_id)")
+          .eq("organization_id", organization.id)
+          .eq("wallet_id", wallet?.id || "00000000-0000-0000-0000-000000000000")
+          .order("created_at", { ascending: false })
+          .limit(20);
 
   const testWallet = mode === "test" ? snapshot.wallet : null;
   const { data: gateway } = await adminClient
@@ -125,8 +117,8 @@ export default async function CooperativeWalletPage() {
     funds = {
       member_wallet_funds: snapshot.wallet.member_wallet_funds,
       pending_payouts: snapshot.wallet.pending_payouts,
-      personal_savings: 0,
-      programme_savings: 0,
+      personal_savings: snapshot.wallet.member_savings_funds,
+      programme_savings: snapshot.wallet.programme_savings_funds,
     };
     transactions = (snapshot.wallet.transactions || []).map((entry: any) => ({
       ...entry,
@@ -134,7 +126,7 @@ export default async function CooperativeWalletPage() {
       metadata: { direction: entry.direction },
       description:
         entry.transaction_type === "deposit"
-          ? "Paystack deposit"
+          ? "Wallet deposit"
           : entry.transaction_type === "transfer"
             ? "Transfer to member"
             : "Bank withdrawal",
@@ -163,113 +155,124 @@ export default async function CooperativeWalletPage() {
         pendingCount={0}
       />
 
-      <main className="container mx-auto px-4 py-8">
-        <div className="mb-8">
-          <h1 className="text-3xl font-bold text-gray-900">
-            Cooperative Wallet
-          </h1>
-          <p className="text-gray-600">
-            Manage your cooperative's funds and transactions
+      <main className="fy-root mx-auto space-y-6">
+        <header className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 className="text-3xl font-semibold tracking-tight">
+              Cooperative wallet
+            </h1>
+            <p className="mt-1 text-sm text-slate-600">
+              Operating funds and incoming bank transfers
+            </p>
+          </div>
+          <Link
+            href="/auth/cooperative/settings?tab=payment"
+            className="fy-primary fy-ghost"
+          >
+            Payment settings
+          </Link>
+        </header>
+        {mode === "test" && (
+          <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
+            Test mode · These balances are simulated. Do not send real money.
           </p>
-        </div>
-
-        <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          {[
-            {
-              label: "Members’ wallet funds",
-              value: funds?.member_wallet_funds,
-            },
-            { label: "Personal savings", value: funds?.personal_savings },
-            {
-              label: "Programme savings held",
-              value: funds?.programme_savings,
-            },
-            { label: "Payouts reserved", value: funds?.pending_payouts },
-          ].map((item) => (
-            <Card key={item.label}>
-              <CardContent className="pt-5">
-                <p className="text-xs text-slate-500">{item.label}</p>
-                <p className="mt-2 text-xl font-semibold">
-                  {fundsError && mode !== "test"
-                    ? "Unavailable"
-                    : formatCurrency(Number(item.value || 0))}
-                </p>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-        <p className="mb-6 text-xs leading-6 text-slate-500">
-          Member funds and programme savings are shown for oversight. They are
-          separate from the cooperative’s available operating balance and are
-          not added to it.
-        </p>
-        {/* Wallet Balance Card */}
-        <Card className="mb-8 bg-gradient-to-br from-emerald-600 to-emerald-700 text-white">
-          <CardHeader>
-            <div className="flex items-center justify-between">
-              <div>
-                <CardDescription className="text-emerald-100">
-                  Available cooperative balance
-                </CardDescription>
-                <CardTitle className="text-4xl font-bold mt-2">
-                  {formatCurrency(wallet?.balance || 0)}
-                </CardTitle>
+        )}
+        <section className="fy-hero relative overflow-hidden rounded-[22px] bg-[#062363] px-5 py-6 text-white sm:px-7">
+          <div className="flex items-center justify-between text-sm text-blue-100">
+            Available operating balance <Building2 size={22} />
+          </div>
+          <p className="mt-1 text-3xl font-semibold tracking-tight tabular-nums [overflow-wrap:anywhere] sm:text-4xl">
+            {formatCurrency(wallet.balance)}
+          </p>
+          <dl className="mt-6 grid gap-4 border-t border-white/20 pt-5 sm:grid-cols-2 xl:grid-cols-4">
+            {[
+              ["Deposits", wallet.total_deposits],
+              ["Withdrawals", wallet.total_withdrawals],
+              ...(mode === "live"
+                ? [
+                    ["Loans disbursed", wallet.total_loans_disbursed],
+                    ["Repayments received", wallet.total_repayments_received],
+                  ]
+                : []),
+            ].map(([label, value]) => (
+              <div key={label}>
+                <dt className="text-xs text-blue-100">{label}</dt>
+                <dd className="mt-1 font-semibold tabular-nums [overflow-wrap:anywhere]">
+                  {formatCurrency(Number(value || 0))}
+                </dd>
               </div>
-              <div className="p-4 bg-white/20 rounded-full">
-                <Building2 className="h-10 w-10" />
-              </div>
-            </div>
-          </CardHeader>
-          <CardContent>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-4">
-              <div className="bg-white/10 rounded-lg p-3">
-                <p className="text-emerald-100 text-sm">Total Deposits</p>
-                <p className="text-xl font-semibold">
-                  {formatCurrency(wallet?.total_deposits || 0)}
-                </p>
-              </div>
-              <div className="bg-white/10 rounded-lg p-3">
-                <p className="text-emerald-100 text-sm">Total Withdrawals</p>
-                <p className="text-xl font-semibold">
-                  {formatCurrency(wallet?.total_withdrawals || 0)}
-                </p>
-              </div>
-              <div className="bg-white/10 rounded-lg p-3">
-                <p className="text-emerald-100 text-sm">Loans Disbursed</p>
-                <p className="text-xl font-semibold">
-                  {formatCurrency(wallet?.total_loans_disbursed || 0)}
-                </p>
-              </div>
-              <div className="bg-white/10 rounded-lg p-3">
-                <p className="text-emerald-100 text-sm">Repayments Received</p>
-                <p className="text-xl font-semibold">
-                  {formatCurrency(wallet?.total_repayments_received || 0)}
-                </p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Actions - now 3 columns */}
+            ))}
+          </dl>
+        </section>
+        {(operationsError || intentsError) && (
+          <p role="alert">
+            Some payment requests are unavailable. Refresh before trying again.
+          </p>
+        )}
         <div className="mb-8">
           <CooperativeWalletActions
             organizationId={organization.id}
             walletBalance={Number(wallet?.balance || 0)}
             unverifiedTestReferences={unverifiedTestReferences}
             operations={operations || []}
-            intents={(intents || []).filter(
-              (i) =>
-                !(operations || []).some(
-                  (o) => o.id === i.id && o.status === "completed",
-                ),
-            )}
+            intents={(intents || [])
+              .filter(
+                (i) =>
+                  mode !== "test" ||
+                  !(testWallet?.entries || []).some(
+                    (entry: { reference: string }) =>
+                      entry.reference === i.reference,
+                  ),
+              )
+              .filter(
+                (i) =>
+                  !(operations || []).some(
+                    (o) => o.id === i.id && o.status === "completed",
+                  ),
+              )}
           />
         </div>
 
         <div className="mb-8">
-          <CooperativeReceivingAccount organizationId={organization.id} />
+          <section className="rounded-[20px] border bg-white p-5 sm:p-6">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="font-semibold">Funds held separately</h2>
+              <Link
+                href="/auth/cooperative/deposits"
+                className="text-sm font-medium text-blue-700"
+              >
+                Member transactions →
+              </Link>
+            </div>
+            <p className="mt-1 text-sm text-slate-500">
+              These funds are excluded from the available operating balance.
+            </p>
+            <dl className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              {[
+                ["Member wallets", funds?.member_wallet_funds],
+                ["Personal savings", funds?.personal_savings],
+                ["Programme savings", funds?.programme_savings],
+                ["Reserved payouts", funds?.pending_payouts],
+              ].map(([label, value]) => (
+                <div key={label}>
+                  <dt className="text-xs text-slate-500">{label}</dt>
+                  <dd className="mt-1 text-lg font-semibold tabular-nums text-[#062363] [overflow-wrap:anywhere]">
+                    {fundsError || value == null
+                      ? "Unavailable"
+                      : formatCurrency(Number(value))}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+          <div className="mt-6">
+            <CooperativeReceivingAccount
+              organizationId={organization.id}
+              compact
+            />
+          </div>
         </div>
-        <div className="mb-8">
+        <div id="receipts" className="scroll-mt-24">
           <BankTransferReceipts />
         </div>
         {/* Recent Transactions */}
@@ -277,19 +280,23 @@ export default async function CooperativeWalletPage() {
           <CardHeader>
             <div className="flex items-center gap-2">
               <History className="h-5 w-5" />
-              <CardTitle>Recent Cooperative Transactions</CardTitle>
+              <CardTitle>Operating wallet activity</CardTitle>
             </div>
             <CardDescription>
               Latest entries for the cooperative operating wallet
             </CardDescription>
           </CardHeader>
           <CardContent>
-            {transactions && transactions.length > 0 ? (
+            {activityError ? (
+              <p role="alert">
+                Wallet history is unavailable. Refresh to retry.
+              </p>
+            ) : transactions && transactions.length > 0 ? (
               <div className="space-y-3">
                 {transactions.map((tx) => (
                   <div
                     key={tx.id}
-                    className="flex items-center justify-between p-4 bg-gray-50 rounded-lg"
+                    className="flex flex-wrap items-center justify-between gap-2 p-4 bg-gray-50 [overflow-wrap:anywhere] rounded-lg"
                   >
                     <div className="flex items-center gap-3">
                       <div
@@ -326,6 +333,7 @@ export default async function CooperativeWalletPage() {
                         </p>
                         <p className="text-xs text-gray-400">
                           {new Date(tx.created_at).toLocaleDateString("en-NG", {
+                            timeZone: "Africa/Lagos",
                             day: "numeric",
                             month: "short",
                             year: "numeric",

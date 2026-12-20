@@ -54,6 +54,7 @@ export default function MemberWalletPage() {
   const [depositAmount, setDepositAmount] = useState("");
   const [depositDialogOpen, setDepositDialogOpen] = useState(false);
   const [depositError, setDepositError] = useState("");
+  const [testMode, setTestMode] = useState(false);
   const [paymentsEnabled, setPaymentsEnabled] = useState(false);
 
   useEffect(() => {
@@ -86,6 +87,7 @@ export default function MemberWalletPage() {
       setPendingBalance(data.pendingBalance || 0);
 
       setPaymentsEnabled(!!data.paymentsEnabled);
+      setTestMode(!!data.testWallet);
     } catch (error) {
       console.error("Error fetching wallet:", error);
       setLoadError(
@@ -158,20 +160,6 @@ export default function MemberWalletPage() {
     }).format(amount || 0);
   };
 
-  const getTransactionIcon = (type: string) => {
-    switch (type) {
-      case "deposit":
-      case "loan_credit":
-        return <ArrowDownLeft className="h-4 w-4 text-green-500" />;
-      case "withdrawal":
-      case "loan_disbursement":
-      case "loan_repayment":
-        return <ArrowUpRight className="h-4 w-4 text-red-500" />;
-      default:
-        return <CreditCard className="h-4 w-4 text-blue-500" />;
-    }
-  };
-
   const formatTransactionType = (type: string) => {
     const typeMap: Record<string, string> = {
       deposit: "Deposit",
@@ -184,10 +172,12 @@ export default function MemberWalletPage() {
     return typeMap[type] || type.replace(/_/g, " ");
   };
 
-  const isCredit = (type: string) => {
-    return ["deposit", "loan_credit"].includes(type);
-  };
-
+  const isCredit = (tx: any) =>
+    tx.metadata?.direction
+      ? tx.metadata.direction === "credit"
+      : ["deposit", "loan_credit", "loan_disbursement", "transfer"].includes(
+          tx.transaction_type,
+        );
   const depositAmountValue = Number.parseFloat(depositAmount) || 0;
   const isValidDeposit = depositAmountValue >= 100;
 
@@ -231,18 +221,20 @@ export default function MemberWalletPage() {
           </p>
         </div>
 
-        {paymentsEnabled && (
-          <Alert className="mb-6 bg-blue-50 border-blue-200">
-            <AlertCircle className="h-4 w-4 text-blue-600" />
-            <AlertDescription className="text-sm text-blue-800">
-              <strong>How to fund your wallet:</strong> Click the "Fund Wallet"
-              button below to deposit money via Paystack. You can pay with your
-              debit card, bank transfer, or USSD. Your wallet is credited after
-              verification, less Paystack’s reported processing fee.
+        {testMode && (
+          <Alert className="mb-5 border-amber-200 bg-amber-50">
+            <AlertDescription>
+              Test wallet · Do not use real funds. These transactions are
+              simulated.
             </AlertDescription>
           </Alert>
         )}
-
+        {paymentsEnabled && (
+          <p className="mb-5 text-sm text-slate-600">
+            Choose Fund wallet for secure checkout. Your balance updates after
+            verification, less processing fees.
+          </p>
+        )}
         {/* Balance Cards */}
         <div className="fy-root grid grid-cols-1 gap-4 mb-6 sm:grid-cols-2 lg:grid-cols-4 md:mb-8 [&>[data-slot=card]]:rounded-[20px] [&_[data-slot=card-title]]:min-w-0 [&_[data-slot=card-title]]:text-[clamp(1rem,11cqi,1.7rem)] [&_[data-slot=card-title]]:tracking-tight [&_[data-slot=card-title]]:tabular-nums [&_[data-slot=card-title]]:[overflow-wrap:anywhere]">
           <Card className="fy-hero relative border-0 text-white">
@@ -251,9 +243,7 @@ export default function MemberWalletPage() {
                 <Wallet size={16} />
                 Available Balance
               </CardDescription>
-              <CardTitle>
-                {formatCurrency(wallet?.balance || 0)}
-              </CardTitle>
+              <CardTitle>{formatCurrency(wallet?.balance || 0)}</CardTitle>
               {pendingBalance > 0 && (
                 <p className="text-sm text-yellow-300 mt-1">
                   + {formatCurrency(pendingBalance)} pending
@@ -275,7 +265,7 @@ export default function MemberWalletPage() {
                   <DialogHeader>
                     <DialogTitle>Fund Your Wallet</DialogTitle>
                     <DialogDescription>
-                      Enter amount to deposit via Paystack
+                      Enter the amount for secure checkout
                     </DialogDescription>
                   </DialogHeader>
                   <div className="space-y-4 pt-4">
@@ -316,7 +306,7 @@ export default function MemberWalletPage() {
                       >
                         {startingPayment
                           ? "Preparing payment…"
-                          : `Pay ${formatCurrency(depositAmountValue)} with Paystack`}
+                          : `Pay ${formatCurrency(depositAmountValue)}`}
                       </Button>
                     ) : (
                       <Button
@@ -345,7 +335,7 @@ export default function MemberWalletPage() {
             </CardHeader>
             <CardContent>
               <p className="text-xs text-muted-foreground">
-                All-time deposits & loan credits
+                Verified wallet deposits
               </p>
             </CardContent>
           </Card>
@@ -359,7 +349,7 @@ export default function MemberWalletPage() {
             </CardHeader>
             <CardContent>
               <p className="text-xs text-muted-foreground">
-                All-time withdrawals & payments
+                Recorded withdrawals
               </p>
             </CardContent>
           </Card>
@@ -379,7 +369,7 @@ export default function MemberWalletPage() {
                 variant="link"
                 size="sm"
                 className="p-0 h-auto text-[#0055e7]"
-                onClick={() => router.push("/member/finance")}
+                onClick={() => router.push("/member/savings")}
               >
                 Manage Savings
               </Button>
@@ -409,13 +399,17 @@ export default function MemberWalletPage() {
                 {transactions.map((tx) => (
                   <div
                     key={tx.id}
-                    className="flex items-center justify-between p-3 bg-muted/50 rounded-lg hover:bg-muted/70 transition-colors"
+                    className="flex flex-wrap items-center justify-between gap-3 p-3 [overflow-wrap:anywhere] bg-muted/50 rounded-lg hover:bg-muted/70 transition-colors"
                   >
                     <div className="flex items-center gap-3">
                       <div
-                        className={`p-2 rounded-full ${isCredit(tx.transaction_type) ? "bg-green-100" : "bg-red-100"}`}
+                        className={`p-2 rounded-full ${isCredit(tx) ? "bg-green-100" : "bg-red-100"}`}
                       >
-                        {getTransactionIcon(tx.transaction_type)}
+                        {isCredit(tx) ? (
+                          <ArrowDownLeft size={16} />
+                        ) : (
+                          <ArrowUpRight size={16} />
+                        )}
                       </div>
                       <div>
                         <p className="font-medium text-sm">
@@ -423,9 +417,15 @@ export default function MemberWalletPage() {
                         </p>
                         <p className="text-xs text-muted-foreground">
                           {tx.description || "Transaction"}
+                          {tx.reference_number && (
+                            <span className="mt-1 block break-all font-mono">
+                              {tx.reference_number}
+                            </span>
+                          )}
                         </p>
                         <p className="text-xs text-muted-foreground">
                           {new Date(tx.created_at).toLocaleDateString("en-NG", {
+                            timeZone: "Africa/Lagos",
                             day: "numeric",
                             month: "short",
                             year: "numeric",
@@ -437,9 +437,9 @@ export default function MemberWalletPage() {
                     </div>
                     <div className="text-right">
                       <p
-                        className={`font-semibold ${isCredit(tx.transaction_type) ? "text-green-600" : "text-red-600"}`}
+                        className={`font-semibold ${isCredit(tx) ? "text-green-600" : "text-red-600"}`}
                       >
-                        {isCredit(tx.transaction_type) ? "+" : "-"}
+                        {isCredit(tx) ? "+" : "-"}
                         {formatCurrency(Math.abs(tx.amount))}
                       </p>
                       <Badge
@@ -450,7 +450,7 @@ export default function MemberWalletPage() {
                       >
                         {tx.status}
                       </Badge>
-                      {tx.balance_after !== undefined && (
+                      {tx.balance_after != null && (
                         <p className="text-xs text-muted-foreground mt-1">
                           Balance: {formatCurrency(tx.balance_after)}
                         </p>

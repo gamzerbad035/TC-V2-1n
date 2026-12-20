@@ -1,4 +1,5 @@
 "use client";
+import WorkspaceLink from "@/components/shared/navigation-link";
 import { MemberSavings } from "@/components/member/member-savings";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
@@ -92,10 +93,16 @@ export default function MemberSavingsPage() {
       <MemberNav member={member} organization={organization} />
       <main data-savings-flow="" className="container mx-auto px-4 py-6">
         <div className="mb-6">
-          <h1 className="text-2xl font-bold md:text-3xl">My Savings</h1>
+          <h1 className="text-2xl font-bold md:text-3xl">My savings</h1>
           <p className="text-muted-foreground">
             Save towards personal goals or contribute to cooperative programmes
           </p>
+          <WorkspaceLink
+            className="mt-2 inline-flex text-sm font-medium text-blue-700"
+            href="/member/wallet"
+          >
+            View wallet activity →
+          </WorkspaceLink>
         </div>
         {loadError && (
           <p role="alert" className="mb-4 text-sm text-amber-800">

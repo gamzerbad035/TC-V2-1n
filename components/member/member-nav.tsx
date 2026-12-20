@@ -1,4 +1,5 @@
 "use client";
+import { WorkspaceGuide } from "@/components/shared/workspace-guide";
 import { useApplicationPathname } from "@/components/auth/portal-host";
 import { queueAuthNotice } from "@/lib/auth-feedback";
 
@@ -190,44 +191,52 @@ export function MemberNav({
               {current?.label || cooperative}
             </span>
           </div>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="ghost"
-                aria-label="Member account menu"
-                className="h-auto gap-2 px-2"
-              >
-                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#062363] font-semibold text-white">
-                  {name.charAt(0).toUpperCase()}
-                </span>
-                <span className="hidden max-w-40 text-left sm:block">
-                  <span className="block truncate text-xs font-semibold">
-                    {name}
+          <div className="flex items-center gap-1">
+            <WorkspaceGuide
+              role="member"
+              path={path}
+              account={member?.member_id}
+              home={path === "/member/dashboard"}
+            />
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="ghost"
+                  aria-label="Member account menu"
+                  className="h-auto gap-2 px-2"
+                >
+                  <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#062363] font-semibold text-white">
+                    {name.charAt(0).toUpperCase()}
                   </span>
-                  <span className="block text-[11px] font-normal text-slate-500">
-                    {member?.member_id || "Membership"}
+                  <span className="hidden max-w-40 text-left sm:block">
+                    <span className="block truncate text-xs font-semibold">
+                      {name}
+                    </span>
+                    <span className="block text-[11px] font-normal text-slate-500">
+                      {member?.member_id || "Membership"}
+                    </span>
                   </span>
-                </span>
-                <ChevronDown className="h-3 w-3 text-slate-400" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-52">
-              <DropdownMenuItem asChild>
-                <Link href="/member/profile">
-                  <UserRound className="mr-2 h-4 w-4" />
-                  Profile & account
-                </Link>
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                disabled={busy}
-                onClick={signOut}
-                className="text-red-700"
-              >
-                <LogOut className="mr-2 h-4 w-4" />
-                {busy ? "Signing out…" : "Sign out"}
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+                  <ChevronDown className="h-3 w-3 text-slate-400" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-52">
+                <DropdownMenuItem asChild>
+                  <Link href="/member/profile">
+                    <UserRound className="mr-2 h-4 w-4" />
+                    Profile & account
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  disabled={busy}
+                  onClick={signOut}
+                  className="text-red-700"
+                >
+                  <LogOut className="mr-2 h-4 w-4" />
+                  {busy ? "Signing out…" : "Sign out"}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
         </div>
       </header>
       <Sheet open={open} onOpenChange={setOpen}>

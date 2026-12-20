@@ -1,4 +1,5 @@
 "use client";
+import WorkspaceLink from "@/components/shared/navigation-link";
 import { LoanRepaymentDialog } from "@/components/member/loan-repayment-dialog";
 import { MultiStepLoanApplication } from "@/components/member/multi-step-loan-application";
 import { loanIsPayable } from "@/lib/member-dashboard";
@@ -184,11 +185,17 @@ export default function MemberLoansPage() {
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="text-2xl font-bold text-foreground md:text-3xl">
-              My Loans
+              My loans
             </h1>
             <p className="text-sm text-muted-foreground">
-              View and manage your loan applications
+              Check decisions, payment dates and outstanding balances.
             </p>
+            <WorkspaceLink
+              className="mt-2 inline-flex text-sm font-medium text-blue-700"
+              href="/member/wallet"
+            >
+              Check wallet balance →
+            </WorkspaceLink>
           </div>
           <Dialog open={applyDialogOpen} onOpenChange={setApplyDialogOpen}>
             <DialogTrigger asChild>

@@ -1,4 +1,5 @@
 "use client";
+import WorkspaceLink from "@/components/shared/navigation-link";
 import { ProductGallery } from "@/components/shared/product-gallery";
 
 import { useEffect, useState } from "react";
@@ -117,9 +118,14 @@ export default function MemberServicesPage() {
             Cooperative offers
           </h1>
           <p className="text-sm text-muted-foreground">
-            Browse available services, loan products, and savings programs from
-            your cooperative
+            Compare available services, loan terms and savings programmes.
           </p>
+          <WorkspaceLink
+            className="mt-2 inline-flex text-sm font-medium text-blue-700"
+            href="/member/applications"
+          >
+            Track applications →
+          </WorkspaceLink>
         </div>
 
         {error && (

@@ -82,8 +82,8 @@ export default async function CooperativeDashboardPage() {
       .eq("organization_id", org.id)
       .eq("status", "pending"),
     cooperativeWalletSnapshot(org.id)
-      .then(({ wallet }) => ({ data: wallet, error: null }))
-      .catch(() => ({ data: null, error: true })),
+      .then(({ wallet, mode }) => ({ data: wallet, mode, error: null }))
+      .catch(() => ({ data: null, mode: null, error: true })),
     admin
       .from("members")
       .select("id, full_name, member_id, status")
@@ -141,6 +141,7 @@ export default async function CooperativeDashboardPage() {
             ? null
             : applications.count || 0,
           pendingMembers: pending.error ? null : pending.count || 0,
+          testMode: wallet.mode === "test",
           walletBalance: wallet.error ? null : wallet.data!.balance,
         }}
         recentMembers={recent.error ? null : recent.data || []}
