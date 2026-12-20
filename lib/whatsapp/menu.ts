@@ -245,14 +245,14 @@ export function responseFor(
   input = "",
   profileName?: string,
 ) {
-  if (topic === "menu" && greeting.test(input.trim().replace(/\\s+/g, " "))) {
+  if (topic === "menu" && greeting.test(input.trim().replace(/\s+/g, " "))) {
     const caption = [
       salutation(profileName) + " Welcome to CoovantaOS.",
       "I’m the automated assistant. How can I help you today?",
-      choices.map((c, i) => i + 1 + ". " + c.title).join("\\n"),
+      choices.map((c, i) => i + 1 + ". " + c.title).join("\n"),
       "Reply with a number, type MENU or ask a question.",
       caution,
-    ].join("\\n\\n");
+    ].join("\n\n");
     return {
       body: caption,
       payload: { type: "image", image: { link: welcomeFlyer, caption } },
