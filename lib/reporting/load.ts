@@ -6,6 +6,7 @@ import {
   type Person,
   type Records,
   kobo,
+  total,
 } from "./records";
 
 // Keyset pagination also works when a deployment caps responses below 500 rows.
@@ -34,6 +35,41 @@ export async function readRows<T>(
     cursor = next;
     result.push(...(data as unknown as T[]));
   }
+}
+// Personal goals keep live amounts on the plan. Simulated movements stay in
+// the test snapshot. Programme enrolments instead have one row per mode.
+export async function personalSavings(
+  db: ReturnType<typeof createAdminClient>,
+  org: string,
+  snapshot: { mode: "live" | "test"; wallet: Record<string, unknown> },
+) {
+  if (snapshot.mode === "test")
+    return kobo(snapshot.wallet.member_savings_funds) / 100;
+  const plans = await readRows<{ current_amount: number }>(
+    db,
+    org,
+    "savings_plans",
+    "id,current_amount",
+  );
+  return total(plans, (p) => p.current_amount);
+}
+export async function liveProgrammeSavings(
+  db: ReturnType<typeof createAdminClient>,
+  org: string,
+) {
+  const rows = await readRows<{
+    enrolled_amount: number;
+    financial_mode: string;
+  }>(
+    db,
+    org,
+    "member_program_enrollments",
+    "id,enrolled_amount,financial_mode",
+  );
+  return total(
+    rows.filter((e) => e.financial_mode === "live"),
+    (e) => e.enrolled_amount,
+  );
 }
 type Base = {
   id: string;

@@ -254,3 +254,31 @@ test("full CSV escapes formulas and quotes, excludes private fields and other co
     '\ufeff"\'=A1","\'-2","\'@cmd",5,"a,""b"""\r\n',
   );
 });
+
+test("dashboard savings match the current wallet and exclude simulated enrolments in live mode", async () => {
+  const { db, tables, access } = setup();
+  tables.savings_plans = [
+    { ...base, id: "a", current_amount: 2.1 },
+    { ...base, id: "b", current_amount: 4.21 },
+  ];
+  tables.member_program_enrollments = [
+    { ...base, id: "a", enrolled_amount: 40, financial_mode: "test" },
+    { ...base, id: "b", enrolled_amount: 7.02, financial_mode: "live" },
+  ];
+  assert.equal(
+    await r.personalSavings(db, "ours", {
+      mode: "test",
+      wallet: { member_savings_funds: 100.01 },
+    }),
+    100.01,
+  );
+  assert.deepEqual(access, []);
+  await assert.rejects(
+    r.personalSavings(db, "ours", { mode: "test", wallet: {} }),
+  );
+  assert.equal(
+    await r.personalSavings(db, "ours", { mode: "live", wallet: {} }),
+    6.31,
+  );
+  assert.equal(await r.liveProgrammeSavings(db, "ours"), 7.02);
+});

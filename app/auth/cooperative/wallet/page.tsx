@@ -1,3 +1,4 @@
+import { liveProgrammeSavings } from "@/lib/reporting/load";
 import Link from "@/components/shared/navigation-link";
 import { getAdminSession } from "@/lib/admin-auth";
 import { cooperativeWalletSnapshot } from "@/lib/cooperative-wallet-snapshot";
@@ -51,6 +52,7 @@ export default async function CooperativeWalletPage() {
   const [
     { data: liveFunds, error: fundsError },
     { data: liveOperations, error: operationsError },
+    programmeSavings,
   ] = await Promise.all([
     mode === "test"
       ? { data: null, error: null }
@@ -65,6 +67,9 @@ export default async function CooperativeWalletPage() {
           .eq("organization_id", organization.id)
           .order("created_at", { ascending: false })
           .limit(25),
+    mode === "live"
+      ? liveProgrammeSavings(adminClient, organization.id).catch(() => null)
+      : null,
   ]);
   const { data: intents, error: intentsError } = await adminClient
     .from("cooperative_payment_intents")
@@ -106,7 +111,7 @@ export default async function CooperativeWalletPage() {
           .map((intent) => intent.reference)
       : [];
   let operations = liveOperations;
-  let funds = liveFunds;
+  let funds = { ...liveFunds, programme_savings: programmeSavings };
   if (mode === "test") {
     wallet = {
       ...wallet,

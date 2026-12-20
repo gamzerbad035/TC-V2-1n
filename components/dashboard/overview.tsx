@@ -176,9 +176,9 @@ export function CooperativeOverview({
         />
         <StatCard
           area="s4"
-          label="Contributions"
+          label="Personal savings"
           value={money(s.totalSavings)}
-          note="Total contributions"
+          note={s.testMode ? "Test savings goals" : "Held in members’ goals"}
           href={root + "/member-savings"}
         />
         <RegistrationChart

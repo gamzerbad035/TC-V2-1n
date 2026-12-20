@@ -1,3 +1,4 @@
+import { personalSavings } from "@/lib/reporting/load";
 import { Promotions } from "@/components/marketing/offers";
 import { cooperativeWalletSnapshot } from "@/lib/cooperative-wallet-snapshot";
 import { loadCooperativeNotices } from "@/lib/cooperative-notices";
@@ -50,11 +51,12 @@ export default async function CooperativeDashboardPage() {
     .eq("id", session.organizationId)
     .maybeSingle();
   if (!org) redirect("/auth/login");
+  const snapshot = cooperativeWalletSnapshot(org.id);
   const [
     members,
     pending,
     loans,
-    contributions,
+    savings,
     applications,
     wallet,
     recent,
@@ -75,13 +77,16 @@ export default async function CooperativeDashboardPage() {
       .select("id", { count: "exact", head: true })
       .eq("organization_id", org.id)
       .in("status", ["active", "disbursed"]),
-    admin.from("contributions").select("amount").eq("organization_id", org.id),
+    snapshot
+      .then((s) => personalSavings(admin, org.id, s))
+      .then((data) => ({ data, error: false }))
+      .catch(() => ({ data: null, error: true })),
     admin
       .from("service_applications")
       .select("id", { count: "exact", head: true })
       .eq("organization_id", org.id)
       .eq("status", "pending"),
-    cooperativeWalletSnapshot(org.id)
+    snapshot
       .then(({ wallet, mode }) => ({ data: wallet, mode, error: null }))
       .catch(() => ({ data: null, mode: null, error: true })),
     admin
@@ -131,12 +136,7 @@ export default async function CooperativeDashboardPage() {
           totalMembers: members.error ? null : members.count || 0,
           activeMembers: active.error ? null : active.count || 0,
           activeLoans: loans.error ? null : loans.count || 0,
-          totalSavings: contributions.error
-            ? null
-            : contributions.data?.reduce(
-                (sum, row) => sum + Number(row.amount || 0),
-                0,
-              ) || 0,
+          totalSavings: savings.data,
           pendingApplications: applications.error
             ? null
             : applications.count || 0,
@@ -149,7 +149,7 @@ export default async function CooperativeDashboardPage() {
           members,
           pending,
           loans,
-          contributions,
+          savings,
           applications,
           wallet,
           recent,
