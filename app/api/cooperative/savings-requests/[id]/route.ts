@@ -1,4 +1,4 @@
-import { sendActivitySMS } from "@/lib/activity-sms";
+import { notifySavingsDecision } from "@/lib/activity-sms";
 import { NextResponse } from "next/server";
 import { staffOwner as cooperativeActor } from "@/lib/staff-owner";
 import { recordAdminEvent } from "@/lib/console/server";
@@ -53,14 +53,12 @@ export async function PATCH(
         { requestId: id },
       );
     if (!data?.replayed)
-      await sendActivitySMS({
-        org: actor.organizationId,
-        event:
-          action === "approve"
-            ? "savings.release_approved"
-            : "savings.release_rejected",
-        reference: id,
-      });
+      await notifySavingsDecision(
+        actor.organizationId,
+        id,
+        "savings_contribution_requests",
+        action,
+      );
     return NextResponse.json(data);
   } catch {
     return NextResponse.json(

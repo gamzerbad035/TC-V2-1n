@@ -8,6 +8,7 @@ import {
   Check,
   ChevronRight,
   Copy,
+  ImagePlus,
   MessageCircle,
   RefreshCw,
   Send,
@@ -77,8 +78,12 @@ async function request(url: string, input?: object) {
     ...(input
       ? {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(input),
+          ...(input instanceof FormData
+            ? { body: input }
+            : {
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(input),
+              }),
         }
       : {}),
   });
@@ -96,6 +101,7 @@ const options = { refreshInterval: 15000, shouldRetryOnError: false };
 function Setup({ config }: { config: Config }) {
   const [question, setQuestion] = useState("");
   const [topic, pick] = useState<Intent>("menu");
+  const [sample, preview] = useState("");
   const [copy, setCopy] = useState("");
   const { data: prices } = useSWR<PlanPrices>(
     topic === "pricing" ? "/api/offers" : null,
@@ -126,6 +132,8 @@ function Setup({ config }: { config: Config }) {
       config.outbound,
     ],
   ] as const;
+  const reply = responseFor(topic, prices, sample, "Amina");
+  const flyer = reply && "image" in reply.payload ? reply.payload.image : null;
   return (
     <div className="grid overflow-hidden rounded-2xl border bg-white shadow-sm xl:grid-cols-[1fr_390px]">
       <section className="min-w-0 p-5 sm:p-8">
@@ -228,6 +236,7 @@ function Setup({ config }: { config: Config }) {
           className="mb-4 space-y-2"
           onSubmit={(e) => {
             e.preventDefault();
+            preview(question);
             pick(intent(question));
           }}
         >
@@ -240,10 +249,11 @@ function Setup({ config }: { config: Config }) {
             maxLength={300}
             autoComplete="off"
             onChange={(e) => {
+              preview("");
               setQuestion(e.target.value);
               pick("menu");
             }}
-            placeholder="How much is the Basic plan?"
+            placeholder="Try Hello or How much is the Basic plan?"
             className="w-full rounded-lg border bg-white p-2 text-sm"
           />
           <Button type="submit" disabled={!question.trim()} size="sm">
@@ -260,6 +270,7 @@ function Setup({ config }: { config: Config }) {
                 aria-pressed={topic === c.id}
                 key={c.id}
                 onClick={() => {
+                  preview("");
                   setQuestion("");
                   pick(c.id);
                 }}
@@ -271,12 +282,21 @@ function Setup({ config }: { config: Config }) {
             ))}
           </div>
         </div>
-        {topic !== "menu" && (
+        {(topic !== "menu" || flyer) && (
           <p
             role="status"
             className="mt-3 whitespace-pre-wrap break-words rounded-xl rounded-tl-none bg-white p-4 text-sm leading-6 shadow-sm"
           >
-            {responseFor(topic, prices)?.body ??
+            {flyer && (
+              <img
+                className="mb-3 w-full max-w-72 rounded-lg"
+                width={288}
+                height={288}
+                src="/images/whatsapp-welcome.jpg"
+                alt="Welcome to CoovantaOS"
+              />
+            )}
+            {reply?.body ??
               "Replies paused. The customer can send START to resume."}
           </p>
         )}
@@ -315,6 +335,33 @@ function Conversation({
     [notice, show] = useState(""),
     [busy, wait] = useState(false);
   const input = useRef<HTMLTextAreaElement>(null);
+  const picker = useRef<HTMLInputElement>(null);
+  const [photo, attach] = useState<File | null>(null);
+  const [thumbnail, setThumbnail] = useState("");
+  useEffect(() => {
+    if (!photo) return;
+    const src = URL.createObjectURL(photo);
+    setThumbnail(src);
+    return () => URL.revokeObjectURL(src);
+  }, [photo]);
+  function selectPhoto(file: File | null) {
+    key.current = "";
+    show("");
+    attach(null);
+    setThumbnail("");
+    if (!file) return;
+    if (
+      !["image/jpeg", "image/png"].includes(file.type) ||
+      !file.size ||
+      file.size > 3000000
+    )
+      return show("Choose a JPEG or PNG up to 3 MB.");
+    if (draft.length > 1024)
+      return show(
+        "Shorten your caption to 1,024 characters before attaching a photo.",
+      );
+    attach(file);
+  }
   function updateDraft(value: string) {
     show("");
     write(value);
@@ -333,12 +380,22 @@ function Conversation({
     show("");
     try {
       if (action === "reply" && !key.current) key.current = crypto.randomUUID();
-      await request(api, {
-        id,
-        action,
-        ...(action === "reply" ? { body: draft, key: key.current } : {}),
-      });
+      if (action === "reply" && photo) {
+        const form = new FormData();
+        form.set("id", id);
+        form.set("action", action);
+        form.set("body", draft);
+        form.set("key", key.current);
+        form.set("image", photo);
+        await request(api, form);
+      } else
+        await request(api, {
+          id,
+          action,
+          ...(action === "reply" ? { body: draft, key: key.current } : {}),
+        });
       if (action === "reply") {
+        selectPhoto(null);
         write("");
         key.current = "";
         page("");
@@ -482,7 +539,7 @@ function Conversation({
           className="border-t p-3"
           onSubmit={(e) => {
             e.preventDefault();
-            if (draft.trim()) void act("reply");
+            if (draft.trim() || photo) void act("reply");
           }}
         >
           <SuggestedReplies
@@ -492,23 +549,70 @@ function Conversation({
             }
             draft={draft}
             input={input}
-            limit={4096}
+            limit={photo ? 1024 : 4096}
             disabled={busy}
             onInsert={updateDraft}
           />
+          {photo && (
+            <div className="mb-2 flex items-center gap-3 rounded-lg border bg-slate-50 p-2 text-xs">
+              {thumbnail && (
+                <img
+                  className="size-14 rounded object-contain"
+                  src={thumbnail}
+                  alt="Selected photo"
+                />
+              )}
+              <div className="min-w-0 flex-1">
+                <p className="truncate font-medium">{photo.name}</p>
+                <p>{draft.length} / 1,024 characters</p>
+              </div>
+              <button
+                type="button"
+                className="p-1 text-red-700"
+                disabled={busy}
+                onClick={() => selectPhoto(null)}
+              >
+                Remove
+              </button>
+            </div>
+          )}
           <div className="flex items-end gap-2">
+            <input
+              hidden
+              ref={picker}
+              type="file"
+              accept="image/jpeg,image/png"
+              disabled={busy}
+              aria-label="Choose image"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                e.target.value = "";
+                if (file) selectPhoto(file);
+              }}
+            />
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              title="Attach photo · JPEG or PNG up to 3 MB"
+              aria-label="Attach photo"
+              disabled={busy}
+              onClick={() => picker.current?.click()}
+            >
+              <ImagePlus size={17} />
+            </Button>
             <textarea
               ref={input}
               aria-label="Message"
-              placeholder="Write a reply…"
-              maxLength={4096}
+              placeholder={photo ? "Add a caption…" : "Write a reply…"}
+              maxLength={photo ? 1024 : 4096}
               value={draft}
               disabled={busy}
               onChange={(e) => updateDraft(e.target.value)}
               className="min-w-0 flex-1 resize-none rounded-lg border p-3 text-sm"
               rows={2}
             />
-            <Button disabled={!draft.trim() || busy} type="submit">
+            <Button disabled={(!photo && !draft.trim()) || busy} type="submit">
               <Send size={15} />
               Send
             </Button>

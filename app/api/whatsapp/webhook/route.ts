@@ -159,7 +159,12 @@ async function change(value: Value, config: ReturnType<typeof waConfig>) {
             .then((r) => r.prices)
             .catch(() => undefined)
         : undefined;
-    const reply = responseFor(topic, prices);
+    const reply = responseFor(
+      topic,
+      prices,
+      !selected && m.type === "text" ? text : "",
+      profile?.profile?.name,
+    );
     if (reply)
       await sendReply({
         thread: data.thread,

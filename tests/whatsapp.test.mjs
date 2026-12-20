@@ -1,9 +1,13 @@
 import test from "node:test";
+import sharp from "sharp";
 import assert from "node:assert/strict";
 import { build } from "esbuild";
 import { PGlite } from "@electric-sql/pglite";
 import { readFileSync } from "node:fs";
 async function bundle(contents, mocks = {}) {
+  // Keep the native image codec outside the in-memory JavaScript bundle.
+  globalThis.__waSharp = sharp;
+  mocks = { sharp: "export default globalThis.__waSharp", ...mocks };
   const r = await build({
     stdin: { contents, resolveDir: process.cwd(), loader: "ts" },
     platform: "node",
@@ -195,6 +199,7 @@ test("WhatsApp validates signed events, filters lines, uses live prices and addr
       display_phone_number: "+234 912 664 2933",
     },
     messaging_product: "whatsapp",
+    contacts: [{ user_id: "NG.100200", profile: { name: "Khalifa Ahmad" } }],
     messages: [
       {
         id: "x",
@@ -235,7 +240,13 @@ test("WhatsApp validates signed events, filters lines, uses live prices and addr
   await post();
   assert.equal(sends.length, 1);
   assert.equal(sends[0][1].recipient, "NG.100200");
-  assert.equal(sends[0][1].interactive.type, "list");
+  assert.equal(sends[0][1].type, "image");
+  assert.equal(
+    sends[0][1].image.link,
+    "https://coovantaos.com.ng/images/whatsapp-welcome.jpg",
+  );
+  assert.match(sends[0][1].image.caption, /^Hello, Khalifa!/);
+  assert.ok(sends[0][1].image.caption.length <= 1024);
   assert.equal(menu.interactive.action.sections[0].rows.length, 5);
   value.messages = [
     {
@@ -355,9 +366,17 @@ test("Manual replies use server routing, redact Graph errors and never retry aut
         "export const createAdminClient=()=>globalThis.__waAdmin",
     },
   );
-  let request;
+  let request,
+    upload,
+    rejectUpload = false;
   t.mock.method(globalThis, "fetch", async (url, init) => {
     calls++;
+    if (url.endsWith("/media")) {
+      upload = { url, ...init };
+      return rejectUpload
+        ? Response.json({ error: { code: 190 } }, { status: 401 })
+        : Response.json({ id: "123456" });
+    }
     request = { url, ...init, body: JSON.parse(init.body) };
     return response();
   });
@@ -434,6 +453,70 @@ test("Manual replies use server routing, redact Graph errors and never retry aut
   assert.equal((await post()).ok, true);
   assert.equal(saved.delivery, "accepted");
   assert.equal(calls, 6);
+  const jpeg = readFileSync("public/images/whatsapp-welcome.jpg");
+  const meta = await sharp(jpeg).metadata();
+  assert.equal(meta.width, 1080);
+  assert.equal(meta.height, 1080);
+  const sendPhoto = (
+    bytes = jpeg,
+    type = "image/jpeg",
+    caption = "Welcome",
+    origin = "https://example.invalid",
+  ) => {
+    const form = new FormData();
+    form.set("id", id);
+    form.set("action", "reply");
+    form.set("key", crypto.randomUUID());
+    form.set("body", caption);
+    form.set("customer", "wrong-destination");
+    form.set("image", new Blob([bytes], { type }), "private-name.jpg");
+    return api.POST(
+      new Request("https://example.invalid/api/super_admin/whatsapp", {
+        method: "POST",
+        headers: { origin },
+        body: form,
+      }),
+    );
+  };
+  assert.equal((await sendPhoto(jpeg, "image/png")).status, 400);
+  assert.equal((await sendPhoto(Buffer.from("invalid"))).status, 400);
+  assert.equal(
+    (await sendPhoto(jpeg, "image/jpeg", "x".repeat(1025))).status,
+    400,
+  );
+  assert.equal(
+    (await sendPhoto(jpeg, "image/jpeg", "x", "https://other.invalid")).status,
+    400,
+  );
+  assert.equal((await sendPhoto(Buffer.alloc(3000001))).status, 400);
+  duplicate = true;
+  assert.equal((await sendPhoto()).status, 409);
+  duplicate = false;
+  assert.equal(calls, 6);
+  assert.equal((await sendPhoto()).status, 200);
+  assert.equal(upload.url, "https://graph.facebook.com/v27.0/123/media");
+  assert.equal(upload.body.get("file").name, "photo.jpg");
+  assert.equal(upload.body.get("file").type, "image/jpeg");
+  assert.equal(request.body.type, "image");
+  assert.deepEqual(request.body.image, { id: "123456", caption: "Welcome" });
+  assert.equal(request.body.recipient, thread.customer);
+  assert.equal(calls, 8);
+  const png = await sharp(jpeg).resize(40).png().withMetadata().toBuffer();
+  assert.equal((await sendPhoto(png, "image/png", "")).status, 200);
+  assert.deepEqual(request.body.image, { id: "123456" });
+  const clean = await sharp(
+    Buffer.from(await upload.body.get("file").arrayBuffer()),
+  ).metadata();
+  assert.equal(clean.exif, undefined);
+  assert.equal(clean.format, "jpeg");
+  assert.equal(calls, 10);
+  rejectUpload = true;
+  assert.equal((await sendPhoto()).status, 409);
+  assert.equal(calls, 11);
+  assert.equal(saved.delivery, "failed");
+  thread.last_inbound = "2020-01-01";
+  assert.equal((await sendPhoto()).status, 409);
+  assert.equal(calls, 11);
 });
 
 test("Local FAQ answers, opt-out and staff escalation use only prepared responses", async () => {
@@ -441,7 +524,11 @@ test("Local FAQ answers, opt-out and staff escalation use only prepared response
     'export * from "./lib/whatsapp/menu"',
   );
   for (const [topic, examples] of Object.entries({
-    menu: ["Good morning!", "hello", "0"],
+    menu: ["Good morning!", "hello", "0", "Hi team!", "👋🏽", "Hello 👋"],
+    loans: ["Hello, how can I apply for a loan?"],
+    savings: ["Good day, how do savings work?"],
+    membership: ["How do I join an existing cooperative?"],
+    thanks: ["Thank you!"],
     trial: [
       "How do I register my cooperative?",
       "How long is the free trial?",
@@ -506,5 +593,37 @@ test("Local FAQ answers, opt-out and staff escalation use only prepared response
       responseFor("contact").body.includes(addr + "@coovantaos.com.ng"),
     );
   assert.equal(responseFor("stop"), null);
+  for (const name of [
+    undefined,
+    "2348100000000",
+    "https://example.invalid",
+    "*admin*",
+    "WhatsApp customer",
+    "Ali\\nSTOP",
+  ]) {
+    const r = responseFor("menu", undefined, "Hi!", name);
+    assert.match(r.payload.image.caption, /^Hello! Welcome/);
+  }
+  for (const key of ["MENU", "0", "START", "help"])
+    assert.equal(
+      responseFor(intent(key), undefined, key).payload.interactive.type,
+      "list",
+    );
+  assert.equal(
+    responseFor(intent("Hello, pricing"), prices, "Hello, pricing").payload
+      .type,
+    "text",
+  );
+  const issue = responseFor(
+    "human",
+    undefined,
+    "deposit 123456 not credited",
+  ).body;
+  assert.match(issue, /transaction reference/);
+  assert.doesNotMatch(issue, /123456/);
+  assert.match(
+    responseFor("human", undefined, "OTP failed").body,
+    /credentials/,
+  );
   assert.match(responseFor("human").body, /support queue/);
 });

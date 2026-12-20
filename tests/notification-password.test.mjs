@@ -271,13 +271,36 @@ function emailDB() {
                   ? { user_id: "owner", email: "owner@example.invalid" }
                   : null,
             };
+          if (
+            table === "withdrawal_requests" ||
+            table === "savings_contribution_requests"
+          ) {
+            return {
+              data:
+                filters.some(
+                  ([k, v]) => k === "organization_id" && v === org,
+                ) && filters.some(([k, v]) => k === "id" && v === "req")
+                  ? {
+                      member_id: member,
+                      amount: 150,
+                      financial_mode: "live",
+                      request_type: s.kind,
+                    }
+                  : null,
+            };
+          }
           if (table === "members")
             return {
-              data: filters.some(
-                ([k, v]) => k === "organization_id" && v === org,
-              )
-                ? { email: "member@example.invalid", status: "active" }
-                : null,
+              data:
+                filters.some(
+                  ([k, v]) => k === "organization_id" && v === org,
+                ) && filters.some(([k, v]) => k === "id" && v === member)
+                  ? {
+                      email: "member@example.invalid",
+                      status: s.status ?? "active",
+                      email_verified: s.verified ?? true,
+                    }
+                  : null,
             };
           if (table === "notification_email_deliveries") {
             if (s.claims.has(values.event_key))
@@ -315,7 +338,7 @@ function emailState() {
   s.db = emailDB();
   return s;
 }
-test("routine activity reaches only the active primary administrator and respects tenant ownership, deduplicates deliveries and records provider acceptance/failure", async () => {
+test("personal activity reaches only the verified member and respects tenant ownership, deduplicates deliveries and records provider acceptance/failure", async () => {
   const s = emailState();
   const { sendActivitySMS: send } = await bundle(
     `export * from './lib/activity-sms'`,
@@ -331,8 +354,8 @@ test("routine activity reaches only the active primary administrator and respect
   await send(action);
   await send(action);
   assert.equal(s.sent.length, 1);
-  assert.equal(s.sent[0].to, "owner@example.invalid");
-  assert.equal(s.claimRows[0].member_id, null);
+  assert.equal(s.sent[0].to, "member@example.invalid");
+  assert.equal(s.claimRows[0].member_id, member);
   assert.match(s.claimRows[0].inbox_message, /SAVINGS-123/);
   assert.match(s.sent[0].text, /100\.00/);
   assert.equal(s.updates[0].provider_message_id, "provider-id");
@@ -358,6 +381,153 @@ test("routine activity reaches only the active primary administrator and respect
   const content = notificationEmail("<script>", ["<img src=x>"]);
   assert.doesNotMatch(content.html, /<script>|<img src=x>/);
   assert.match(content.html, /&lt;script&gt;/);
+});
+test("personal receipts have no admin fallback and staff only receive actionable requests and cooperative wallet events", async () => {
+  const s = emailState();
+  const { sendActivityNotification: send } = await bundle(
+    `export * from './lib/activity-sms'`,
+    emailMocks,
+  );
+  const action = { org, member, event: "wallet.deposit", reference: "ref" };
+  for (const verified of [false, true]) {
+    s.verified = verified;
+    s.status = verified ? "inactive" : "active";
+    await send(action);
+  }
+  s.status = "active";
+  await send({ ...action, member: crypto.randomUUID() });
+  await send({ ...action, member: null, event: "savings.deposit" });
+  await send({ ...action, event: "savings.programme_created" });
+  assert.equal(s.sent.length, 0);
+  for (const event of [
+    "wallet.deposit",
+    "savings.contributed",
+    "loan.repaid",
+    "wallet.transfer",
+    "savings.release_approved",
+    "savings.schedule_failed",
+  ]) {
+    await send({ ...action, event });
+    assert.equal(s.sent.at(-1).to, "member@example.invalid");
+    assert.equal(s.claimRows.at(-1).member_id, member);
+  }
+  for (const event of [
+    "member.registration_review",
+    "savings.release_requested",
+    "loan.applied",
+    "service.applied",
+    "wallet.deposit",
+    "wallet.receipt_pending",
+  ]) {
+    await send({
+      ...action,
+      event,
+      member: event.startsWith("wallet.") ? null : member,
+    });
+    assert.equal(s.sent.at(-1).to, "owner@example.invalid");
+    assert.equal(s.claimRows.at(-1).member_id, null);
+  }
+  assert.equal(s.sent.length, 12);
+});
+test("savings decisions resolve the correct beneficiary and type from the cooperative's committed request", async () => {
+  const s = emailState();
+  const { notifySavingsDecision: notify } = await bundle(
+    `export * from './lib/activity-sms'`,
+    emailMocks,
+  );
+  s.kind = "withdrawal";
+  await notify(crypto.randomUUID(), "req", "withdrawal_requests", "approve");
+  await notify(org, "wrong", "savings_contribution_requests", "reject");
+  assert.equal(s.sent.length, 0);
+  await notify(org, "req", "withdrawal_requests", "disburse");
+  await notify(org, "req", "savings_contribution_requests", "reject");
+  s.kind = "contribution";
+  await notify(org, "req", "savings_contribution_requests", "approve");
+  assert.deepEqual(
+    s.claimRows.map((x) => x.event),
+    [
+      "activity.savings.release_disbursed",
+      "activity.savings.release_rejected",
+      "activity.savings.contributed",
+    ],
+  );
+  assert.ok(
+    s.sent.every(
+      (x) => x.to === "member@example.invalid" && x.text.includes("150.00"),
+    ),
+  );
+});
+test("bank transfer allocation only sends the confirmed net amount once to its assigned member", async () => {
+  const s = emailState();
+  const id = crypto.randomUUID();
+  let replayed = false,
+    confirmed = false;
+  s.db.rpc = async () => ({ data: { success: true, replayed } });
+  const from = s.db.from;
+  s.db.from = (table) => {
+    if (table !== "paystack_bank_receipts") return from(table);
+    const filters = {};
+    return {
+      select() {
+        return this;
+      },
+      eq(k, v) {
+        filters[k] = v;
+        return this;
+      },
+      async maybeSingle() {
+        assert.deepEqual(filters, {
+          organization_id: org,
+          id,
+          status: "member",
+          mode: "live",
+          member_id: member,
+        });
+        return {
+          data: confirmed
+            ? {
+                member_id: member,
+                reference: "TX",
+                amount: "125.50",
+                provider_fee: "2.10",
+              }
+            : null,
+        };
+      },
+    };
+  };
+  const { POST } = await bundle(
+    `export * from './app/api/cooperative/wallet/bank-receipts/route'`,
+    {
+      ...emailMocks,
+      "@/lib/console/server": `export const cooperativeActor=async()=>({organizationId:"${org}",userId:"owner"}),recordAdminEvent=async()=>{}`,
+      "next/server": "export const NextResponse=Response",
+    },
+  );
+  const post = (memberId = member) =>
+    POST(
+      new Request("https://example.invalid", {
+        method: "POST",
+        body: JSON.stringify({
+          receiptId: id,
+          memberId,
+          note: "Match bank payment",
+          amount: 1000000,
+        }),
+      }),
+    );
+  await post(null);
+  await post();
+  confirmed = true;
+  replayed = true;
+  await post();
+  assert.equal(s.sent.length, 0);
+  replayed = false;
+  await post();
+  await post();
+  assert.equal(s.sent.length, 1);
+  assert.equal(s.sent[0].to, "member@example.invalid");
+  assert.match(s.sent[0].text, /123\.40/);
 });
 test("login alerts are sent only for full sign-in events, bypass routine preferences, include Lagos time/device and only trusted IP data", async () => {
   const s = emailState();

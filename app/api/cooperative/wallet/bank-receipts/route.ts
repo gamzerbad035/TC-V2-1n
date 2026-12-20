@@ -1,3 +1,4 @@
+import { sendActivityNotification } from "@/lib/activity-sms";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { cooperativeActor, recordAdminEvent } from "@/lib/console/server";
@@ -56,6 +57,31 @@ export async function POST(request: Request) {
       },
       { status: 409 },
     );
+  if (data?.success && !data.replayed && b.memberId) {
+    try {
+      const { data: receipt, error: readError } = await createAdminClient()
+        .from("paystack_bank_receipts")
+        .select("member_id,reference,amount,provider_fee")
+        .eq("organization_id", actor.organizationId)
+        .eq("id", b.receiptId)
+        .eq("status", "member")
+        .eq("member_id", b.memberId)
+        .eq("mode", "live")
+        .maybeSingle();
+      if (!readError && receipt) {
+        await sendActivityNotification({
+          org: actor.organizationId,
+          member: receipt.member_id,
+          event: "wallet.deposit",
+          reference: receipt.reference,
+          mode: "live",
+          amount: Number(receipt.amount) - Number(receipt.provider_fee),
+        });
+      }
+    } catch {
+      console.error("Bank receipt notification unavailable");
+    }
+  }
   await recordAdminEvent(
     request,
     actor,
