@@ -1,5 +1,6 @@
 "use client";
 import { useState, useRef, useEffect } from "react";
+import { SuggestedReplies } from "@/components/support/suggested-replies";
 import useSWR from "swr";
 import {
   ArrowLeft,
@@ -313,6 +314,12 @@ function Conversation({
   const [draft, write] = useState(""),
     [notice, show] = useState(""),
     [busy, wait] = useState(false);
+  const input = useRef<HTMLTextAreaElement>(null);
+  function updateDraft(value: string) {
+    show("");
+    write(value);
+    key.current = "";
+  }
   const key = useRef(""),
     list = useRef<HTMLDivElement>(null);
   const last = data?.messages.at(-1)?.id;
@@ -360,8 +367,8 @@ function Conversation({
       </div>
     );
   const t = data.thread,
-    own = t.owner_id === inbox.me;
-  const closed = Date.parse(t.last_inbound) + 86400000 <= Date.now();
+    own = t.state === "active" && !!inbox.me && t.owner_id === inbox.me;
+  const closed = !(Date.parse(t.last_inbound) + 86400000 > Date.now());
   return (
     <div className="flex h-full min-h-0 min-w-0 flex-col">
       <header className="flex flex-wrap items-center justify-between gap-2 border-b p-4">
@@ -472,30 +479,40 @@ function Conversation({
       )}
       {own && canReply && !closed && inbox.config.outbound && !cursor ? (
         <form
-          className="flex items-end gap-2 border-t p-3"
+          className="border-t p-3"
           onSubmit={(e) => {
             e.preventDefault();
             if (draft.trim()) void act("reply");
           }}
         >
-          <textarea
-            aria-label="Message"
-            placeholder="Write a reply…"
-            maxLength={4096}
-            value={draft}
+          <SuggestedReplies
+            audience="whatsapp"
+            incoming={
+              data.messages.findLast((m) => m.sender === "customer")?.body ?? ""
+            }
+            draft={draft}
+            input={input}
+            limit={4096}
             disabled={busy}
-            onChange={(e) => {
-              show("");
-              write(e.target.value);
-              key.current = "";
-            }}
-            className="min-w-0 flex-1 resize-none rounded-lg border p-3 text-sm"
-            rows={2}
+            onInsert={updateDraft}
           />
-          <Button disabled={!draft.trim() || busy} type="submit">
-            <Send size={15} />
-            Send
-          </Button>
+          <div className="flex items-end gap-2">
+            <textarea
+              ref={input}
+              aria-label="Message"
+              placeholder="Write a reply…"
+              maxLength={4096}
+              value={draft}
+              disabled={busy}
+              onChange={(e) => updateDraft(e.target.value)}
+              className="min-w-0 flex-1 resize-none rounded-lg border p-3 text-sm"
+              rows={2}
+            />
+            <Button disabled={!draft.trim() || busy} type="submit">
+              <Send size={15} />
+              Send
+            </Button>
+          </div>
         </form>
       ) : (
         <p className="border-t p-4 text-sm text-slate-600">
