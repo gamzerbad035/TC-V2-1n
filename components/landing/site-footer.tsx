@@ -1,7 +1,7 @@
 import { address, mailboxes, phone, phoneHref } from "@/lib/platform-contact";
 import { CookiePreferences } from "./cookie-preferences";
 import Link from "@/components/shared/navigation-link";
-import { Database, Mail, MapPin, Phone, ShieldCheck } from "lucide-react";
+import { Mail, MapPin, Phone } from "lucide-react";
 import { Logo } from "./logo";
 
 const columns = [
@@ -11,7 +11,6 @@ const columns = [
       { label: "Features", href: "/#features" },
       { label: "How It Works", href: "/#how-it-works" },
       { label: "Pricing", href: "/#pricing" },
-      { label: "Request Demo", href: "/contact" },
       { label: "Newsletter", href: "/#newsletter" },
     ],
   },
@@ -40,23 +39,9 @@ export function SiteFooter() {
           <div>
             <Logo />
             <p className="mt-5 max-w-sm text-sm leading-relaxed text-muted-foreground">
-              Digital cooperative management designed specifically for Nigerian
-              staff multipurpose cooperative societies. Streamline operations,
-              increase transparency and grow your membership.
+              CoovantaOS helps Nigerian cooperatives manage membership, savings,
+              loans and financial records in one workspace.
             </p>
-            <ul className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-xs font-medium text-foreground">
-              <li className="flex items-center gap-2">
-                <ShieldCheck
-                  className="size-4 text-primary"
-                  aria-hidden="true"
-                />
-                NDPA 2023 compliant
-              </li>
-              <li className="flex items-center gap-2">
-                <Database className="size-4 text-primary" aria-hidden="true" />
-                Secure cloud hosting
-              </li>
-            </ul>
           </div>
 
           <div className="grid gap-8 sm:grid-cols-3">

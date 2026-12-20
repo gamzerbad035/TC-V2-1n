@@ -1,49 +1,48 @@
 import {
-  Building2,
+  ChartColumn,
   Landmark,
   PiggyBank,
   Users,
   Wallet,
-  ClipboardList,
+  ContactRound,
 } from "lucide-react";
-import { SectionHeading } from "./section-heading";
 
 const features = [
   {
-    title: "Member Management",
+    title: "Member records",
     description:
-      "Register, approve and manage all cooperative members with detailed profiles and status tracking.",
+      "Invite members, review applications and keep each member’s contact details and status together.",
     icon: Users,
   },
   {
-    title: "Savings & Contributions",
+    title: "Savings and contributions",
     description:
-      "Track monthly contributions, special savings and share purchases with automated balance calculations.",
+      "Set up savings programmes and follow each member’s contributions and withdrawals.",
     icon: PiggyBank,
   },
   {
-    title: "Loan Management",
+    title: "Loans and repayments",
     description:
-      "Process loan applications, manage approvals, track repayments and generate schedules automatically.",
+      "Review loan applications, follow repayments and see what each borrower still owes.",
     icon: Landmark,
   },
   {
-    title: "Secure Digital Wallets",
+    title: "Wallets and transfers",
     description:
-      "Bank-grade security with integrated digital wallets for instant transfers and real-time tracking, compliant with Nigerian regulations.",
+      "Match verified bank transfers to members and keep operating funds separate from member balances.",
     icon: Wallet,
   },
   {
-    title: "Activity History",
+    title: "Member portal",
     description:
-      "Review recorded actions and sign-ins, with history and export options based on your plan.",
-    icon: ClipboardList,
+      "Give members a place to check balances, follow applications and ask their cooperative for help.",
+    icon: ContactRound,
   },
   {
-    title: "Multi-Tenant",
+    title: "Reports and exports",
     description:
-      "Each cooperative has isolated, secure data with role-based access control.",
-    icon: Building2,
+      "Review trends by date and export member, loan and transaction records on Standard and Premium.",
+    icon: ChartColumn,
   },
 ];
 
@@ -51,33 +50,39 @@ export function Features() {
   return (
     <section
       id="features"
-      className="scroll-mt-24 border-y border-border bg-muted/40 py-20 lg:py-24"
+      aria-labelledby="features-title"
+      className="scroll-mt-20 bg-white"
     >
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <SectionHeading
-          eyebrow="Features"
-          title="Everything your cooperative needs"
-          description="From the first member registration to the last loan repayment, every workflow lives in one place."
-        />
-
-        <div className="mt-14 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {features.map((feature) => (
-            <div
-              key={feature.title}
-              className="group rounded-2xl border border-border bg-background p-7 transition-all hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-lg"
+      <div className="mx-auto max-w-7xl px-5 py-14 sm:px-6 sm:py-20 lg:px-8">
+        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-primary">
+          Features
+        </p>
+        <h2
+          id="features-title"
+          className="mt-3 text-balance text-3xl font-semibold tracking-tight text-[#062363] sm:text-4xl"
+        >
+          Tools for everyday cooperative work
+        </h2>
+        <ul className="mt-8 grid gap-x-10 sm:grid-cols-2 lg:grid-cols-3">
+          {features.map(({ title, description, icon: Icon }) => (
+            <li
+              key={title}
+              className="flex gap-4 border-t border-slate-200 py-6 sm:py-8"
             >
-              <span className="flex size-12 items-center justify-center rounded-xl bg-accent text-primary transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
-                <feature.icon className="size-6" aria-hidden="true" />
+              <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-[#edf5ff] text-[#0055e7]">
+                <Icon className="size-[22px]" aria-hidden="true" />
               </span>
-              <h3 className="mt-6 text-lg font-semibold text-foreground">
-                {feature.title}
-              </h3>
-              <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-                {feature.description}
-              </p>
-            </div>
+              <div>
+                <h3 className="text-lg font-semibold leading-6 text-[#062363]">
+                  {title}
+                </h3>
+                <p className="mt-2 text-sm leading-6 text-slate-600">
+                  {description}
+                </p>
+              </div>
+            </li>
           ))}
-        </div>
+        </ul>
       </div>
     </section>
   );
