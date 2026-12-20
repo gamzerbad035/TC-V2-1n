@@ -33,7 +33,7 @@ const plans: Plan[] = [
     name: "Standard",
     members: "Up to 500 members",
     features: [
-      "Everything in Basic, plus:",
+      "All Basic features",
       "Unlimited savings & loan products",
       "500 member SMS units per month",
       "Advanced reporting & analytics",
@@ -48,7 +48,7 @@ const plans: Plan[] = [
     name: "Premium",
     members: "Unlimited members",
     features: [
-      "Everything in Standard, plus:",
+      "All Standard features",
       "Unlimited member SMS",
       "Unlimited admin users",
       "Multi-branch management",
@@ -126,17 +126,25 @@ export function Pricing({ accountUrl }: { accountUrl?: string } = {}) {
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <SectionHeading
           eyebrow="Pricing"
-          title="Flexible pricing for every cooperative"
-          description="No hidden fees. No surprises. Just powerful tools at prices that make sense for your members."
+          title="Choose a plan for your cooperative"
+          description="Compare member limits, staff access and reporting tools. Choose monthly or annual billing when you register."
         />
 
-        <div className="mt-8 rounded-xl border bg-accent/40 p-5 text-center">
-          <p className="font-semibold">Start with a 7-day free trial</p>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Up to 10 members · One administrator · Core member, savings and loan
-            tracking
-          </p>
-          <Button asChild variant="outline" className="mt-4">
+        <div className="mt-8 flex flex-col items-start justify-between gap-5 rounded-2xl border border-blue-100 bg-[#f2f8ff] p-6 sm:flex-row sm:items-center">
+          <div>
+            <p className="text-lg font-semibold text-[#062363]">
+              Start with a 7-day free trial
+            </p>
+            <p className="mt-1 text-sm leading-6 text-slate-600">
+              Try membership, savings and loan tracking with up to 10 members
+              and one administrator.
+            </p>
+          </div>
+          <Button
+            asChild
+            variant="outline"
+            className="shrink-0 border-blue-200 bg-white text-primary"
+          >
             <Link href={accountUrl || "/auth/register-org?plan=trial"}>
               {accountUrl ? "Open account" : "Choose free trial"}
             </Link>
@@ -149,13 +157,13 @@ export function Pricing({ accountUrl }: { accountUrl?: string } = {}) {
               className={cn(
                 "relative flex flex-col rounded-2xl border p-5 sm:p-8",
                 plan.featured
-                  ? "border-primary bg-primary text-primary-foreground shadow-2xl lg:-my-4 lg:py-12"
+                  ? "border-primary bg-primary text-primary-foreground shadow-lg lg:-my-4 lg:py-12"
                   : "border-border bg-background shadow-sm",
               )}
             >
               {plan.featured ? (
-                <span className="absolute top-0 left-1/2 w-max -translate-x-1/2 -translate-y-1/2 whitespace-nowrap rounded-full bg-brand-gold px-4 py-1 text-xs font-semibold text-brand-gold-foreground">
-                  Most popular
+                <span className="absolute top-0 left-1/2 w-max -translate-x-1/2 -translate-y-1/2 whitespace-nowrap rounded-full bg-[#062363] px-4 py-1.5 text-xs font-semibold text-white">
+                  For growing teams
                 </span>
               ) : null}
 

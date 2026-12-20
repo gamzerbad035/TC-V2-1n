@@ -1,42 +1,58 @@
-import { SectionHeading } from "./section-heading"
+import { Building2, UserRoundPlus, ClipboardCheck } from "lucide-react";
 
 const steps = [
   {
-    title: "Register in 5 minutes",
-    description: "Fill out a simple form with your cooperative details and get verified quickly.",
+    title: "Register your cooperative",
+    description:
+      "Enter your cooperative’s details, verify your email and choose a trial or paid plan.",
+    icon: Building2,
   },
   {
-    title: "Set up your system",
-    description: "Add members, configure loan types and customize settings to match your cooperative.",
+    title: "Set up your workspace",
+    description:
+      "Invite members and set savings and loan terms that reflect your cooperative’s rules.",
+    icon: UserRoundPlus,
   },
   {
-    title: "Start managing",
-    description: "Process loans, track savings and run your cooperative efficiently from day one.",
+    title: "Review member activity",
+    description:
+      "Check new applications, match payments to members and follow up on outstanding loans.",
+    icon: ClipboardCheck,
   },
-]
+];
 
 export function HowItWorks() {
   return (
-    <section id="how-it-works" className="scroll-mt-24 py-20 lg:py-24">
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <SectionHeading eyebrow="How it works" title="Get started in 3 simple steps" />
-
-        <ol className="relative mt-14 grid gap-10 md:grid-cols-3 md:gap-8">
-          <div
-            className="absolute left-[16.66%] right-[16.66%] top-7 hidden border-t border-dashed border-primary/30 md:block"
-            aria-hidden="true"
-          />
-          {steps.map((step, index) => (
-            <li key={step.title} className="relative flex flex-col items-center text-center">
-              <span className="relative flex size-14 items-center justify-center rounded-full border-4 border-background bg-primary text-xl font-semibold text-primary-foreground shadow-md">
-                {index + 1}
-              </span>
-              <h3 className="mt-6 text-xl font-semibold text-foreground">{step.title}</h3>
-              <p className="mt-2 max-w-xs text-pretty text-muted-foreground">{step.description}</p>
+    <section
+      id="how-it-works"
+      className="scroll-mt-20 bg-[#062363] text-white"
+      aria-labelledby="setup-title"
+    >
+      <div className="mx-auto max-w-7xl px-5 py-14 sm:px-6 lg:px-8 lg:py-16">
+        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-sky-300">
+          How it works
+        </p>
+        <h2
+          id="setup-title"
+          className="mt-3 text-balance text-3xl font-semibold tracking-tight sm:text-4xl"
+        >
+          Getting started with CoovantaOS
+        </h2>
+        <ol className="mt-9 grid gap-7 divide-y divide-white/20 md:grid-cols-3 md:gap-0 md:divide-x md:divide-y-0">
+          {steps.map(({ title, description, icon: Icon }) => (
+            <li
+              key={title}
+              className="pt-7 first:pt-0 md:px-7 md:pt-0 md:first:pl-0 md:last:pr-0 lg:px-10"
+            >
+              <Icon className="size-7 text-sky-300" aria-hidden="true" />
+              <h3 className="mt-4 text-lg font-semibold">{title}</h3>
+              <p className="mt-2 text-sm leading-6 text-blue-100">
+                {description}
+              </p>
             </li>
           ))}
         </ol>
       </div>
     </section>
-  )
+  );
 }

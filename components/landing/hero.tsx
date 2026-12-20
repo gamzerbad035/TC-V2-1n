@@ -1,47 +1,41 @@
 import Image from "next/image";
 import Link from "@/components/shared/navigation-link";
-import {
-  ArrowRight,
-  KeyRound,
-  Database,
-  Lock,
-  ShieldCheck,
-} from "lucide-react";
+import { ArrowRight, ArrowUpRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
-
-const trustPoints = [
-  { label: "Bank-grade encryption", icon: Lock },
-  { label: "NDPA 2023 compliant", icon: ShieldCheck },
-  { label: "Secure cloud hosting", icon: Database },
-];
 
 export function Hero({ accountUrl }: { accountUrl?: string } = {}) {
   return (
-    <section className="relative overflow-hidden bg-background">
-      <div className="mx-auto grid max-w-7xl items-center gap-14 px-4 py-14 sm:px-6 lg:grid-cols-[1.1fr_0.9fr] lg:gap-16 lg:px-8 lg:py-24">
-        <div className="min-w-0">
-          <p className="inline-flex max-w-full items-start gap-2 rounded-full border border-border bg-background px-3.5 py-1.5 text-xs font-medium text-muted-foreground sm:text-sm">
+    <section
+      aria-labelledby="home-title"
+      className="relative isolate overflow-hidden border-b border-blue-100 bg-gradient-to-br from-white via-[#f5faff] to-[#e1efff]"
+    >
+      <div className="mx-auto grid max-w-7xl items-center gap-10 px-5 py-12 sm:px-6 sm:py-16 lg:grid-cols-[1.04fr_1fr] lg:gap-14 lg:px-8 lg:py-20">
+        <div>
+          <p className="flex items-center gap-3 text-xs font-semibold uppercase leading-5 tracking-[0.12em] text-[#0055c8]">
             <span
-              className="mt-1 size-2 shrink-0 rounded-full bg-brand-gold"
+              className="h-0.5 w-7 shrink-0 bg-[#00a8dc]"
               aria-hidden="true"
             />
-            <span className="min-w-0 leading-relaxed">
-              Built for Nigerian cooperative societies
-            </span>
+            For Nigerian cooperatives
           </p>
-
-          <h1 className="mt-6 text-balance text-4xl font-semibold leading-[1.1] tracking-tight text-foreground sm:text-5xl lg:text-6xl">
-            Digital cooperative management,{" "}
-            <span className="text-primary">made simple.</span>
+          <h1
+            id="home-title"
+            className="mt-5 font-semibold leading-[1.08] tracking-[-0.045em] text-[#062363] text-[clamp(1.875rem,9.7vw,4rem)] lg:text-[clamp(2.875rem,4.4vw,3.625rem)]"
+          >
+            Your cooperative,
+            <span className="block text-[#0055e7]">in one place.</span>
           </h1>
-
-          <p className="mt-6 max-w-xl text-pretty text-base leading-relaxed text-muted-foreground sm:text-lg">
-            CoovantaOS digitizes member management, savings tracking, loan
-            processing and financial operations, with compliance at its core.
+          <p className="mt-6 max-w-[33rem] text-pretty text-base leading-7 text-slate-600 sm:text-lg sm:leading-8">
+            Manage member records, savings and loans with CoovantaOS. Your team
+            can track every contribution, and members can check their own
+            balances and repayments.
           </p>
-
-          <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
-            <Button asChild size="lg" className="h-12 px-6 text-base">
+          <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+            <Button
+              asChild
+              size="lg"
+              className="h-12 rounded-xl px-6 text-base shadow-sm"
+            >
               <Link href={accountUrl || "/auth/register-org?plan=trial"}>
                 {accountUrl ? "Open account" : "Start free trial"}
                 <ArrowRight className="size-4" aria-hidden="true" />
@@ -51,74 +45,44 @@ export function Hero({ accountUrl }: { accountUrl?: string } = {}) {
               asChild
               size="lg"
               variant="outline"
-              className="h-12 px-6 text-base"
+              className="h-12 rounded-xl border-blue-200 bg-white px-6 text-base text-[#062363]"
             >
               <Link href="#pricing">View plans</Link>
             </Button>
           </div>
-          <p className="mt-4 text-sm text-muted-foreground">
-            Register online and choose your 7-day trial. No payment or demo
-            booking required.
-          </p>
-
-          <ul className="mt-10 flex flex-wrap gap-x-6 gap-y-3 border-t border-border pt-6">
-            {trustPoints.map((point) => (
-              <li
-                key={point.label}
-                className="flex items-center gap-2 text-sm font-medium text-foreground"
+          {!accountUrl && (
+            <>
+              <p className="mt-3 text-sm text-slate-600">
+                Try it free for 7 days. No payment required.
+              </p>
+              <Link
+                href="/find-cooperative"
+                className="mt-7 inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline"
               >
-                <point.icon
-                  className="size-4 text-primary"
-                  aria-hidden="true"
-                />
-                {point.label}
-              </li>
-            ))}
-          </ul>
+                Find your cooperative{" "}
+                <ArrowUpRight aria-hidden className="size-4" />
+              </Link>
+            </>
+          )}
         </div>
-
-        <div className="relative mx-auto min-w-0 w-full max-w-md lg:max-w-none">
+        <div className="relative mx-auto w-full max-w-xl">
           <div
-            className="absolute -inset-3 -z-10 rounded-[2rem] bg-accent"
-            aria-hidden="true"
+            aria-hidden
+            className="absolute -right-4 -top-4 -z-10 h-2/3 w-2/3 rounded-tr-[5rem] border-r-2 border-t-2 border-sky-300 sm:-right-5 sm:-top-5 sm:rounded-tr-[7rem]"
           />
-          <div className="relative aspect-[4/5] overflow-hidden rounded-3xl border border-border shadow-xl">
+          <div
+            aria-hidden
+            className="absolute -bottom-2 -left-2 -z-10 h-2/3 w-2/3 rounded-bl-[4.5rem] bg-[#0055e7] sm:-bottom-3 sm:-left-3 sm:rounded-bl-[6.5rem]"
+          />
+          <div className="relative aspect-[6/5] overflow-hidden rounded-2xl rounded-tr-[4rem] rounded-bl-[4rem] shadow-xl shadow-blue-950/10 sm:rounded-tr-[6rem] sm:rounded-bl-[6rem] lg:aspect-[1.14]">
             <Image
               src="/images/hero-cooperative.png"
-              alt="Cooperative officers reviewing savings and loan records together on a laptop"
+              alt="Cooperative officers reviewing records together at a laptop"
               fill
               priority
-              sizes="(min-width: 1024px) 40vw, 90vw"
-              className="object-cover"
+              sizes="(min-width: 1280px) 568px, (min-width: 1024px) 45vw, 100vw"
+              className="object-cover object-[50%_43%]"
             />
-          </div>
-
-          <div className="absolute -bottom-5 left-4 flex items-center gap-3 rounded-xl border border-border bg-background px-4 py-3 shadow-lg sm:-left-6">
-            <span className="flex size-10 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-              <ShieldCheck className="size-5" aria-hidden="true" />
-            </span>
-            <span className="flex flex-col">
-              <span className="text-sm font-semibold text-foreground">
-                NDPA 2023
-              </span>
-              <span className="text-xs text-muted-foreground">
-                Data protection compliant
-              </span>
-            </span>
-          </div>
-
-          <div className="absolute -top-4 right-4 flex items-center gap-3 rounded-xl border border-border bg-background px-4 py-3 shadow-lg sm:-right-4">
-            <span className="flex size-10 items-center justify-center rounded-lg bg-brand-gold text-brand-gold-foreground">
-              <KeyRound className="size-5" aria-hidden="true" />
-            </span>
-            <span className="flex flex-col">
-              <span className="text-sm font-semibold text-foreground">
-                Secure sign-in
-              </span>
-              <span className="text-xs text-muted-foreground">
-                Cooperative ID and password
-              </span>
-            </span>
           </div>
         </div>
       </div>

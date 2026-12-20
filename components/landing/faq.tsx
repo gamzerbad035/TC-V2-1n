@@ -12,7 +12,7 @@ const faqs = [
   {
     question: "Can I start for free?",
     answer:
-      "Yes. Register online and choose the 7-day free trial. No payment or demo booking is required. Your trial starts when you verify your email and includes up to 10 members and one administrator. Choose a paid plan whenever you are ready.",
+      "Yes. Register online and choose the 7-day free trial. No payment is required. Your trial starts when you verify your email and includes up to 10 members and one administrator. Choose a paid plan whenever you are ready.",
   },
   {
     question: "What payment methods do you accept?",
@@ -25,9 +25,9 @@ const faqs = [
       "You can choose not to renew. Paid access continues until the end of your current subscription term.",
   },
   {
-    question: "Is my cooperative's data safe?",
+    question: "Who can see our cooperative’s records?",
     answer:
-      "Yes. We use bank-grade encryption, secure cloud hosting and automatic backups. Your data is protected and never shared with third parties.",
+      "Members sign in to view their own records. On Standard and Premium, administrators can assign staff roles to control which records and actions each person can access.",
   },
   {
     question: "What if we have more than 500 members?",
@@ -37,7 +37,7 @@ const faqs = [
   {
     question: "Can multiple people access the system?",
     answer:
-      "Yes. The Standard plan allows 5 admin users with role-based access. The Premium plan offers unlimited users.",
+      "Standard supports up to five administrators. Premium supports unlimited administrators. Members use their own portal.",
   },
   {
     question: "Do you offer training?",
@@ -47,7 +47,7 @@ const faqs = [
   {
     question: "What if I need help?",
     answer:
-      "Basic: Email support. Standard: Email and phone support. Premium: Dedicated account manager and WhatsApp priority support.",
+      "Basic includes email support. Standard adds phone support. Premium includes a dedicated account manager.",
   },
   {
     question: "Is there a discount for annual payment?",
