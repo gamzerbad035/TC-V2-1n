@@ -1,3 +1,4 @@
+import { preparePhoto } from "./image";
 import { audit, officer } from "@/lib/desk/server";
 import { z } from "zod";
 import { platformActor, recordAdminEvent } from "@/lib/console/server";
@@ -122,30 +123,73 @@ const action = z.union([
     body: z
       .string()
       .trim()
-      .min(1)
       .max(4096)
       .refine((s) => !s.includes("\0")),
   }),
 ]);
 export async function writeWhatsApp(req: Request, desk: boolean) {
   try {
+    const mime = req.headers
+      .get("content-type")
+      ?.split(";")[0]
+      .trim()
+      .toLowerCase();
+    const multipart = mime === "multipart/form-data";
     if (
       !hasSameRequestOrigin(req) ||
-      !req.headers.get("content-type")?.startsWith("application/json")
+      (multipart ? !req.headers.has("origin") : mime !== "application/json")
     )
       return fail("Invalid request.", 400);
     const actor = await identity(req, desk);
-    if (!actor) return fail("Access denied.", 403);
-    const parsed = action.safeParse(await req.json().catch(() => null));
-    if (!parsed.success)
-      return fail("Check the conversation and your message.", 400);
+    if (
+      !actor ||
+      (actor.staff && !actor.staff.permissions.includes("wa_reply"))
+    )
+      return fail("Access denied.", 403);
+    if (multipart && Number(req.headers.get("content-length")) > 3200000)
+      return fail("Choose a JPEG or PNG up to 3 MB.", 413);
+    let file: File | undefined;
+    let values: unknown;
+    if (multipart) {
+      const form = await req.formData().catch(() => null);
+      const image = form?.get("image");
+      if (
+        !form ||
+        form.get("action") !== "reply" ||
+        form.getAll("image").length !== 1 ||
+        !image ||
+        typeof image === "string" ||
+        !image.size ||
+        image.size > 3000000 ||
+        !["image/jpeg", "image/png"].includes(image.type)
+      )
+        return fail("Choose one JPEG or PNG up to 3 MB.", 400);
+      file = image;
+      values = {
+        id: form.get("id"),
+        action: "reply",
+        key: form.get("key"),
+        body: form.get("body") ?? "",
+      };
+    } else values = await req.json().catch(() => null);
+    const parsed = action.safeParse(values);
+    if (
+      !parsed.success ||
+      (parsed.data.action === "reply" &&
+        (file ? parsed.data.body.length > 1024 : !parsed.data.body))
+    )
+      return fail(
+        file
+          ? "Keep your caption within 1,024 characters."
+          : "Check the conversation and your message.",
+        400,
+      );
     const input = parsed.data,
       db = createAdminClient(),
       config = waConfig();
     if (
       actor.staff &&
-      (!actor.staff.permissions.includes("wa_reply") ||
-        input.action === "takeover" ||
+      (input.action === "takeover" ||
         (input.action === "resolve" &&
           !actor.staff.permissions.includes("resolve")))
     )
@@ -167,6 +211,12 @@ export async function writeWhatsApp(req: Request, desk: boolean) {
         return fail("Connect Meta before sending a reply.", 409);
       if (Date.parse(t.data.last_inbound) + 86400000 <= Date.now())
         return fail("The 24-hour reply window has closed.", 409);
+      const photo = file ? await preparePhoto(file) : null;
+      if (file && !photo)
+        return fail(
+          "This image cannot be processed. Choose a smaller JPEG or PNG.",
+          400,
+        );
       const {
         status: result,
         code,
@@ -177,7 +227,8 @@ export async function writeWhatsApp(req: Request, desk: boolean) {
         actor: actor.userId,
         expected: "active",
         key: "agent:" + input.id + ":" + input.key,
-        body: input.body,
+        body: photo ? ("[Image] " + input.body).trim() : input.body,
+        photo: photo ? { blob: photo, caption: input.body } : undefined,
         payload: {
           type: "text",
           text: { body: input.body, preview_url: false },

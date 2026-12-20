@@ -17,6 +17,8 @@ export type ActivitySMS =
   | "member.created"
   | "member.approved"
   | "member.registered"
+  | "wallet.receipt_pending"
+  | "savings.contribution_declined"
   | "wallet.deposit"
   | "wallet.transfer"
   | "wallet.withdrawal_pending"
@@ -56,6 +58,8 @@ const labels: Record<ActivitySMS, string> = {
     "Membership approved. Sign in after confirming your email.",
   "member.registered":
     "Registration received. Check your email to verify your account. Your cooperative will review your membership.",
+  "wallet.receipt_pending": "Bank transfer awaiting allocation",
+  "savings.contribution_declined": "Savings contribution declined",
   "wallet.deposit": "Wallet deposit confirmed",
   "wallet.transfer": "Cooperative transfer received in your wallet",
   "wallet.withdrawal_pending":
@@ -92,6 +96,33 @@ export function activitySMSText(
       : "";
   return `${name}: ${labels[event]}${money}. Ref: ${ref}. Open your CoovantaOS account for details.`;
 }
+// Keep the administrator inbox for cooperative funds and actionable requests.
+// A missing or unverified personal address never redirects mail to staff.
+function audience(event: ActivitySMS, member?: string | null) {
+  switch (event) {
+    case "member.created": // Account setup has its own email.
+    case "savings.programme_created":
+    case "savings.programme_updated":
+    case "savings.programme_paused":
+      return null;
+    case "wallet.deposit":
+      // Only an explicitly cooperative checkout supplies null.
+      return member === null ? "admin" : "member";
+    case "member.registration_review":
+    case "savings.release_requested":
+    case "savings.goal_release":
+    case "loan.applied":
+    case "service.applied":
+    case "wallet.receipt_pending":
+    case "wallet.withdrawal_pending":
+    case "wallet.withdrawal_completed":
+    case "wallet.withdrawal_failed":
+      return "admin";
+    default:
+      return "member";
+  }
+}
+
 // Compatibility name retained for existing action handlers. Automatic activity alerts
 // now use email only; explicit cooperative SMS broadcasts keep their separate flow.
 export async function sendActivityNotification(input: {
@@ -104,6 +135,8 @@ export async function sendActivityNotification(input: {
   programme?: string;
 }) {
   try {
+    const target = audience(input.event, input.member);
+    if (!target || (target === "member" && !input.member)) return;
     const db = createAdminClient();
     const { data: org, error } = await db
       .from("organizations")
@@ -111,35 +144,47 @@ export async function sendActivityNotification(input: {
       .eq("id", input.org)
       .single();
     if (error || !org || !["active", "approved"].includes(org.status)) return;
-    const owner = await db
-      .from("organization_admins")
-      .select("email,user_id")
-      .eq("organization_id", input.org)
-      .eq("status", "active")
-      .eq("is_primary", true)
-      .maybeSingle();
-    if (owner.error || !owner.data?.user_id || !owner.data.email) return;
-    const email = owner.data.email.trim().toLowerCase();
+    let email = "";
     let account = "";
     if (input.member) {
       const m = await db
         .from("members")
-        .select("full_name,member_id")
+        .select("full_name,member_id,email,email_verified,status")
         .eq("id", input.member)
         .eq("organization_id", input.org)
         .maybeSingle();
       if (m.error || !m.data) return;
-      account = [m.data.full_name, m.data.member_id]
-        .filter(Boolean)
-        .join(" · ");
+      if (target === "member") {
+        if (
+          m.data.email_verified !== true ||
+          !["active", "approved"].includes(m.data.status)
+        )
+          return;
+        email = m.data.email?.trim().toLowerCase() || "";
+      } else {
+        account = [m.data.full_name, m.data.member_id]
+          .filter(Boolean)
+          .join(" · ");
+      }
     }
+    if (target === "admin") {
+      const owner = await db
+        .from("organization_admins")
+        .select("email,user_id")
+        .eq("organization_id", input.org)
+        .eq("status", "active")
+        .eq("is_primary", true)
+        .maybeSingle();
+      if (owner.error || !owner.data?.user_id || !owner.data.email) return;
+      email = owner.data.email.trim().toLowerCase();
+    }
+    if (!/^[^@\s,;<>]+@[^@\s,;<>]+\.[^@\s,;<>]+$/.test(email)) return;
     const title =
       (
         {
-          "member.created": "Member account created",
-          "member.approved": "Member approved",
+          "member.approved": "Your membership was approved",
           "member.registered": "Member registration received",
-          "wallet.transfer": "Wallet transfer completed",
+          "wallet.transfer": "Transfer received in your wallet",
           "wallet.withdrawal_failed": "Wallet withdrawal failed",
           "savings.withdraw": "Savings withdrawal completed",
           "loan.rejected": "Loan application declined",
@@ -148,7 +193,7 @@ export async function sendActivityNotification(input: {
     const mode = input.mode === "test" ? "Test · " : "";
     await sendTrackedNotification({
       key: [
-        "admin",
+        target,
         input.org,
         input.mode || "live",
         input.event,
@@ -158,6 +203,7 @@ export async function sendActivityNotification(input: {
       event: "activity." + input.event,
       email,
       org: input.org,
+      member: target === "member" ? input.member : null,
       title: mode + title,
       paragraphs: [
         org.name,
@@ -171,7 +217,11 @@ export async function sendActivityNotification(input: {
             })
           : "",
         "Reference · " + input.reference,
-        "Open your cooperative dashboard for details.",
+        target === "member"
+          ? "Sign in to your member account to review this activity. If you do not recognise it, contact your cooperative."
+          : input.event === "wallet.receipt_pending"
+            ? "Open Bank transfer receipts in your cooperative wallet to review and assign this transfer."
+            : "Open your cooperative dashboard for details.",
       ].filter(Boolean),
     });
   } catch {
@@ -179,3 +229,48 @@ export async function sendActivityNotification(input: {
   }
 }
 export const sendActivitySMS = sendActivityNotification;
+
+// Both review procedures return a decision without the beneficiary. Read it
+// from the committed request, never from the administrator's request body.
+export async function notifySavingsDecision(
+  org: string,
+  id: string,
+  table: "savings_contribution_requests" | "withdrawal_requests",
+  action: "approve" | "reject" | "disburse",
+) {
+  try {
+    const query = createAdminClient().from(table);
+    const { data, error } = await (
+      table === "savings_contribution_requests"
+        ? query.select("member_id,amount,financial_mode,request_type")
+        : query.select("member_id,amount,financial_mode")
+    )
+      .eq("organization_id", org)
+      .eq("id", id)
+      .maybeSingle();
+    if (error || !data?.member_id) return;
+    const contribution =
+      table === "savings_contribution_requests" &&
+      "request_type" in data &&
+      data.request_type !== "withdrawal";
+    const event = contribution
+      ? action === "approve"
+        ? "savings.contributed"
+        : "savings.contribution_declined"
+      : action === "approve"
+        ? "savings.release_approved"
+        : action === "reject"
+          ? "savings.release_rejected"
+          : "savings.release_disbursed";
+    await sendActivityNotification({
+      org,
+      member: data.member_id,
+      reference: id,
+      mode: data.financial_mode,
+      amount: Number(data.amount),
+      event,
+    });
+  } catch {
+    console.error("Savings decision notification unavailable");
+  }
+}

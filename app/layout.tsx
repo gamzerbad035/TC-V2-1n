@@ -8,16 +8,12 @@ import { SupportLauncher } from "@/components/support/live-support";
 import { AuthFeedback } from "@/components/auth/auth-feedback";
 import type React from "react";
 import type { Metadata, Viewport } from "next";
-import { Montserrat, Poppins } from "next/font/google";
+import { Poppins } from "next/font/google";
 import "./globals.css";
 
-const montserrat = Montserrat({
-  subsets: ["latin"],
-  variable: "--font-montserrat",
-});
 const poppins = Poppins({
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+  weight: ["400", "500", "600", "700", "800"],
   variable: "--font-poppins",
 });
 import { PWAInstallPrompt } from "@/components/pwa-install-prompt";
@@ -61,7 +57,7 @@ export default async function RootLayout({
   if (staffHost(host))
     return (
       <html lang="en">
-        <body className={poppins.className}>
+        <body className={`${poppins.variable} font-sans antialiased`}>
           <Toaster position="top-right" richColors />
           {children}
         </body>
@@ -70,9 +66,7 @@ export default async function RootLayout({
   const tenant = tenantSubdomain(host) ? await resolveHostTenant(host) : null;
   return (
     <html lang="en">
-      <body
-        className={`${montserrat.variable} ${poppins.variable} font-sans antialiased`}
-      >
+      <body className={`${poppins.variable} font-sans antialiased`}>
         <PortalHostProvider
           host={host}
           cooperative={

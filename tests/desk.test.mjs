@@ -32,6 +32,8 @@ async function bundle(contents, mocks = {}) {
 const id = "10000000-0000-4000-8000-000000000001";
 const host = "desk-" + "f".repeat(40) + ".coovantaos.com.ng";
 const mocks = {
+  "./image":
+    "export const preparePhoto=async()=>{throw Error('No image processing without reply access')}",
   "@/lib/supabase/server":
     "export const createAdminClient=()=>globalThis.__desk",
   "@/lib/auth-actions": "export const allowAuthRequest=async()=>true",
@@ -249,6 +251,22 @@ test("Staff invitations, mandatory verification, scope checks, revocation and ow
     assert.equal(await api.officer(req(null, value), "tickets"), null);
     assert.equal(
       (await api.wa(req({ action: "take", id }, value))).status,
+      403,
+    );
+    const photo = new FormData();
+    photo.set("action", "reply");
+    photo.set("id", id);
+    photo.set("image", new Blob(["test"], { type: "image/jpeg" }));
+    assert.equal(
+      (
+        await api.wa(
+          new Request("https://" + host + "/api/desk/whatsapp", {
+            method: "POST",
+            headers: { host, cookie: value, origin: "https://" + host },
+            body: photo,
+          }),
+        )
+      ).status,
       403,
     );
     assert.equal((await api.team(req(body, value))).status, 403);

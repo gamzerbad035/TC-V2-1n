@@ -295,9 +295,10 @@ export function CooperativeSettingsForm({
                 <div className="space-y-0.5">
                   <Label>Administrator alerts</Label>
                   <p className="text-sm text-muted-foreground">
-                    Activity alerts go to the primary administrator’s email and
-                    Inbox. Personal sign-in and verification messages stay with
-                    each account holder.
+                    The primary administrator receives review requests, shared
+                    transfers awaiting allocation and cooperative wallet alerts.
+                    Members receive personal receipts and decisions at their
+                    verified email address.
                   </p>
                 </div>
               </div>

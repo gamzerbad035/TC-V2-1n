@@ -182,7 +182,7 @@ export async function processBankWebhook(request: Request, orgId?: string) {
       await sendActivitySMS({
         org: organizationId,
         member: memberId,
-        event: "wallet.deposit",
+        event: memberId ? "wallet.deposit" : "wallet.receipt_pending",
         reference: p.reference,
         amount: p.amount - p.fee,
         mode,

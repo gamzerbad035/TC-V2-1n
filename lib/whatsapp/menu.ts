@@ -37,7 +37,55 @@ export type Intent =
   | "stop"
   | "contact"
   | "overview"
+  | "savings"
+  | "loans"
+  | "membership"
+  | "thanks"
   | "office";
+
+export const welcomeFlyer = site + "/images/whatsapp-welcome.jpg";
+const greeting =
+  /^(?:hello+|hi+|hey|good (?:morning|afternoon|evening|day)|sala+m|as+ala+mu ?alaikum|as+ala+mu ?alaykum|👋[🏻-🏿]?)(?:[ ,]+(?:there|team|coovantaos))?[ ,.?!]*(?:👋[🏻-🏿]?)?$/iu;
+
+function salutation(name?: string) {
+  const display = name?.trim() ?? "";
+  if (
+    !/^[\p{L}][\p{L}\p{M}’' -]{0,60}$/u.test(display) ||
+    /^(?:whatsapp customer|customer|admin|unknown|null|undefined|user)$/i.test(
+      display,
+    )
+  )
+    return "Hello!";
+  const first = display
+    .replace(/^(?:mr|mrs|ms|dr|engr|alhaji|hajia) +/i, "")
+    .split(" ")[0];
+  return first.length > 25 ? "Hello!" : "Hello, " + first + "!";
+}
+function handoff(input: string) {
+  const next =
+    /\b(otp|pin|password|locked|login|sign in|hacked|fraud|unauthorised|unauthorized)\b/i.test(
+      input,
+    )
+      ? "For your security, please don’t send any credentials. If you suspect unauthorised access, contact your cooperative immediately."
+      : /\b(payment|deposit|withdrawal|debited|credited|transfer|refund|transaction)\b/i.test(
+            input,
+          )
+        ? "If a payment is missing, please share only the transaction reference and date. Avoid repeating the payment while it’s being checked."
+        : /\b(loans?|savings?|contributions?)\b/i.test(input)
+          ? "Your cooperative manages approvals and account balances. Please tell us which step you need help with, without sharing financial documents."
+          : "If you haven’t already, please describe what you need help with in a few words.";
+  return [
+    "Thank you for contacting CoovantaOS. Your message is in our support queue.",
+    next,
+    caution,
+    "Our team is available " +
+      hours +
+      " You can also email " +
+      mailboxes.support.email +
+      ".",
+  ].join("\n\n");
+}
+
 export function intent(input: string): Intent {
   const key = input
     .trim()
@@ -52,22 +100,47 @@ export function intent(input: string): Intent {
   )
     return "stop";
   if (key === "start") return "start";
+  if (greeting.test(key) || /^(menu|help|0)$/.test(key)) return "menu";
+  const enquiry = key
+    .replace(
+      /^(?:hi|hello|hey|good (?:morning|afternoon|evening|day))[\s,!.?]+/,
+      "",
+    )
+    .replace(/^please[ ,]+/, "");
   if (
-    /^(hello|hi|hey|menu|help|good (morning|afternoon|evening)|salam|assalamu alaikum|0)$/.test(
-      key,
+    /^(?:thanks|thank you|many thanks)(?: so much| very much)?$/.test(enquiry)
+  )
+    return "thanks";
+  if (
+    /^(?:how (?:do|can) i (?:join|become a member of) (?:a|my|an existing) cooperative|member registration|membership)$/.test(
+      enquiry,
     )
   )
-    return "menu";
-  if (/^(address|office|hours|location)$/.test(key)) return "office";
-  if (/^(prices?|plans?|packages?|cost|how much)$/.test(key)) return "pricing";
-  if (/^(register|registration|free trial|sign up)$/.test(key)) return "trial";
-  if (/^(sign in|log in|password reset|forgot password)$/.test(key))
+    return "membership";
+  if (
+    /^(?:savings?|how (?:do|does) savings work|how (?:do|can) i (?:save|make a savings contribution)|tell me about savings)$/.test(
+      enquiry,
+    )
+  )
+    return "savings";
+  if (
+    /^(?:loans?|how (?:do|does) loans? work|how (?:do|can) i apply for a loan|tell me about loans)$/.test(
+      enquiry,
+    )
+  )
+    return "loans";
+  if (/^(address|office|hours|location)$/.test(enquiry)) return "office";
+  if (/^(prices?|plans?|packages?|cost|how much)$/.test(enquiry))
+    return "pricing";
+  if (/^(register|registration|free trial|sign up)$/.test(enquiry))
+    return "trial";
+  if (/^(sign in|log in|password reset|forgot password)$/.test(enquiry))
     return "login";
   return (
     choices.find(
       (c, i) =>
         key === c.id || key === String(i + 1) || key === c.title.toLowerCase(),
-    )?.id ?? classify(key)
+    )?.id ?? classify(enquiry)
   );
 }
 export const welcome =
@@ -88,7 +161,7 @@ export const menu = {
     },
   },
 };
-export function replyText(topic: Intent, prices?: PlanPrices) {
+export function replyText(topic: Intent, prices?: PlanPrices, input = "") {
   switch (topic) {
     case "pricing": {
       const naira = (n: number) => "₦" + n.toLocaleString("en-NG");
@@ -114,6 +187,18 @@ export function replyText(topic: Intent, prices?: PlanPrices) {
         .filter(Boolean)
         .join("\n\n");
     }
+    case "thanks":
+      return "You’re welcome. We’re glad to help.";
+    case "membership":
+      return (
+        "To join an existing cooperative, ask its administrator for an invitation or find its page at " +
+        site +
+        "/find-cooperative. Your cooperative reviews membership applications."
+      );
+    case "savings":
+      return "Sign in to your member account and open Savings. You can set a personal goal or join an available cooperative programme. Review the terms and your wallet balance before contributing.";
+    case "loans":
+      return "Your cooperative sets the terms and decides which loans to approve. Sign in to your member account, open Loans and review the available options and repayment schedule before applying.";
     case "trial":
       return (
         "Your 7-day free trial starts when you verify your email. You can add up to 10 members and one administrator. No payment is required.\n\n" +
@@ -147,22 +232,32 @@ export function replyText(topic: Intent, prices?: PlanPrices) {
     case "office":
       return address + "\n" + hours + "\n" + contact;
     case "human":
-      return (
-        "Your message is in our support queue. Please describe what you need help with. " +
-        caution +
-        "\n\nOur team is available " +
-        hours +
-        " You can also email " +
-        mailboxes.support.email +
-        "."
-      );
+      return handoff(input);
     case "stop":
       return "";
     default:
       return welcome;
   }
 }
-export function responseFor(topic: Intent, prices?: PlanPrices) {
+export function responseFor(
+  topic: Intent,
+  prices?: PlanPrices,
+  input = "",
+  profileName?: string,
+) {
+  if (topic === "menu" && greeting.test(input.trim().replace(/\\s+/g, " "))) {
+    const caption = [
+      salutation(profileName) + " Welcome to CoovantaOS.",
+      "I’m the automated assistant. How can I help you today?",
+      choices.map((c, i) => i + 1 + ". " + c.title).join("\\n"),
+      "Reply with a number, type MENU or ask a question.",
+      caution,
+    ].join("\\n\\n");
+    return {
+      body: caption,
+      payload: { type: "image", image: { link: welcomeFlyer, caption } },
+    };
+  }
   if (topic === "stop") return null;
   if (topic === "menu" || topic === "start")
     return {
@@ -170,7 +265,7 @@ export function responseFor(topic: Intent, prices?: PlanPrices) {
       body: welcome + "\n" + choices.map((c) => c.title).join(" • "),
     };
   const body =
-    replyText(topic, prices) +
+    replyText(topic, prices, input) +
     (topic === "human"
       ? ""
       : "\n\nReply MENU for more options or AGENT for support.");

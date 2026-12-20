@@ -30,6 +30,7 @@ type Send = {
   key: string;
   body: string;
   payload: object;
+  photo?: { blob: Blob; caption: string };
 };
 export async function sendReply(input: Send) {
   const config = waConfig();
@@ -51,35 +52,67 @@ export async function sendReply(input: Send) {
     http: number | undefined;
   let status = "unknown",
     external: string | null = null;
+  const proof = createHmac("sha256", process.env.META_APP_SECRET!)
+    .update(token)
+    .digest("hex");
+  const graph =
+    "https://graph.facebook.com/" + config.version + "/" + config.line;
   try {
-    const r = await fetch(
-      "https://graph.facebook.com/" +
-        config.version +
-        "/" +
-        config.line +
-        "/messages",
-      {
+    let payload = input.payload;
+    if (input.photo) {
+      // No public storage or customer-supplied links. Upload only after
+      // wa_reserve checks ownership, the reply window and the send key.
+      const form = new FormData();
+      form.set("messaging_product", "whatsapp");
+      form.set("appsecret_proof", proof);
+      form.set("type", "image/jpeg");
+      form.set("file", input.photo.blob, "photo.jpg");
+      const upload = await fetch(graph + "/media", {
         method: "POST",
         redirect: "error",
         cache: "no-store",
-        signal: AbortSignal.timeout(8000),
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: "Bearer " + token,
+        signal: AbortSignal.timeout(12000),
+        headers: { Authorization: "Bearer " + token },
+        body: form,
+      });
+      const media = await upload.json().catch(() => null);
+      if (
+        !upload.ok ||
+        typeof media?.id !== "string" ||
+        !/^\d+$/.test(media.id)
+      ) {
+        code = metaErrorCode(media?.error?.code);
+        http = upload.status;
+        status = "failed";
+        throw Error("Media upload rejected");
+      }
+      payload = {
+        type: "image",
+        image: {
+          id: media.id,
+          ...(input.photo.caption ? { caption: input.photo.caption } : {}),
         },
-        body: JSON.stringify({
-          appsecret_proof: createHmac("sha256", process.env.META_APP_SECRET!)
-            .update(token)
-            .digest("hex"),
-          messaging_product: "whatsapp",
-          recipient_type: "individual",
-          ...(/^\d+$/.test(input.customer)
-            ? { to: input.customer }
-            : { recipient: input.customer }),
-          ...input.payload,
-        }),
+      };
+    }
+    const r = await fetch(graph + "/messages", {
+      method: "POST",
+      redirect: "error",
+      cache: "no-store",
+      signal: AbortSignal.timeout(8000),
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: "Bearer " + token,
       },
-    );
+      body: JSON.stringify({
+        appsecret_proof: proof,
+        messaging_product: "whatsapp",
+        recipient_type: "individual",
+        ...(/^\d+$/.test(input.customer)
+          ? { to: input.customer }
+          : { recipient: input.customer }),
+        ...payload,
+      }),
+    });
     const result = await r.json().catch(() => null);
     if (r.ok && typeof result?.messages?.[0]?.id === "string") {
       external = result.messages[0].id;
