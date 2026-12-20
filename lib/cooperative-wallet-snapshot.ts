@@ -34,6 +34,8 @@ async function walletSnapshot(
   if (memberId && mode === "test")
     wallet = {
       balance: wallet.balance,
+      total_deposits: wallet.total_deposits,
+      total_withdrawals: wallet.total_withdrawals,
       member_id: memberId,
       organization_id: organizationId,
       transactions: wallet.transactions || [],

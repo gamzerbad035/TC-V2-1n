@@ -507,3 +507,43 @@ body:has(.member-sidebar) [data-help-overlay] > button {
 body:has(.member-sidebar) [data-help-overlay] > button:hover {
   background: #062363;
 }
+
+/* Consistent signed-in workspaces. Leave room for support on short screens. */
+:is(.cooperative-console:has(.cooperative-sidebar),div:has(> .member-sidebar)) main {
+  min-width: 0;
+  padding-bottom: 8rem;
+}
+div:has(> .member-sidebar) main [data-slot="card"] {
+  border-radius: 20px;
+  border-color: #e4e9f1;
+  box-shadow: 0 4px 16px -12px #06236330;
+}
+:is(.cooperative-console,div:has(> .member-sidebar)) main h1 {
+  color: #102449;
+  letter-spacing: -.035em;
+  font-weight: 600;
+}
+:is(.cooperative-console,div:has(> .member-sidebar)) main [data-slot="tabs-list"] {
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+body:has(.cooperative-sidebar) [data-help-overlay] > button {
+  background: #0055e7;
+}
+@media (max-width: 640px) {
+  :is(.cooperative-console,div:has(> .member-sidebar)) main h1 {
+    font-size: 1.5rem;
+    line-height: 1.25;
+  }
+  :is(.cooperative-console,div:has(> .member-sidebar)) main [data-slot="card"] {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+}
+@media print {
+  body:has([data-report]) :is(.cooperative-sidebar,.console-topbar,[data-help-overlay]) {display:none}
+  .cooperative-console:has([data-report]) {padding:0;background:white}
+  [data-report] {print-color-adjust:exact}
+  [data-report] section {break-inside:avoid}
+}

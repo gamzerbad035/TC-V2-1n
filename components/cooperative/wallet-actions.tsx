@@ -272,7 +272,7 @@ export function CooperativeWalletActions({
           {
             key: "deposit",
             title: "Deposit",
-            hint: "Fund through secure Paystack checkout",
+            hint: "Add money to the operating balance",
             icon: ArrowDownLeft,
           },
           {
@@ -291,9 +291,9 @@ export function CooperativeWalletActions({
           <button
             key={a.key}
             onClick={() => open(a.key)}
-            className="flex items-start gap-4 rounded-xl border bg-white p-5 text-left transition hover:border-teal-400 focus-visible:outline-2 focus-visible:outline-teal-500"
+            className="flex items-start gap-3 rounded-2xl border bg-white p-4 text-left transition hover:border-blue-400 focus-visible:outline-2 focus-visible:outline-blue-500"
           >
-            <span className="rounded-lg bg-teal-50 p-2.5 text-teal-700">
+            <span className="rounded-lg bg-blue-50 p-2.5 text-blue-700">
               <a.icon className="h-5 w-5" />
             </span>
             <span>
@@ -313,9 +313,9 @@ export function CooperativeWalletActions({
           className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-slate-50 p-4 text-xs"
         >
           <span>
-            Recent deposit request · NGN{" "}
+            Operating deposit · Awaiting verification · NGN{" "}
             {Number(intent.amount).toLocaleString()}
-            <span className="mt-1 block font-mono text-slate-500">
+            <span className="mt-1 block break-all font-mono text-slate-500">
               {intent.reference}
             </span>
           </span>
@@ -338,7 +338,9 @@ export function CooperativeWalletActions({
           >
             <span>
               Pending payout · NGN {Number(op.amount).toLocaleString()}
-              <span className="mt-1 block font-mono">{op.reference}</span>
+              <span className="mt-1 block break-all font-mono">
+                {op.reference}
+              </span>
             </span>
             <Button
               variant="outline"
@@ -365,7 +367,7 @@ export function CooperativeWalletActions({
             </DialogTitle>
             <DialogDescription>
               {action === "deposit"
-                ? "You’ll continue to Paystack to authorize payment. Your credit is the amount received less Paystack’s reported fee. "
+                ? "Confirm your payment in secure checkout. Your wallet receives the amount paid less processing fees."
                 : `Available cooperative balance: NGN ${Number(walletBalance).toLocaleString()}`}
             </DialogDescription>
           </DialogHeader>
@@ -373,9 +375,7 @@ export function CooperativeWalletActions({
             <div className="space-y-4 rounded-xl border bg-slate-50 p-5 text-sm">
               <p>Online payments are disabled or no secret key is stored.</p>
               <Button asChild>
-                <a href="/auth/cooperative/settings/payments">
-                  Configure payment gateway
-                </a>
+                <a href="/settings?tab=payment">Open payment settings</a>
               </Button>
             </div>
           ) : (
@@ -478,7 +478,7 @@ export function CooperativeWalletActions({
                 {busy
                   ? "Processing…"
                   : action === "deposit"
-                    ? "Continue to Paystack"
+                    ? "Continue to checkout"
                     : action === "transfer"
                       ? "Confirm member transfer"
                       : "Submit bank payout"}

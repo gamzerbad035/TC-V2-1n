@@ -23,6 +23,8 @@ export async function GET() {
       .from("organization_admins")
       .select("organization_id")
       .eq("user_id", user.id)
+      .eq("organization_id", supabase.actor.organizationId)
+      .eq("status", "active")
       .maybeSingle();
 
     if (!orgAdmin?.organization_id) {
@@ -74,6 +76,8 @@ export async function POST(request: Request) {
       .from("organization_admins")
       .select("organization_id")
       .eq("user_id", user.id)
+      .eq("organization_id", supabase.actor.organizationId)
+      .eq("status", "active")
       .maybeSingle();
 
     if (!orgAdmin?.organization_id) {

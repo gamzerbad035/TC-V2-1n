@@ -33,6 +33,7 @@ import {
   memberStatusLabel,
 } from "@/lib/member-dashboard";
 interface Dashboard {
+  testMode?: boolean;
   member: { full_name: string; member_id: string; status: string };
   organization: { name: string };
   wallet: { balance: number } | null;
@@ -145,7 +146,7 @@ export default function MemberDashboardPage() {
     {
       label: "Available wallet",
       value: available,
-      note: "Open wallet",
+      note: data.testMode ? "Test wallet · Simulated funds" : "Open wallet",
       href: "/member/wallet",
     },
     {
@@ -293,7 +294,11 @@ export default function MemberDashboardPage() {
           >
             <SectionTitle
               title="Wallet activity"
-              detail="Your latest transactions"
+              detail={
+                data.testMode
+                  ? "Test wallet · Simulated funds"
+                  : "Your latest transactions"
+              }
               href="/member/wallet"
             />
             <div className="mt-3 max-h-80 flex-1 divide-y divide-slate-100 overflow-auto">

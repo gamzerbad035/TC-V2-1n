@@ -1,3 +1,4 @@
+import { InboxButton } from "@/components/cooperative/inbox-preview";
 import Link from "@/components/shared/navigation-link";
 import {
   ArrowUpRight,
@@ -80,6 +81,7 @@ export interface CooperativeOverviewProps {
     totalSavings: number | null;
     pendingApplications: number | null;
     pendingMembers: number | null;
+    testMode?: boolean;
     walletBalance: number | null;
   };
   recentMembers:
@@ -102,8 +104,12 @@ export function CooperativeOverview({
   const plan = SUBSCRIPTION_PLANS[org.subscription_plan as SubscriptionPlan];
   const tools = [
     { path: "/wallet", label: "Manage wallet", icon: Wallet },
-    { path: "/deposits", label: "Deposit requests", icon: ArrowRight },
-    { path: "/savings-requests", label: "Savings requests", icon: PiggyBank },
+    { path: "/deposits", label: "Member transactions", icon: ArrowRight },
+    {
+      path: "/savings-requests",
+      label: "Programme withdrawals",
+      icon: PiggyBank,
+    },
     { path: "/inbox", label: "Inbox", icon: Inbox },
     ...(staffSubscriptionActive(org)
       ? [
@@ -144,7 +150,9 @@ export function CooperativeOverview({
           area="s1"
           label="Wallet balance"
           value={money(s.walletBalance)}
-          note="Cooperative wallet"
+          note={
+            s.testMode ? "Test wallet · Simulated funds" : "Cooperative wallet"
+          }
           href={root + "/wallet"}
           hero
         />
@@ -168,9 +176,9 @@ export function CooperativeOverview({
         />
         <StatCard
           area="s4"
-          label="Contributions"
+          label="Personal savings"
           value={money(s.totalSavings)}
-          note="Total contributions"
+          note={s.testMode ? "Test savings goals" : "Held in members’ goals"}
           href={root + "/member-savings"}
         />
         <RegistrationChart
@@ -224,20 +232,31 @@ export function CooperativeOverview({
           <section style={{ gridArea: "pr" }} className={panel + " fy-grow"}>
             <h2 className={title}>Quick actions</h2>
             <div className="mt-3 divide-y divide-slate-100">
-              {tools.map(({ path, label, icon: Icon }) => (
-                <Link
-                  key={path}
-                  href={root + path}
-                  className="group flex items-center gap-2.5 py-3 text-[13px] font-medium hover:text-blue-700"
-                >
-                  <Icon className="shrink-0 text-blue-600" size={17} />
-                  {label}
-                  <ArrowUpRight
-                    size={15}
-                    className="ml-auto shrink-0 text-slate-400 group-hover:text-blue-700"
-                  />
-                </Link>
-              ))}
+              {tools.map(({ path, label, icon: Icon }) =>
+                path === "/inbox" ? (
+                  <InboxButton
+                    key={path}
+                    className="flex w-full items-center gap-2.5 py-3 text-[13px] font-medium hover:text-blue-700"
+                  >
+                    <Icon size={17} className="text-blue-600" />
+                    {label}
+                    <ArrowRight size={15} className="ml-auto text-slate-400" />
+                  </InboxButton>
+                ) : (
+                  <Link
+                    key={path}
+                    href={root + path}
+                    className="group flex items-center gap-2.5 py-3 text-[13px] font-medium hover:text-blue-700"
+                  >
+                    <Icon className="shrink-0 text-blue-600" size={17} />
+                    {label}
+                    <ArrowUpRight
+                      size={15}
+                      className="ml-auto shrink-0 text-slate-400 group-hover:text-blue-700"
+                    />
+                  </Link>
+                ),
+              )}
             </div>
           </section>
           <section

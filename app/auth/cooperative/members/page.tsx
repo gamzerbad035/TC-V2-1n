@@ -15,7 +15,10 @@ import { CooperativeNav } from "@/components/cooperative/cooperative-nav";
 import { MembersList } from "@/components/org/members-list";
 import { MemberStatistics } from "@/components/cooperative/member-statistics";
 import { PlusCircle } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/shared/navigation-link";
+import { staffSubscriptionActive } from "@/lib/staff-permissions";
+import { staffOwner } from "@/lib/staff-owner";
+import { ExportButton } from "@/components/cooperative/export-button";
 import type { SubscriptionPlan } from "@/lib/utils/subscription";
 
 export const dynamic = "force-dynamic";
@@ -40,6 +43,8 @@ export default async function MembersPage() {
   if (organizationError || !organization)
     throw Error("Cooperative details could not be loaded. Please retry.");
 
+  const canExport =
+    staffSubscriptionActive(organization) && !!(await staffOwner());
   // Get all members
   const { data: members, error: membersError } = await adminClient
     .from("members")
@@ -99,7 +104,7 @@ export default async function MembersPage() {
       />
 
       <main className="container mx-auto p-6">
-        <div className="mb-8 flex items-center justify-between">
+        <div className="mb-8 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="text-3xl font-bold text-foreground">Members</h1>
             <p className="text-muted-foreground">
@@ -107,12 +112,17 @@ export default async function MembersPage() {
               email or phone.
             </p>
           </div>
-          <Link href="/auth/cooperative/members/new">
-            <Button>
-              <PlusCircle className="mr-2 h-4 w-4" />
-              Add Member
-            </Button>
-          </Link>
+          <div className="flex flex-wrap gap-2">
+            {canExport && (
+              <ExportButton type="members" title="Export members" />
+            )}
+            <Link href="/auth/cooperative/members/new">
+              <Button>
+                <PlusCircle className="mr-2 h-4 w-4" />
+                Add Member
+              </Button>
+            </Link>
+          </div>
         </div>
 
         {/* Member Statistics */}

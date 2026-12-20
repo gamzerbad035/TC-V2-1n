@@ -84,6 +84,12 @@ export function Promotions({ user }: { user?: string }) {
       show(null);
       return;
     }
+    if (
+      user &&
+      first.kind === "popup" &&
+      document.documentElement.dataset.workspaceTour
+    )
+      return;
     show(first);
   }, [data, user]);
   if (!shown) return null;

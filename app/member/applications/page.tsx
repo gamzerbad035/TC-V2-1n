@@ -1,4 +1,5 @@
 "use client";
+import WorkspaceLink from "@/components/shared/navigation-link";
 
 import { ServiceApplicationDetails } from "@/components/member/service-application-details";
 import { useEffect, useState } from "react";
@@ -112,11 +113,17 @@ export default function MemberApplicationsPage() {
       <main className="container mx-auto px-4 py-6 md:py-8">
         <div className="mb-6">
           <h1 className="text-2xl font-bold text-foreground md:text-3xl">
-            My Applications
+            My applications
           </h1>
           <p className="text-sm text-muted-foreground">
-            Track your service and loan applications
+            Check the status of requests sent to your cooperative.
           </p>
+          <WorkspaceLink
+            className="mt-2 inline-flex text-sm font-medium text-blue-700"
+            href="/member/services"
+          >
+            Browse cooperative offers →
+          </WorkspaceLink>
         </div>
 
         {error && (
@@ -131,7 +138,7 @@ export default function MemberApplicationsPage() {
           </div>
         )}
         {/* Summary */}
-        <div className="grid grid-cols-3 gap-4 mb-6">
+        <div className="grid grid-cols-3 gap-2 sm:gap-4 mb-6 max-sm:[&_[data-slot=card-header]]:px-2">
           <Card>
             <CardHeader className="pb-2 p-4">
               <CardDescription className="text-xs">Pending</CardDescription>

@@ -90,7 +90,7 @@ export function CooperativeBankTransfer({
               <li>
                 Your administrator matches the verified payment and credits your
                 member wallet. The credited amount is the amount received less
-                Paystack’s reported processing fee.
+                processing fees.
               </li>
               <li>
                 After the wallet credit appears, use the savings, contribution
