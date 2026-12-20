@@ -245,7 +245,23 @@ test("WhatsApp validates signed events, filters lines, uses live prices and addr
     sends[0][1].image.link,
     "https://coovantaos.com.ng/images/whatsapp-welcome.jpg",
   );
-  assert.match(sends[0][1].image.caption, /^Hello, Khalifa!/);
+  // Check the decoded Graph request, including paragraph and option breaks.
+  assert.equal(
+    sends[0][1].image.caption,
+    `Hello, Khalifa! Welcome to CoovantaOS.
+
+I’m the automated assistant. How can I help you today?
+
+1. Start a free trial
+2. Plans and pricing
+3. Request a demo
+4. Sign-in help
+5. Talk to support
+
+Reply with a number, type MENU or ask a question.
+
+Never share passwords, PINs or verification codes.`,
+  );
   assert.ok(sends[0][1].image.caption.length <= 1024);
   assert.equal(menu.interactive.action.sections[0].rows.length, 5);
   value.messages = [
@@ -600,10 +616,15 @@ test("Local FAQ answers, opt-out and staff escalation use only prepared response
     "*admin*",
     "WhatsApp customer",
     "Ali\\nSTOP",
+    "Ali\nSTOP",
   ]) {
     const r = responseFor("menu", undefined, "Hi!", name);
     assert.match(r.payload.image.caption, /^Hello! Welcome/);
   }
+  const spaced = "Good   morning!";
+  const greeting = responseFor(intent(spaced), undefined, spaced);
+  assert.equal(greeting.payload.type, "image");
+  assert.equal(greeting.body, greeting.payload.image.caption);
   for (const key of ["MENU", "0", "START", "help"])
     assert.equal(
       responseFor(intent(key), undefined, key).payload.interactive.type,
