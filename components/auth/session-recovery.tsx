@@ -1,4 +1,5 @@
 "use client";
+import { signInDestination } from "@/lib/portal-domains";
 import { queueAuthNotice } from "@/lib/auth-feedback";
 import { useState } from "react";
 import { RefreshCw, ShieldCheck } from "lucide-react";
@@ -18,8 +19,9 @@ export function SessionRecovery() {
       const response = await fetch("/api/account/logout", { method: "POST" });
       if (!response.ok)
         throw Error("Sign out could not complete. Please retry.");
-      queueAuthNotice("signed_out", "/auth/login");
-      window.location.href = "/auth/login";
+      const target = signInDestination(window.location.hostname);
+      queueAuthNotice("signed_out", target);
+      window.location.href = target;
     } catch (error) {
       setError(error instanceof Error ? error.message : "Please retry.");
       setBusy(false);

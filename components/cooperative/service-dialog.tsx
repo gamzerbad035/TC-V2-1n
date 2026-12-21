@@ -150,7 +150,7 @@ export function ServiceDialog({ isOpen, onClose, onSave, service, organizationId
                     alt="Service preview"
                     className="h-48 w-full rounded-lg object-cover"
                     onError={(e) => {
-                      ;(e.target as HTMLImageElement).src = "/customer-service-interaction.png"
+                      if (!e.currentTarget.src.endsWith("/placeholder.svg")) e.currentTarget.src = "/placeholder.svg"
                     }}
                   />
                   <Button

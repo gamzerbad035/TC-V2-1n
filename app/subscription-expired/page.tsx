@@ -1,4 +1,4 @@
-import Link from "next/link"
+import Link from "@/components/shared/portal-link"
 import { CalendarX2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { AuthShell } from "@/components/auth/auth-shell"

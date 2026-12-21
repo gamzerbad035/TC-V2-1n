@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { AlertCircle, CheckCircle2, Loader2, LockKeyhole } from "lucide-react";
 import Link from "next/link";
+import { usePortalHref } from "@/components/auth/portal-host";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AuthShell } from "@/components/auth/auth-shell";
 
@@ -26,8 +27,10 @@ function ResetPasswordForm() {
   const [resetToken, setResetToken] = useState("");
   const router = useRouter();
   const searchParams = useSearchParams();
-  const loginPath =
-    searchParams.get("portal") === "staff" ? "/staff/login" : "/auth/login";
+  const portalHref = usePortalHref();
+  const loginPath = portalHref(
+    searchParams.get("portal") === "staff" ? "/staff/login" : "/auth/login",
+  );
 
   useEffect(() => {
     const token = searchParams.get("token");
@@ -173,7 +176,7 @@ function ResetPasswordForm() {
         </Button>
 
         <Button asChild variant="ghost" className="w-full">
-          <Link href="/auth/login">Cancel</Link>
+          <Link href={loginPath}>Cancel</Link>
         </Button>
       </form>
     </AuthShell>
