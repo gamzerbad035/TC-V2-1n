@@ -91,8 +91,14 @@ const links = [
     group: "Finance",
   },
   {
+    path: "/loans",
+    label: "Loan management",
+    icon: CreditCard,
+    group: "Finance",
+  },
+  {
     path: "/loan-types",
-    label: "Loans & services",
+    label: "Products & services",
     icon: CreditCard,
     group: "Finance",
   },

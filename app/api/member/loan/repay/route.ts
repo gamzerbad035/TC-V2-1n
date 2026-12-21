@@ -46,6 +46,8 @@ export async function POST(request: Request) {
         "Repayment exceeds remaining loan balance",
         "Insufficient wallet balance",
         "Cooperative wallet not found",
+        "Schedule requires cooperative review.",
+        "Repayments are unavailable in test mode.",
       ];
       return NextResponse.json(
         {
@@ -56,14 +58,14 @@ export async function POST(request: Request) {
         { status: error.code === "P0001" ? 400 : 503 },
       );
     }
-    if (data?.success)
+    if (data?.success && !data.replayed)
       await sendActivitySMS({
         org: session.organizationId,
         member: session.memberId,
         event: "loan.repaid",
         reference: requestId,
         amount,
-      });
+      }).catch(() => console.error("Loan notification unavailable"));
     return NextResponse.json(data);
   } catch {
     return NextResponse.json(

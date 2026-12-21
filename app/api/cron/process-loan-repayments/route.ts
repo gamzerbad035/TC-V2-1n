@@ -1,163 +1,69 @@
-import {sendActivitySMS} from "@/lib/activity-sms";
-import { NextResponse } from "next/server"
-import { createAdminClient } from "@/lib/supabase/server"
+import { sendActivitySMS } from "@/lib/activity-sms";
+import { createAdminClient } from "@/lib/supabase/server";
+import { NextResponse } from "next/server";
 
-// This endpoint should be called by a cron job daily (e.g., Vercel Cron Jobs)
+export const dynamic = "force-dynamic";
+export const maxDuration = 300;
 export async function GET(request: Request) {
+  if (
+    !process.env.CRON_SECRET ||
+    request.headers.get("authorization") !== "Bearer " + process.env.CRON_SECRET
+  )
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const db = createAdminClient();
+  let after: string | null = null;
+  const totals: Record<string, number> = {
+    paid: 0,
+    insufficient: 0,
+    skipped: 0,
+    manual: 0,
+    review: 0,
+    errors: 0,
+  };
   try {
-    // Verify cron secret for security
-    const authHeader = request.headers.get("authorization")
-    if (!process.env.CRON_SECRET || authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-    }
-
-    const supabase = createAdminClient()
-
-    // Get all loans due for repayment
-    const { data: dueLoans, error: loansError } = await supabase
-      .from("loans")
-      .select("*, members(id, full_name, email)")
-      .eq("status", "disbursed")
-      .lte("due_date", new Date().toISOString())
-      .gt("balance", 0)
-
-    if (loansError) {
-      console.error("Error fetching due loans:", loansError)
-      return NextResponse.json({ error: "Failed to fetch due loans" }, { status: 500 })
-    }
-
-    let successCount = 0
-    let failureCount = 0
-    const results = []
-
-    for (const loan of dueLoans || []) {
-      try {
-        const repaymentAmount = loan.monthly_payment
-
-        // Get member wallet
-        const { data: memberWallet } = await supabase
-          .from("member_wallets")
-          .select("*")
-          .eq("member_id", loan.member_id)
-          .single()
-
-        if (!memberWallet || memberWallet.balance < repaymentAmount) {
-          // Insufficient balance - create notification
-          await sendActivitySMS({org:loan.organization_id,member:loan.member_id,event:"loan.repayment_failed",amount:repaymentAmount,reference:"AUTO-"+loan.id+"-"+new Date().toISOString().slice(0,10)})
-          failureCount++
-          results.push({ loanId: loan.id, status: "insufficient_balance" })
-          continue
+    for (;;) {
+      const page = await db.rpc("loan_due_today", { p_after: after });
+      if (page.error || !Array.isArray(page.data))
+        throw Error("Queue unavailable");
+      const rows: { instalment: string }[] = page.data;
+      if (!rows.length) break;
+      for (const row of rows) {
+        const { data, error } = await db.rpc("collect_loan_instalment", {
+          p_instalment: row.instalment,
+        });
+        if (error || !data || !Object.hasOwn(totals, data.status)) {
+          totals.errors++;
+          continue;
         }
-
-        // Get cooperative wallet
-        const { data: coopWallet } = await supabase
-          .from("cooperative_wallets")
-          .select("*")
-          .eq("organization_id", loan.organization_id)
-          .single()
-
-        if (!coopWallet) {
-          failureCount++
-          results.push({ loanId: loan.id, status: "coop_wallet_not_found" })
-          continue
+        totals[data.status]++;
+        if (
+          data.reference &&
+          ["paid", "insufficient", "review"].includes(data.status)
+        ) {
+          try {
+            await sendActivitySMS({
+              org: data.org,
+              member: data.member,
+              event:
+                data.status === "paid"
+                  ? "loan.repaid"
+                  : "loan.repayment_failed",
+              amount: Number(data.amount),
+              reference: data.reference,
+            });
+          } catch {
+            console.error("Loan collection notification unavailable");
+          }
         }
-
-        const memberBalanceBefore = memberWallet.balance
-        const coopBalanceBefore = coopWallet.balance
-
-        // Deduct from member wallet
-        await supabase
-          .from("member_wallets")
-          .update({
-            balance: memberWallet.balance - repaymentAmount,
-            total_withdrawals: (memberWallet.total_withdrawals || 0) + repaymentAmount,
-            updated_at: new Date().toISOString(),
-          })
-          .eq("id", memberWallet.id)
-
-        // Credit cooperative wallet
-        await supabase
-          .from("cooperative_wallets")
-          .update({
-            balance: coopWallet.balance + repaymentAmount,
-            total_repayments_received: (coopWallet.total_repayments_received || 0) + repaymentAmount,
-            updated_at: new Date().toISOString(),
-          })
-          .eq("id", coopWallet.id)
-
-        // Update loan
-        const newBalance = loan.balance - repaymentAmount
-        const newStatus = newBalance <= 0 ? "completed" : "disbursed"
-
-        await supabase
-          .from("loans")
-          .update({
-            amount_paid: loan.amount_paid + repaymentAmount,
-            balance: newBalance,
-            status: newStatus,
-            updated_at: new Date().toISOString(),
-          })
-          .eq("id", loan.id)
-
-        // Create repayment record
-        await supabase.from("repayments").insert({
-          loan_id: loan.id,
-          organization_id: loan.organization_id,
-          amount: repaymentAmount,
-          payment_date: new Date().toISOString(),
-          payment_method: "auto_deduction",
-          reference_number: `AUTO-${loan.id}-${new Date().toISOString().split("T")[0]}`,
-        })
-
-        // Create member wallet transaction
-        await supabase.from("transactions").insert({
-          organization_id: loan.organization_id,
-          member_id: loan.member_id,
-          wallet_id: memberWallet.id,
-          loan_id: loan.id,
-          transaction_type: "loan_repayment",
-          amount: -repaymentAmount,
-          balance_before: memberBalanceBefore,
-          balance_after: memberBalanceBefore - repaymentAmount,
-          description: "Automatic loan repayment deduction",
-          status: "completed",
-          payment_method: "auto_deduction",
-        })
-
-        // Create cooperative wallet transaction
-        await supabase.from("transactions").insert({
-          organization_id: loan.organization_id,
-          wallet_id: coopWallet.id,
-          loan_id: loan.id,
-          transaction_type: "loan_repayment_received",
-          amount: repaymentAmount,
-          balance_before: coopBalanceBefore,
-          balance_after: coopBalanceBefore + repaymentAmount,
-          description: `Loan repayment from ${(loan.members as any)?.full_name || "member"}`,
-          status: "completed",
-        })
-
-        // Create notification
-        await sendActivitySMS({org:loan.organization_id,member:loan.member_id,event:"loan.repaid",amount:repaymentAmount,reference:"AUTO-"+loan.id+"-"+new Date().toISOString().slice(0,10)})
-        successCount++
-        results.push({ loanId: loan.id, status: "success" })
-      } catch (error) {
-        console.error(`Error processing loan ${loan.id}:`, error)
-        failureCount++
-        results.push({ loanId: loan.id, status: "error", error: String(error) })
       }
+      after = rows[rows.length - 1].instalment;
+      if (rows.length < 100) break;
     }
-
-    return NextResponse.json({
-      success: true,
-      processed: dueLoans?.length || 0,
-      successCount,
-      failureCount,
-      results,
-    })
-  } catch (error) {
-    console.error("Cron job error:", error)
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
+  } catch {
+    totals.errors++;
   }
+  return NextResponse.json(
+    { success: !totals.errors, totals },
+    { status: totals.errors ? 503 : 200 },
+  );
 }
-
