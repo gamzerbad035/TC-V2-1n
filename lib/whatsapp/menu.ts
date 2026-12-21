@@ -161,6 +161,16 @@ export const menu = {
     },
   },
 };
+function menuReply(text = welcome) {
+  return {
+    payload: {
+      ...menu,
+      interactive: { ...menu.interactive, body: { text } },
+    },
+    body: text + "\n" + choices.map((c) => c.title).join(" • "),
+  };
+}
+
 export function replyText(topic: Intent, prices?: PlanPrices, input = "") {
   switch (topic) {
     case "pricing": {
@@ -246,24 +256,19 @@ export function responseFor(
   profileName?: string,
 ) {
   if (topic === "menu" && greeting.test(input.trim().replace(/\s+/g, " "))) {
-    const caption = [
-      salutation(profileName) + " Welcome to CoovantaOS.",
-      "I’m the automated assistant. How can I help you today?",
-      choices.map((c, i) => i + 1 + ". " + c.title).join("\n"),
-      "Reply with a number, type MENU or ask a question.",
-      caution,
-    ].join("\n\n");
+    // A WhatsApp list cannot use a media header. Keep the greeting on
+    // the flyer and send the native list as the next message.
+    const caption = salutation(profileName) + " Welcome to CoovantaOS.";
     return {
       body: caption,
       payload: { type: "image", image: { link: welcomeFlyer, caption } },
+      followUp: menuReply(
+        "I’m the automated assistant. How can I help you today?\n\nChoose an option below, ask a question or reply AGENT to speak to our team.",
+      ),
     };
   }
   if (topic === "stop") return null;
-  if (topic === "menu" || topic === "start")
-    return {
-      payload: menu,
-      body: welcome + "\n" + choices.map((c) => c.title).join(" • "),
-    };
+  if (topic === "menu" || topic === "start") return menuReply();
   const body =
     replyText(topic, prices, input) +
     (topic === "human"

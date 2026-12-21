@@ -20,8 +20,7 @@ import { phone } from "@/lib/platform-contact";
 import {
   choices,
   intent,
-  welcome,
-  caution,
+  menu,
   responseFor,
   type Intent,
 } from "@/lib/whatsapp/menu";
@@ -133,7 +132,9 @@ function Setup({ config }: { config: Config }) {
     ],
   ] as const;
   const reply = responseFor(topic, prices, sample, "Amina");
-  const flyer = reply && "image" in reply.payload ? reply.payload.image : null;
+  const greeting =
+    reply && "followUp" in reply && reply.followUp ? reply : null;
+  const list = greeting?.followUp?.payload.interactive ?? menu.interactive;
   return (
     <div className="grid overflow-hidden rounded-2xl border bg-white shadow-sm xl:grid-cols-[1fr_390px]">
       <section className="min-w-0 p-5 sm:p-8">
@@ -260,42 +261,52 @@ function Setup({ config }: { config: Config }) {
             Preview reply
           </Button>
         </form>
-        <div className="rounded-xl rounded-tl-none bg-white p-4 text-sm shadow-sm">
-          <p className="mb-2 font-semibold text-emerald-800">CoovantaOS</p>
-          <p className="leading-6">{welcome}</p>
-          <p className="mt-2 text-xs text-slate-500">{caution}</p>
-          <div className="mt-3 divide-y border-t">
-            {choices.map((c) => (
-              <button
-                aria-pressed={topic === c.id}
-                key={c.id}
-                onClick={() => {
-                  preview("");
-                  setQuestion("");
-                  pick(c.id);
-                }}
-                className="flex w-full items-center justify-between gap-2 py-3 text-left font-medium text-emerald-800 hover:underline aria-pressed:font-bold"
-              >
-                {c.title}
-                <ChevronRight size={15} />
-              </button>
-            ))}
+        {greeting && (
+          <div className="mb-3 rounded-xl rounded-tl-none bg-white p-2 text-sm shadow-sm">
+            <img
+              className="w-full rounded-lg"
+              width={288}
+              height={288}
+              src="/images/whatsapp-welcome.jpg"
+              alt="Welcome to CoovantaOS"
+            />
+            <p className="px-2 py-2">{greeting.body}</p>
           </div>
-        </div>
-        {(topic !== "menu" || flyer) && (
+        )}
+        {(topic === "menu" || topic === "start" || !sample) && (
+          <div className="rounded-xl rounded-tl-none bg-white p-4 pb-0 text-sm shadow-sm">
+            <p className="mb-2 font-semibold text-emerald-800">
+              {list.header.text}
+            </p>
+            <p className="whitespace-pre-line leading-6">{list.body.text}</p>
+            <p className="mt-2 text-xs text-slate-500">{list.footer.text}</p>
+            <details key={sample} className="mt-3 divide-y border-t">
+              <summary className="cursor-pointer list-none py-3 text-center font-semibold text-emerald-800">
+                {list.action.button}
+              </summary>
+              {choices.map((c) => (
+                <button
+                  aria-pressed={topic === c.id}
+                  key={c.id}
+                  onClick={() => {
+                    preview("");
+                    setQuestion("");
+                    pick(c.id);
+                  }}
+                  className="flex w-full items-center justify-between gap-2 py-3 text-left font-medium text-emerald-800 hover:underline aria-pressed:font-bold"
+                >
+                  {c.title}
+                  <ChevronRight size={15} />
+                </button>
+              ))}
+            </details>
+          </div>
+        )}
+        {topic !== "menu" && topic !== "start" && (
           <p
             role="status"
             className="mt-3 whitespace-pre-wrap break-words rounded-xl rounded-tl-none bg-white p-4 text-sm leading-6 shadow-sm"
           >
-            {flyer && (
-              <img
-                className="mb-3 w-full max-w-72 rounded-lg"
-                width={288}
-                height={288}
-                src="/images/whatsapp-welcome.jpg"
-                alt="Welcome to CoovantaOS"
-              />
-            )}
             {reply?.body ??
               "Replies paused. The customer can send START to resume."}
           </p>
