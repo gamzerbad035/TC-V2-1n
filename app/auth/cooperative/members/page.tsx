@@ -14,7 +14,7 @@ import { Button } from "@/components/ui/button";
 import { CooperativeNav } from "@/components/cooperative/cooperative-nav";
 import { MembersList } from "@/components/org/members-list";
 import { MemberStatistics } from "@/components/cooperative/member-statistics";
-import { PlusCircle } from "lucide-react";
+import { FileUp, PlusCircle } from "lucide-react";
 import Link from "@/components/shared/navigation-link";
 import { staffSubscriptionActive } from "@/lib/staff-permissions";
 import { staffOwner } from "@/lib/staff-owner";
@@ -43,8 +43,8 @@ export default async function MembersPage() {
   if (organizationError || !organization)
     throw Error("Cooperative details could not be loaded. Please retry.");
 
-  const canExport =
-    staffSubscriptionActive(organization) && !!(await staffOwner());
+  const owner = await staffOwner();
+  const canExport = staffSubscriptionActive(organization) && !!owner;
   // Get all members
   const { data: members, error: membersError } = await adminClient
     .from("members")
@@ -113,6 +113,13 @@ export default async function MembersPage() {
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
+            {owner && (
+              <Button asChild variant="outline">
+                <Link href="/auth/cooperative/members/import">
+                  <FileUp className="mr-2 size-4" /> Import records
+                </Link>
+              </Button>
+            )}
             {canExport && (
               <ExportButton type="members" title="Export members" />
             )}

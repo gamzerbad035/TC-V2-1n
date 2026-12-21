@@ -1,4 +1,4 @@
-import { redirect } from "next/navigation";
+import { SupportSoundControl } from "@/components/support/support-sound";
 import { LiveSupport } from "@/components/support/live-support";
 import { requirePlatformActor } from "@/lib/console/page-access";
 import { OwnerNav } from "@/components/owner/owner-nav";
@@ -17,6 +17,7 @@ export default async function Page() {
             through to resolution.
           </p>
         </header>
+        <SupportSoundControl />
         <LiveSupport portal="platform" inbox={true} />
       </main>
     </div>

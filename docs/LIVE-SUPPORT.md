@@ -18,7 +18,9 @@ Super administrators use `/auth/super_admin/live-support` to view the waiting qu
 
 ## Delivery and retention
 
-Messages persist in Supabase and are delivered through authenticated, no-store polling: open conversation every 3 seconds, inbox every 5 seconds, dashboard waiting notice every 10 seconds. Polling pauses in hidden tabs. These are browser notices, not push notifications or email alerts, and there is no claim of agent online presence or guaranteed response time.
+Messages persist in Supabase and are delivered through authenticated, no-store polling: open conversation every 3 seconds, inbox every 5 seconds, dashboard waiting notice every 10 seconds. Hidden tabs pause polling except for the Administrative waiting notice. Browsers can throttle background tabs.
+
+On Administrative → Live support, select **Test sound** once to enable audio in that tab. The sound setting is saved in this browser. The first check establishes a silent baseline. Later checks chime for new waiting conversations and keep the visual notice available when muted. Keep the portal open. These are browser notices, not push notifications or email alerts, and there is no claim of agent online presence or guaranteed response time.
 
 Latest 100 conversations per status view; status filters keep waiting conversations discoverable. Transcript loads latest 100 messages and can page backwards. No attachments or automatic transcript deletion. Organization deletion cascades support records. Define retention before storing long-lived sensitive support content.
 

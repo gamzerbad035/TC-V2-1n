@@ -165,17 +165,26 @@ export function supportHandlers(
           scope = supportScope(a, inbox),
           db = createAdminClient();
         if (url.searchParams.get("summary") === "1") {
+          const queue = portal === "platform" && scope.agent && !deskIdentity;
           let q = db
             .from("support_conversations")
-            .select("id", { count: "exact", head: true })
+            .select("id", { count: "exact", head: !queue })
             .eq("channel", scope.channel)
             .eq("status", "waiting");
           if (scope.org) q = q.eq("organization_id", scope.org);
           if (!scope.agent) q = q.eq("requester_id", a.id);
+          if (queue)
+            q = q.order("last_message_at", { ascending: false }).limit(500);
           const r = await q;
           if (r.error) throw Error("Queue unavailable");
           return NextResponse.json(
-            { scope, waiting: r.count || 0 },
+            {
+              scope,
+              waiting: r.count || 0,
+              ...(queue
+                ? { waitingIds: (r.data || []).map((row) => row.id) }
+                : {}),
+            },
             { headers: { "Cache-Control": "no-store" } },
           );
         }
