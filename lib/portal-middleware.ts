@@ -10,7 +10,6 @@ import {
   BASE_DOMAIN,
   tenantSubdomain,
   privateAdminHostShape,
-  productionHost,
 } from "@/lib/cooperative-domain-policy";
 import { NextRequest, NextResponse } from "next/server";
 import {
@@ -20,6 +19,11 @@ import {
   trustedHostname,
   isInfrastructurePath,
 } from "@/lib/portal-domains";
+import {
+  isPortalNavigation,
+  portalRecovery,
+  wwwPortalDestination,
+} from "@/lib/portal-recovery";
 import { updateSession } from "@/lib/supabase/proxy";
 export async function portalMiddleware(request: NextRequest) {
   const host = (
@@ -62,6 +66,24 @@ export async function portalMiddleware(request: NextRequest) {
       status: 404,
       headers: { "Cache-Control": "private, no-store" },
     });
+  // A www prefix on a portal is a separate host. Never serve the
+  // application there or redirect API requests and form submissions.
+  if (
+    host.startsWith("www.") &&
+    host.endsWith("." + BASE_DOMAIN) &&
+    host !== "www." + BASE_DOMAIN
+  ) {
+    const target = wwwPortalDestination(host, path);
+    if (!target || !isPortalNavigation(request, path))
+      return new NextResponse("Not found", { status: 404 });
+    return NextResponse.redirect(target + "#", {
+      status: 302,
+      headers: {
+        "Cache-Control": "private, no-store",
+        "Referrer-Policy": "no-referrer",
+      },
+    });
+  }
   const accountPath =
     path === "/auth/login" ||
     path.startsWith("/auth/cooperative") ||
@@ -84,6 +106,19 @@ export async function portalMiddleware(request: NextRequest) {
     "cooperative." + BASE_DOMAIN,
     "admin." + BASE_DOMAIN,
   ].includes(host);
+  // Invalid or reserved labels must not look like a new cooperative.
+  if (
+    strict &&
+    !platformPath &&
+    !tenantLabel &&
+    !privateHost &&
+    !retiredPortalHost &&
+    host.endsWith("." + BASE_DOMAIN) &&
+    host !== "www." + BASE_DOMAIN &&
+    !host.startsWith("console-") &&
+    isPortalNavigation(request, path)
+  )
+    return portalRecovery(404, request.method === "HEAD");
   const legacyDestination = legacyPortalDestination(host, path, request.method);
   if (strict && legacyDestination)
     return NextResponse.redirect(legacyDestination, 307);
@@ -106,12 +141,18 @@ export async function portalMiddleware(request: NextRequest) {
     try {
       await resolveHostTenant(host);
     } catch (error) {
+      const status = error instanceof TenantHostError ? error.status : 503;
+      if (
+        (status === 404 || status === 503) &&
+        isPortalNavigation(request, path)
+      )
+        return portalRecovery(status, request.method === "HEAD");
       return new NextResponse(
         error instanceof TenantHostError
           ? error.message
           : "Cooperative access is temporarily unavailable.",
         {
-          status: error instanceof TenantHostError ? error.status : 503,
+          status,
           headers: { "Cache-Control": "private, no-store" },
         },
       );
