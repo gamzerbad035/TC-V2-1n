@@ -44,7 +44,7 @@ export function namesCacAuthority(value: unknown) {
 // Format only. Registration status and legal name must be checked by a human.
 export function cacNumber(type: CacType, input: unknown) {
   if (typeof input !== "string") return null;
-  const match = /^(?:(BN|RC)[ .-]?)?(\d{1,12})$/.exec(
+  const match = /^(?:(BN|RC)[ .-]?)?(\d{6,7})$/.exec(
     input.trim().toUpperCase(),
   );
   if (

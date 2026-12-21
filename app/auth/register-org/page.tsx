@@ -11,6 +11,8 @@ import {
   cacTypes,
   type CacFiles,
 } from "@/lib/cac-registration";
+import { RegistrationLocation } from "@/components/auth/registration-location";
+import { isNigeria } from "@/lib/nigeria-locations";
 import { CacDocuments } from "@/components/auth/cac-documents";
 import { useTurnstile } from "@/components/auth/turnstile";
 import { BusinessFields } from "@/components/auth/business-fields";
@@ -175,14 +177,20 @@ export default function RegisterOrgPage() {
       setResendAt(0);
       setSecondsLeft(0);
     }
-    setFormData((prev) => ({ ...prev, [field]: value }));
+    setFormData((prev) => ({
+      ...prev,
+      ...(field === "country" && isNigeria(value) !== isNigeria(prev.country)
+        ? { state: "", lga: "" }
+        : {}),
+      ...(field === "state" && value !== prev.state ? { lga: "" } : {}),
+      [field]: value,
+    }));
   };
 
   const cac = cacType(formData.registrationType);
   const number = cac && cacNumber(cac, formData.registrationNumber);
   const numberHelp =
-    cac &&
-    `Enter up to 12 digits from your certificate, with or without ${cac.prefix}.`;
+    cac && `Enter 6 or 7 digits. The ${cac.prefix} prefix is optional.`;
 
   const validateStep = (step: number): boolean => {
     setError(null);
@@ -1073,6 +1081,26 @@ export default function RegisterOrgPage() {
                             handleChange("registrationNumber", e.target.value)
                           }
                         />
+                        {cac && (
+                          <p
+                            id="cac-hint"
+                            aria-live="polite"
+                            className={
+                              formData.registrationNumber && !number
+                                ? "text-xs text-destructive"
+                                : "text-xs text-muted-foreground"
+                            }
+                          >
+                            {number ? (
+                              <span className="inline-flex items-center gap-1 text-emerald-700">
+                                <CheckCircle2 className="size-3.5" />
+                                {number} · Valid format
+                              </span>
+                            ) : (
+                              numberHelp
+                            )}
+                          </p>
+                        )}
                       </div>
                       <div className="grid min-w-0 content-start gap-2">
                         <Label htmlFor="issuingAuthority">
@@ -1090,30 +1118,6 @@ export default function RegisterOrgPage() {
                         />
                       </div>
                     </div>
-
-                    {cac && (
-                      <div
-                        id="cac-hint"
-                        className="space-y-1 rounded-lg bg-muted/50 p-3 text-sm"
-                      >
-                        <p
-                          aria-live="polite"
-                          className={
-                            formData.registrationNumber && !number
-                              ? "text-destructive"
-                              : "font-medium break-all"
-                          }
-                        >
-                          {number ? `${number} · Valid format` : numberHelp}
-                        </p>
-                        <p className="text-muted-foreground">
-                          In Step 4, attach{" "}
-                          {cac.prefix === "BN"
-                            ? "your CAC certificate only."
-                            : "your Certificate of Incorporation, CAC Status Report and MEMART."}
-                        </p>
-                      </div>
-                    )}
 
                     <div className="grid items-start gap-5 sm:grid-cols-2">
                       <div className="grid min-w-0 content-start gap-2">
@@ -1181,49 +1185,45 @@ export default function RegisterOrgPage() {
                       </div>
                     </div>
 
-                    <div className="grid min-w-0 content-start gap-2">
-                      <Label htmlFor="street">Street address</Label>
-                      <Input
-                        id="street"
-                        required
-                        placeholder="e.g., 123 Main Street"
-                        value={formData.street}
-                        onChange={(e) => handleChange("street", e.target.value)}
+                    <div className="grid items-start gap-5 sm:grid-cols-2">
+                      <RegistrationLocation
+                        id="state"
+                        country={formData.country}
+                        state={formData.state}
+                        value={formData.state}
+                        onChange={(value) => handleChange("state", value)}
+                      />
+                      <RegistrationLocation
+                        id="lga"
+                        country={formData.country}
+                        state={formData.state}
+                        value={formData.lga}
+                        onChange={(value) => handleChange("lga", value)}
                       />
                     </div>
-
                     <div className="grid items-start gap-5 sm:grid-cols-2">
                       <div className="grid min-w-0 content-start gap-2">
-                        <Label htmlFor="city">City</Label>
+                        <Label htmlFor="city">City or town</Label>
                         <Input
                           id="city"
                           required
-                          placeholder="e.g., Lagos"
+                          placeholder="e.g. Kaduna"
                           value={formData.city}
                           onChange={(e) => handleChange("city", e.target.value)}
                         />
                       </div>
                       <div className="grid min-w-0 content-start gap-2">
-                        <Label htmlFor="lga">LGA</Label>
+                        <Label htmlFor="street">Street address</Label>
                         <Input
-                          id="lga"
+                          id="street"
                           required
-                          placeholder="e.g., Ikeja"
-                          value={formData.lga}
-                          onChange={(e) => handleChange("lga", e.target.value)}
+                          placeholder="House number and street"
+                          value={formData.street}
+                          onChange={(e) =>
+                            handleChange("street", e.target.value)
+                          }
                         />
                       </div>
-                    </div>
-
-                    <div className="grid min-w-0 content-start gap-2">
-                      <Label htmlFor="state">State</Label>
-                      <Input
-                        id="state"
-                        required
-                        placeholder="e.g., Lagos State"
-                        value={formData.state}
-                        onChange={(e) => handleChange("state", e.target.value)}
-                      />
                     </div>
                   </div>
                 </div>

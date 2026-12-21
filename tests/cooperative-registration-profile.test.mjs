@@ -520,45 +520,47 @@ test("CAC registration requires distinct private documents for the selected enti
     };
     const bn = ["certificate"],
       ltd = [...bn, "statusReport", "memart"];
-    assert.equal((await submit("cac_bn", "12345", bn)).status, 403);
+    assert.equal((await submit("cac_bn", "1234567", bn)).status, 403);
     assert.equal(state.bucket, null);
     state.verified = true;
     for (const args of [
-      ["cac", "RC123"],
-      ["cac_ltd", "RC123"],
-      ["cac_ltd", "BN123", ltd],
-      ["cac_bn", "RC123", bn],
-      ["cac_bn", "BN0000", bn],
+      ["cac_bn", "BN12345", bn],
+      ["cac_ltd", "RC12345678", ltd],
+      ["cac", "RC123456"],
+      ["cac_ltd", "RC123456"],
+      ["cac_ltd", "BN123456", ltd],
+      ["cac_bn", "RC123456", bn],
+      ["cac_bn", "BN000000", bn],
       ["cac_bn", "BN1234567890123", bn],
       ["cac_bn", "BN1e4", bn],
-      ["cac_ltd", "RC123", bn],
-      ["cac_ltd", "RC123", ltd.slice(0, 2)],
-      ["cac_bn", "123", ltd],
-      ["cac_bn", "123", bn, { certificate: "not a PDF" }],
-      ["cac_bn", "123", bn, { certificate: new Uint8Array(4000001) }],
-      ["cac_ltd", "123", ltd, { memart: "%PDF-1.4\ncertificate\n%%EOF" }],
-      ["cac_bn", "123", ["certificate", "certificate"]],
+      ["cac_ltd", "RC123456", bn],
+      ["cac_ltd", "RC123456", ltd.slice(0, 2)],
+      ["cac_bn", "123456", ltd],
+      ["cac_bn", "123456", bn, { certificate: "not a PDF" }],
+      ["cac_bn", "123456", bn, { certificate: new Uint8Array(4000001) }],
+      ["cac_ltd", "123456", ltd, { memart: "%PDF-1.4\ncertificate\n%%EOF" }],
+      ["cac_bn", "123456", ["certificate", "certificate"]],
     ])
       assert.equal((await submit(...args)).status, 400, args[0]);
     assert.equal(state.bucket, null);
     state.failKind = "statusReport";
-    assert.equal((await submit("cac_ltd", "123", ltd)).status, 503);
+    assert.equal((await submit("cac_ltd", "123456", ltd)).status, 503);
     assert.equal(state.files.size, 0);
     assert.equal(state.bucket.public, false);
     state.bucket.public = true;
-    assert.equal((await submit("cac_bn", "123", bn)).status, 503);
+    assert.equal((await submit("cac_bn", "123456", bn)).status, 503);
     assert.equal(state.authCalls, 0);
     state.bucket.public = false;
     state.failKind = null;
     state.failAuth = true;
-    assert.equal((await submit("cac_bn", "123", bn)).status, 409);
+    assert.equal((await submit("cac_bn", "123456", bn)).status, 409);
     assert.equal(state.files.size, 0);
     state.failAuth = false;
-    assert.equal((await submit("cac_bn", "bn-00123", bn)).status, 200);
-    assert.equal((await submit("cac_ltd", "12345", ltd)).status, 200);
+    assert.equal((await submit("cac_bn", "bn-001234", bn)).status, 200);
+    assert.equal((await submit("cac_ltd", "1234567", ltd)).status, 200);
     const [business, company] = state.rows;
-    assert.equal(business.registration_number, "BN00123");
-    assert.equal(company.registration_number, "RC12345");
+    assert.equal(business.registration_number, "BN001234");
+    assert.equal(company.registration_number, "RC1234567");
     assert.equal(company.issuing_authority, "Corporate Affairs Commission");
     assert.equal(state.files.size, 4);
     assert.ok(state.files.has(company.id + "/memart"));
@@ -651,4 +653,72 @@ test("retired manual subscription controls cannot write billing data", async () 
     );
     assert.equal((await POST()).status, 410);
   }
+});
+
+test("CAC digit limits apply separately from the optional RC and BN prefixes", async () => {
+  const { cacNumber, cacTypes } = await bundle(
+    'export * from "./lib/cac-registration";',
+  );
+  for (const type of Object.values(cacTypes)) {
+    for (const digits of ["000001", "1234567"]) {
+      for (const prefix of ["", type.prefix, type.prefix.toLowerCase() + "-"]) {
+        assert.equal(cacNumber(type, prefix + digits), type.prefix + digits);
+      }
+    }
+    for (const invalid of [
+      "12345",
+      "12345678",
+      "0000000",
+      "123.45",
+      "123456x",
+    ]) {
+      assert.equal(cacNumber(type, invalid), null);
+    }
+  }
+});
+
+test("Nigerian registration only accepts local areas in their selected state or FCT", async () => {
+  const { registrationProfile, states, areasFor, federalCapital } =
+    await bundle(
+      'export * from "./lib/cooperative-profile"; export * from "./lib/nigeria-locations";',
+    );
+  assert.equal(states.length, 37);
+  assert.deepEqual(
+    states.map((s) => areasFor(s).length),
+    [
+      17, 21, 31, 21, 20, 8, 23, 27, 18, 25, 13, 18, 16, 17, 6, 11, 27, 27, 23,
+      44, 34, 21, 21, 16, 20, 13, 25, 20, 18, 30, 33, 17, 23, 23, 16, 17, 14,
+    ],
+  );
+  assert.equal(states.flatMap(areasFor).length, 774);
+  for (const state of states) {
+    const areas = areasFor(state);
+    assert.equal(areas.length, new Set(areas).size);
+    for (const lga of areas) {
+      assert.ok(lga.trim());
+      assert.equal(
+        registrationProfile({ ...registration, state, lga }).success,
+        true,
+      );
+    }
+  }
+  assert.ok(areasFor(federalCapital).includes("Abuja Municipal (AMAC)"));
+  assert.ok(areasFor("Kaduna").includes("Kaduna North"));
+  assert.ok(areasFor("Lagos").includes("Ikeja"));
+  for (const state of ["Kaduna", "Unknown", "__proto__", "constructor"]) {
+    assert.equal(
+      registrationProfile({ ...registration, state }).success,
+      false,
+    );
+  }
+  assert.equal(
+    registrationProfile({
+      ...registration,
+      country: "Ghana",
+      city: "Accra",
+      state: "Greater Accra",
+      lga: "Accra Metropolitan",
+    }).success,
+    true,
+  );
 });

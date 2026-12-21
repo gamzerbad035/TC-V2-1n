@@ -85,12 +85,18 @@ export async function PATCH(
       );
     if (type) {
       const number = cacNumber(type, parsed.data.registration_number);
-      if (!number)
+      // Preserve unchanged legacy identifiers when correcting other fields.
+      if (
+        !number &&
+        previous.registration_number !== parsed.data.registration_number
+      )
         return NextResponse.json(
-          { error: `Enter the ${type.prefix} number on the certificate.` },
+          {
+            error: `Enter a 6 or 7 digit ${type.prefix} number from the certificate.`,
+          },
           { status: 400 },
         );
-      parsed.data.registration_number = number;
+      if (number) parsed.data.registration_number = number;
       parsed.data.issuing_authority = CAC_AUTHORITY;
     }
     const { error } = await db
