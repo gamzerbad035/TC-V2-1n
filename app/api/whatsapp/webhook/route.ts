@@ -165,15 +165,27 @@ async function change(value: Value, config: ReturnType<typeof waConfig>) {
       !selected && m.type === "text" ? text : "",
       profile?.profile?.name,
     );
-    if (reply)
+    if (!reply) continue;
+    const destination = {
+      thread: data.thread,
+      customer: replyPhone || customer,
+      actor: null,
+      expected: data.state,
+    };
+    const sent = await sendReply({
+      ...destination,
+      key: "auto:" + m.id,
+      body: reply.body,
+      payload: reply.payload,
+    });
+    // Reserve separately so a takeover or STOP between sends suppresses the list.
+    if (sent.status === "accepted" && "followUp" in reply && reply.followUp) {
       await sendReply({
-        thread: data.thread,
-        customer: replyPhone || customer,
-        actor: null,
-        expected: data.state,
-        key: "auto:" + m.id,
-        ...reply,
+        ...destination,
+        key: "auto-menu:" + m.id,
+        ...reply.followUp,
       });
+    }
   }
 }
 export async function POST(req: Request) {

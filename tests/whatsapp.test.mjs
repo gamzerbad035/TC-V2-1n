@@ -106,6 +106,7 @@ test("WhatsApp inbox isolates chats, locks handoff, expires replies and handles 
     assert.equal((await take()).rows.length, 0);
     assert.equal(await recv("four"), null);
     assert.equal(await reserve(null, "waiting", "handoff"), null);
+    assert.equal(await reserve(null, "bot", "auto-menu:one"), null);
     assert.equal(
       await reserve(owner.replace("11", "21"), "active", "bad"),
       null,
@@ -137,12 +138,17 @@ test("WhatsApp validates signed events, filters lines, uses live prices and addr
         return {
           data: args.p_auto ? { thread: "thread", state: "bot" } : null,
         };
+      if (args.p_key === "auto-menu:taken") return { data: null };
       return { data: "reservation" };
     },
     from() {
       return {
         update() {
-          return { eq: async () => ({}) };
+          return {
+            eq() {
+              return this;
+            },
+          };
         },
       };
     },
@@ -166,6 +172,8 @@ test("WhatsApp validates signed events, filters lines, uses live prices and addr
   });
   t.mock.method(globalThis, "fetch", async (url, init) => {
     sends.push([url, JSON.parse(init.body)]);
+    if (mock.reject)
+      return Response.json({ error: { code: 190 } }, { status: 401 });
     return Response.json({ messages: [{ id: "out" }] });
   });
   const { GET, POST, intent, menu } = await bundle(
@@ -238,32 +246,52 @@ test("WhatsApp validates signed events, filters lines, uses live prices and addr
   process.env.WHATSAPP_AUTOMATION_ENABLED = "true";
   value.messages[0].id = "y";
   await post();
-  assert.equal(sends.length, 1);
-  assert.equal(sends[0][1].recipient, "NG.100200");
-  assert.equal(sends[0][1].type, "image");
+  assert.equal(sends.length, 2);
+  const flyer = sends[0][1],
+    list = sends[1][1];
+  assert.equal(flyer.recipient, "NG.100200");
+  assert.equal(flyer.type, "image");
   assert.equal(
-    sends[0][1].image.link,
+    flyer.image.link,
     "https://coovantaos.com.ng/images/whatsapp-welcome.jpg",
   );
-  // Check the decoded Graph request, including paragraph and option breaks.
-  assert.equal(
-    sends[0][1].image.caption,
-    `Hello, Khalifa! Welcome to CoovantaOS.
-
-I’m the automated assistant. How can I help you today?
-
-1. Start a free trial
-2. Plans and pricing
-3. Request a demo
-4. Sign-in help
-5. Talk to support
-
-Reply with a number, type MENU or ask a question.
-
-Never share passwords, PINs or verification codes.`,
+  assert.equal(flyer.image.caption, "Hello, Khalifa! Welcome to CoovantaOS.");
+  assert.equal(list.recipient, flyer.recipient);
+  assert.equal(list.type, "interactive");
+  assert.equal(list.interactive.type, "list");
+  assert.equal(list.interactive.header.type, "text");
+  assert.equal(list.interactive.action.button, "Choose an option");
+  assert.equal(list.interactive.action.sections[0].rows.length, 5);
+  assert.deepEqual(list.interactive.action, menu.interactive.action);
+  assert.match(list.interactive.body.text, /today[?]\n\nChoose an option/);
+  assert.doesNotMatch(list.interactive.body.text, /Welcome|1\. Start/);
+  assert.deepEqual(
+    mock.calls.slice(-2).map(([, args]) => args.p_key),
+    ["auto:y", "auto-menu:y"],
   );
-  assert.ok(sends[0][1].image.caption.length <= 1024);
-  assert.equal(menu.interactive.action.sections[0].rows.length, 5);
+  assert.ok(
+    mock.calls
+      .slice(-2)
+      .every(
+        ([, args]) => args.p_expected === "bot" && args.p_thread === "thread",
+      ),
+  );
+  value.messages[0].id = "taken";
+  await post();
+  assert.equal(mock.calls.at(-1)[1].p_key, "auto-menu:taken");
+  assert.equal(sends.length, 3);
+  mock.reject = true;
+  value.messages[0].id = "rejected";
+  await post();
+  assert.equal(sends.length, 4);
+  assert.equal(mock.calls.at(-1)[1].p_key, "auto:rejected");
+  mock.reject = false;
+  value.messages[0].id = "menu";
+  value.messages[0].text.body = "MENU";
+  await post();
+  assert.equal(sends.length, 5);
+  assert.deepEqual(sends.at(-1)[1].interactive, menu.interactive);
+  sends.length = 0;
   value.messages = [
     {
       id: "z",
@@ -275,21 +303,22 @@ Never share passwords, PINs or verification codes.`,
     },
   ];
   await post();
-  assert.equal(sends[1][1].to, "2348100000000");
-  assert.match(sends[1][1].text.body, /₦23,150/);
+  assert.equal(sends.length, 1);
+  assert.equal(sends[0][1].to, "2348100000000");
+  assert.match(sends[0][1].text.body, /₦23,150/);
   value.messages[0].from_user_id = "NG.100200";
   value.messages[0].id = "both";
   await post();
   assert.equal(mock.calls.at(-2)[1].p_customer, "NG.100200");
   assert.equal(mock.calls.at(-2)[1].p_reply_phone, "2348100000000");
-  assert.equal(sends[2][1].to, "2348100000000");
-  assert.equal(sends[2][1].recipient, undefined);
+  assert.equal(sends[1][1].to, "2348100000000");
+  assert.equal(sends[1][1].recipient, undefined);
   delete value.messages[0].from;
   value.contacts = [{ user_id: "NG.999", wa_id: "2348200000000" }];
   value.messages[0].id = "unrelated";
   await post();
   assert.equal(mock.calls.at(-2)[1].p_reply_phone, null);
-  assert.equal(sends[3][1].recipient, "NG.100200");
+  assert.equal(sends[2][1].recipient, "NG.100200");
   assert.equal(intent("agent"), "human");
   assert.equal(intent("STOP"), "stop");
   assert.equal(intent("4"), "login");
@@ -625,6 +654,16 @@ test("Local FAQ answers, opt-out and staff escalation use only prepared response
   const greeting = responseFor(intent(spaced), undefined, spaced);
   assert.equal(greeting.payload.type, "image");
   assert.equal(greeting.body, greeting.payload.image.caption);
+  const interactive = greeting.followUp.payload.interactive;
+  assert.equal(interactive.action.button, "Choose an option");
+  assert.deepEqual(
+    interactive.action.sections[0].rows.map((row) => intent(row.id)),
+    ["trial", "pricing", "demo", "login", "human"],
+  );
+  assert.equal(
+    responseFor("pricing", prices, "Hello, pricing").followUp,
+    undefined,
+  );
   for (const key of ["MENU", "0", "START", "help"])
     assert.equal(
       responseFor(intent(key), undefined, key).payload.interactive.type,
