@@ -35,8 +35,15 @@ export default async function ProductsServicesPage() {
             Loans & services
           </h1>
           <p className="text-muted-foreground">
-            Publish terms for members to see in Cooperative offers. Review
-            submissions in Applications.
+            Publish terms for members to see in Cooperative offers. Track loans
+            in{" "}
+            <a
+              href="/auth/cooperative/loans"
+              className="font-semibold text-blue-700 underline"
+            >
+              Loan management
+            </a>
+            .
           </p>
         </div>
 

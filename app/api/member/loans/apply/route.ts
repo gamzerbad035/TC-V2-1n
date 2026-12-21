@@ -45,9 +45,7 @@ export async function POST(request: NextRequest) {
       guarantorAddress,
       guarantorRelationship,
       guarantorOccupation,
-      bankAccountNumber,
-      bankAccountName,
-      bankCode,
+
       additionalNotes,
     } = {
       ...body,
@@ -277,7 +275,12 @@ export async function POST(request: NextRequest) {
       loan_amount: loanAmount,
       interest_rate: loanType.interest_rate,
       duration_months: durationMonths,
-      pricing_snapshot: quote.snapshot,
+      pricing_snapshot: {
+        ...quote.snapshot,
+        instalments: quote.schedule,
+        productUpdated: loanType.updated_at,
+        guarantorNumbers: [body.guarantorNumber, body.guarantor2Number],
+      },
       total_amount: totalAmount,
       monthly_payment: monthlyPayment,
       balance: totalAmount,
@@ -296,9 +299,7 @@ export async function POST(request: NextRequest) {
       guarantor_address: guarantorAddress || null,
       guarantor_relationship: guarantorRelationship || null,
       guarantor_occupation: guarantorOccupation || null,
-      bank_account_number: bankAccountNumber,
-      bank_account_name: bankAccountName,
-      bank_code: bankCode,
+
       additional_notes: additionalNotes || null,
       guarantor2_name: body.guarantor2Name || null,
       guarantor2_phone: body.guarantor2Phone || null,
@@ -311,6 +312,8 @@ export async function POST(request: NextRequest) {
       .select()
       .single();
 
+    if (loanError?.code === "P0001")
+      return NextResponse.json({ error: loanError.message }, { status: 409 });
     if (loanError?.code === "23505")
       return NextResponse.json(
         {
@@ -322,7 +325,7 @@ export async function POST(request: NextRequest) {
     if (loanError || !loan) {
       console.error("Loan insertion error:", loanError?.message);
       return NextResponse.json(
-        { error: "Failed to submit application: " + loanError?.message },
+        { error: "Failed to submit application. Please refresh and retry." },
         { status: 500 },
       );
     }
@@ -333,7 +336,7 @@ export async function POST(request: NextRequest) {
       event: "loan.applied",
       reference: loan.id,
       amount: Number(loan.loan_amount),
-    });
+    }).catch(() => console.error("Loan notification unavailable"));
     return NextResponse.json({
       success: true,
       loan,
@@ -347,9 +350,7 @@ export async function POST(request: NextRequest) {
     );
     return NextResponse.json(
       {
-        error:
-          "Internal server error: " +
-          (error instanceof Error ? error.message : String(error)),
+        error: "Unable to submit your application.",
       },
       { status: 500 },
     );

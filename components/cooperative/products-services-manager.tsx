@@ -96,6 +96,12 @@ interface LoanType {
   requires_guarantor?: boolean;
   num_guarantors_required?: number;
   min_savings_percent?: number;
+  membership_months?: number;
+  savings_floor?: number;
+  savings_multiple?: number;
+  open_limit?: number;
+  grace_days?: number;
+  independent_review?: boolean;
   status: string;
   images?: string[];
 }
@@ -153,6 +159,12 @@ export function ProductsServicesManager({ organizationId }: Props) {
     requires_guarantor: false,
     num_guarantors_required: 0,
     min_savings_percent: 0,
+    membership_months: 0,
+    savings_floor: 0,
+    savings_multiple: 0,
+    open_limit: 1,
+    grace_days: 0,
+    independent_review: false,
     status: "active",
   });
 
@@ -267,6 +279,12 @@ export function ProductsServicesManager({ organizationId }: Props) {
       requires_guarantor: false,
       num_guarantors_required: 0,
       min_savings_percent: 0,
+      membership_months: 0,
+      savings_floor: 0,
+      savings_multiple: 0,
+      open_limit: 1,
+      grace_days: 0,
+      independent_review: false,
       status: "active",
     });
     setEditingLoan(null);
@@ -305,6 +323,12 @@ export function ProductsServicesManager({ organizationId }: Props) {
       requires_guarantor: loan.requires_guarantor || false,
       num_guarantors_required: loan.num_guarantors_required || 0,
       min_savings_percent: loan.min_savings_percent || 0,
+      membership_months: loan.membership_months || 0,
+      savings_floor: loan.savings_floor || 0,
+      savings_multiple: loan.savings_multiple || 0,
+      open_limit: loan.open_limit || 1,
+      grace_days: loan.grace_days || 0,
+      independent_review: !!loan.independent_review,
       status: loan.status,
     });
     setLoanImages(loan.images || []);
@@ -895,6 +919,79 @@ export function ProductsServicesManager({ organizationId }: Props) {
                     </div>
                   </div>
 
+                  <fieldset className="rounded-xl border p-4 space-y-4">
+                    <legend className="px-2 font-semibold">
+                      Eligibility and review
+                    </legend>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      {(
+                        [
+                          [
+                            "membership_months",
+                            "Minimum membership (months)",
+                            0,
+                            600,
+                            1,
+                          ],
+                          [
+                            "savings_floor",
+                            "Minimum savings (₦)",
+                            0,
+                            9999999999999,
+                            0.01,
+                          ],
+                          [
+                            "min_savings_percent",
+                            "Savings required (% of principal)",
+                            0,
+                            100,
+                            0.01,
+                          ],
+                          [
+                            "savings_multiple",
+                            "Maximum savings multiple",
+                            0,
+                            999999,
+                            0.01,
+                          ],
+                          ["open_limit", "Open loan limit", 1, 20, 1],
+                          ["grace_days", "Grace period (days)", 0, 90, 1],
+                        ] as const
+                      ).map(([key, label, min, max, step]) => (
+                        <label key={key} className="space-y-1 text-sm">
+                          {label}
+                          <Input
+                            type="number"
+                            min={min}
+                            max={max}
+                            step={step}
+                            value={loanForm[key]}
+                            onChange={(e) =>
+                              setLoanForm({
+                                ...loanForm,
+                                [key]: Number(e.target.value),
+                              })
+                            }
+                          />
+                        </label>
+                      ))}
+                    </div>
+                    <p className="text-xs text-slate-600">
+                      A zero multiple removes the savings cap. Otherwise,
+                      existing outstanding debt reduces the limit. Grace days
+                      delay overdue reporting only. Payments are monthly and
+                      members can settle early.
+                    </p>
+                    <label className="flex gap-3 items-center text-sm">
+                      <Switch
+                        checked={loanForm.independent_review}
+                        onCheckedChange={(v) =>
+                          setLoanForm({ ...loanForm, independent_review: v })
+                        }
+                      />
+                      Require different people for assessment and approval
+                    </label>
+                  </fieldset>
                   <LoanQuotePreview
                     example
                     principal={Math.min(
@@ -911,7 +1008,7 @@ export function ProductsServicesManager({ organizationId }: Props) {
                     <div className="space-y-0.5">
                       <Label>Requires Guarantor</Label>
                       <p className="text-sm text-muted-foreground">
-                        Members need guarantors to apply
+                        Guarantors must confirm in their own member accounts
                       </p>
                     </div>
                     <Switch

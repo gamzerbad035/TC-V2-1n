@@ -1,23 +1,13 @@
 "use client";
 import WorkspaceLink from "@/components/shared/navigation-link";
-import { LoanRepaymentDialog } from "@/components/member/loan-repayment-dialog";
+import { LoanDesk } from "@/components/loans/loan-desk";
 import { MultiStepLoanApplication } from "@/components/member/multi-step-loan-application";
-import { loanIsPayable } from "@/lib/member-dashboard";
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { MemberNav } from "@/components/member/member-nav";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
   Dialog,
@@ -26,28 +16,16 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
-  DialogFooter,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { TrendingUp, Plus, Loader2, AlertTriangle } from "lucide-react";
+import { Plus, AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
-import Link from "next/link";
 
 export default function MemberLoansPage() {
   const router = useRouter();
   const [loading, setLoading] = useState(true);
   const [member, setMember] = useState<any>(null);
   const [organization, setOrganization] = useState<any>(null);
-  const [loans, setLoans] = useState<any[]>([]);
+  const [refresh, setRefresh] = useState(0);
   const [loanTypes, setLoanTypes] = useState<any[]>([]);
   const [applyDialogOpen, setApplyDialogOpen] = useState(false);
   const [initialLoanTypeId, setInitialLoanTypeId] = useState("");
@@ -88,7 +66,7 @@ export default function MemberLoansPage() {
 
       setMember(loansData.member);
       setOrganization(loansData.organization);
-      setLoans(loansData.loans || []);
+      setRefresh((n) => n + 1);
       const availableTypes = typesRes.ok ? typesData.loanTypes || [] : [];
       setLoanTypes(availableTypes);
       if (!handledOffer.current && typesRes.ok && !typesData.error) {
@@ -115,32 +93,6 @@ export default function MemberLoansPage() {
       toast.error(errorMsg);
     } finally {
       setLoading(false);
-    }
-  };
-
-  const formatCurrency = (amount: number) => {
-    return new Intl.NumberFormat("en-NG", {
-      style: "currency",
-      currency: "NGN",
-    }).format(amount || 0);
-  };
-
-  const getStatusBadge = (status: string) => {
-    switch (status) {
-      case "approved":
-        return <Badge className="bg-blue-100 text-blue-700">Approved</Badge>;
-      case "active":
-      case "defaulted":
-      case "disbursed":
-        return <Badge className="bg-green-100 text-green-700">Active</Badge>;
-      case "pending":
-        return <Badge className="bg-yellow-100 text-yellow-700">Pending</Badge>;
-      case "rejected":
-        return <Badge className="bg-red-100 text-red-700">Rejected</Badge>;
-      case "completed":
-        return <Badge className="bg-gray-100 text-gray-700">Completed</Badge>;
-      default:
-        return <Badge variant="secondary">{status}</Badge>;
     }
   };
 
@@ -171,11 +123,6 @@ export default function MemberLoansPage() {
         </Button>
       </main>
     );
-
-  const activeLoans = loans.filter((l) => loanIsPayable(l.status));
-  const pendingLoans = loans.filter(
-    (l) => l.status === "pending" || l.status === "approved",
-  );
 
   return (
     <div className="min-h-screen bg-background">
@@ -267,187 +214,8 @@ export default function MemberLoansPage() {
           </Alert>
         )}
 
-        {/* Summary Cards */}
-        <div className="grid grid-cols-2 gap-4 mb-6 md:grid-cols-4">
-          <Card>
-            <CardHeader className="pb-2 p-4">
-              <CardDescription className="text-xs">
-                Active Loans
-              </CardDescription>
-              <CardTitle className="text-2xl">{activeLoans.length}</CardTitle>
-            </CardHeader>
-          </Card>
-          <Card>
-            <CardHeader className="pb-2 p-4">
-              <CardDescription className="text-xs">Pending</CardDescription>
-              <CardTitle className="text-2xl">{pendingLoans.length}</CardTitle>
-            </CardHeader>
-          </Card>
-          <Card>
-            <CardHeader className="pb-2 p-4">
-              <CardDescription className="text-xs">
-                Total Borrowed
-              </CardDescription>
-              <CardTitle className="text-xl">
-                {formatCurrency(
-                  loans
-                    .filter(
-                      (l) =>
-                        loanIsPayable(l.status) || l.status === "completed",
-                    )
-                    .reduce((sum, l) => sum + Number(l.loan_amount || 0), 0),
-                )}
-              </CardTitle>
-            </CardHeader>
-          </Card>
-          <Card>
-            <CardHeader className="pb-2 p-4">
-              <CardDescription className="text-xs">Outstanding</CardDescription>
-              <CardTitle className="text-xl text-red-600">
-                {formatCurrency(
-                  activeLoans.reduce(
-                    (sum, l) => sum + Number(l.balance || 0),
-                    0,
-                  ),
-                )}
-              </CardTitle>
-            </CardHeader>
-          </Card>
-        </div>
-
-        {/* Loans List */}
-        <Tabs defaultValue="all">
-          <TabsList className="mb-4">
-            <TabsTrigger value="all">All Loans</TabsTrigger>
-            <TabsTrigger value="active">Active</TabsTrigger>
-            <TabsTrigger value="pending">Pending</TabsTrigger>
-          </TabsList>
-
-          <TabsContent value="all">
-            <LoansList
-              loans={loans}
-              formatCurrency={formatCurrency}
-              getStatusBadge={getStatusBadge}
-              onRepaymentSuccess={fetchData}
-            />
-          </TabsContent>
-          <TabsContent value="active">
-            <LoansList
-              loans={activeLoans}
-              formatCurrency={formatCurrency}
-              getStatusBadge={getStatusBadge}
-              onRepaymentSuccess={fetchData}
-            />
-          </TabsContent>
-          <TabsContent value="pending">
-            <LoansList
-              loans={pendingLoans}
-              formatCurrency={formatCurrency}
-              getStatusBadge={getStatusBadge}
-              onRepaymentSuccess={fetchData}
-            />
-          </TabsContent>
-        </Tabs>
+        {canApplyForLoan && <LoanDesk refresh={refresh} />}
       </main>
-    </div>
-  );
-}
-
-function LoansList({
-  loans,
-  formatCurrency,
-  getStatusBadge,
-  onRepaymentSuccess,
-}: any) {
-  if (loans.length === 0) {
-    return (
-      <Card>
-        <CardContent className="py-12 text-center">
-          <TrendingUp className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-          <h3 className="text-lg font-medium">No loans found</h3>
-          <p className="text-sm text-muted-foreground">
-            Apply for a loan to get started
-          </p>
-        </CardContent>
-      </Card>
-    );
-  }
-
-  return (
-    <div className="space-y-4">
-      {loans.map((loan: any) => (
-        <Card key={loan.id}>
-          <CardContent className="p-4">
-            <div className="flex items-start justify-between">
-              <div>
-                <h3 className="font-semibold">
-                  {loan.loan_types?.name || "Loan"}
-                </h3>
-                <p className="text-sm text-muted-foreground">
-                  Applied:{" "}
-                  {new Date(loan.application_date).toLocaleDateString()}
-                </p>
-                {loan.purpose && <p className="text-sm mt-1">{loan.purpose}</p>}
-              </div>
-              {getStatusBadge(loan.status)}
-            </div>
-            <div className="grid grid-cols-3 gap-4 mt-4 pt-4 border-t">
-              <div>
-                <p className="text-xs text-muted-foreground">Amount</p>
-                <p className="font-semibold">
-                  {formatCurrency(loan.loan_amount)}
-                </p>
-              </div>
-              <div>
-                <p className="text-xs text-muted-foreground">Interest</p>
-                <p className="font-semibold">{loan.interest_rate}% p.a.</p>
-              </div>
-              <div>
-                <p className="text-xs text-muted-foreground">Duration</p>
-                <p className="font-semibold">{loan.duration_months} months</p>
-              </div>
-            </div>
-            {loan.pricing_snapshot && (
-              <div className="mt-3 rounded-xl bg-blue-50 p-3 text-xs leading-6 text-[#062363]">
-                <p>
-                  {loan.pricing_snapshot.method === "reducing"
-                    ? "Reducing balance"
-                    : "Flat rate"}{" "}
-                  · Interest{" "}
-                  {formatCurrency(loan.pricing_snapshot.totalInterest)} · Fee{" "}
-                  {formatCurrency(loan.pricing_snapshot.feeAmount)}
-                </p>
-                <p className="font-semibold">
-                  Total {formatCurrency(loan.total_amount)} · Monthly{" "}
-                  {formatCurrency(loan.monthly_payment)} · Final{" "}
-                  {formatCurrency(loan.pricing_snapshot.finalPayment)}
-                </p>
-              </div>
-            )}
-            {loanIsPayable(loan.status) && (
-              <div className="mt-4 pt-4 border-t">
-                <div className="flex justify-between text-sm">
-                  <span>Balance:</span>
-                  <span className="font-semibold text-red-600">
-                    {formatCurrency(loan.balance)}
-                  </span>
-                </div>
-                <div className="mt-3 flex justify-end">
-                  <LoanRepaymentDialog
-                    loan={loan}
-                    remainingBalance={Number(loan.balance || 0)}
-                    onSuccess={onRepaymentSuccess}
-                  />
-                </div>
-                <div className="flex justify-between text-sm">
-                  <span>Monthly Payment:</span>
-                  <span>{formatCurrency(loan.monthly_payment)}</span>
-                </div>
-              </div>
-            )}
-          </CardContent>
-        </Card>
-      ))}
     </div>
   );
 }

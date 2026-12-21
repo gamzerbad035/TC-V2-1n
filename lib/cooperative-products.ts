@@ -22,6 +22,22 @@ export const loanProductInput = z
       .default(0),
     requires_guarantor: z.boolean().default(false),
     num_guarantors_required: z.coerce.number().int().min(0).max(2).default(0),
+    membership_months: z.coerce.number().int().min(0).max(600).optional(),
+    savings_floor: z.coerce
+      .number()
+      .min(0)
+      .max(9999999999999)
+      .multipleOf(0.01)
+      .optional(),
+    savings_multiple: z.coerce
+      .number()
+      .min(0)
+      .max(999999)
+      .multipleOf(0.01)
+      .optional(),
+    open_limit: z.coerce.number().int().min(1).max(20).optional(),
+    grace_days: z.coerce.number().int().min(0).max(90).optional(),
+    independent_review: z.boolean().optional(),
     min_savings_percent: z.coerce.number().min(0).max(100).default(0),
     status: z.enum(["active", "inactive"]).default("active"),
     images: z

@@ -226,7 +226,15 @@ export default async function ApplicationsPage() {
         <div className="mb-6">
           <h1 className="text-3xl font-bold">Applications</h1>
           <p className="text-muted-foreground mt-2">
-            Review and manage member loan and service applications
+            Review member applications. Complete guarantor checks and credit
+            assessments in{" "}
+            <a
+              href="/auth/cooperative/loans"
+              className="font-semibold text-blue-700 underline"
+            >
+              Loan management
+            </a>
+            .
           </p>
         </div>
 

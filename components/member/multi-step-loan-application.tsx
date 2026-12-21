@@ -52,6 +52,11 @@ interface LoanType {
   requires_collateral?: boolean;
   images?: string[];
   min_savings_percent?: number;
+  membership_months?: number;
+  savings_floor?: number;
+  savings_multiple?: number;
+  open_limit?: number;
+  grace_days?: number;
   min_amount: number;
   max_amount: number;
   min_duration_months: number;
@@ -88,11 +93,8 @@ interface FormData {
   guarantor2Relationship: string;
   guarantor2Occupation: string;
 
-  // Step 5: Bank Details
-  bankAccountNumber: string;
-  bankAccountName: string;
-  bankCode: string;
-
+  guarantorNumber: string;
+  guarantor2Number: string;
   additionalNotes: string;
   acceptTerms: boolean;
 }
@@ -103,31 +105,6 @@ interface MultiStepLoanApplicationProps {
   initialLoanTypeId?: string;
   onSuccess?: () => void;
 }
-
-const NIGERIAN_BANKS = [
-  { code: "044", name: "Access Bank" },
-  { code: "063", name: "Diamond Bank" },
-  { code: "050", name: "Ecobank Nigeria" },
-  { code: "070", name: "Fidelity Bank" },
-  { code: "011", name: "First Bank of Nigeria" },
-  { code: "214", name: "First City Monument Bank" },
-  { code: "058", name: "Guaranty Trust Bank" },
-  { code: "030", name: "Heritage Bank" },
-  { code: "301", name: "Jaiz Bank" },
-  { code: "082", name: "Keystone Bank" },
-  { code: "526", name: "Parallex Bank" },
-  { code: "076", name: "Polaris Bank" },
-  { code: "101", name: "Providus Bank" },
-  { code: "221", name: "Stanbic IBTC Bank" },
-  { code: "068", name: "Standard Chartered Bank" },
-  { code: "232", name: "Sterling Bank" },
-  { code: "100", name: "Suntrust Bank" },
-  { code: "032", name: "Union Bank of Nigeria" },
-  { code: "033", name: "United Bank for Africa" },
-  { code: "215", name: "Unity Bank" },
-  { code: "035", name: "Wema Bank" },
-  { code: "057", name: "Zenith Bank" },
-];
 
 export function MultiStepLoanApplication({
   loanTypes,
@@ -164,9 +141,8 @@ export function MultiStepLoanApplication({
     guarantor2Address: "",
     guarantor2Relationship: "",
     guarantor2Occupation: "",
-    bankAccountNumber: "",
-    bankAccountName: "",
-    bankCode: "",
+    guarantorNumber: "",
+    guarantor2Number: "",
     additionalNotes: "",
     acceptTerms: false,
   });
@@ -216,7 +192,7 @@ export function MultiStepLoanApplication({
     { number: 1, title: "Loan Details", icon: FileText },
     { number: 2, title: "Personal Info", icon: Briefcase },
     { number: 3, title: "Guarantor", icon: Users },
-    { number: 4, title: "Bank Details", icon: CreditCard },
+    { number: 4, title: "Funding", icon: CreditCard },
     { number: 5, title: "Review", icon: CheckCircle },
   ];
 
@@ -249,6 +225,12 @@ export function MultiStepLoanApplication({
 
       case 3:
         if (
+          guarantors > 0 &&
+          (!formData.guarantorNumber.trim() ||
+            (guarantors === 2 && !formData.guarantor2Number.trim()))
+        )
+          newErrors.push("Enter a member number for each guarantor.");
+        if (
           (selectedType?.requires_guarantor ||
             Number(selectedType?.num_guarantors_required) > 0) &&
           !formData.guarantorName
@@ -274,16 +256,7 @@ export function MultiStepLoanApplication({
         break;
 
       case 4:
-        if (
-          !formData.bankAccountNumber ||
-          formData.bankAccountNumber.length !== 10
-        )
-          newErrors.push("Valid bank account number (10 digits) is required");
-        if (!formData.bankAccountName)
-          newErrors.push("Bank account name is required");
-        if (!formData.bankCode) newErrors.push("Please select your bank");
         break;
-
       case 5:
         if (!formData.acceptTerms)
           newErrors.push("You must accept the terms and conditions");
@@ -298,8 +271,41 @@ export function MultiStepLoanApplication({
     return newErrors.length === 0;
   };
 
-  const handleNext = () => {
+  const handleNext = async () => {
     if (validateStep(currentStep)) {
+      if (currentStep === 1) {
+        setLoading(true);
+        try {
+          const result = await fetch("/api/member/loans/eligibility", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              loanTypeId: formData.loanTypeId,
+              requestedAmount: requested,
+              requestedDuration: months,
+            }),
+          });
+          const data = await result.json();
+          if (!result.ok || !data.isEligible) {
+            setErrors(
+              data.failedChecks?.length
+                ? data.failedChecks
+                : [data.error || "Could not verify eligibility."],
+            );
+            document
+              .getElementById("loan-progress")
+              ?.scrollIntoView({ block: "start" });
+            return;
+          }
+        } catch {
+          setErrors([
+            "Could not verify eligibility. Check your connection and try again.",
+          ]);
+          return;
+        } finally {
+          setLoading(false);
+        }
+      }
       setCurrentStep((prev) => Math.min(prev + 1, totalSteps));
       document
         .getElementById("loan-progress")
@@ -353,9 +359,8 @@ export function MultiStepLoanApplication({
           guarantorAddress: formData.guarantorAddress,
           guarantorRelationship: formData.guarantorRelationship,
           guarantorOccupation: formData.guarantorOccupation,
-          bankAccountNumber: formData.bankAccountNumber,
-          bankAccountName: formData.bankAccountName,
-          bankCode: formData.bankCode,
+          guarantorNumber: formData.guarantorNumber,
+          guarantor2Number: formData.guarantor2Number,
           additionalNotes: formData.additionalNotes,
         }),
       });
@@ -405,6 +410,8 @@ export function MultiStepLoanApplication({
                     guarantorAddress: "",
                     guarantorRelationship: "",
                     guarantorOccupation: "",
+                    guarantorNumber: "",
+                    guarantor2Number: "",
                     guarantor2Name: "",
                     guarantor2Phone: "",
                     acceptTerms: false,
@@ -651,7 +658,7 @@ export function MultiStepLoanApplication({
         if (!guarantors)
           return (
             <p className="rounded-xl bg-blue-50 p-4 text-sm text-blue-900">
-              This product does not require a guarantor. Continue to your bank
+              This product does not require a guarantor. Continue to funding
               details.
             </p>
           );
@@ -660,13 +667,26 @@ export function MultiStepLoanApplication({
             <Alert>
               <Users className="h-4 w-4" />
               <AlertDescription>
-                Confirm consent before sharing contact details for your{" "}
-                {guarantors === 2 ? "two guarantors" : "guarantor"}.
+                Ask each guarantor for permission first. Enter their cooperative
+                member number and registered phone. They must respond in My
+                loans.
               </AlertDescription>
             </Alert>
 
             <div className="grid gap-4 md:grid-cols-2">
               <div className="space-y-2">
+                <label className="block text-sm">
+                  Member number *
+                  <Input
+                    value={formData.guarantorNumber}
+                    onChange={(e) =>
+                      setFormData({
+                        ...formData,
+                        guarantorNumber: e.target.value,
+                      })
+                    }
+                  />
+                </label>
                 <Label htmlFor="guarantorName">Full Name *</Label>
                 <Input
                   id="guarantorName"
@@ -756,6 +776,16 @@ export function MultiStepLoanApplication({
             {guarantors === 2 && (
               <div className="grid gap-3 rounded-xl border p-3 sm:grid-cols-2">
                 <label className="text-sm font-medium">
+                  Second guarantor’s member number *
+                  <Input
+                    value={formData.guarantor2Number}
+                    onChange={(e) =>
+                      setFormData({
+                        ...formData,
+                        guarantor2Number: e.target.value,
+                      })
+                    }
+                  />
                   Second guarantor’s name
                   <Input
                     value={formData.guarantor2Name}
@@ -791,65 +821,13 @@ export function MultiStepLoanApplication({
             <Alert>
               <CreditCard className="h-4 w-4" />
               <AlertDescription>
-                Loan disbursement will be made to the bank account provided
-                below.
+                After approval, review and accept your offer. Once the
+                cooperative authorises funding, the principal goes to your
+                member wallet. Your first instalment falls one month after
+                funding. Automatic payments are optional and require separate
+                authorisation.
               </AlertDescription>
             </Alert>
-
-            <div className="space-y-2">
-              <Label htmlFor="bankCode">Select Bank *</Label>
-              <Select
-                value={formData.bankCode}
-                onValueChange={(value) =>
-                  setFormData({ ...formData, bankCode: value })
-                }
-              >
-                <SelectTrigger id="bankCode">
-                  <SelectValue placeholder="Select your bank" />
-                </SelectTrigger>
-                <SelectContent>
-                  {NIGERIAN_BANKS.map((bank) => (
-                    <SelectItem key={bank.code} value={bank.code}>
-                      {bank.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="grid gap-4 md:grid-cols-2">
-              <div className="space-y-2">
-                <Label htmlFor="accountNumber">Account Number *</Label>
-                <Input
-                  id="accountNumber"
-                  placeholder="Enter 10-digit account number"
-                  value={formData.bankAccountNumber}
-                  onChange={(e) =>
-                    setFormData({
-                      ...formData,
-                      bankAccountNumber: e.target.value,
-                    })
-                  }
-                  maxLength={10}
-                />
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="accountName">Account Name *</Label>
-                <Input
-                  id="accountName"
-                  placeholder="Enter account name"
-                  value={formData.bankAccountName}
-                  onChange={(e) =>
-                    setFormData({
-                      ...formData,
-                      bankAccountName: e.target.value,
-                    })
-                  }
-                />
-              </div>
-            </div>
-
             <div className="space-y-2">
               <Label htmlFor="additionalNotes">
                 Additional Notes (Optional)
@@ -977,12 +955,10 @@ export function MultiStepLoanApplication({
                 htmlFor="terms"
                 className="text-sm leading-relaxed cursor-pointer"
               >
-                I declare that all information provided is accurate and
-                complete. I understand that this loan application is subject to
-                approval by the cooperative's loan committee and that my
-                guarantor must approve standing as guarantor. I agree to the
-                loan terms and conditions including the interest rate and
-                repayment schedule.
+                I confirm that these details are accurate and agree to submit
+                them for credit review. I will review the final offer
+                separately. This application does not authorise a wallet
+                deduction.
               </label>
             </div>
           </div>
@@ -1071,12 +1047,31 @@ export function MultiStepLoanApplication({
             {currentStep === 2 &&
               "Tell us about your employment and financial situation"}
             {currentStep === 3 && "Provide guarantor information"}
-            {currentStep === 4 &&
-              "Enter your bank account details for loan disbursement"}
+            {currentStep === 4 && "How you receive and repay the loan"}
             {currentStep === 5 && "Review and submit your application"}
           </CardDescription>
         </CardHeader>
-        <CardContent>{renderStep()}</CardContent>
+        <CardContent>
+          {renderStep()}
+          {currentStep === 1 && selectedType && (
+            <div className="mt-4 rounded-lg bg-slate-50 p-3 text-xs text-slate-600 leading-6">
+              Minimum membership · {selectedType.membership_months || 0} months
+              <br />
+              Minimum savings · ₦
+              {Number(selectedType.savings_floor || 0).toLocaleString("en-NG")}
+              {Number(selectedType.savings_multiple) > 0 && (
+                <>
+                  {" "}
+                  · Limit {selectedType.savings_multiple}× savings less
+                  outstanding debt
+                </>
+              )}
+              <br />
+              Open loans allowed · {selectedType.open_limit || 1} · Grace period
+              · {selectedType.grace_days || 0} days
+            </div>
+          )}
+        </CardContent>
         <CardFooter className="flex flex-wrap justify-between gap-3">
           <Button
             onClick={handleBack}
@@ -1089,7 +1084,11 @@ export function MultiStepLoanApplication({
 
           {currentStep < totalSteps ? (
             <Button onClick={handleNext} disabled={loading}>
-              Next
+              {currentStep === 1
+                ? loading
+                  ? "Checking…"
+                  : "Check eligibility"
+                : "Next"}
               <ArrowRight className="h-4 w-4 ml-2" />
             </Button>
           ) : (
