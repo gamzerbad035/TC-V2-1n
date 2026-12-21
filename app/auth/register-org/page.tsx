@@ -1328,9 +1328,6 @@ export default function RegisterOrgPage() {
                           handleChange("adminDateOfBirth", e.target.value)
                         }
                       />
-                      <p className="text-xs text-muted-foreground">
-                        The primary administrator must be at least 18 years old.
-                      </p>
                     </div>
 
                     <RegistrationPasswords
