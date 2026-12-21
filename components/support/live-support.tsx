@@ -17,7 +17,8 @@ import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { SuggestedReplies } from "./suggested-replies";
 import { PublicHelp } from "./public-help";
-import { SUPPORT_QUESTIONS } from "@/lib/support-policy";
+import { notifySupport, useSupportAudio } from "./support-sound";
+import { SUPPORT_QUESTIONS, newWaitingRequest } from "@/lib/support-policy";
 import type { SupportPortal } from "@/lib/support-policy";
 type Conversation = {
   id: string;
@@ -643,17 +644,23 @@ export function SupportLauncher() {
         : path.startsWith("/staff/")
           ? "staff"
           : null;
-  const hidden =
-    /login|signup|register|password|account-action|verify|mfa/.test(path) ||
-    path.includes("live-support");
+  const authPage =
+    /login|signup|register|password|account-action|verify|mfa/.test(path);
+  const hidden = authPage || path.includes("live-support");
+  const monitor = portal === "platform" && !authPage;
+  const skip = hidden && !monitor;
+  useSupportAudio(monitor);
   useEffect(() => {
     setOpen(false);
     setAccess(null);
-    if (!portal || hidden) return;
+    if (!portal || skip) return;
     let alive = true;
-    let previous = -1;
+    let previous = -1,
+      busy = false;
+    let previousIds: Set<string> | null = null;
     async function poll() {
-      if (document.visibilityState !== "visible") return;
+      if (busy || (!monitor && document.visibilityState !== "visible")) return;
+      busy = true;
       try {
         const d = await api(
           `/api/${portalPath[portal!]}/live-support?inbox=1&summary=1`,
@@ -664,7 +671,17 @@ export function SupportLauncher() {
           agent: portal === "cooperative" ? false : d.scope.agent,
         });
         setWaiting(d.waiting);
-        if (d.scope.agent && previous >= 0 && d.waiting > previous)
+        const ids: string[] = d.waitingIds ?? [];
+        const fresh =
+          monitor && d.scope.agent
+            ? newWaitingRequest(previousIds, ids)
+            : undefined;
+        previousIds = new Set(ids);
+        if (fresh) notifySupport(fresh);
+        if (
+          fresh ||
+          (!monitor && d.scope.agent && previous >= 0 && d.waiting > previous)
+        )
           toast.info("A new support conversation is waiting.", {
             action: {
               label: "Open inbox",
@@ -676,6 +693,8 @@ export function SupportLauncher() {
         previous = d.waiting;
       } catch {
         if (alive) setAccess(null);
+      } finally {
+        busy = false;
       }
     }
     void poll();
@@ -684,7 +703,7 @@ export function SupportLauncher() {
       alive = false;
       clearInterval(timer);
     };
-  }, [portal, hidden]);
+  }, [portal, skip, monitor]);
   // Registration provides inline help so a floating button never covers a field.
   if (
     [

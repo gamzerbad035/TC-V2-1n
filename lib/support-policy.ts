@@ -72,3 +72,12 @@ export function needsHuman(text: string) {
     text,
   );
 }
+
+// Compare identities, not just counts. One agent may claim a conversation
+// at the same time that a different cooperative asks for help.
+export function newWaitingRequest(
+  previous: Set<string> | null,
+  current: string[],
+) {
+  return previous ? current.find((id) => !previous.has(id)) : undefined;
+}
