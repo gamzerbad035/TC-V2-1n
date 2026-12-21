@@ -370,8 +370,20 @@ export function LoanDesk({
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-4 text-sm font-medium text-blue-800">
-            <Link href="/auth/cooperative/loan-types">Products & rules ↗</Link>
-            <Link href="/auth/cooperative/reports">Reports ↗</Link>
+            <Link
+              href="/auth/cooperative/loan-types"
+              className="inline-flex items-center gap-1"
+            >
+              Products & rules
+              <ArrowUpRight className="size-4" />
+            </Link>
+            <Link
+              href="/auth/cooperative/reports"
+              className="inline-flex items-center gap-1"
+            >
+              Reports
+              <ArrowUpRight className="size-4" />
+            </Link>
           </div>
         </header>
       )}
@@ -439,7 +451,7 @@ export function LoanDesk({
           ))}
         </section>
       )}
-      <section className="grid grid-cols-2 divide-x overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm lg:grid-cols-4">
+      <section className="grid grid-cols-2 divide-x divide-slate-200 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm lg:grid-cols-4">
         {[
           [
             owner ? "Awaiting review" : "Applications",
@@ -485,18 +497,16 @@ export function LoanDesk({
               {shown.length}
             </span>
           </h2>
-          <div className="flex max-w-full flex-wrap items-center gap-2">
-            <div className="relative max-w-full">
-              <Search className="absolute left-3 top-3 size-4 text-slate-400" />
+          <div className="flex w-full max-w-full items-center gap-2 sm:w-auto">
+            <div className="relative min-w-0 flex-1 sm:w-64">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-slate-400" />
               <Input
                 aria-label="Search loans"
                 className="pl-9"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder={
-                  owner
-                    ? "Member, product or reference"
-                    : "Product or reference"
+                  owner ? "Member or reference" : "Product or reference"
                 }
               />
             </div>

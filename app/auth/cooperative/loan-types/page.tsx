@@ -1,3 +1,4 @@
+import WorkspaceLink from "@/components/shared/navigation-link";
 import { cooperativeActor } from "@/lib/console/server";
 import { redirect } from "next/navigation";
 import { createClient, createAdminClient } from "@/lib/supabase/server";
@@ -37,12 +38,12 @@ export default async function ProductsServicesPage() {
           <p className="text-muted-foreground">
             Publish terms for members to see in Cooperative offers. Track loans
             in{" "}
-            <a
+            <WorkspaceLink
               href="/auth/cooperative/loans"
               className="font-semibold text-blue-700 underline"
             >
               Loan management
-            </a>
+            </WorkspaceLink>
             .
           </p>
         </div>

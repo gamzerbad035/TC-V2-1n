@@ -1,3 +1,4 @@
+import WorkspaceLink from "@/components/shared/navigation-link";
 import { SectionLoading } from "@/components/shared/page-loading";
 import { staffOwner } from "@/lib/staff-owner";
 import { Suspense } from "react";
@@ -228,12 +229,12 @@ export default async function ApplicationsPage() {
           <p className="text-muted-foreground mt-2">
             Review member applications. Complete guarantor checks and credit
             assessments in{" "}
-            <a
+            <WorkspaceLink
               href="/auth/cooperative/loans"
               className="font-semibold text-blue-700 underline"
             >
               Loan management
-            </a>
+            </WorkspaceLink>
             .
           </p>
         </div>
