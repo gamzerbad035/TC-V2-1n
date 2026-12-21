@@ -44,6 +44,9 @@ test("each cooperative keeps owner/member/staff paths together and canonicalizes
   const m = await bundle(
     "export * from './lib/portal-domains';export * from './lib/cooperative-domain-policy'",
   );
+  assert.equal(m.signInDestination("coovantaos.com.ng"), "/find-cooperative");
+  assert.equal(m.signInDestination("www.coovantaos.com.ng"), "/find-cooperative");
+  assert.equal(m.signInDestination("unity.coovantaos.com.ng"), "/login");
   for (const [path, internal] of [
     ["/", "/auth/cooperative"],
     ["/login", "/auth/login"],

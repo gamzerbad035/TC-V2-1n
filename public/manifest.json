@@ -1,0 +1,14 @@
+{
+  "name": "CoovantaOS",
+  "short_name": "CoovantaOS",
+  "description": "Cooperative membership, savings, loans and reporting.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#062363",
+  "icons": [
+    { "src": "/coovantaos-mark.png", "type": "image/png", "sizes": "256x256" },
+    { "src": "/icon.png", "type": "image/png", "sizes": "512x512" }
+  ]
+}

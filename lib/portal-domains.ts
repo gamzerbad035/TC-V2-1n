@@ -27,6 +27,9 @@ export function hostPortal(host: string) {
       ? "cooperative"
       : null;
 }
+export function signInDestination(host: string) {
+  return hostPortal(host) ? "/login" : "/find-cooperative";
+}
 const cooperativePages: Record<string, string> = {
   "/auth/login": "/login",
   "/auth/forgot-password": "/forgot-password",

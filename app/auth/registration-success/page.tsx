@@ -43,7 +43,7 @@ export default function RegistrationSuccessPage() {
         </div>
 
         <Button asChild size="lg" className="w-full">
-          <Link href="/auth/login">Go to login</Link>
+          <Link href="/find-cooperative">Find your cooperative</Link>
         </Button>
       </div>
     </AuthShell>

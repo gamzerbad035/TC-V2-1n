@@ -2,7 +2,7 @@
 
 import type React from "react"
 import { useState } from "react"
-import Link from "next/link"
+import Link from "@/components/shared/portal-link"
 import { AlertCircle, ArrowLeft, CheckCircle2, KeyRound, Loader2, MailCheck } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"

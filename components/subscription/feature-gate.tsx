@@ -91,7 +91,7 @@ export function FeatureGate({
               Upgrade Plan
             </Button>
           </Link>
-          <Link href="/pricing" className="flex-1">
+          <Link href="https://coovantaos.com.ng/#pricing" className="flex-1">
             <Button variant="outline" className="w-full bg-transparent">
               View Plans
             </Button>

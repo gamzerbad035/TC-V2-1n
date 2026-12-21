@@ -1,3 +1,4 @@
+import { BackToTop } from "@/components/shared/back-to-top";
 import { staffHost } from "@/lib/desk/host";
 import { tenantSubdomain } from "@/lib/cooperative-domain-policy";
 import { resolveHostTenant } from "@/lib/tenant-host";
@@ -57,7 +58,12 @@ export default async function RootLayout({
   if (staffHost(host))
     return (
       <html lang="en">
-        <body className={`${poppins.variable} font-sans antialiased`}>
+        <body
+          id="page-start"
+          tabIndex={-1}
+          className={`${poppins.variable} font-sans antialiased`}
+        >
+          <BackToTop />
           <Toaster position="top-right" richColors />
           {children}
         </body>
@@ -66,7 +72,11 @@ export default async function RootLayout({
   const tenant = tenantSubdomain(host) ? await resolveHostTenant(host) : null;
   return (
     <html lang="en">
-      <body className={`${poppins.variable} font-sans antialiased`}>
+      <body
+        id="page-start"
+        tabIndex={-1}
+        className={`${poppins.variable} font-sans antialiased`}
+      >
         <PortalHostProvider
           host={host}
           cooperative={
@@ -83,6 +93,7 @@ export default async function RootLayout({
           <AuthFeedback />
           <SessionTimeout />
           <SupportLauncher />
+          <BackToTop />
           {children}
           <PWAInstallPrompt />
         </PortalHostProvider>

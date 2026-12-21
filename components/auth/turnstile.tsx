@@ -34,7 +34,7 @@ function Turnstile({
         sitekey: process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY,
         action,
         theme: "auto",
-        size: (action === "newsletter" || action === "contact") && container.current.clientWidth < 300 ? "compact" : "flexible",
+        size: container.current.clientWidth < 300 ? "compact" : "flexible",
         retry: "never",
         callback: (token: string) => {
           setError("");

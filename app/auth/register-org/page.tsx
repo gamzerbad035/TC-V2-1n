@@ -41,11 +41,12 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import Link from "next/link";
 import { validCooperativeSubdomain } from "@/lib/cooperative-domain-policy";
 import { useEffect, useRef, useState } from "react";
-import { SiteHeader } from "@/components/landing/site-header";
+import { Logo } from "@/components/landing/logo";
+import { RegistrationProgress } from "@/components/auth/registration-progress";
 import { SiteFooter } from "@/components/landing/site-footer";
 import {
   AlertCircle,
-  Check,
+  Globe2,
   Mail,
   Building2,
   UserRound,
@@ -64,28 +65,33 @@ import { PlanSelector } from "@/components/subscription/plan-selector";
 import { validatePassword, validateAge } from "@/lib/utils/validation";
 import { toast } from "sonner";
 
-const steps = [
-  "Plan",
-  "Profile",
-  "Registration",
-  "Administrator",
-  "Verification",
-];
 const headings = [
-  "Choose a subscription plan",
+  "Choose your plan",
   "Cooperative profile",
-  "Legal and contact details",
+  "Registration and contact details",
   "Documents and administrator",
 ];
 const descriptions = [
-  "Start with a seven-day trial or select a paid plan. You can upgrade later.",
-  "Use your registered name and choose a web address. After registration, contact support to correct these details.",
-  "Use the information on your registration certificate and your official contact details.",
-  "Enter the details of the person who will manage your cooperative’s account.",
+  "Your seven-day trial starts when you verify your email. Paid plans start after payment and approval.",
+  "Use the name on your registration certificate. Your members will use the web address below to sign in.",
+  "Copy the details from your registration certificate, then add your cooperative’s contact information.",
+  "Set up the person responsible for this account. We’ll send a verification code to their email.",
 ];
 export default function RegisterOrgPage() {
   const bot = useTurnstile("signup");
   const [resendAt, setResendAt] = useState(0);
+  const [secondsLeft, setSecondsLeft] = useState(0);
+  useEffect(() => {
+    if (!resendAt) return;
+    const tick = () => {
+      const left = Math.max(0, Math.ceil((resendAt - Date.now()) / 1000));
+      setSecondsLeft(left);
+      if (!left) setResendAt(0);
+    };
+    tick();
+    const timer = window.setInterval(tick, 1000);
+    return () => window.clearInterval(timer);
+  }, [resendAt]);
   const [codeSentTo, setCodeSentTo] = useState("");
   const [emailCode, setEmailCode] = useState("");
   const [verifiedEmail, setVerifiedEmail] = useState("");
@@ -152,7 +158,23 @@ export default function RegisterOrgPage() {
 
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  useEffect(() => {
+    if (error)
+      document
+        .getElementById("signup-error")
+        ?.scrollIntoView({ block: "nearest" });
+  }, [error]);
   const handleChange = (field: string, value: string) => {
+    if (
+      field === "adminEmail" &&
+      value.trim().toLowerCase() !== formData.adminEmail.trim().toLowerCase()
+    ) {
+      setVerifiedEmail("");
+      setCodeSentTo("");
+      setEmailCode("");
+      setResendAt(0);
+      setSecondsLeft(0);
+    }
     setFormData((prev) => ({ ...prev, [field]: value }));
   };
 
@@ -187,7 +209,13 @@ export default function RegisterOrgPage() {
         return false;
       }
     } else if (step === 2) {
+      if (!formData.orgType) {
+        document.getElementById("orgType")?.focus();
+        setError("Choose your cooperative type.");
+        return false;
+      }
       if (!validCooperativeSubdomain(formData.portalSubdomain)) {
+        document.getElementById("portalSubdomain")?.focus();
         setError(
           "Choose a cooperative address using 3–40 lowercase letters, numbers or hyphens, starting with a letter.",
         );
@@ -218,6 +246,11 @@ export default function RegisterOrgPage() {
         return false;
       }
     } else if (step === 3) {
+      if (!formData.registrationType) {
+        document.getElementById("registrationType")?.focus();
+        setError("Choose a registration type.");
+        return false;
+      }
       if (!cac && namesCacAuthority(formData.issuingAuthority)) {
         setError(
           "For CAC registration, select Business Name or Limited Company.",
@@ -248,6 +281,11 @@ export default function RegisterOrgPage() {
         return false;
       }
       const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      if (!/^\+?[0-9 ()-]{10,30}$/.test(formData.officialPhone.trim())) {
+        setError("Enter a valid official phone number.");
+        document.getElementById("officialPhone")?.focus();
+        return false;
+      }
       if (!emailRegex.test(formData.officialEmail)) {
         setError("Please enter a valid email address");
         return false;
@@ -271,6 +309,14 @@ export default function RegisterOrgPage() {
         return false;
       }
 
+      if (
+        !/^\+?[0-9 ()-]{10,30}$/.test(formData.adminPhone) ||
+        !/^\d{10,15}$/.test(formData.adminPhone.replace(/\D/g, ""))
+      ) {
+        document.getElementById("adminPhone")?.focus();
+        setError("Enter an administrator phone number with 10 to 15 digits.");
+        return false;
+      }
       // Validate age (must be 18+)
       const ageValidation = validateAge(formData.adminDateOfBirth);
       if (!ageValidation.isValid) {
@@ -334,6 +380,7 @@ export default function RegisterOrgPage() {
         );
         const result = await response.json();
         if (!response.ok || !result.available) {
+          document.getElementById("portalSubdomain")?.focus();
           setError(
             result.error || "That address is already reserved. Choose another.",
           );
@@ -349,10 +396,11 @@ export default function RegisterOrgPage() {
     setCurrentStep((prev) => Math.min(prev + 1, 5));
   };
 
-  const handlePrevious = () => {
+  const returnToStep = (step: number) => {
+    if (isLoading || step >= currentStep || step < 1) return;
     bot.reset();
     setError(null);
-    setCurrentStep((prev) => Math.max(prev - 1, 1));
+    setCurrentStep(step);
   };
 
   const [promo, setPromo] = useState(""),
@@ -446,7 +494,10 @@ export default function RegisterOrgPage() {
       if (!formData.receivingAccountConsent)
         throw Error("Authorize receiving-account setup to continue.");
       if (!bot.ready) throw Error("Complete the security check to continue.");
-      if(formData.selectedPlan!=="trial" && !offers?.base?.[formData.selectedPlan]){
+      if (
+        formData.selectedPlan !== "trial" &&
+        !offers?.base?.[formData.selectedPlan]
+      ) {
         await reloadOffers();
         throw Error("Review the latest package price before continuing.");
       }
@@ -504,6 +555,8 @@ export default function RegisterOrgPage() {
         // Handle specific error codes with user-friendly messages
         let errorMessage = data.error || "Registration failed";
 
+        if (/cooperative address.*reserved/i.test(errorMessage))
+          setCurrentStep(2);
         if (data.code === "CAC_DOCUMENTS_INVALID") setCurrentStep(4);
         if (data.code === "EMAIL_VERIFICATION_REQUIRED") {
           setVerifiedEmail("");
@@ -565,85 +618,66 @@ export default function RegisterOrgPage() {
   const verified = verifiedEmail === formData.adminEmail.trim().toLowerCase();
   return (
     <div data-registration="" className="min-h-screen w-full bg-[#f3f7fc]">
-      <SiteHeader />
-      <main className="mx-auto w-full max-w-[960px] px-3 pb-20 pt-6 sm:px-6 sm:pt-10">
-        <div className="mb-6 text-center">
-          <h1 className="font-heading text-2xl font-semibold tracking-tight text-[#092353] sm:text-3xl">
-            Register your cooperative
-          </h1>
-        </div>
-        <section className="rounded-2xl border border-[#dfe7f3] bg-white shadow-[0_10px_36px_-16px_#113d7826]">
-          <div
-            id="registration-steps"
-            tabIndex={-1}
-            className="scroll-mt-3 rounded-t-2xl sm:scroll-mt-20 border-b border-slate-200 bg-[#fafcff] px-3 py-5 outline-none sm:px-8"
-          >
-            <ol aria-label="Registration progress" className="grid grid-cols-5">
-              {steps.map((name, i) => {
-                const step = i + 1,
-                  done = currentStep > step,
-                  active = currentStep === step;
-                return (
-                  <li
-                    key={name}
-                    aria-current={active ? "step" : undefined}
-                    className="relative flex min-w-0 flex-col items-center gap-2"
-                  >
-                    {step < steps.length && (
-                      <span
-                        aria-hidden
-                        className={
-                          "absolute left-1/2 top-4 h-0.5 w-full " +
-                          (done ? "bg-primary" : "bg-slate-200")
-                        }
-                      />
-                    )}
-                    <span
-                      className={
-                        "relative grid size-8 place-items-center rounded-full border text-sm font-semibold " +
-                        (active
-                          ? "border-primary bg-primary text-white ring-4 ring-blue-100"
-                          : done
-                            ? "border-primary bg-primary text-white"
-                            : "border-slate-200 bg-white text-slate-500")
-                      }
-                    >
-                      {done ? <Check aria-hidden className="size-4" /> : step}
-                    </span>
-                    <span
-                      className={
-                        "max-sm:sr-only text-xs font-medium sm:text-sm " +
-                        (active
-                          ? "text-primary"
-                          : done
-                            ? "text-foreground"
-                            : "text-slate-500")
-                      }
-                    >
-                      {name}
-                    </span>
-                  </li>
-                );
-              })}
-            </ol>
+      <header className="border-b border-slate-200 bg-white">
+        <div className="mx-auto flex h-16 max-w-[1216px] items-center justify-between px-4 sm:h-[74px] sm:px-8">
+          <Link href="/" aria-label="CoovantaOS home">
+            <Logo />
+          </Link>
+          <div className="flex items-center gap-3 text-sm">
+            <span className="hidden text-slate-600 sm:block">
+              Already registered?
+            </span>
+            <Link
+              href="/find-cooperative"
+              className="inline-flex items-center justify-center rounded-full border border-blue-200 px-4 py-2 font-medium text-[#074bb9] hover:bg-blue-50"
+            >
+              Sign in
+              <ChevronRight className="ml-1 size-4" aria-hidden />
+            </Link>
           </div>
-          <div className="px-4 py-6 sm:px-8 sm:py-8">
+        </div>
+      </header>
+      <main className="mx-auto w-full max-w-[1216px] px-3 pb-12 pt-4 sm:px-8 sm:pt-8">
+        <section
+          id="registration-steps"
+          tabIndex={-1}
+          className="grid scroll-mt-4 rounded-2xl border border-[#d9e4f3] bg-white shadow-[0_12px_48px_-20px_#0b367832] outline-none lg:grid-cols-[276px_minmax(0,1fr)] lg:rounded-3xl xl:grid-cols-[300px_minmax(0,1fr)]"
+        >
+          <RegistrationProgress
+            plan={formData.selectedPlan}
+            price={validOffer?.amount}
+            step={currentStep}
+            disabled={isLoading}
+            onReturn={returnToStep}
+          />
+          <div className="min-w-0 px-4 py-6 sm:p-8 xl:p-10">
             {currentStep < 5 && (
               <div className="mb-6">
-                <p className="mb-1.5 text-xs font-semibold uppercase tracking-widest text-primary">
+                <p className="mb-2 hidden text-[11px] font-semibold uppercase tracking-[0.16em] text-[#0754ce] lg:block">
                   Step {currentStep} of 5
                 </p>
-                <h2 className="font-heading text-xl font-semibold tracking-tight sm:text-2xl">
+                <h2 className="font-heading text-[21px] font-semibold leading-tight tracking-tight text-[#08275e] sm:text-[28px]">
                   {currentStep === 4 && !cac
                     ? "Primary administrator"
                     : headings[currentStep - 1]}
                 </h2>
-                <p className="mt-1.5 text-sm leading-relaxed text-slate-600">
+                <p className="mt-2 max-w-2xl text-[13px] leading-6 text-slate-600 sm:text-sm">
                   {descriptions[currentStep - 1]}
                 </p>
               </div>
             )}
             <form onSubmit={handleSubmit} className="registration-fields">
+              {error && (
+                <Alert
+                  id="signup-error"
+                  variant="destructive"
+                  role="alert"
+                  className="mb-5 border-red-200 bg-red-50"
+                >
+                  <AlertCircle className="size-4" />
+                  <AlertDescription>{error}</AlertDescription>
+                </Alert>
+              )}
               {currentStep === 5 && (
                 <div className="space-y-5 [overflow-wrap:anywhere]">
                   <div
@@ -720,7 +754,7 @@ export default function RegisterOrgPage() {
                             type="button"
                             variant="ghost"
                             className="w-full"
-                            disabled={isLoading}
+                            disabled={isLoading || secondsLeft > 0}
                             onClick={async () => {
                               if (Date.now() < resendAt) {
                                 setError(
@@ -744,7 +778,9 @@ export default function RegisterOrgPage() {
                               }
                             }}
                           >
-                            Resend code
+                            {secondsLeft
+                              ? `Resend in ${secondsLeft}s`
+                              : "Resend code"}
                           </Button>
                         </>
                       )}
@@ -827,16 +863,6 @@ export default function RegisterOrgPage() {
                     onPlanChange={(plan) => handleChange("selectedPlan", plan)}
                     showTrial={true}
                   />
-
-                  {formData.selectedPlan === "trial" && (
-                    <Alert className="border-blue-200 bg-blue-50">
-                      <AlertCircle className="h-4 w-4 text-blue-600" />
-                      <AlertDescription className="text-sm text-blue-800">
-                        Your seven-day trial starts as soon as you verify your
-                        email. No payment required.
-                      </AlertDescription>
-                    </Alert>
-                  )}
                 </div>
               )}
 
@@ -844,43 +870,12 @@ export default function RegisterOrgPage() {
               {currentStep === 2 && (
                 <div className="space-y-4">
                   <div className="grid items-start gap-5 sm:grid-cols-2">
-                    <div className="grid min-w-0 content-start gap-2 sm:col-span-2">
-                      <Label htmlFor="portalSubdomain">
-                        Cooperative web address
-                      </Label>
-                      <div className="flex min-w-0 items-center overflow-hidden rounded-lg border border-slate-300 bg-white focus-within:ring-2 focus-within:ring-ring">
-                        <Input
-                          id="portalSubdomain"
-                          required
-                          minLength={3}
-                          maxLength={40}
-                          autoCapitalize="none"
-                          autoComplete="off"
-                          spellCheck={false}
-                          placeholder="unity"
-                          value={formData.portalSubdomain}
-                          onChange={(e) =>
-                            handleChange(
-                              "portalSubdomain",
-                              e.target.value.toLowerCase(),
-                            )
-                          }
-                          className="min-w-0 border-0 shadow-none focus-visible:ring-0"
-                        />
-                        <span className="shrink-0 border-l bg-slate-50 px-2 py-3 text-[11px] text-muted-foreground sm:text-sm">
-                          .coovantaos.com.ng
-                        </span>
-                      </div>
-                      <p className="text-xs text-muted-foreground">
-                        Use 3–40 letters, numbers or hyphens. Start with a
-                        letter.
-                      </p>
-                    </div>
                     <div className="grid min-w-0 content-start gap-2">
                       <Label htmlFor="orgName">Cooperative name</Label>
                       <Input
                         id="orgName"
                         placeholder="e.g. Unity Cooperative Society"
+                        autoComplete="organization"
                         required
                         value={formData.orgName}
                         onChange={(e) =>
@@ -930,8 +925,8 @@ export default function RegisterOrgPage() {
                           id="yearEstablished"
                           required
                           type="number"
-                          placeholder="e.g., 2015"
-                          min="1900"
+                          placeholder="e.g. 2015"
+                          min="1800"
                           max={new Date().getFullYear()}
                           value={formData.yearEstablished}
                           onChange={(e) =>
@@ -944,13 +939,51 @@ export default function RegisterOrgPage() {
                         <Input
                           id="primarySector"
                           required
-                          placeholder="e.g., Agriculture, Finance"
+                          placeholder="e.g. Agriculture"
                           value={formData.primarySector}
                           onChange={(e) =>
                             handleChange("primarySector", e.target.value)
                           }
                         />
                       </div>
+                    </div>
+                    <div className="grid min-w-0 content-start gap-2 rounded-xl border border-[#d4e5fc] bg-[#f3f8ff] p-3 sm:col-span-2 sm:p-4">
+                      <Label htmlFor="portalSubdomain">
+                        <Globe2 className="size-4 text-blue-700" aria-hidden />{" "}
+                        Cooperative web address
+                      </Label>
+                      <div className="flex min-w-0 items-center overflow-hidden rounded-lg border border-slate-300 bg-white focus-within:ring-2 focus-within:ring-ring">
+                        <Input
+                          id="portalSubdomain"
+                          required
+                          minLength={3}
+                          maxLength={40}
+                          autoCapitalize="none"
+                          autoComplete="off"
+                          spellCheck={false}
+                          placeholder="yourcoop"
+                          aria-describedby="address-help"
+                          disabled={isLoading}
+                          value={formData.portalSubdomain}
+                          onChange={(e) =>
+                            handleChange(
+                              "portalSubdomain",
+                              e.target.value.toLowerCase(),
+                            )
+                          }
+                          className="min-w-0 border-0 shadow-none focus-visible:ring-0"
+                        />
+                        <span className="shrink-0 border-l bg-slate-50 px-2 py-3 text-[11px] text-muted-foreground sm:text-sm">
+                          .coovantaos.com.ng
+                        </span>
+                      </div>
+                      <p
+                        id="address-help"
+                        className="text-xs leading-5 text-slate-600"
+                      >
+                        Use 3–40 letters, numbers or hyphens. Start with a
+                        letter. We’ll check availability when you continue.
+                      </p>
                     </div>
                     <BusinessFields
                       description={formData.businessDescription}
@@ -1089,6 +1122,7 @@ export default function RegisterOrgPage() {
                         </Label>
                         <Input
                           id="dateOfRegistration"
+                          max={new Date().toISOString().slice(0, 10)}
                           type="date"
                           required
                           value={formData.dateOfRegistration}
@@ -1134,6 +1168,8 @@ export default function RegisterOrgPage() {
                         <Label htmlFor="officialPhone">Official phone</Label>
                         <Input
                           id="officialPhone"
+                          minLength={10}
+                          maxLength={30}
                           type="tel"
                           placeholder="e.g., 08012345678"
                           required
@@ -1219,7 +1255,8 @@ export default function RegisterOrgPage() {
                         <Label htmlFor="adminName">Full name</Label>
                         <Input
                           id="adminName"
-                          placeholder="e.g., John Doe"
+                          placeholder="e.g. Amina Ibrahim"
+                          autoComplete="name"
                           required
                           value={formData.adminName}
                           onChange={(e) =>
@@ -1247,7 +1284,8 @@ export default function RegisterOrgPage() {
                         <Input
                           id="adminEmail"
                           type="email"
-                          placeholder="e.g., john@example.com"
+                          placeholder="e.g. amina@example.com"
+                          autoComplete="email"
                           required
                           value={formData.adminEmail}
                           onChange={(e) =>
@@ -1304,13 +1342,6 @@ export default function RegisterOrgPage() {
                 </div>
               )}
 
-              {error && (
-                <Alert variant="destructive" className="mt-4">
-                  <AlertCircle className="h-4 w-4" />
-                  <AlertDescription>{error}</AlertDescription>
-                </Alert>
-              )}
-
               {currentStep === 5 && (
                 <label className="mx-auto mt-5 flex max-w-xl items-start gap-3 text-sm leading-relaxed text-slate-700">
                   <input
@@ -1336,7 +1367,7 @@ export default function RegisterOrgPage() {
                     type="button"
                     variant="outline"
                     disabled={isLoading}
-                    onClick={handlePrevious}
+                    onClick={() => returnToStep(currentStep - 1)}
                   >
                     <ChevronLeft className="mr-2 h-4 w-4" />
                     Previous
@@ -1351,9 +1382,15 @@ export default function RegisterOrgPage() {
                     key="next"
                     type="button"
                     disabled={isLoading}
-                    onClick={handleNext}
+                    onClick={(e) => {
+                      setError(null);
+                      if (e.currentTarget.form?.reportValidity())
+                        void handleNext();
+                    }}
                   >
-                    {isLoading && currentStep === 2 ? "Checking…" : "Next"}
+                    {isLoading && currentStep === 2
+                      ? "Checking address…"
+                      : "Continue"}
                     <ChevronRight className="ml-2 h-4 w-4" />
                   </Button>
                 ) : (
@@ -1398,16 +1435,6 @@ export default function RegisterOrgPage() {
                 )}
               </div>
             </form>
-
-            <div className="mt-6 text-center text-sm">
-              Already have an account?{" "}
-              <Link
-                href="/auth/login"
-                className="text-primary underline-offset-4 hover:underline"
-              >
-                Sign in
-              </Link>
-            </div>
           </div>
         </section>
         <PublicHelp inline />

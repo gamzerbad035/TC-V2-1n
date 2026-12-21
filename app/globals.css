@@ -547,3 +547,7 @@ body:has(.cooperative-sidebar) [data-help-overlay] > button {
   [data-report] {print-color-adjust:exact}
   [data-report] section {break-inside:avoid}
 }
+
+body:has([data-install-prompt]):not(:has([data-registration], [data-cookie-notice])) [data-back-to-top] { display: none; }
+@media print { [data-back-to-top] { display: none; } }
+body#page-start:focus { outline: none; }

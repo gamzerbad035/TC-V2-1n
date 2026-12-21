@@ -1,108 +1,126 @@
-import { address, mailboxes, phone, phoneHref } from "@/lib/platform-contact";
+import {
+  address,
+  mailboxes,
+  phone,
+  phoneHref,
+  whatsappHref,
+} from "@/lib/platform-contact";
 import { CookiePreferences } from "./cookie-preferences";
 import Link from "@/components/shared/navigation-link";
-import { Mail, MapPin, Phone } from "lucide-react";
+import { MapPin, MessageCircle, Phone } from "lucide-react";
 import { Logo } from "./logo";
 
 const columns = [
   {
     title: "Product",
     links: [
-      { label: "Features", href: "/#features" },
-      { label: "How It Works", href: "/#how-it-works" },
-      { label: "Pricing", href: "/#pricing" },
-      { label: "Newsletter", href: "/#newsletter" },
+      ["Features", "/#features"],
+      ["How it works", "/#how-it-works"],
+      ["Pricing", "/#pricing"],
+      ["Newsletter", "/#newsletter"],
     ],
   },
   {
-    title: "Access",
+    title: "Help & access",
     links: [
-      { label: "Register Cooperative", href: "/auth/register-org" },
-      { label: "Find your cooperative", href: "/find-cooperative" },
-    ],
-  },
-  {
-    title: "Support & Legal",
-    links: [
-      { label: "Contact Us", href: "/contact" },
-      { label: "Privacy Policy", href: "/privacy" },
-      { label: "Terms of Service", href: "/terms" },
+      ["Register a cooperative", "/auth/register-org"],
+      ["Find your cooperative", "/find-cooperative"],
+      ["FAQs", "/#faq"],
+      ["Contact us", "/contact"],
     ],
   },
 ];
+const inboxes = [
+  ["For enquiries", mailboxes.enquiry.email],
+  ["For support", mailboxes.support.email],
+  ["For general information", mailboxes.info.email],
+] as const;
 
 export function SiteFooter() {
   return (
-    <footer className="border-t border-border bg-muted/40">
-      <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
-        <div className="grid gap-12 lg:grid-cols-[1.4fr_2fr]">
-          <div>
-            <Logo />
-            <p className="mt-5 max-w-sm text-sm leading-relaxed text-muted-foreground">
-              CoovantaOS helps Nigerian cooperatives manage membership, savings,
-              loans and financial records in one workspace.
+    <footer className="border-t border-[#dce6f5] bg-[#f5f8fd] text-sm text-slate-600">
+      <div className="mx-auto max-w-7xl px-5 pt-12 pb-24 sm:px-8 sm:pt-14">
+        <div className="grid grid-cols-2 gap-x-5 gap-y-9 lg:grid-cols-[1.5fr_.8fr_1fr_1.15fr] lg:gap-x-8">
+          <div className="col-span-2 lg:col-span-1">
+            <Link className="inline-flex" href="/" aria-label="CoovantaOS home">
+              <Logo />
+            </Link>
+            <p className="mt-4 max-w-xs leading-6">
+              Membership, savings, loans and financial records for Nigerian
+              cooperatives.
             </p>
-          </div>
-
-          <div className="grid gap-8 sm:grid-cols-3">
-            {columns.map((column) => (
-              <div key={column.title}>
-                <h3 className="text-sm font-semibold text-foreground">
-                  {column.title}
-                </h3>
-                <ul className="mt-4 flex flex-col gap-3 text-sm">
-                  {column.links.map((link) => (
-                    <li key={link.label}>
-                      <Link
-                        href={link.href}
-                        className="text-muted-foreground transition-colors hover:text-primary"
-                      >
-                        {link.label}
-                      </Link>
-                    </li>
-                  ))}
-                  {column.title === "Support & Legal" && (
-                    <li>
-                      <CookiePreferences />
-                    </li>
-                  )}
-                </ul>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <div className="mt-12 grid items-start gap-4 border-t border-border pt-8 text-sm text-muted-foreground md:grid-cols-3">
-          <div className="min-w-0 space-y-2">
-            {Object.values(mailboxes).map(({ email, title }) => (
+            <address className="mt-4 flex max-w-xs items-start gap-2 text-[13px] leading-5 not-italic">
+              <MapPin
+                className="mt-0.5 size-4 shrink-0 text-blue-700"
+                aria-hidden
+              />
+              {address}
+            </address>
+            <div className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-[13px] font-medium text-[#103266]">
               <a
-                key={email}
-                href={`mailto:${email}`}
-                aria-label={`${title} · ${email}`}
-                className="flex items-center gap-2 hover:text-primary"
+                href={phoneHref}
+                className="inline-flex items-center gap-2 hover:text-primary"
               >
-                <Mail className="size-4 shrink-0" aria-hidden="true" />
-                <span className="[overflow-wrap:anywhere]">{email}</span>
+                <Phone className="size-4" aria-hidden />
+                {phone}
               </a>
-            ))}
+              <a
+                href={whatsappHref}
+                className="inline-flex items-center gap-2 hover:text-primary"
+              >
+                <MessageCircle className="size-4" aria-hidden />
+                WhatsApp
+              </a>
+            </div>
           </div>
-          <a
-            href={phoneHref}
-            className="flex items-center gap-2 hover:text-primary"
-          >
-            <Phone className="size-4 shrink-0" aria-hidden="true" />
-            {phone}
-          </a>
-          <p className="flex items-start gap-2">
-            <MapPin className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-            {address}
-          </p>
+          {columns.map(({ title, links }) => (
+            <nav key={title} aria-label={title}>
+              <h3 className="font-semibold text-[#092353]">{title}</h3>
+              <ul className="mt-4 space-y-3 text-[13px] leading-5">
+                {links.map(([label, href]) => (
+                  <li key={href}>
+                    <Link
+                      href={href}
+                      className="hover:text-primary hover:underline underline-offset-4"
+                    >
+                      {label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          ))}
+          <div className="col-span-2 lg:col-span-1">
+            <h3 className="font-semibold text-[#092353]">Email us</h3>
+            <dl className="mt-4 space-y-3">
+              {inboxes.map(([label, email]) => (
+                <div key={email}>
+                  <dt className="text-xs">{label}</dt>
+                  <dd className="mt-0.5">
+                    <a
+                      href={`mailto:${email}`}
+                      className="text-[13px] font-medium text-[#074bb9] underline-offset-4 hover:underline [overflow-wrap:anywhere]"
+                    >
+                      {email}
+                    </a>
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </div>
         </div>
-
-        <p className="mt-8 border-t border-border pt-6 text-center text-sm text-muted-foreground">
-          &copy; {new Date().getFullYear()} CoovantaOS. All rights reserved.
-          Built for Nigerian Cooperatives.
-        </p>
+        <div className="mt-9 flex flex-col-reverse gap-4 border-t border-[#dce6f5] pt-5 text-xs sm:flex-row sm:items-center sm:justify-between">
+          <p>© {new Date().getFullYear()} CoovantaOS. All rights reserved.</p>
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
+            <Link href="/privacy" className="hover:text-primary">
+              Privacy policy
+            </Link>
+            <Link href="/terms" className="hover:text-primary">
+              Terms of service
+            </Link>
+            <CookiePreferences />
+          </div>
+        </div>
       </div>
     </footer>
   );

@@ -1,4 +1,5 @@
 "use client";
+import { signInDestination } from "@/lib/portal-domains";
 import { queueAuthNotice } from "@/lib/auth-feedback";
 import { useState } from "react";
 import Link from "next/link";
@@ -18,8 +19,9 @@ export function ExistingAccount({ account }: { account: BrowserAccount }) {
     try {
       const r = await fetch("/api/account/logout", { method: "POST" });
       if (!r.ok) throw Error("Unable to sign out. Please retry.");
-      queueAuthNotice("signed_out", "/auth/login");
-      window.location.href = "/auth/login";
+      const target = signInDestination(window.location.hostname);
+      queueAuthNotice("signed_out", target);
+      window.location.href = target;
     } catch (e) {
       setError(e instanceof Error ? e.message : "Unable to sign out");
       setBusy(false);
