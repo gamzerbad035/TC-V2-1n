@@ -93,7 +93,9 @@ export async function POST(request: Request) {
       const number = cacNumber(cac, body.registrationNumber);
       if (!number)
         return NextResponse.json(
-          { error: `Enter a valid ${cac.prefix} number from the certificate.` },
+          {
+            error: `Enter a 6 or 7 digit ${cac.prefix} number from the certificate.`,
+          },
           { status: 400 },
         );
       body.registrationNumber = number;

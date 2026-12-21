@@ -1,3 +1,4 @@
+import { isNigeria, areasFor } from "./nigeria-locations";
 import { z } from "zod";
 const requiredText = z
   .string()
@@ -132,8 +133,18 @@ export const profileLabels: Record<string, string> = {
   office_country: "Country",
   primary_contact_person: "Primary contact person",
 };
+const signupProfile = cooperativeProfileSchema.refine(
+  (profile) =>
+    !isNigeria(profile.office_country) ||
+    areasFor(profile.office_state).includes(profile.office_lga),
+  {
+    path: ["office_lga"],
+    message:
+      "Choose a local government area or area council in the selected state or FCT.",
+  },
+);
 export function registrationProfile(body: Record<string, unknown>) {
-  return cooperativeProfileSchema.safeParse({
+  return signupProfile.safeParse({
     name: body.orgName,
     organization_type: body.orgType,
     year_established: body.yearEstablished,
