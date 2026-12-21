@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { totpEnrollment } from "@/lib/totp-enrollment";
 import { createClient } from "@/lib/supabase/client";
 import {
   Card,
@@ -55,13 +56,13 @@ export function CooperativeSecuritySettings({
           const { error } = await s.auth.mfa.unenroll({ factorId: old.id });
           if (error) throw error;
         }
-        const { data, error } = await s.auth.mfa.enroll({
-          factorType: "totp",
-          friendlyName:
+        const { data, error } = await s.auth.mfa.enroll(
+          totpEnrollment(
             audience === "staff"
               ? "CoovantaOS staff account"
               : "CoovantaOS cooperative administrator",
-        });
+          ),
+        );
         if (error) throw error;
         setPending({
           id: data.id,

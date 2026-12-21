@@ -74,3 +74,52 @@ test("MFA submissions ignore expired browser challenges and require native AAL2"
   );
   delete globalThis.__mfaRegression;
 });
+
+test("Supabase sends the CoovantaOS issuer for every authenticator setup", async () => {
+  const { createClient } = await import("@supabase/supabase-js");
+  const { outputFiles } = await build({
+    entryPoints: ["lib/totp-enrollment.ts"],
+    absWorkingDir: new URL("../", import.meta.url).pathname,
+    bundle: true,
+    write: false,
+    platform: "node",
+    format: "esm",
+  });
+  const { totpEnrollment } = await import(
+    "data:text/javascript;base64," +
+      Buffer.from(outputFiles[0].text).toString("base64")
+  );
+  const requests = [];
+  const client = createClient("http://localhost:54321", "test-only", {
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false,
+      detectSessionInUrl: false,
+    },
+    global: {
+      fetch: async (url, init) => {
+        assert.equal(new URL(url).pathname, "/auth/v1/factors");
+        assert.equal(init.method, "POST");
+        requests.push(JSON.parse(init.body));
+        return Response.json({
+          id: "fixture",
+          type: "totp",
+          totp: { qr_code: "<svg/>" },
+        });
+      },
+    },
+  });
+  for (const name of [
+    "CoovantaOS administrator",
+    "CoovantaOS cooperative administrator",
+    "CoovantaOS staff account",
+  ]) {
+    const { error } = await client.auth.mfa.enroll(totpEnrollment(name));
+    assert.ifError(error);
+    assert.deepEqual(requests.shift(), {
+      factor_type: "totp",
+      friendly_name: name,
+      issuer: "CoovantaOS",
+    });
+  }
+});

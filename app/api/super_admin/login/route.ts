@@ -1,3 +1,4 @@
+import { totpEnrollment } from "@/lib/totp-enrollment";
 import { administrativeAttempt } from "@/lib/administrative-attempt";
 import { requirePlatformHost } from "@/lib/tenant-host";
 import { guardTurnstile } from "@/lib/turnstile";
@@ -100,10 +101,9 @@ export async function POST(request: Request) {
           (f) => f.factor_type === "totp" && f.status === "unverified",
         ))
           await supabase.auth.mfa.unenroll({ factorId: pending.id });
-        const { data: enrollment, error } = await supabase.auth.mfa.enroll({
-          factorType: "totp",
-          friendlyName: "CoovantaOS administrator",
-        });
+        const { data: enrollment, error } = await supabase.auth.mfa.enroll(
+          totpEnrollment("CoovantaOS administrator"),
+        );
         if (error) throw error;
         factor = enrollment as unknown as typeof factor;
         qrCode = enrollment.totp.qr_code;
