@@ -242,6 +242,73 @@ test("middleware denies shared old login pages/APIs, unknown and pending tenants
   delete globalThis.__portalMiddleware;
   delete process.env.SUPER_ADMIN_HOST;
 });
+test("unavailable portal documents give safe recovery choices before session handling", async () => {
+  const m = await bundle(
+    "export * from './lib/portal-middleware';export {NextRequest} from 'next/server'",
+    {
+      "@/lib/tenant-host": `export class TenantHostError extends Error{constructor(m,status=404){super(m);this.status=status}}
+        export const requiresTenantHost=()=>true, platformHostAllowed=()=>false;
+        export async function resolveHostTenant(host){
+          if(host.startsWith("down.")) throw Error("private database detail");
+          throw new TenantHostError("Unavailable")
+        }`,
+      "@/lib/supabase/proxy": `export async function updateSession(){throw Error('must not access sessions')}`,
+    },
+  );
+  const get = (path, init) =>
+    m.portalMiddleware(new m.NextRequest("https://" + path, init));
+  const url = "kbt.coovantaos.com.ng/business?token=secret";
+  const missing = await get(url);
+  assert.equal(missing.status, 404);
+  assert.match(missing.headers.get("content-type"), /text\/html/);
+  assert.match(missing.headers.get("cache-control"), /no-store/);
+  assert.match(missing.headers.get("x-robots-tag"), /noindex/);
+  assert.equal(missing.headers.has("set-cookie"), false);
+  const html = await missing.text();
+  for (const path of ["find-cooperative", "auth/register-org", "contact"])
+    assert.ok(html.includes('href="https://coovantaos.com.ng/' + path + '"'));
+  assert.doesNotMatch(html, /secret|kbt|<form|<script/);
+  assert.equal(await (await get("ab.coovantaos.com.ng/")).text(), html);
+  assert.equal(await (await get(url, { method: "HEAD" })).text(), "");
+  const down = await get("down.coovantaos.com.ng/");
+  assert.equal(down.status, 503);
+  assert.equal(down.headers.get("retry-after"), "60");
+  const outage = await down.text();
+  assert.match(outage, /Try again/);
+  assert.doesNotMatch(outage, /database detail|Register a cooperative/);
+  for (const [path, init] of [
+    ["kbt.coovantaos.com.ng/api/member/profile", {}],
+    [url, { method: "POST" }],
+    [url, { headers: { accept: "application/json" } }],
+    [url, { headers: { rsc: "1" } }],
+    ["www.kabyte.coovantaos.com.ng/api/test", {}],
+    ["www.kabyte.coovantaos.com.ng/login", { method: "POST" }],
+    ["www.console-test.coovantaos.com.ng/", {}],
+    ["www.unity.coovantaos.com.ng//other.example", {}],
+  ]) {
+    const response = await get(path, init);
+    assert.equal(response.status, 404);
+    assert.equal(response.headers.has("location"), false);
+    assert.doesNotMatch(await response.text(), /<html/);
+  }
+  for (const [from, to] of [
+    [
+      "www.kabytetech.coovantaos.com.ng/auth/register-org",
+      "coovantaos.com.ng/auth/register-org",
+    ],
+    ["www.kabyte.coovantaos.com.ng/", "kabyte.coovantaos.com.ng/"],
+    ["www.unity.coovantaos.com.ng/member", "unity.coovantaos.com.ng/member"],
+    [
+      "www.unity.coovantaos.com.ng//other.example/login",
+      "coovantaos.com.ng/find-cooperative",
+    ],
+  ]) {
+    const response = await get(from + "?token=secret");
+    assert.equal(response.status, 302, from);
+    assert.equal(response.headers.get("location"), "https://" + to + "#");
+    assert.equal(response.headers.get("referrer-policy"), "no-referrer");
+  }
+});
 test("SSR and browser navigation resolve the same tenant routes and keep public-home links on the public website", async () => {
   const m = await bundle(
     `import React from 'react';import {renderToStaticMarkup} from 'react-dom/server';import {PortalHostProvider,useApplicationPathname} from './components/auth/portal-host';import PortalLink from './components/shared/portal-link';import NavigationLink from './components/shared/navigation-link';function View(){return <section data-path={useApplicationPathname()}><NavigationLink href='/auth/cooperative/wallet'>Wallet</NavigationLink><PortalLink href='/'>Home</PortalLink></section>}export function render(){return renderToStaticMarkup(<PortalHostProvider host='unity.coovantaos.com.ng'><View/></PortalHostProvider>)}`,
