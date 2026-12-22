@@ -13,7 +13,7 @@ export async function GET() {
       );
     const orgAdmin = { organization_id: actor.organizationId },
       adminClient = createAdminClient();
-    // Get all savings requests for this organization using admin client
+    const mode = await programmeMode(orgAdmin.organization_id);
     const { data: requests, error } = await adminClient
       .from("savings_contribution_requests")
       .select(
@@ -35,7 +35,7 @@ export async function GET() {
       )
       .eq("organization_id", orgAdmin.organization_id)
       .order("created_at", { ascending: false })
-      .eq("financial_mode", await programmeMode(orgAdmin.organization_id));
+      .eq("financial_mode", mode);
 
     if (error) {
       console.error("Error fetching savings requests:", error);
@@ -49,7 +49,7 @@ export async function GET() {
 
     // If no requests, return empty array immediately
     if (!requests || requests.length === 0) {
-      return NextResponse.json({ requests: [] });
+      return NextResponse.json({ requests: [], mode });
     }
 
     // Fetch member and enrollment details separately to avoid join issues
@@ -78,7 +78,7 @@ export async function GET() {
       )
       .eq("organization_id", orgAdmin.organization_id)
       .in("id", enrollmentIds)
-      .eq("financial_mode", await programmeMode(orgAdmin.organization_id));
+      .eq("financial_mode", mode);
 
     if (memberError || enrollmentError)
       throw Error("Could not verify the withdrawal details.");
@@ -89,10 +89,13 @@ export async function GET() {
     // Combine the data
     const enrichedRequests = requests.map((request) => {
       const member = memberMap.get(request.member_id);
-      const enrollment = enrollmentMap.get(request.enrollment_id);
+      const record = enrollmentMap.get(request.enrollment_id);
+      const enrollment =
+        record?.member_id === request.member_id ? record : null;
 
       return {
         ...request,
+        verified: !!member && !!enrollment && !!enrollment.savings_programs,
         member: member
           ? {
               id: member.id,
@@ -119,19 +122,19 @@ export async function GET() {
             },
         enrollment: enrollment
           ? {
-              current_balance: enrollment.enrolled_amount || 0,
+              current_balance: enrollment.enrolled_amount ?? null,
               savings_program: enrollment.savings_programs || {
-                program_name: "Unknown Program",
+                program_name: "Programme unavailable",
               },
             }
           : {
-              current_balance: 0,
-              savings_program: { program_name: "Unknown Program" },
+              current_balance: null,
+              savings_program: { program_name: "Programme unavailable" },
             },
       };
     });
 
-    return NextResponse.json({ requests: enrichedRequests });
+    return NextResponse.json({ requests: enrichedRequests, mode });
   } catch (error: any) {
     console.error("Unexpected error in savings-requests:", error);
     return NextResponse.json(

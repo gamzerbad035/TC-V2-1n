@@ -59,6 +59,7 @@ export async function GET() {
     const [
       walletResult,
       loansResult,
+      guarantees,
       applicationsResult,
       servicesResult,
       announcementsResult,
@@ -74,12 +75,25 @@ export async function GET() {
       supabase
         .from("loans")
         .select(
-          "id,loan_amount,balance,status,monthly_payment,next_payment_due_date,loan_types(name)",
+          "id,loan_amount,balance,status,monthly_payment,application_date,next_payment_due_date,loan_types(name)",
         )
         .eq("member_id", member.id)
         .eq("organization_id", session.organizationId)
-        .order("application_date", { ascending: false })
-        .limit(5),
+        .in("status", [
+          "pending",
+          "approved",
+          "active",
+          "disbursed",
+          "defaulted",
+        ])
+        .order("next_payment_due_date", { ascending: true, nullsFirst: false }),
+      !session.requirePasswordChange &&
+      ["active", "approved"].includes(session.status)
+        ? supabase.rpc("loan_guarantee_inbox", {
+            p_org: session.organizationId,
+            p_member: member.id,
+          })
+        : { data: [], error: null },
       supabase
         .from("service_applications")
         .select("*, cooperative_services(service_name, category)")
@@ -105,6 +119,7 @@ export async function GET() {
     const warnings = [
       walletResult,
       loansResult,
+      guarantees,
       applicationsResult,
       servicesResult,
       totalsResult,
@@ -150,11 +165,16 @@ export async function GET() {
       },
       testMode: walletResult.mode === "test",
       wallet: walletResult.error ? null : walletResult.data,
+      pendingGuarantees:
+        guarantees.error || !Array.isArray(guarantees.data)
+          ? null
+          : guarantees.data.filter(
+              (item: { response: string; status: string }) =>
+                item.response === "pending" && item.status === "pending",
+            ).length,
       loans: loansResult.data || [],
       applications: applicationsResult.data || [],
       services: servicesResult.data || [],
-      // Savings programs are now only accessible via the Services page
-      // This keeps the main dashboard focused on personal finances
     });
   } catch (error) {
     console.error("Dashboard error:", error);

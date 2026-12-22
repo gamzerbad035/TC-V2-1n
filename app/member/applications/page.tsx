@@ -258,7 +258,12 @@ function ApplicationsList({
                   </p>
                 )}
                 {app.type === "loan" && (
-                  <WorkspaceLink className="mt-3 inline-flex text-sm font-medium text-blue-700" href="/member/loans">Open My loans →</WorkspaceLink>
+                  <WorkspaceLink
+                    className="mt-3 inline-flex text-sm font-medium text-blue-700"
+                    href={"/member/loans?loan=" + encodeURIComponent(app.id)}
+                  >
+                    View loan details →
+                  </WorkspaceLink>
                 )}
                 {app.type === "service" && (
                   <div className="mt-3">

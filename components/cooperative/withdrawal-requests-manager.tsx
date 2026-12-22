@@ -1,824 +1,381 @@
 "use client";
-
-import { useEffect, useState, useCallback } from "react";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogHeader,
   DialogTitle,
+  DialogDescription,
   DialogFooter,
 } from "@/components/ui/dialog";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import {
-  CheckCircle2,
-  XCircle,
-  Clock,
-  Eye,
-  Loader2,
-  RefreshCw,
-  AlertCircle,
-  Banknote,
-  User,
-  Building2,
-  Send,
-} from "lucide-react";
-import { toast } from "sonner";
+import { withdrawalView, withdrawalLabel } from "@/lib/savings-release";
+import { memberMoney } from "@/lib/member-dashboard";
 
-interface WithdrawalRequest {
+const queues = {
+  review: "Pending review",
+  release: "Ready for release",
+  reconcile: "Reconciliation",
+  history: "History",
+};
+const actions = {
+  approve: "Approve request",
+  reject: "Decline request",
+  disburse: "Release to wallet",
+};
+type View = keyof typeof queues;
+type Decision = keyof typeof actions;
+type Row = {
   id: string;
-  member_id: string;
-  savings_plan_id: string;
-  release_destination?: "wallet" | null;
+  status: string;
+  release_destination: string | null;
   amount: number;
-  reason: string;
-  status: "pending" | "approved" | "rejected" | "disbursed" | "completed";
-  bank_account_number: string;
-  bank_account_name: string;
-  bank_code: string;
-  rejection_reason?: string;
-  processed_by?: string;
-  processed_at?: string;
   created_at: string;
+  reason: string | null;
+  rejection_reason: string | null;
+  processed_at: string | null;
   members: {
-    id: string;
     full_name: string;
     first_name: string;
     last_name: string;
-    email: string;
-    phone: string;
     member_id: string;
-    bank_account_number: string;
-    bank_account_name: string;
-    bank_code: string;
-    bank_name: string;
-  };
+  } | null;
   savings_plans: {
-    id: string;
     plan_name: string;
-    current_amount: number;
+    current_amount: number | null;
     target_amount: number;
-  };
-}
-
-interface WithdrawalRequestsManagerProps {
-  organizationId: string;
-}
-
-const NIGERIAN_BANKS: Record<string, string> = {
-  "044": "Access Bank",
-  "023": "Citibank Nigeria",
-  "063": "Diamond Bank",
-  "050": "Ecobank Nigeria",
-  "084": "Enterprise Bank",
-  "070": "Fidelity Bank",
-  "011": "First Bank of Nigeria",
-  "214": "First City Monument Bank",
-  "058": "Guaranty Trust Bank",
-  "030": "Heritage Bank",
-  "301": "Jaiz Bank",
-  "082": "Keystone Bank",
-  "014": "MainStreet Bank",
-  "076": "Polaris Bank",
-  "039": "Stanbic IBTC Bank",
-  "232": "Sterling Bank",
-  "032": "Union Bank of Nigeria",
-  "033": "United Bank for Africa",
-  "215": "Unity Bank",
-  "035": "Wema Bank",
-  "057": "Zenith Bank",
-  "100": "Opay",
-  "101": "PalmPay",
-  "102": "Kuda Bank",
-  "103": "Moniepoint",
+  } | null;
 };
-
+function name(r: Row) {
+  return (
+    r.members?.full_name ||
+    [r.members?.first_name, r.members?.last_name].filter(Boolean).join(" ") ||
+    "Member unavailable"
+  );
+}
+function date(value: string) {
+  return new Date(value).toLocaleDateString("en-GB", {
+    timeZone: "Africa/Lagos",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+}
+function readView(): View {
+  const key = new URLSearchParams(window.location.search).get("view");
+  return key && Object.hasOwn(queues, key) ? (key as View) : "review";
+}
 export function WithdrawalRequestsManager({
   organizationId,
-}: WithdrawalRequestsManagerProps) {
-  const [loading, setLoading] = useState(true);
-  const [requests, setRequests] = useState<WithdrawalRequest[]>([]);
-  const [selectedRequest, setSelectedRequest] =
-    useState<WithdrawalRequest | null>(null);
-  const [reviewDialogOpen, setReviewDialogOpen] = useState(false);
-  const [disburseDialogOpen, setDisburseDialogOpen] = useState(false);
-  const [processing, setProcessing] = useState(false);
-  const [rejectionReason, setRejectionReason] = useState("");
-  const [activeTab, setActiveTab] = useState("pending");
-  const [error, setError] = useState<string | null>(null);
-
-  const fetchRequests = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-
+}: {
+  organizationId: string;
+}) {
+  const [rows, setRows] = useState<Row[] | null>(null),
+    [view, setView] = useState<View>("review"),
+    [term, search] = useState(""),
+    [failure, fail] = useState(""),
+    [message, notice] = useState(""),
+    [decision, select] = useState<{ row: Row; action: Decision } | null>(null),
+    [reason, explain] = useState(""),
+    [busy, saving] = useState(false),
+    [test, setTest] = useState(false);
+  const serial = useRef(0),
+    lock = useRef(false);
+  const load = useCallback(async () => {
+    const turn = ++serial.current;
+    setRows(null);
+    fail("");
     try {
       const res = await fetch("/api/cooperative/withdrawal-requests", {
-        headers: { "Cache-Control": "no-cache" },
+        cache: "no-store",
       });
-
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        throw new Error(data.error || `Server error: ${res.status}`);
-      }
-
       const data = await res.json();
-      setRequests(data.requests || []);
-    } catch (err: any) {
-      console.error("[v0] Error fetching requests:", err);
-      setError(err.message || "Failed to load requests");
-    } finally {
-      setLoading(false);
+      if (!res.ok || !Array.isArray(data.requests)) throw Error();
+      if (turn === serial.current) {
+        setRows(data.requests);
+        setTest(data.mode === "test");
+      }
+    } catch {
+      if (turn === serial.current)
+        fail("Withdrawal requests could not be loaded. Refresh to try again.");
     }
   }, []);
-
   useEffect(() => {
-    fetchRequests();
-  }, [fetchRequests]);
-
-  const handleReview = (request: WithdrawalRequest) => {
-    setSelectedRequest(request);
-    setRejectionReason("");
-    setReviewDialogOpen(true);
-  };
-
-  const handleDisburse = (request: WithdrawalRequest) => {
-    setSelectedRequest(request);
-    setDisburseDialogOpen(true);
-  };
-
-  const handleAction = async (action: "approve" | "reject" | "disburse") => {
-    if (!selectedRequest) return;
-
-    if (action === "reject" && !rejectionReason.trim()) {
-      toast.error("Please provide a reason for rejection");
-      return;
-    }
-
-    setProcessing(true);
-
+    setView(readView());
+    void load();
+    return () => {
+      serial.current++;
+    };
+  }, [load, organizationId]);
+  function change(next: View) {
+    setView(next);
+    search("");
+    notice("");
+    const url = new URL(window.location.href);
+    url.searchParams.set("view", next);
+    window.history.replaceState(window.history.state, "", url);
+  }
+  async function confirm() {
+    if (!decision || lock.current) return;
+    const { row, action } = decision;
+    if (action === "reject" && reason.trim().length < 3) return;
+    lock.current = true;
+    saving(true);
+    notice("");
     try {
       const res = await fetch(
-        `/api/cooperative/withdrawal-requests/${selectedRequest.id}`,
+        "/api/cooperative/withdrawal-requests/" + encodeURIComponent(row.id),
         {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             action,
-            rejection_reason: rejectionReason,
+            rejection_reason: action === "reject" ? reason.trim() : undefined,
           }),
         },
       );
-
       const data = await res.json();
-
-      if (res.ok) {
-        toast.success(data.message || `Request ${action}ed successfully`);
-        setReviewDialogOpen(false);
-        setDisburseDialogOpen(false);
-        setSelectedRequest(null);
-        fetchRequests();
-      } else {
-        toast.error(data.error || `Failed to ${action} request`);
-      }
-    } catch (error) {
-      console.error(`[v0] Error ${action}ing request:`, error);
-      toast.error("An error occurred");
+      if (!res.ok || data.success !== true)
+        throw Error(
+          data.error || "Check the request status before trying again.",
+        );
+      if (action === "approve") change("release");
+      notice(
+        action === "approve"
+          ? "Approved. Review the amount and confirm the separate release to the wallet."
+          : action === "reject"
+            ? "Request declined."
+            : "Release recorded. Check the member’s wallet activity for the entry.",
+      );
+    } catch (e) {
+      notice(
+        e instanceof Error &&
+          !(e instanceof SyntaxError || e instanceof TypeError)
+          ? e.message
+          : "The outcome is uncertain. Check request history before trying again.",
+      );
     } finally {
-      setProcessing(false);
+      select(null);
+      explain("");
+      await load();
+      saving(false);
+      lock.current = false;
     }
-  };
-
-  const formatCurrency = (amount: number) => {
-    return new Intl.NumberFormat("en-NG", {
-      style: "currency",
-      currency: "NGN",
-    }).format(amount || 0);
-  };
-
-  const formatDate = (date: string) => {
-    return new Date(date).toLocaleDateString("en-NG", {
-      year: "numeric",
-      month: "short",
-      day: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-    });
-  };
-
-  const getStatusBadge = (status: string) => {
-    const variants: Record<string, { className: string }> = {
-      pending: { className: "bg-amber-100 text-amber-800" },
-      approved: { className: "bg-blue-100 text-blue-800" },
-      rejected: { className: "bg-red-100 text-red-800" },
-      completed: { className: "bg-green-100 text-green-800" },
-      disbursed: { className: "bg-green-100 text-green-800" },
-    };
-    return variants[status] || variants.pending;
-  };
-
-  const getBankName = (code: string) => {
-    return NIGERIAN_BANKS[code] || code;
-  };
-
-  const getMemberName = (member: WithdrawalRequest["members"]) => {
-    return (
-      member.full_name ||
-      `${member.first_name || ""} ${member.last_name || ""}`.trim() ||
-      "Unknown"
-    );
-  };
-
-  const pendingRequests = requests.filter((r) => r.status === "pending");
-  const approvedRequests = requests.filter((r) => r.status === "approved");
-  const completedRequests = requests.filter((r) =>
-    ["rejected", "disbursed", "completed"].includes(r.status),
+  }
+  const matches = (rows || []).filter(
+    (r) =>
+      withdrawalView(r) === view &&
+      [name(r), r.members?.member_id, r.savings_plans?.plan_name, r.id]
+        .join(" ")
+        .toLowerCase()
+        .includes(term.trim().toLowerCase()),
   );
-
-  if (loading) {
-    return (
-      <div className="space-y-4">
-        <div className="grid gap-4 md:grid-cols-3">
-          <Skeleton className="h-20" />
-          <Skeleton className="h-20" />
-          <Skeleton className="h-20" />
-        </div>
-        <Card>
-          <CardHeader>
-            <Skeleton className="h-6 w-48" />
-          </CardHeader>
-          <CardContent>
-            <Skeleton className="h-64" />
-          </CardContent>
-        </Card>
-      </div>
-    );
-  }
-
-  if (error) {
-    return (
-      <Card className="border-destructive/50">
-        <CardContent className="pt-6">
-          <Alert variant="destructive">
-            <AlertCircle className="h-4 w-4" />
-            <AlertTitle>Failed to Load Requests</AlertTitle>
-            <AlertDescription className="mt-2">
-              <p className="mb-3">{error}</p>
-              <Button variant="outline" size="sm" onClick={fetchRequests}>
-                <RefreshCw className="h-4 w-4 mr-2" />
-                Try Again
-              </Button>
-            </AlertDescription>
-          </Alert>
-        </CardContent>
-      </Card>
-    );
-  }
-
   return (
-    <div className="space-y-6">
-      {/* Stats */}
-      <div className="flex items-center justify-between mb-2">
-        <h2 className="text-lg font-semibold">Overview</h2>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={fetchRequests}
-          disabled={loading}
-        >
-          {loading ? (
-            <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-          ) : (
-            <RefreshCw className="h-4 w-4 mr-2" />
-          )}
+    <section className="space-y-4">
+      {test && (
+        <p className="text-sm text-amber-800">Test mode · Simulated savings</p>
+      )}
+      <div
+        className="flex flex-wrap gap-2"
+        role="group"
+        aria-label="Withdrawal status"
+      >
+        {(Object.keys(queues) as View[]).map((key) => (
+          <button
+            key={key}
+            aria-pressed={view === key}
+            onClick={() => change(key)}
+            className={
+              "rounded-lg border px-3 py-2 text-sm font-medium " +
+              (view === key
+                ? "border-blue-700 bg-blue-50 text-blue-800"
+                : "bg-white text-slate-600")
+            }
+          >
+            {queues[key]} ·{" "}
+            {rows ? rows.filter((r) => withdrawalView(r) === key).length : "—"}
+          </button>
+        ))}
+      </div>
+      <div className="flex gap-2">
+        <Input
+          className="max-w-md bg-white"
+          aria-label="Find a request"
+          placeholder="Member, ID, goal or reference"
+          value={term}
+          onChange={(e) => search(e.target.value)}
+        />
+        <Button variant="outline" disabled={busy} onClick={() => void load()}>
           Refresh
         </Button>
       </div>
-      <div className="grid gap-4 md:grid-cols-4">
-        <Card>
-          <CardHeader className="pb-3">
-            <CardDescription className="text-xs">Pending</CardDescription>
-            <CardTitle className="text-2xl text-amber-600">
-              {pendingRequests.length}
-            </CardTitle>
-          </CardHeader>
-        </Card>
-        <Card>
-          <CardHeader className="pb-3">
-            <CardDescription className="text-xs">
-              Ready to release
-            </CardDescription>
-            <CardTitle className="text-2xl text-blue-600">
-              {approvedRequests.length}
-            </CardTitle>
-          </CardHeader>
-        </Card>
-        <Card>
-          <CardHeader className="pb-3">
-            <CardDescription className="text-xs">Disbursed</CardDescription>
-            <CardTitle className="text-2xl text-green-600">
-              {
-                requests.filter((r) =>
-                  ["disbursed", "completed"].includes(r.status),
-                ).length
-              }
-            </CardTitle>
-          </CardHeader>
-        </Card>
-        <Card>
-          <CardHeader className="pb-3">
-            <CardDescription className="text-xs">Rejected</CardDescription>
-            <CardTitle className="text-2xl text-red-600">
-              {requests.filter((r) => r.status === "rejected").length}
-            </CardTitle>
-          </CardHeader>
-        </Card>
-      </div>
-
-      {/* Requests List */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Withdrawal Requests</CardTitle>
-          <CardDescription>
-            Review and process member withdrawal requests
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Tabs value={activeTab} onValueChange={setActiveTab}>
-            <TabsList className="mb-4">
-              <TabsTrigger value="pending">
-                Pending ({pendingRequests.length})
-              </TabsTrigger>
-              <TabsTrigger value="approved">
-                Ready to release ({approvedRequests.length})
-              </TabsTrigger>
-              <TabsTrigger value="completed">
-                Completed ({completedRequests.length})
-              </TabsTrigger>
-            </TabsList>
-
-            <TabsContent value="pending">
-              {pendingRequests.length === 0 ? (
-                <div className="py-12 text-center">
-                  <Clock className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-                  <h3 className="text-lg font-medium">No pending requests</h3>
-                  <p className="text-sm text-muted-foreground">
-                    All requests have been reviewed
+      {message && (
+        <p
+          role="status"
+          className="rounded-lg bg-blue-50 p-3 text-sm text-blue-900"
+        >
+          {message}
+        </p>
+      )}
+      {view === "reconcile" && (
+        <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
+          These older requests have no verified wallet destination. Match the
+          reference against payment records before resolving them with support.
+          Wallet release is disabled.
+        </p>
+      )}
+      {failure ? (
+        <p role="alert">{failure}</p>
+      ) : !rows ? (
+        <p role="status">Loading requests…</p>
+      ) : !matches.length ? (
+        <div className="rounded-xl border bg-white p-8 text-center text-sm text-slate-500">
+          {term
+            ? "No requests match your search."
+            : "No requests in this queue."}
+        </div>
+      ) : (
+        matches.map((row) => {
+          const balance = row.savings_plans?.current_amount;
+          const eligible =
+            !!row.members &&
+            balance != null &&
+            Number(balance) >= Number(row.amount) &&
+            Number(row.amount) > 0;
+          const button = (action: Decision) => (
+            <Button
+              size="sm"
+              disabled={busy || (!eligible && action !== "reject")}
+              variant={action === "reject" ? "outline" : "default"}
+              onClick={() => {
+                explain("");
+                select({ row, action });
+              }}
+            >
+              {actions[action]}
+            </Button>
+          );
+          return (
+            <article
+              key={row.id}
+              className="space-y-3 rounded-xl border bg-white p-4 text-sm sm:p-5"
+            >
+              <header className="flex flex-wrap justify-between gap-3">
+                <div className="min-w-0 break-words">
+                  <h2 className="font-semibold">
+                    {name(row)} · {row.members?.member_id}
+                  </h2>
+                  <p className="mt-1 text-xs text-slate-500">
+                    {row.savings_plans?.plan_name || "Goal unavailable"} ·{" "}
+                    {date(row.created_at)}
                   </p>
                 </div>
+                <div>
+                  <p className="text-lg font-semibold tabular-nums">
+                    {memberMoney(Number(row.amount))}
+                  </p>
+                  <p className="text-xs text-slate-600">
+                    {withdrawalLabel(row)}
+                  </p>
+                </div>
+              </header>
+              {row.reason && <p className="break-words">{row.reason}</p>}
+              {row.rejection_reason && (
+                <p className="break-words text-red-800">
+                  Reason for declining · {row.rejection_reason}
+                </p>
+              )}
+              <p className="break-all text-xs text-slate-500">
+                Reference · {row.id}
+                {row.processed_at && " · Updated " + date(row.processed_at)}
+              </p>
+              {(view === "release" || view === "review") && (
+                <div className="flex flex-wrap items-center gap-2 border-t pt-3">
+                  <span className="mr-auto">
+                    Goal balance ·{" "}
+                    {balance == null
+                      ? "Unavailable"
+                      : memberMoney(Number(balance))}
+                  </span>
+                  {view === "review" ? (
+                    <>
+                      {button("reject")}
+                      {button("approve")}
+                    </>
+                  ) : (
+                    button("disburse")
+                  )}
+                  {!eligible && (
+                    <p className="w-full text-amber-800">
+                      Verify the member and sufficient goal balance before
+                      proceeding.
+                    </p>
+                  )}
+                </div>
+              )}
+            </article>
+          );
+        })
+      )}
+      <Dialog
+        open={!!decision}
+        onOpenChange={(open) => {
+          if (!open && !busy) select(null);
+        }}
+      >
+        <DialogContent>
+          {decision && (
+            <>
+              <DialogHeader>
+                <DialogTitle>{actions[decision.action]}</DialogTitle>
+                <DialogDescription>
+                  {name(decision.row)} · {decision.row.members?.member_id} ·{" "}
+                  {decision.row.savings_plans?.plan_name}
+                </DialogDescription>
+              </DialogHeader>
+              <p className="text-2xl font-semibold">
+                {memberMoney(Number(decision.row.amount))}
+              </p>
+              {decision.action === "reject" ? (
+                <label className="space-y-2 text-sm">
+                  Reason shown to the member
+                  <textarea
+                    className="block w-full rounded-lg border p-3"
+                    maxLength={2000}
+                    value={reason}
+                    onChange={(e) => explain(e.target.value)}
+                  />
+                </label>
               ) : (
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Member</TableHead>
-                      <TableHead>Savings Plan</TableHead>
-                      <TableHead>Amount</TableHead>
-                      <TableHead>Bank Details</TableHead>
-                      <TableHead>Date</TableHead>
-                      <TableHead>Actions</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {pendingRequests.map((request) => (
-                      <TableRow key={request.id}>
-                        <TableCell>
-                          <div>
-                            <p className="font-medium">
-                              {getMemberName(request.members)}
-                            </p>
-                            <p className="text-xs text-muted-foreground">
-                              {request.members.member_id}
-                            </p>
-                          </div>
-                        </TableCell>
-                        <TableCell>
-                          <div>
-                            <p className="font-medium">
-                              {request.savings_plans?.plan_name || "N/A"}
-                            </p>
-                            <p className="text-xs text-muted-foreground">
-                              Balance:{" "}
-                              {formatCurrency(
-                                request.savings_plans?.current_amount || 0,
-                              )}
-                            </p>
-                          </div>
-                        </TableCell>
-                        <TableCell className="font-semibold text-red-600">
-                          {formatCurrency(request.amount)}
-                        </TableCell>
-                        <TableCell>
-                          <div className="text-sm">
-                            <p>
-                              {request.members.bank_account_name ||
-                                "No bank details"}
-                            </p>
-                            <p className="text-muted-foreground">
-                              {request.members.bank_account_number} -{" "}
-                              {getBankName(request.members.bank_code)}
-                            </p>
-                          </div>
-                        </TableCell>
-                        <TableCell className="text-sm text-muted-foreground">
-                          {formatDate(request.created_at)}
-                        </TableCell>
-                        <TableCell>
-                          <Button
-                            size="sm"
-                            onClick={() => handleReview(request)}
-                          >
-                            <Eye className="h-4 w-4 mr-2" />
-                            Review
-                          </Button>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
+                <p className="text-sm">
+                  {decision.action === "approve"
+                    ? "The funds stay reserved in the goal until a separate wallet release is confirmed."
+                    : "This moves the amount from the goal to this member’s wallet immediately. It can override a withdrawal date or target lock. No bank transfer is made."}
+                </p>
               )}
-            </TabsContent>
-
-            <TabsContent value="approved">
-              {approvedRequests.length === 0 ? (
-                <div className="py-12 text-center">
-                  <Banknote className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-                  <h3 className="text-lg font-medium">
-                    No requests ready for disbursement
-                  </h3>
-                  <p className="text-sm text-muted-foreground">
-                    Approved requests will appear here
-                  </p>
-                </div>
-              ) : (
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Member</TableHead>
-                      <TableHead>Amount</TableHead>
-                      <TableHead>Bank Details</TableHead>
-                      <TableHead>Approved</TableHead>
-                      <TableHead>Actions</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {approvedRequests.map((request) => (
-                      <TableRow key={request.id}>
-                        <TableCell>
-                          <div>
-                            <p className="font-medium">
-                              {getMemberName(request.members)}
-                            </p>
-                            <p className="text-xs text-muted-foreground">
-                              {request.members.email}
-                            </p>
-                          </div>
-                        </TableCell>
-                        <TableCell className="font-semibold text-blue-600">
-                          {formatCurrency(request.amount)}
-                        </TableCell>
-                        <TableCell>
-                          <div className="text-sm">
-                            <p className="font-medium">
-                              {request.members.bank_account_name}
-                            </p>
-                            <p className="text-muted-foreground">
-                              {request.members.bank_account_number}
-                            </p>
-                            <p className="text-muted-foreground">
-                              {getBankName(request.members.bank_code)}
-                            </p>
-                          </div>
-                        </TableCell>
-                        <TableCell className="text-sm text-muted-foreground">
-                          {request.processed_at
-                            ? formatDate(request.processed_at)
-                            : "N/A"}
-                        </TableCell>
-                        <TableCell>
-                          <Button
-                            size="sm"
-                            className="bg-green-600 hover:bg-green-700"
-                            onClick={() => handleDisburse(request)}
-                          >
-                            <Send className="h-4 w-4 mr-2" />
-                            Review release
-                          </Button>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              )}
-            </TabsContent>
-
-            <TabsContent value="completed">
-              {completedRequests.length === 0 ? (
-                <div className="py-12 text-center">
-                  <CheckCircle2 className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-                  <h3 className="text-lg font-medium">No completed requests</h3>
-                  <p className="text-sm text-muted-foreground">
-                    Completed requests will appear here
-                  </p>
-                </div>
-              ) : (
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Member</TableHead>
-                      <TableHead>Amount</TableHead>
-                      <TableHead>Status</TableHead>
-                      <TableHead>Processed</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {completedRequests.map((request) => (
-                      <TableRow key={request.id}>
-                        <TableCell>
-                          <p className="font-medium">
-                            {getMemberName(request.members)}
-                          </p>
-                        </TableCell>
-                        <TableCell>{formatCurrency(request.amount)}</TableCell>
-                        <TableCell>
-                          <Badge
-                            className={getStatusBadge(request.status).className}
-                          >
-                            {request.status}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="text-sm text-muted-foreground">
-                          {request.processed_at
-                            ? formatDate(request.processed_at)
-                            : "N/A"}
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              )}
-            </TabsContent>
-          </Tabs>
-        </CardContent>
-      </Card>
-
-      {/* Review Dialog */}
-      <Dialog open={reviewDialogOpen} onOpenChange={setReviewDialogOpen}>
-        <DialogContent className="max-w-2xl">
-          <DialogHeader>
-            <DialogTitle>Review Withdrawal Request</DialogTitle>
-            <DialogDescription>
-              Review the member details and bank information before approving
-            </DialogDescription>
-          </DialogHeader>
-
-          {selectedRequest && (
-            <div className="space-y-4 py-4">
-              {/* Member Info */}
-              <div className="bg-muted p-4 rounded-lg space-y-3">
-                <div className="flex items-center gap-2">
-                  <User className="h-4 w-4 text-muted-foreground" />
-                  <h4 className="font-semibold text-sm">Member Information</h4>
-                </div>
-                <div className="grid grid-cols-2 gap-4 text-sm">
-                  <div>
-                    <p className="text-muted-foreground">Name</p>
-                    <p className="font-medium">
-                      {getMemberName(selectedRequest.members)}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-muted-foreground">Member ID</p>
-                    <p className="font-medium">
-                      {selectedRequest.members.member_id}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-muted-foreground">Email</p>
-                    <p className="font-medium">
-                      {selectedRequest.members.email}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-muted-foreground">Phone</p>
-                    <p className="font-medium">
-                      {selectedRequest.members.phone || "N/A"}
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              {/* Bank Details */}
-              <div className="bg-blue-50 p-4 rounded-lg space-y-3 border border-blue-200">
-                <div className="flex items-center gap-2">
-                  <Building2 className="h-4 w-4 text-blue-600" />
-                  <h4 className="font-semibold text-sm text-blue-800">
-                    Disbursement Bank Account
-                  </h4>
-                </div>
-                {selectedRequest.members.bank_account_number ? (
-                  <div className="grid grid-cols-2 gap-4 text-sm">
-                    <div>
-                      <p className="text-blue-600">Account Name</p>
-                      <p className="font-medium text-blue-900">
-                        {selectedRequest.members.bank_account_name}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-blue-600">Account Number</p>
-                      <p className="font-medium text-blue-900 font-mono">
-                        {selectedRequest.members.bank_account_number}
-                      </p>
-                    </div>
-                    <div className="col-span-2">
-                      <p className="text-blue-600">Bank</p>
-                      <p className="font-medium text-blue-900">
-                        {getBankName(selectedRequest.members.bank_code)}
-                      </p>
-                    </div>
-                  </div>
-                ) : (
-                  <Alert variant="destructive">
-                    <AlertCircle className="h-4 w-4" />
-                    <AlertDescription>
-                      Member has not added bank details to their profile
-                    </AlertDescription>
-                  </Alert>
-                )}
-              </div>
-
-              {/* Request Details */}
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <Label className="text-muted-foreground">Savings Plan</Label>
-                  <p className="font-medium">
-                    {selectedRequest.savings_plans?.plan_name || "N/A"}
-                  </p>
-                </div>
-                <div>
-                  <Label className="text-muted-foreground">
-                    Current Balance
-                  </Label>
-                  <p className="font-medium">
-                    {formatCurrency(
-                      selectedRequest.savings_plans?.current_amount || 0,
-                    )}
-                  </p>
-                </div>
-                <div>
-                  <Label className="text-muted-foreground">
-                    Requested Amount
-                  </Label>
-                  <p className="text-2xl font-bold text-red-600">
-                    {formatCurrency(selectedRequest.amount)}
-                  </p>
-                </div>
-                <div>
-                  <Label className="text-muted-foreground">Request Date</Label>
-                  <p className="font-medium">
-                    {formatDate(selectedRequest.created_at)}
-                  </p>
-                </div>
-              </div>
-
-              {selectedRequest.reason && (
-                <div>
-                  <Label className="text-muted-foreground">Reason</Label>
-                  <p className="mt-1 p-3 bg-muted rounded-lg text-sm">
-                    {selectedRequest.reason}
-                  </p>
-                </div>
-              )}
-
-              {/* Rejection Reason Input */}
-              <div className="space-y-2">
-                <Label>Rejection Reason (required if rejecting)</Label>
-                <Textarea
-                  placeholder="Enter reason for rejection..."
-                  value={rejectionReason}
-                  onChange={(e) => setRejectionReason(e.target.value)}
-                  rows={3}
-                />
-              </div>
-            </div>
+              <DialogFooter>
+                <Button
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() => select(null)}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  disabled={
+                    busy ||
+                    (decision.action === "reject" && reason.trim().length < 3)
+                  }
+                  onClick={confirm}
+                >
+                  {busy ? "Saving…" : actions[decision.action]}
+                </Button>
+              </DialogFooter>
+            </>
           )}
-
-          <DialogFooter className="gap-2">
-            <Button
-              variant="outline"
-              onClick={() => setReviewDialogOpen(false)}
-              disabled={processing}
-            >
-              Cancel
-            </Button>
-            <Button
-              variant="destructive"
-              onClick={() => handleAction("reject")}
-              disabled={processing || !rejectionReason.trim()}
-            >
-              {processing ? (
-                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-              ) : (
-                <XCircle className="h-4 w-4 mr-2" />
-              )}
-              Reject
-            </Button>
-            <Button
-              className="bg-green-600 hover:bg-green-700"
-              onClick={() => handleAction("approve")}
-              disabled={
-                processing || !selectedRequest?.members.bank_account_number
-              }
-            >
-              {processing ? (
-                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-              ) : (
-                <CheckCircle2 className="h-4 w-4 mr-2" />
-              )}
-              Approve
-            </Button>
-          </DialogFooter>
         </DialogContent>
       </Dialog>
-
-      {/* Disburse Dialog */}
-      <Dialog open={disburseDialogOpen} onOpenChange={setDisburseDialogOpen}>
-        <DialogContent className="max-w-lg">
-          <DialogHeader>
-            <DialogTitle>Confirm savings release</DialogTitle>
-            <DialogDescription>
-              Move approved savings to the member wallet
-            </DialogDescription>
-          </DialogHeader>
-
-          {selectedRequest && (
-            <div className="space-y-4 py-4">
-              <Alert>
-                <AlertTitle>
-                  {selectedRequest.release_destination === "wallet"
-                    ? "Release to member wallet"
-                    : "Legacy payout needs reconciliation"}
-                </AlertTitle>
-                <AlertDescription>
-                  {selectedRequest.release_destination === "wallet"
-                    ? "This transfers approved savings into the member wallet with a matching transaction record. It does not pay a bank account. An approved early release overrides the plan date or target lock."
-                    : "This older request may refer to an external payment. Reconcile its bank and savings records before taking further action. No wallet credit will be made here."}
-                </AlertDescription>
-              </Alert>
-              <p className="text-lg font-semibold">
-                {formatCurrency(selectedRequest.amount)}
-              </p>
-              <p className="text-sm text-muted-foreground">
-                {selectedRequest.members.full_name}
-              </p>
-            </div>
-          )}
-
-          <DialogFooter className="gap-2">
-            <Button
-              variant="outline"
-              onClick={() => setDisburseDialogOpen(false)}
-              disabled={processing}
-            >
-              Cancel
-            </Button>
-            <Button
-              className="bg-green-600 hover:bg-green-700"
-              onClick={() => handleAction("disburse")}
-              disabled={
-                processing || selectedRequest?.release_destination !== "wallet"
-              }
-            >
-              {processing ? (
-                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-              ) : (
-                <CheckCircle2 className="h-4 w-4 mr-2" />
-              )}
-              Release to wallet
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </div>
+    </section>
   );
 }

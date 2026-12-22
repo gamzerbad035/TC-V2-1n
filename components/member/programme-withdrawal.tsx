@@ -38,7 +38,9 @@ export function ProgrammeWithdrawal({
       retry.current = { signature, id: crypto.randomUUID() };
     try {
       const password = await requestPassword(
-        "Request release of your programme savings.",
+        "Request " +
+          memberMoney(Number(amount)) +
+          " from your programme savings. Approval will credit your member wallet.",
       );
       if (!password) return;
       const r = await fetch("/api/member/programme-withdrawals", {

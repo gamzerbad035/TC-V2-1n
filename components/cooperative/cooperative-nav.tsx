@@ -22,8 +22,6 @@ import {
   Wallet,
   CreditCard,
   PiggyBank,
-  UserCheck,
-  ArrowUpFromLine,
   FileText,
   UserCog,
   MessageSquare,
@@ -67,12 +65,6 @@ const links = [
     group: "Workspace",
   },
   {
-    path: "/enrollments",
-    label: "Enrollments",
-    icon: UserCheck,
-    group: "Workspace",
-  },
-  {
     path: "/wallet",
     label: "Cooperative wallet",
     icon: Wallet,
@@ -85,12 +77,6 @@ const links = [
     group: "Finance",
   },
   {
-    path: "/withdrawal-requests",
-    label: "Personal withdrawals",
-    icon: ArrowUpFromLine,
-    group: "Finance",
-  },
-  {
     path: "/loans",
     label: "Loan management",
     icon: CreditCard,
@@ -100,18 +86,6 @@ const links = [
     path: "/member-savings",
     label: "Member savings",
     icon: PiggyBank,
-    group: "Finance",
-  },
-  {
-    path: "/savings-programs",
-    label: "Savings programmes",
-    icon: PiggyBank,
-    group: "Finance",
-  },
-  {
-    path: "/savings-requests",
-    label: "Programme withdrawals",
-    icon: FileText,
     group: "Finance",
   },
   {
@@ -240,8 +214,8 @@ export function CooperativeNav({
       l.label +
       (l.path === "/deposits"
         ? " deposits payments"
-        : l.path === "/savings-requests"
-          ? " savings requests"
+        : l.path === "/member-savings"
+          ? " savings programmes enrolments enrollments personal withdrawals programme withdrawals savings requests goals schedules"
           : l.path === "/loans"
             ? " lending rules applications eligibility repayments guarantors"
             : l.path === "/applications"
@@ -326,6 +300,13 @@ export function CooperativeNav({
 
               const active =
                 currentPath === href ||
+                (l.path === "/member-savings" &&
+                  [
+                    "/enrollments",
+                    "/withdrawal-requests",
+                    "/savings-programs",
+                    "/savings-requests",
+                  ].some((path) => currentPath.endsWith(path))) ||
                 (l.path === "/members" && pathname.startsWith(href + "/")) ||
                 (l.path === "/settings" && pathname.startsWith(href + "/"));
               return (

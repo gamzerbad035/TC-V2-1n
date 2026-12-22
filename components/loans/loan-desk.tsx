@@ -1,4 +1,5 @@
 "use client";
+import { loanNextStep, loanFilter } from "@/lib/loan-steps";
 import { useEffect, useState, useRef, useCallback } from "react";
 import {
   ChevronDown,
@@ -259,6 +260,7 @@ export function LoanDesk({
   const [saving, setSaving] = useState(false),
     [loading, setLoading] = useState(true);
   const { requestPassword, passwordDialog } = useActionPassword();
+  const initialLink = useRef(true);
   const serial = useRef(0),
     busy = useRef(false);
   const load = useCallback(async () => {
@@ -269,7 +271,20 @@ export function LoanDesk({
       const d = await json(url);
       if (n === serial.current) {
         setData(d);
-        select("");
+        if (initialLink.current) {
+          initialLink.current = false;
+          const params = new URLSearchParams(window.location.search);
+          const id = params.get("loan");
+          if (id && d.loans.some((item: Loan) => item.id === id)) {
+            select(id);
+            setFilter("All");
+            requestAnimationFrame(() =>
+              document
+                .getElementById("record-" + id)
+                ?.scrollIntoView({ block: "start" }),
+            );
+          } else setFilter(loanFilter(params.get("stage")));
+        } else select("");
       }
     } catch {
       if (n === serial.current)
@@ -634,7 +649,11 @@ export function LoanDesk({
           </div>
         )}
         {shown.map((l) => (
-          <article key={l.id} className="border-b last:border-0">
+          <article
+            key={l.id}
+            id={"record-" + l.id}
+            className="scroll-mt-24 border-b last:border-0"
+          >
             <button
               aria-expanded={selected === l.id}
               className="grid w-full grid-cols-[1fr_auto] items-center gap-3 p-4 text-left hover:bg-slate-50 md:grid-cols-[2fr_1fr_1fr_1fr_auto]"
@@ -865,6 +884,10 @@ function LoanPanel({
           </Button>
         )}
       </div>
+      <aside className="rounded-xl border border-blue-100 bg-blue-50 p-4 text-blue-950">
+        <h4 className="font-semibold">{state}</h4>
+        <p className="mt-1 leading-relaxed">{loanNextStep(state, owner)}</p>
+      </aside>
       <p className="break-words">{l.purpose}</p>
       <dl className="grid grid-cols-2 gap-3 rounded-xl border bg-white p-4 sm:grid-cols-4">
         {[

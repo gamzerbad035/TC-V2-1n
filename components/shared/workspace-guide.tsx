@@ -35,7 +35,7 @@ const cooperative: Step[] = [
   ],
   [
     "Set up savings",
-    "Publish a savings programme. Members can enrol and contribute from their wallets. Check Enrollments to see who has joined.",
+    "Publish a savings programme. Members can enrol and contribute from their wallets. Under Member savings, check Enrolments to see who has joined.",
     "/savings-programs",
     PiggyBank,
   ],
@@ -110,7 +110,7 @@ const tips: Record<string, [string, string, string]> = {
     "/members",
   ],
   "/enrollments": [
-    "Enrollments",
+    "Enrolments",
     "See who has joined each savings programme and check contributions against its terms.",
     "/savings-programs",
   ],
@@ -126,7 +126,7 @@ const tips: Record<string, [string, string, string]> = {
   ],
   "/withdrawal-requests": [
     "Personal withdrawals",
-    "Check the member’s personal goal, balance and requested amount. Approved funds return to the member’s wallet.",
+    "Check the goal, balance and reason. Approval keeps funds reserved. Open Ready for release to confirm the wallet transfer.",
     "/member-savings",
   ],
   "/loans": [
@@ -136,7 +136,7 @@ const tips: Record<string, [string, string, string]> = {
   ],
   "/member-savings": [
     "Member savings",
-    "Review personal goals, contributions and automatic savings. Personal withdrawal requests are reviewed separately.",
+    "Use Programmes and Enrolments for shared savings. Review personal requests, then release approved funds to the member wallet. Programme approval credits the wallet immediately.",
     "/withdrawal-requests",
   ],
   "/savings-programs": [
@@ -201,7 +201,7 @@ const tips: Record<string, [string, string, string]> = {
   ],
   "/member/savings": [
     "Savings",
-    "Check personal goals and programme terms. Moving money into savings reduces your available wallet balance.",
+    "Use Join a programme for cooperative savings or Personal goals for your own targets. Check the lock and withdrawal conditions before moving money from your wallet.",
     "/member/wallet",
   ],
   "/member/loans": [

@@ -69,7 +69,7 @@ const initial = {
 };
 const steps = ["Programme", "Contributions", "Access & release", "Review"];
 const classInput =
-  "mt-2 block h-11 w-full min-w-0 rounded-lg border border-slate-300 bg-white px-3 text-sm font-normal text-slate-950 focus:border-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-100";
+  "mt-2 block h-11 w-full min-w-0 rounded-lg border border-slate-300 bg-white px-3 text-sm font-normal text-slate-950 focus:border-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-100";
 async function call(url: string, options?: RequestInit) {
   const r = await fetch(url, { ...options, cache: "no-store" });
   const d = await r.json();
@@ -78,8 +78,8 @@ async function call(url: string, options?: RequestInit) {
 }
 function Summary({ p }: { p: Row }) {
   return (
-    <div className="min-w-0 space-y-4 rounded-2xl border border-teal-900/10 bg-teal-50/50 p-5 text-sm">
-      <div className="text-xs font-semibold uppercase tracking-wider text-teal-800">
+    <div className="min-w-0 space-y-4 rounded-2xl border border-blue-700/10 bg-blue-50/50 p-5 text-sm">
+      <div className="text-xs font-semibold uppercase tracking-wider text-blue-800">
         Member preview
       </div>
       <h3 className="break-words text-xl font-semibold">
@@ -90,7 +90,7 @@ function Summary({ p }: { p: Row }) {
           {p.description}
         </p>
       )}
-      <dl className="divide-y divide-teal-900/10">
+      <dl className="divide-y divide-blue-700/10">
         {[
           [
             "Each contribution",
@@ -310,7 +310,7 @@ export function SavingsProgramsManager({
     return (
       <section data-savings-flow="" className="space-y-6 text-slate-900">
         <button
-          className="flex items-center gap-2 text-sm text-teal-800"
+          className="flex items-center gap-2 text-sm text-blue-800"
           disabled={busy}
           onClick={() => setEdit(null)}
         >
@@ -324,7 +324,7 @@ export function SavingsProgramsManager({
           {steps.map((s, i) => (
             <li key={s}>
               <button
-                className="flex w-full items-center gap-2 border-b-2 py-3 text-left text-xs font-semibold text-slate-500 aria-[current=step]:border-teal-700 aria-[current=step]:text-teal-900 sm:text-sm"
+                className="flex w-full items-center gap-2 border-b-2 py-3 text-left text-xs font-semibold text-slate-500 aria-[current=step]:border-blue-700 aria-[current=step]:text-blue-700 sm:text-sm"
                 aria-current={step === i ? "step" : undefined}
                 disabled={i >= step || busy}
                 onClick={() => move(i)}
@@ -332,7 +332,7 @@ export function SavingsProgramsManager({
                 <span
                   className={
                     "grid size-7 shrink-0 place-items-center rounded-full " +
-                    (i <= step ? "bg-teal-900 text-white" : "bg-slate-200")
+                    (i <= step ? "bg-blue-700 text-white" : "bg-slate-200")
                   }
                 >
                   {i < step ? <Check size={15} /> : i + 1}
@@ -367,7 +367,7 @@ export function SavingsProgramsManager({
                       type="button"
                       key={k}
                       aria-pressed={p.program_type === k}
-                      className="rounded-xl border p-4 text-left hover:border-teal-700 aria-pressed:border-teal-800 aria-pressed:bg-teal-50 aria-pressed:ring-1 aria-pressed:ring-teal-800"
+                      className="rounded-xl border p-4 text-left hover:border-blue-700 aria-pressed:border-blue-800 aria-pressed:bg-blue-50 aria-pressed:ring-1 aria-pressed:ring-blue-800"
                       onClick={() =>
                         patch({
                           program_type: k,
@@ -376,7 +376,7 @@ export function SavingsProgramsManager({
                         })
                       }
                     >
-                      <Icon size={20} className="mb-3 text-teal-800" />
+                      <Icon size={20} className="mb-3 text-blue-800" />
                       <span className="block text-sm font-semibold">
                         {formats[k]}
                       </span>
@@ -625,7 +625,7 @@ export function SavingsProgramsManager({
               <Button
                 disabled={busy}
                 type="submit"
-                className="bg-teal-900 text-white hover:bg-teal-800"
+                className="bg-blue-700 text-white hover:bg-blue-800"
               >
                 {step < 3
                   ? "Continue"
@@ -654,7 +654,7 @@ export function SavingsProgramsManager({
     <section data-savings-flow="" className="space-y-6 text-slate-900">
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <p className="mb-2 text-xs font-semibold uppercase tracking-widest text-teal-800">
+          <p className="mb-2 text-xs font-semibold uppercase tracking-widest text-blue-800">
             Cooperative savings
           </p>
           <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
@@ -662,29 +662,13 @@ export function SavingsProgramsManager({
           </h1>
         </div>
         <Button
-          className="bg-teal-900 text-white hover:bg-teal-800"
+          className="bg-blue-700 text-white hover:bg-blue-800"
           onClick={() => start()}
         >
           <Plus size={17} />
           Create programme
         </Button>
       </header>
-      <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm font-medium text-teal-800">
-        {[
-          ["Member savings", "member-savings"],
-          ["Programme requests", "savings-requests"],
-          ["Personal withdrawals", "withdrawal-requests"],
-        ].map(([name, path]) => (
-          <Link
-            key={path}
-            href={"/auth/cooperative/" + path}
-            className="flex items-center gap-1"
-          >
-            {name}
-            <ChevronRight size={14} />
-          </Link>
-        ))}
-      </div>
       {!data || error ? (
         <div className="rounded-xl border bg-white p-8">
           {error ? (
@@ -760,7 +744,7 @@ export function SavingsProgramsManager({
           )}
           {shown.length === 0 && (
             <div className="rounded-2xl border bg-white p-9 text-center">
-              <Wallet className="mx-auto mb-4 text-teal-800" />
+              <Wallet className="mx-auto mb-4 text-blue-800" />
               <h2 className="font-semibold">
                 {rows.length
                   ? "No matching programmes"
@@ -782,7 +766,7 @@ export function SavingsProgramsManager({
                 <h2 className="min-w-0 break-words text-lg font-semibold">
                   {r.program_name}
                 </h2>
-                <span className="rounded-full bg-teal-50 px-3 py-1 text-xs font-medium text-teal-900">
+                <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-medium text-blue-700">
                   {programmeStatus(r)}
                 </span>
               </div>
@@ -815,7 +799,7 @@ export function SavingsProgramsManager({
                     Group target · {money(+r.total_contributions_target)}
                   </p>
                   <progress
-                    className="h-2 w-full accent-teal-800"
+                    className="h-2 w-full accent-blue-800"
                     aria-label="Target progress"
                     max={r.total_contributions_target}
                     value={r.total_contributions_actual}
