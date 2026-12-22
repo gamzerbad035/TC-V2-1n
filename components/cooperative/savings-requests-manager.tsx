@@ -368,16 +368,18 @@ export function SavingsRequestsManager({
                   <Clock className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
                   <h3 className="text-lg font-medium">No pending requests</h3>
                   <p className="text-sm text-muted-foreground">
-                    All requests have been reviewed
+                    {query
+                      ? "Try another member or programme."
+                      : "All requests have been reviewed."}
                   </p>
                 </div>
               ) : (
                 pendingRequests.map((request) => (
                   <div
                     key={request.id}
-                    className="flex items-center justify-between p-4 border rounded-lg hover:bg-muted/50"
+                    className="flex flex-col items-stretch gap-3 p-3 border rounded-lg sm:flex-row sm:items-center sm:justify-between hover:bg-muted/50"
                   >
-                    <div className="flex items-start gap-4 flex-1">
+                    <div className="flex min-w-0 items-start gap-3 flex-1 [overflow-wrap:anywhere]">
                       <div
                         className={`w-10 h-10 rounded-full flex items-center justify-center ${
                           request.request_type === "contribution"
@@ -392,7 +394,7 @@ export function SavingsRequestsManager({
                         )}
                       </div>
                       <div className="flex-1 min-w-0">
-                        <div className="flex items-start justify-between gap-4">
+                        <div className="flex flex-wrap items-start justify-between gap-2">
                           <div>
                             <p className="font-medium">
                               {request.member?.full_name ||
@@ -468,9 +470,9 @@ export function SavingsRequestsManager({
                 reviewedRequests.map((request) => (
                   <div
                     key={request.id}
-                    className="flex items-center justify-between p-4 border rounded-lg"
+                    className="flex flex-col items-stretch gap-3 p-3 border rounded-lg sm:flex-row sm:items-center sm:justify-between"
                   >
-                    <div className="flex items-start gap-4 flex-1">
+                    <div className="flex min-w-0 items-start gap-3 flex-1 [overflow-wrap:anywhere]">
                       <div
                         className={`w-10 h-10 rounded-full flex items-center justify-center ${
                           request.request_type === "contribution"
@@ -485,7 +487,7 @@ export function SavingsRequestsManager({
                         )}
                       </div>
                       <div className="flex-1">
-                        <div className="flex items-start justify-between gap-4">
+                        <div className="flex flex-wrap items-start justify-between gap-2">
                           <div>
                             <p className="font-medium">
                               {request.member?.full_name ||
@@ -540,9 +542,9 @@ export function SavingsRequestsManager({
           if (!processing) setReviewDialogOpen(v);
         }}
       >
-        <DialogContent className="max-w-2xl">
+        <DialogContent className="max-w-2xl max-h-[90dvh] overflow-y-auto [overflow-wrap:anywhere]">
           <DialogHeader>
-            <DialogTitle>Review Savings Request</DialogTitle>
+            <DialogTitle>Review programme request</DialogTitle>
             <DialogDescription>
               {selectedRequest?.request_type === "withdrawal"
                 ? "Approval moves this amount from programme savings to the member wallet immediately."
@@ -555,7 +557,7 @@ export function SavingsRequestsManager({
               {/* Member Info */}
               <div className="bg-muted p-4 rounded-lg space-y-2">
                 <h4 className="font-semibold text-sm">Member Information</h4>
-                <div className="grid grid-cols-2 gap-2 text-sm">
+                <div className="grid gap-2 text-sm sm:grid-cols-2">
                   <div>
                     <p className="text-muted-foreground">Name</p>
                     <p className="font-medium">

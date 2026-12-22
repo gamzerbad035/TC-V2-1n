@@ -95,7 +95,7 @@ export function MemberSavings({
   const { requestPassword, passwordDialog } = useActionPassword();
   const [savingsPlans, setSavingsPlans] = useState<SavingsPlan[]>([]);
   const [loading, setLoading] = useState(true);
-  const [requestsReady, ready] = useState(false);
+  const [requestsReady, setRequestsReady] = useState(false);
   const [reason, setReason] = useState("");
   const busy = useRef(false);
   const [loadError, setLoadError] = useState("");
@@ -119,6 +119,7 @@ export function MemberSavings({
   }, []);
 
   const fetchSavingsPlans = async () => {
+    setLoading(true);
     setLoadError("");
     try {
       const res = await fetch("/api/member/savings", {
@@ -140,7 +141,7 @@ export function MemberSavings({
   };
 
   const fetchWithdrawalRequests = async () => {
-    ready(false);
+    setRequestsReady(false);
     setRequestsError("");
     try {
       const res = await fetch("/api/member/withdrawal-requests", {
@@ -152,9 +153,10 @@ export function MemberSavings({
         throw Error("Release requests could not be loaded.");
       if (res.ok) {
         setWithdrawalRequests(data.requests);
-        ready(true);
+        setRequestsReady(true);
       }
     } catch (error) {
+      setWithdrawalRequests([]);
       setRequestsError(
         "Release requests could not be loaded. Retry before requesting another release.",
       );
@@ -590,7 +592,7 @@ export function MemberSavings({
                     )}
                   </div>
                 </CardContent>
-                <CardFooter className="flex flex-wrap gap-2 pt-0">
+                <CardFooter className="flex flex-wrap gap-2 pt-0 [&_button]:min-h-9 [&_button]:h-auto [&_button]:whitespace-normal">
                   <Button
                     size="sm"
                     variant="outline"

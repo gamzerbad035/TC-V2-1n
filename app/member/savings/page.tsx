@@ -161,20 +161,20 @@ export default function MemberSavingsPage() {
         )}
         <section
           aria-label="Savings balances"
-          className="mb-6 grid overflow-hidden rounded-2xl border bg-white sm:grid-cols-2 xl:grid-cols-4"
+          className="mb-6 grid grid-cols-2 overflow-hidden rounded-2xl border border-slate-200 bg-white xl:grid-cols-4"
         >
           {(
             [
               ["Total saved", combined],
               ["Personal goals", summary?.personal],
-              ["Cooperative programmes", summary?.programme],
+              ["Programmes", summary?.programme],
               ["Available in wallet", walletBalance],
             ] as const
           ).map(([label, value], i) => (
             <div
               key={label}
               className={
-                "min-w-0 p-4 sm:p-5 " +
+                "min-w-0 p-3 sm:p-5 " +
                 (i === 0
                   ? "bg-blue-700 text-white"
                   : i === 3
@@ -183,18 +183,16 @@ export default function MemberSavingsPage() {
               }
             >
               <p className="text-xs font-medium">{label}</p>
-              <p className="mt-1 break-words text-xl font-semibold tabular-nums">
+              <p className="mt-1 break-words text-base font-semibold tabular-nums sm:text-xl">
                 {amount(value)}
               </p>
               {i === 0 && (
                 <p className="mt-1 text-xs text-blue-100">
-                  Includes locked and reserved savings
+                  Includes reserved funds
                 </p>
               )}
               {i === 3 && (
-                <p className="mt-1 text-xs text-blue-800">
-                  Separate from savings
-                </p>
+                <p className="mt-1 text-xs text-blue-800">Outside savings</p>
               )}
             </div>
           ))}

@@ -69,7 +69,7 @@ export async function GET() {
       .select(
         `
         id,
-        enrolled_amount,
+        enrolled_amount,member_id,
         savings_programs:program_id (
           id,
           program_name
@@ -93,9 +93,11 @@ export async function GET() {
       const enrollment =
         record?.member_id === request.member_id ? record : null;
 
+      const related = enrollment?.savings_programs;
+      const programme = Array.isArray(related) ? related[0] : related;
       return {
         ...request,
-        verified: !!member && !!enrollment && !!enrollment.savings_programs,
+        verified: !!member && !!enrollment && !!programme,
         member: member
           ? {
               id: member.id,
@@ -123,7 +125,7 @@ export async function GET() {
         enrollment: enrollment
           ? {
               current_balance: enrollment.enrolled_amount ?? null,
-              savings_program: enrollment.savings_programs || {
+              savings_program: programme || {
                 program_name: "Programme unavailable",
               },
             }
