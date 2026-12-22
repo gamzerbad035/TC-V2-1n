@@ -254,7 +254,8 @@ test("cooperative product edits persist annual rates and interest-free loans wit
   globalThis.__loanProduct = state;
   const mocks = {
     "next/server": `export const NextResponse={json:(b,o)=>Response.json(b,o)}`,
-    "@/lib/console/server": `export async function cooperativeActor(){return globalThis.__loanProduct.actor}export async function recordAdminEvent(){}`,
+    "@/lib/staff-owner": `export async function staffOwner(){return globalThis.__loanProduct.actor}`,
+    "@/lib/console/server": `export async function recordAdminEvent(){}`,
     "@/lib/supabase/server": `export function createAdminClient(){return {from(table){const s=globalThis.__loanProduct;let payload;const q={insert:v=>{payload=v;s.writes.push([table,v]);return q},update:v=>{payload=v;s.writes.push([table,v]);return q},select:()=>q,eq:(k,v)=>{s.filters.push([table,k,v]);return q},single:async()=>({data:{id:'product-a',...payload},error:null}),maybeSingle:async()=>({data:{id:'product-a',...payload},error:null})};return q}}}`,
   };
   const { POST } = await bundle(
@@ -267,6 +268,7 @@ test("cooperative product edits persist annual rates and interest-free loans wit
   );
   const body = {
     name: "Business support",
+    images: ["/api/upload?photo=old"],
     interest_rate: 12,
     interest_type: "flat",
     min_amount: 1000,
@@ -285,6 +287,7 @@ test("cooperative product edits persist annual rates and interest-free loans wit
   assert.equal((await POST(req(body))).status, 200);
   assert.equal(state.writes[0][1].organization_id, "org-a");
   assert.equal(state.writes[0][1].num_guarantors_required, 0);
+  assert.equal("images" in state.writes[0][1], false);
   assert.equal(
     (
       await PUT(req({ ...body, interest_rate: 0, interest_type: "fixed" }), {
@@ -306,7 +309,13 @@ test("cooperative product edits persist annual rates and interest-free loans wit
     (await POST(req({ ...body, interest_type: "compound" }))).status,
     400,
   );
-  assert.ok(state.writes.every(([table]) => table === "loan_types"));
+  assert.ok(
+    state.writes.every(
+      ([table, payload]) => table === "loan_types" && !("images" in payload),
+    ),
+  );
+  state.actor = null;
+  assert.equal((await POST(req(body))).status, 403);
 });
 
 test("canonical and legacy approval routes share owner checks and only acknowledge confirmed decisions", async () => {
@@ -503,5 +512,82 @@ test("product photo uploads require ownership, re-encode real images and scope r
     );
   } finally {
     delete globalThis.__photoTest;
+  }
+});
+
+test("only the lending workspace serves loan setup, with no upload or gallery in the application", async () => {
+  const read = (path) => readFileSync(root + path, "utf8");
+  const legacy = await bundle(
+    "export {default} from './app/auth/cooperative/loan-types/page'",
+    {
+      "next/navigation":
+        "export function redirect(path) { throw new Error(path) }",
+    },
+  );
+  assert.throws(() => legacy.default(), { message: "/loans" });
+  const nav = read("components/cooperative/cooperative-nav.tsx");
+  assert.match(nav, /path: "\/loans"/);
+  assert.doesNotMatch(nav, /\/loan-types|products & services/i);
+  const desk = read("components/loans/loan-desk.tsx");
+  assert.match(desk, /\/loans\?view=rules/);
+  for (const file of [
+    "components/loans/lending-rules.tsx",
+    "components/loans/loan-desk.tsx",
+    "components/member/multi-step-loan-application.tsx",
+    "app/member/loans/page.tsx",
+  ]) {
+    assert.doesNotMatch(
+      read(file),
+      /productgallery|loan products|other services|type="file"|\/api\/upload|\.images\b|product photos/i,
+      file,
+    );
+  }
+  assert.doesNotMatch(
+    read("app/member/services/page.tsx"),
+    /loanTypes|loan-products|loan\.images/,
+  );
+  assert.doesNotMatch(
+    read("components/cooperative/member-services-manager.tsx"),
+    /loan-types|loanForm|loanImages/,
+  );
+  assert.doesNotMatch(
+    read("components/cooperative/applications-manager.tsx"),
+    /loans\/review/,
+  );
+});
+
+test("member loan terms require active rules from the signed cooperative and exclude legacy photo fields", async () => {
+  const calls = [];
+  globalThis.__memberRules = calls;
+  try {
+    const { GET } = await bundle(
+      "export {GET} from './app/api/member/loan-types/route'",
+      {
+        "next/server":
+          "export const NextResponse={json:(b,o)=>Response.json(b,o)}",
+        "@/lib/member-auth":
+          "export async function getMemberSession(){return {organizationId:'org-a'}}",
+        "@/lib/supabase/server": `export function createAdminClient(){
+        return {from(table) {
+          const q = {
+            select(fields) {globalThis.__memberRules.push([table,fields]);return q},
+            eq(k,v) {globalThis.__memberRules.push([k,v]);return q},
+            async order() {return {data:[],error:null}}
+          }; return q
+        }}
+      }`,
+      },
+    );
+    const response = await GET();
+    assert.equal(response.status, 200);
+    assert.deepEqual((await response.json()).loanTypes, []);
+    assert.equal(calls[0][0], "loan_types");
+    assert.doesNotMatch(calls[0][1], /\*|image|photo/);
+    assert.deepEqual(calls.slice(1), [
+      ["organization_id", "org-a"],
+      ["status", "active"],
+    ]);
+  } finally {
+    delete globalThis.__memberRules;
   }
 });

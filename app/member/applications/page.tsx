@@ -122,7 +122,7 @@ export default function MemberApplicationsPage() {
             className="mt-2 inline-flex text-sm font-medium text-blue-700"
             href="/member/services"
           >
-            Browse cooperative offers →
+            Services and savings →
           </WorkspaceLink>
         </div>
 
@@ -256,6 +256,9 @@ function ApplicationsList({
                   <p className="mt-3 text-sm whitespace-pre-wrap">
                     {app.purpose}
                   </p>
+                )}
+                {app.type === "loan" && (
+                  <WorkspaceLink className="mt-3 inline-flex text-sm font-medium text-blue-700" href="/member/loans">Open My loans →</WorkspaceLink>
                 )}
                 {app.type === "service" && (
                   <div className="mt-3">

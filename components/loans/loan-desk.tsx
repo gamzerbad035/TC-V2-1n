@@ -7,6 +7,7 @@ import {
   RefreshCw,
   ArrowUpRight,
   ShieldCheck,
+  SlidersHorizontal,
 } from "lucide-react";
 import Link from "@/components/shared/navigation-link";
 import { Button } from "@/components/ui/button";
@@ -238,9 +239,11 @@ type Run = (a: Action, label: string) => Promise<void>;
 export function LoanDesk({
   owner = false,
   refresh = 0,
+  intake = "unknown",
 }: {
   owner?: boolean;
   refresh?: number;
+  intake?: "open" | "closed" | "unknown";
 }) {
   const url = owner
     ? "/api/cooperative/loan-management"
@@ -371,11 +374,11 @@ export function LoanDesk({
           </div>
           <div className="flex flex-wrap items-center gap-4 text-sm font-medium text-blue-800">
             <Link
-              href="/auth/cooperative/loan-types"
-              className="inline-flex items-center gap-1"
+              href="/auth/cooperative/loans?view=rules"
+              className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-[#092963] hover:bg-blue-50"
             >
-              Products & rules
-              <ArrowUpRight className="size-4" />
+              <SlidersHorizontal className="size-4" />
+              Lending rules
             </Link>
             <Link
               href="/auth/cooperative/reports"
@@ -386,6 +389,28 @@ export function LoanDesk({
             </Link>
           </div>
         </header>
+      )}
+      {owner && intake !== "open" && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-blue-100 bg-blue-50 p-4 text-sm text-[#092963]">
+          <div>
+            <h2 className="font-semibold">
+              {intake === "closed"
+                ? "New loan applications are closed"
+                : "Application status unavailable"}
+            </h2>
+            <p className="mt-1 text-slate-600">
+              {intake === "closed"
+                ? "Set the loan limits, interest and eligibility rules before accepting applications."
+                : "Check your lending rules to see which terms are open to members."}
+            </p>
+          </div>
+          <Link
+            href="/auth/cooperative/loans?view=rules"
+            className="rounded-xl bg-[#0055e7] px-4 py-2.5 font-medium text-white hover:bg-blue-800"
+          >
+            {intake === "closed" ? "Set lending rules" : "Check rules"}
+          </Link>
+        </div>
       )}
       {data.guarantees.length > 0 && (
         <section className="space-y-3 rounded-2xl border border-blue-200 bg-blue-50 p-4">
@@ -506,7 +531,7 @@ export function LoanDesk({
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder={
-                  owner ? "Member or reference" : "Product or reference"
+                  owner ? "Member or reference" : "Loan type or reference"
                 }
               />
             </div>
@@ -529,7 +554,7 @@ export function LoanDesk({
                       "Reference",
                       "Member number",
                       "Name",
-                      "Product",
+                      "Loan type",
                       "Stage",
                       "Principal",
                       "Total",
@@ -601,8 +626,10 @@ export function LoanDesk({
               {all.length
                 ? "Choose another stage or clear your search."
                 : owner
-                  ? "Check your product terms and eligibility rules. New applications will appear here for review."
-                  : "Choose Apply for a loan to check eligibility and see repayment estimates."}
+                  ? "When members apply, their requests will appear here for review."
+                  : intake === "open"
+                    ? "Choose Apply for a loan to check eligibility and see repayment estimates."
+                    : "Your applications and repayment history will appear here."}
             </p>
           </div>
         )}
@@ -781,7 +808,7 @@ function LoanPanel({
     download("Loan-" + l.id, [
       [
         "Member",
-        "Product",
+        "Loan type",
         "Reference",
         "Status",
         "Principal",

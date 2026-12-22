@@ -121,7 +121,7 @@ export function productQuote(
     feeRate > 100 ||
     Math.abs(feeRate * 100 - Math.round(feeRate * 100)) > 0.000001
   )
-    throw Error("Invalid product terms");
+    throw Error("Invalid loan terms");
   const base = annualFlatLoanQuote(principal, rate, months);
   const capital = Math.round(principal * 100);
   const fee = Number(

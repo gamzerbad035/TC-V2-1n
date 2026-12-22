@@ -34,7 +34,7 @@ const plans: Plan[] = [
     members: "Up to 500 members",
     features: [
       "All Basic features",
-      "Unlimited savings & loan products",
+      "Unlimited savings programmes and loan types",
       "500 member SMS units per month",
       "Advanced reporting & analytics",
       "Up to 5 admin users",

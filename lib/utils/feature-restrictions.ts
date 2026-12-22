@@ -160,7 +160,7 @@ export function canAccessFeature(
       if (tier === "trial" || tier === "basic") {
         return {
           hasAccess: false,
-          reason: "Unlimited savings & loan products available on Standard plan and above",
+          reason: "Unlimited savings programmes and loan types available on Standard plan and above",
           upgradeRequired: true,
           requiredTier: "standard",
         }

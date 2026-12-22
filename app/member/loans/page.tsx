@@ -59,9 +59,7 @@ export default function MemberLoansPage() {
 
       if (!typesRes.ok || typesData.error) {
         console.error("Loan types error:", typesData.error);
-        setError(
-          "Your cooperative’s loan products could not be loaded. Please retry.",
-        );
+        setError("Loan terms could not be loaded. Please retry.");
       }
 
       setMember(loansData.member);
@@ -71,18 +69,15 @@ export default function MemberLoansPage() {
       setLoanTypes(availableTypes);
       if (!handledOffer.current && typesRes.ok && !typesData.error) {
         handledOffer.current = true;
-        const product = new URLSearchParams(window.location.search).get(
-          "product",
-        );
+        const params = new URLSearchParams(window.location.search);
+        const product = params.get("type") || params.get("product");
         if (product) {
           if (availableTypes.some((type: any) => type.id === product)) {
             setInitialLoanTypeId(product);
             if (["active", "approved"].includes(loansData.member?.status))
               setApplyDialogOpen(true);
-          } else {
-            setError(
-              "This loan offer is no longer available from your cooperative. Choose a current product.",
-            );
+          } else if (availableTypes.length) {
+            setError("These loan terms are no longer available.");
           }
         }
       }
@@ -144,33 +139,35 @@ export default function MemberLoansPage() {
               Check wallet balance →
             </WorkspaceLink>
           </div>
-          <Dialog open={applyDialogOpen} onOpenChange={setApplyDialogOpen}>
-            <DialogTrigger asChild>
-              <Button disabled={!canApplyForLoan || loanTypes.length === 0}>
-                <Plus className="mr-2 h-4 w-4" />
-                Apply for a loan
-              </Button>
-            </DialogTrigger>
-            <DialogContent className="max-h-[92dvh] overflow-y-auto rounded-2xl bg-white p-3 sm:max-w-3xl sm:p-6 [&>*]:min-w-0 max-sm:[&_[data-slot=card-content]]:px-3 max-sm:[&_[data-slot=card-header]]:px-3 max-sm:[&_[data-slot=card-footer]]:px-3">
-              <DialogHeader>
-                <DialogTitle>Loan application</DialogTitle>
-                <DialogDescription>
-                  Provide the details your cooperative needs to review your
-                  request. Approval does not confirm a payout.
-                </DialogDescription>
-              </DialogHeader>
-              <MultiStepLoanApplication
-                key={initialLoanTypeId || "new-loan"}
-                initialLoanTypeId={initialLoanTypeId}
-                loanTypes={loanTypes}
-                memberName={member.full_name || "Member"}
-                onSuccess={() => {
-                  setApplyDialogOpen(false);
-                  void fetchData();
-                }}
-              />
-            </DialogContent>
-          </Dialog>
+          {canApplyForLoan && loanTypes.length > 0 && (
+            <Dialog open={applyDialogOpen} onOpenChange={setApplyDialogOpen}>
+              <DialogTrigger asChild>
+                <Button>
+                  <Plus className="mr-2 h-4 w-4" />
+                  Apply for a loan
+                </Button>
+              </DialogTrigger>
+              <DialogContent className="max-h-[92dvh] overflow-y-auto rounded-2xl bg-white p-3 sm:max-w-3xl sm:p-6 [&>*]:min-w-0 max-sm:[&_[data-slot=card-content]]:px-3 max-sm:[&_[data-slot=card-header]]:px-3 max-sm:[&_[data-slot=card-footer]]:px-3">
+                <DialogHeader>
+                  <DialogTitle>Loan application</DialogTitle>
+                  <DialogDescription>
+                    Provide the details your cooperative needs to review your
+                    request. Approval does not confirm a payout.
+                  </DialogDescription>
+                </DialogHeader>
+                <MultiStepLoanApplication
+                  key={initialLoanTypeId || "new-loan"}
+                  initialLoanTypeId={initialLoanTypeId}
+                  loanTypes={loanTypes}
+                  memberName={member.full_name || "Member"}
+                  onSuccess={() => {
+                    setApplyDialogOpen(false);
+                    void fetchData();
+                  }}
+                />
+              </DialogContent>
+            </Dialog>
+          )}
         </div>
 
         {error && (
@@ -203,18 +200,23 @@ export default function MemberLoansPage() {
           </Alert>
         )}
 
-        {loanTypes.length === 0 && !loading && !error && (
+        {canApplyForLoan && loanTypes.length === 0 && !loading && !error && (
           <Alert className="mb-6">
             <AlertTriangle className="h-4 w-4" />
-            <AlertTitle>No Loan Types Available</AlertTitle>
+            <AlertTitle>New loan applications are closed</AlertTitle>
             <AlertDescription>
-              Your cooperative has not set up any loan types yet. Please contact
-              your administrator.
+              Your cooperative is not accepting new applications right now. You
+              can still manage existing loans and repayments below.
             </AlertDescription>
           </Alert>
         )}
 
-        {canApplyForLoan && <LoanDesk refresh={refresh} />}
+        {canApplyForLoan && (
+          <LoanDesk
+            refresh={refresh}
+            intake={loanTypes.length ? "open" : "closed"}
+          />
+        )}
       </main>
     </div>
   );

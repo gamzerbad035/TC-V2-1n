@@ -422,6 +422,8 @@ test("member offer catalogue reads cooperative programmes and removes credential
   assert.equal(data.member.password_hash, undefined);
   assert.equal(data.member.temporary_password, undefined);
   assert.equal(data.savingsPrograms[0].min_contribution, 10);
+  assert.equal("loanTypes" in data, false);
+  assert.ok(!s.calls.some(([table]) => table === "loan_types"));
   assert.ok(
     s.calls.some(
       ([table, k, v]) =>

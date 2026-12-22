@@ -1,12 +1,12 @@
 # Cooperative service applications
 
-Members open Cooperative offers → Other services → Apply Now. The application loads their saved name, member ID, phone and address. Only genuinely missing contact fields block submission, with a profile link and Refresh details action. Occupation is optional in account setup; generic services no longer demand occupation, birth date or payout bank details. Dedicated loan applications retain their own lending checks.
+Members open Cooperative offers → Services → Apply Now. The application loads their saved name, member ID, phone and address. Only genuinely missing contact fields block submission, with a profile link and Refresh details action. Occupation is optional in account setup; generic services no longer demand occupation, birth date or payout bank details. Dedicated loan applications retain their own lending checks.
 
 Each application requires a purpose (10–2,000 characters), a valid preferred service date from today in Africa/Lagos, and explicit confirmation of the details and requirements. When an offer sets min/max amounts, a positive amount within those limits is required. General service applications do not debit wallets.
 
-Cooperative owners configure up to 10 required questions in Products & services → service editor. Members answer all configured questions. The API checks the questions still match the current configuration, rejects blank/oversized answers and stores the actual question text with each answer. Eligibility and instructions save using the canonical database fields.
+Cooperative owners configure up to 10 required questions in Member services → Manage services. Members answer all configured questions. The API checks the questions still match the current configuration, rejects blank/oversized answers and stores the actual question text with each answer. Eligibility and instructions save using the canonical database fields.
 
-Each application preserves contact details and service terms at submission alongside the requested date and confirmation time. Historical applications remain readable without invented answers. Both the member's Applications page and the cooperative's Applications page show the purpose, answers and date. The cooperative review dialog includes those details; rejection requires a reason that is also visible to the member. Review notifications appear in-app.
+Each application preserves contact details and service terms at submission alongside the requested date and confirmation time. Historical applications remain readable without invented answers. Both the member's Applications page and the cooperative's Member services page show the purpose, answers and date. The cooperative review dialog includes those details; rejection requires a reason that is also visible to the member. Review notifications appear in-app.
 
 All identities come from the verified session. Service configuration and final review require the native cooperative owner. Reads/updates include the current cooperative scope and editable fields are explicitly allowed. Removing a service archives it, preserving application history.
 

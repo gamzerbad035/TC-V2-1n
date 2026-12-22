@@ -281,9 +281,9 @@ export default function MemberDashboardPage() {
                 />
               ) : (
                 <Task
-                  href="/member/services"
-                  title="Explore cooperative offers"
-                  detail="View loans, savings and services."
+                  href="/member/loans"
+                  title="My loans"
+                  detail="Check loan terms and follow your applications."
                 />
               )}
             </div>
@@ -574,8 +574,8 @@ function SavingsBreakdown({
           </p>
         )}
       </div>
-      <Link href="/member/services" className="fy-primary fy-ghost">
-        Browse offers <ArrowRight size={15} />
+      <Link href="/member/savings?tab=programmes" className="fy-primary fy-ghost">
+        Savings programmes <ArrowRight size={15} />
       </Link>
     </section>
   );

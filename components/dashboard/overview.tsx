@@ -172,7 +172,7 @@ export function CooperativeOverview({
           label="Active loans"
           value={s.activeLoans ?? "Unavailable"}
           note="Active and disbursed"
-          href={root + "/applications"}
+          href={root + "/loans"}
         />
         <StatCard
           area="s4"
@@ -198,7 +198,7 @@ export function CooperativeOverview({
               icon: UserCheck,
             },
             {
-              label: "Applications",
+              label: "Service requests",
               count: s.pendingApplications,
               href: "/applications",
               icon: FileText,
@@ -224,7 +224,7 @@ export function CooperativeOverview({
               ? "Review members"
               : s.pendingApplications
                 ? "Review requests"
-                : "View applications"}
+                : "View service requests"}
             <ArrowRight size={15} />
           </Link>
         </section>
