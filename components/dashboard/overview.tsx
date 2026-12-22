@@ -168,6 +168,7 @@ export function CooperativeOverview({
       icon: PiggyBank,
     },
     { path: "/loans", label: "Loan management", icon: CreditCard },
+    { path: "/operations", label: "Cooperative operations", icon: Users },
     { path: "/inbox", label: "Inbox", icon: Inbox },
     ...(staffSubscriptionActive(org)
       ? [

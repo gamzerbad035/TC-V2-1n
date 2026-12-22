@@ -18,6 +18,7 @@ import {
 import { useEffect, useState } from "react";
 import {
   LayoutDashboard,
+  Landmark,
   Users,
   Wallet,
   CreditCard,
@@ -86,6 +87,12 @@ const links = [
     path: "/member-savings",
     label: "Member savings",
     icon: PiggyBank,
+    group: "Finance",
+  },
+  {
+    path: "/operations",
+    label: "Cooperative operations",
+    icon: Landmark,
     group: "Finance",
   },
   {
@@ -212,15 +219,17 @@ export function CooperativeNav({
   const matches = links.filter((l) =>
     (
       l.label +
-      (l.path === "/deposits"
-        ? " deposits payments"
-        : l.path === "/member-savings"
-          ? " savings programmes enrolments enrollments personal withdrawals programme withdrawals savings requests goals schedules"
-          : l.path === "/loans"
-            ? " lending rules applications eligibility repayments guarantors"
-            : l.path === "/applications"
-              ? " service applications"
-              : "")
+      (l.path === "/operations"
+        ? " share capital dividend payroll contributions welfare fund accounts journal AGM meetings surplus"
+        : l.path === "/deposits"
+          ? " deposits payments"
+          : l.path === "/member-savings"
+            ? " savings programmes enrolments enrollments personal withdrawals programme withdrawals savings requests goals schedules"
+            : l.path === "/loans"
+              ? " lending rules applications eligibility repayments guarantors"
+              : l.path === "/applications"
+                ? " service applications"
+                : "")
     )
       .toLowerCase()
       .includes(filter.trim().toLowerCase()),
