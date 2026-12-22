@@ -15,7 +15,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+
 import { AvailableSavingsPrograms } from "./available-savings-programs";
 import { useMemberRequestKey } from "@/lib/member-request-key";
 import { releaseTime, programmeDate, intervals } from "@/lib/programme-terms";
@@ -80,12 +80,8 @@ interface Props {
   initialProgramId?: string;
   walletAvailable?: boolean;
   onWalletUpdate?: () => void;
-  memberBankDetails?: {
-    bank_account_number?: string;
-    bank_account_name?: string;
-    bank_code?: string;
-    bank_name?: string;
-  };
+  browse?: boolean;
+  onBrowseChange?: (browse: boolean) => void;
 }
 export function MemberSavingsDashboard({
   memberId,
@@ -94,10 +90,13 @@ export function MemberSavingsDashboard({
   initialProgramId = "",
   walletAvailable = true,
   onWalletUpdate,
+  browse,
+  onBrowseChange,
 }: Props) {
   const { requestPassword, passwordDialog } = useActionPassword();
   const router = useRouter();
-  const [tab, setTab] = useState(initialProgramId ? "available" : "");
+  const [localBrowse, setLocalBrowse] = useState(!!initialProgramId);
+  const setBrowse = onBrowseChange ?? setLocalBrowse;
   const [enrollments, setEnrollments] = useState<Enrollment[] | null>(null);
   const [loadError, setLoadError] = useState("");
   const [selected, setSelected] = useState<Enrollment | null>(null);
@@ -225,29 +224,6 @@ export function MemberSavingsDashboard({
     <div data-savings-flow="" className="space-y-5">
       {passwordDialog}
 
-      <div className="grid gap-4 rounded-2xl bg-teal-950 p-5 text-white sm:grid-cols-2 sm:p-6">
-        <div>
-          <p className="text-sm text-teal-100">Programme savings</p>
-          <p className="mt-2 break-words text-2xl font-semibold">
-            {loadError
-              ? "Unavailable"
-              : enrollments
-                ? memberMoney(
-                    enrollments.reduce(
-                      (sum, r) => sum + Number(r.enrolled_amount),
-                      0,
-                    ),
-                  )
-                : "…"}
-          </p>
-        </div>
-        <div className="border-t border-white/20 pt-4 sm:border-l sm:border-t-0 sm:pl-6 sm:pt-0">
-          <p className="text-sm text-teal-100">Available in wallet</p>
-          <p className="mt-2 break-words text-2xl font-semibold">
-            {walletAvailable ? memberMoney(walletBalance) : "Unavailable"}
-          </p>
-        </div>
-      </div>
       {requestNotice && (
         <p
           role="status"
@@ -272,29 +248,21 @@ export function MemberSavingsDashboard({
           </Button>
         </div>
       )}
-      <Tabs
-        value={tab || (enrollments?.length ? "enrolled" : "available")}
-        onValueChange={setTab}
-      >
-        <TabsList className="mb-4 grid h-11 w-full max-w-sm grid-cols-[1fr_1.4fr]">
-          <TabsTrigger value="available">Explore</TabsTrigger>
-          <TabsTrigger value="enrolled">My programmes</TabsTrigger>
-        </TabsList>
-        <TabsContent value="available">
-          <AvailableSavingsPrograms
-            memberId={memberId}
-            organizationId={organizationId}
-            walletBalance={walletBalance}
-            walletAvailable={walletAvailable}
-            initialProgramId={initialProgramId}
-            onViewEnrollment={() => setTab("enrolled")}
-            onEnrollmentSuccess={() => {
-              refresh();
-              setTab("enrolled");
-            }}
-          />
-        </TabsContent>
-        <TabsContent value="enrolled" className="space-y-4">
+      {(browse ?? localBrowse) ? (
+        <AvailableSavingsPrograms
+          memberId={memberId}
+          organizationId={organizationId}
+          walletBalance={walletBalance}
+          walletAvailable={walletAvailable}
+          initialProgramId={initialProgramId}
+          onViewEnrollment={() => setBrowse(false)}
+          onEnrollmentSuccess={() => {
+            refresh();
+            setBrowse(false);
+          }}
+        />
+      ) : (
+        <div className="space-y-4">
           {!enrollments && !loadError && (
             <p role="status">Loading your enrolments…</p>
           )}
@@ -302,7 +270,7 @@ export function MemberSavingsDashboard({
             <Card>
               <CardContent className="space-y-4 py-8 text-center">
                 <p>You have not joined a savings programme yet.</p>
-                <Button onClick={() => setTab("available")}>
+                <Button onClick={() => setBrowse(true)}>
                   Browse programmes
                 </Button>
               </CardContent>
@@ -328,7 +296,7 @@ export function MemberSavingsDashboard({
                     <h3 className="break-words text-lg font-semibold">
                       {p?.program_name || "Programme unavailable"}
                     </h3>
-                    <span className="rounded-full bg-teal-50 px-3 py-1 text-xs font-medium text-teal-900">
+                    <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-medium text-blue-700">
                       {remaining(row) === 0
                         ? "Target reached"
                         : canDeposit(row)
@@ -352,7 +320,7 @@ export function MemberSavingsDashboard({
                     {!!row.target_amount && (
                       <>
                         <progress
-                          className="mt-2 h-2 w-full accent-teal-700"
+                          className="mt-2 h-2 w-full accent-blue-700"
                           aria-label="Personal savings progress"
                           max={row.target_amount}
                           value={row.enrolled_amount}
@@ -404,7 +372,7 @@ export function MemberSavingsDashboard({
                   </div>
                   <div className="flex flex-wrap gap-2">
                     <Button
-                      className="bg-teal-900 text-white hover:bg-teal-800"
+                      className="bg-blue-700 text-white hover:bg-blue-800"
                       disabled={!walletAvailable || !canDeposit(row)}
                       onClick={() => {
                         requestKey.clear();
@@ -464,8 +432,8 @@ export function MemberSavingsDashboard({
                 </article>
               );
             })}
-        </TabsContent>
-      </Tabs>
+        </div>
+      )}
       {withdrawal && (
         <ProgrammeWithdrawal
           key={withdrawal.id}

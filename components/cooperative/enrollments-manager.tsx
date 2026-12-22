@@ -1,4 +1,6 @@
 "use client";
+import { Input } from "@/components/ui/input";
+import { memberMoney } from "@/lib/member-dashboard";
 import { SectionLoading } from "@/components/shared/page-loading";
 
 import { useState, useEffect } from "react";
@@ -27,19 +29,14 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import {
-  Users,
-  TrendingUp,
-  AlertCircle,
-  Filter,
-  Download,
-} from "lucide-react";
+import { Users, TrendingUp, AlertCircle, Filter, Download } from "lucide-react";
 import { toast } from "sonner";
 
 interface Enrollment {
   id: string;
   member_id: string;
   savings_program_id: string;
+  enrolled_amount?: number | null;
   contribution_amount: number;
   contribution_frequency: string;
   total_contributed: number;
@@ -80,6 +77,7 @@ export function EnrollmentsManager() {
   const [stats, setStats] = useState<Stats | null>(null);
   const [loadError, setLoadError] = useState("");
   const [loading, setLoading] = useState(true);
+  const [query, search] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [sortBy, setSortBy] = useState<string>("recent");
 
@@ -124,7 +122,12 @@ export function EnrollmentsManager() {
   const getFilteredEnrollments = () => {
     if (!stats?.enrollments) return [];
 
-    let filtered = stats.enrollments;
+    let filtered = stats.enrollments.filter((row) =>
+      [row.members.full_name, row.members.member_id, row.savings_programs.name]
+        .join(" ")
+        .toLowerCase()
+        .includes(query.toLowerCase().trim()),
+    );
 
     // Filter by status
     if (statusFilter !== "all") {
@@ -139,7 +142,10 @@ export function EnrollmentsManager() {
           new Date(a.enrollment_date).getTime(),
       );
     } else if (sortBy === "contribution") {
-      filtered.sort((a, b) => b.contribution_amount - a.contribution_amount);
+      filtered.sort(
+        (a, b) =>
+          Number(b.enrolled_amount ?? -1) - Number(a.enrolled_amount ?? -1),
+      );
     } else if (sortBy === "contributed") {
       filtered.sort((a, b) => b.total_contributed - a.total_contributed);
     }
@@ -154,26 +160,35 @@ export function EnrollmentsManager() {
         "Member ID",
         "Name",
         "Email",
-        "Program",
-        "Frequency",
-        "Contribution",
+        "Programme",
+        "Current balance (NGN)",
         "Total Contributed",
         "Status",
-        "Next Date",
+        "Date joined",
       ],
       ...enrollments.map((e) => [
         e.members.member_id,
         e.members.full_name,
         e.members.email,
         e.savings_programs.name,
-        e.contribution_frequency,
-        `₦${e.contribution_amount.toLocaleString()}`,
-        `₦${e.total_contributed.toLocaleString()}`,
+        e.enrolled_amount ?? "Unavailable",
+        e.total_contributed,
         e.status,
-        new Date(e.next_contribution_date).toLocaleDateString(),
+        e.enrollment_date
+          ? new Date(e.enrollment_date).toLocaleDateString("en-GB", {
+              timeZone: "Africa/Lagos",
+            })
+          : "",
       ]),
     ]
-      .map((row) => row.map((cell) => `"${cell}"`).join(","))
+      .map((row) =>
+        row
+          .map((cell) => {
+            const value = String(cell ?? "").replaceAll('"', '""');
+            return '"' + (/^\s*[=+@-]/.test(value) ? "'" : "") + value + '"';
+          })
+          .join(","),
+      )
       .join("\n");
 
     const blob = new Blob([csv], { type: "text/csv" });
@@ -214,7 +229,7 @@ export function EnrollmentsManager() {
         <Card>
           <CardHeader className="pb-3">
             <CardTitle className="text-sm font-medium text-muted-foreground">
-              Total Enrollments
+              Total enrolments
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -270,7 +285,7 @@ export function EnrollmentsManager() {
           <div className="flex items-center justify-between">
             <CardTitle className="flex items-center gap-2">
               <Users className="h-5 w-5" />
-              Member Enrollments
+              Member enrolments
             </CardTitle>
             <Button size="sm" variant="outline" onClick={exportEnrollments}>
               <Download className="h-4 w-4 mr-2" />
@@ -279,7 +294,13 @@ export function EnrollmentsManager() {
           </div>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="flex gap-4">
+          <Input
+            value={query}
+            onChange={(e) => search(e.target.value)}
+            aria-label="Find an enrolment"
+            placeholder="Member name, ID or programme"
+          />
+          <div className="flex flex-wrap gap-4">
             <div className="flex-1">
               <Select value={statusFilter} onValueChange={setStatusFilter}>
                 <SelectTrigger>
@@ -304,9 +325,7 @@ export function EnrollmentsManager() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="recent">Most Recent</SelectItem>
-                  <SelectItem value="contribution">
-                    Highest Contribution
-                  </SelectItem>
+                  <SelectItem value="contribution">Highest balance</SelectItem>
                   <SelectItem value="contributed">Most Contributed</SelectItem>
                 </SelectContent>
               </Select>
@@ -317,7 +336,7 @@ export function EnrollmentsManager() {
             <Alert>
               <AlertCircle className="h-4 w-4" />
               <AlertDescription>
-                No enrollments match the selected filters.
+                No enrolments match the selected filters.
               </AlertDescription>
             </Alert>
           ) : (
@@ -326,11 +345,14 @@ export function EnrollmentsManager() {
                 <TableHeader>
                   <TableRow>
                     <TableHead>Member</TableHead>
-                    <TableHead>Program</TableHead>
-                    <TableHead>Frequency</TableHead>
-                    <TableHead className="text-right">Contribution</TableHead>
-                    <TableHead className="text-right">Total</TableHead>
-                    <TableHead>Next Date</TableHead>
+                    <TableHead>Programme</TableHead>
+                    <TableHead className="text-right">
+                      Total contributed
+                    </TableHead>
+                    <TableHead className="text-right">
+                      Current balance
+                    </TableHead>
+                    <TableHead>Date joined</TableHead>
                     <TableHead>Status</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -343,33 +365,33 @@ export function EnrollmentsManager() {
                             {enrollment.members.full_name}
                           </p>
                           <p className="text-sm text-muted-foreground">
-                            {enrollment.members.email}
+                            {enrollment.members.member_id}
                           </p>
                         </div>
                       </TableCell>
                       <TableCell>{enrollment.savings_programs.name}</TableCell>
-                      <TableCell className="capitalize">
-                        {enrollment.contribution_frequency}
-                      </TableCell>
                       <TableCell className="text-right">
-                        ₦{enrollment.contribution_amount.toLocaleString()}
+                        {memberMoney(enrollment.total_contributed)}
                       </TableCell>
                       <TableCell className="text-right font-semibold">
-                        ₦{enrollment.total_contributed.toLocaleString()}
+                        {memberMoney(enrollment.enrolled_amount)}
                       </TableCell>
                       <TableCell>
-                        {enrollment.next_contribution_date
+                        {enrollment.enrollment_date
                           ? new Date(
-                              enrollment.next_contribution_date,
-                            ).toLocaleDateString()
-                          : "Not scheduled"}
+                              enrollment.enrollment_date,
+                            ).toLocaleDateString("en-GB", {
+                              timeZone: "Africa/Lagos",
+                            })
+                          : "—"}
                       </TableCell>
                       <TableCell>
                         <Badge
                           variant={
                             enrollment.status === "active"
                               ? "default"
-                              : enrollment.status === "paused"
+                              : enrollment.status === "paused" ||
+                                  enrollment.status === "completed"
                                 ? "secondary"
                                 : "destructive"
                           }

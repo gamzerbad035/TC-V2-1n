@@ -186,16 +186,20 @@ export function MultiStepLoanApplication({
   const guarantors =
     Number(selectedType?.num_guarantors_required) ||
     (selectedType?.requires_guarantor ? 1 : 0);
-  const totalSteps = 5;
-  const progress = (currentStep / totalSteps) * 100;
 
   const steps = [
-    { number: 1, title: "Loan Details", icon: FileText },
-    { number: 2, title: "Personal Info", icon: Briefcase },
-    { number: 3, title: "Guarantor", icon: Users },
+    { number: 1, title: "Loan details", icon: FileText },
+    { number: 2, title: "Applicant details", icon: Briefcase },
+    {
+      number: 3,
+      title: guarantors === 2 ? "Guarantors" : "Guarantor",
+      icon: Users,
+    },
     { number: 4, title: "Funding", icon: CreditCard },
     { number: 5, title: "Review", icon: CheckCircle },
-  ];
+  ].filter((step) => step.number !== 3 || !selectedType || guarantors > 0);
+  const index = steps.findIndex((step) => step.number === currentStep);
+  const progress = ((index + 1) / steps.length) * 100;
 
   const validateStep = (step: number): boolean => {
     const newErrors: string[] = [];
@@ -307,7 +311,7 @@ export function MultiStepLoanApplication({
           setLoading(false);
         }
       }
-      setCurrentStep((prev) => Math.min(prev + 1, totalSteps));
+      setCurrentStep(steps[index + 1]?.number ?? currentStep);
       document
         .getElementById("loan-progress")
         ?.scrollIntoView({ block: "start" });
@@ -315,7 +319,7 @@ export function MultiStepLoanApplication({
   };
 
   const handleBack = () => {
-    setCurrentStep((prev) => Math.max(prev - 1, 1));
+    setCurrentStep(steps[index - 1]?.number ?? 1);
     setErrors([]);
     document
       .getElementById("loan-progress")
@@ -986,7 +990,7 @@ export function MultiStepLoanApplication({
                 {selectedType?.name || "Loan application"}
               </h3>
               <Badge variant="secondary">
-                Step {currentStep} of {totalSteps}
+                Step {index + 1} of {steps.length}
               </Badge>
             </div>
             <Progress value={progress} className="h-2" />
@@ -1044,7 +1048,7 @@ export function MultiStepLoanApplication({
       {/* Form Card */}
       <Card>
         <CardHeader>
-          <CardTitle>{steps[currentStep - 1].title}</CardTitle>
+          <CardTitle>{steps[index]?.title}</CardTitle>
           <CardDescription>
             {currentStep === 1 &&
               "Provide details about the loan you're applying for"}
@@ -1086,7 +1090,7 @@ export function MultiStepLoanApplication({
             Back
           </Button>
 
-          {currentStep < totalSteps ? (
+          {index < steps.length - 1 ? (
             <Button onClick={handleNext} disabled={loading}>
               {currentStep === 1
                 ? loading

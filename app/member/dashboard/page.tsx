@@ -34,6 +34,7 @@ import {
 } from "@/lib/member-dashboard";
 interface Dashboard {
   testMode?: boolean;
+  pendingGuarantees?: number | null;
   member: { full_name: string; member_id: string; status: string };
   organization: { name: string };
   wallet: { balance: number } | null;
@@ -52,6 +53,7 @@ interface Dashboard {
     balance: number;
     status: string;
     next_payment_due_date: string | null;
+    application_date: string;
     loan_types: { name: string } | null;
   }[];
   transactions: {
@@ -141,7 +143,28 @@ export default function MemberDashboardPage() {
     return hidden && formatted !== "Unavailable" ? "••••••" : formatted;
   };
   const outstanding = data.totals?.active_loans;
-  const pending = data.totals?.pending_applications;
+  const awaiting = data.loans.filter((l) => l.status === "pending");
+  const offers = data.loans.filter((l) => l.status === "approved");
+  const pending =
+    data.sections?.loans === false || data.totals?.pending_applications == null
+      ? null
+      : Number(data.totals.pending_applications) + awaiting.length;
+  const tracker = [
+    ...data.applications.map((a) => ({
+      id: "service-" + a.id,
+      status: a.status,
+      name: a.cooperative_services?.service_name || "Service application",
+      date: a.created_at,
+      href: "/member/applications",
+    })),
+    ...[...awaiting, ...offers].map((l) => ({
+      id: "loan-" + l.id,
+      status: l.status,
+      name: l.loan_types?.name || "Loan application",
+      date: l.application_date,
+      href: "/member/loans?loan=" + encodeURIComponent(l.id),
+    })),
+  ].sort((a, b) => Date.parse(b.date) - Date.parse(a.date));
   const stats = [
     {
       label: "Available wallet",
@@ -243,6 +266,26 @@ export default function MemberDashboardPage() {
           >
             <h2 className={title}>Your next steps</h2>
             <div className="mt-2 divide-y divide-slate-100">
+              {data.pendingGuarantees ? (
+                <Task
+                  href="/member/loans"
+                  title="Review guarantee requests"
+                  detail={data.pendingGuarantees + " awaiting your response."}
+                />
+              ) : data.pendingGuarantees === null ? (
+                <Task
+                  href="/member/loans"
+                  title="Check guarantee requests"
+                  detail="The count is currently unavailable."
+                />
+              ) : null}
+              {offers.length > 0 && (
+                <Task
+                  href="/member/loans?stage=funding"
+                  title="Check offers & funding"
+                  detail="Review accepted terms or respond to a new offer."
+                />
+              )}
               {!data.profileComplete ? (
                 <Task
                   href="/member/complete-profile"
@@ -264,7 +307,7 @@ export default function MemberDashboardPage() {
                     : pending +
                       (pending === 1 ? " pending request" : " pending requests")
                 }
-                detail="Track your applications."
+                detail="Track loan and service applications."
               />
               {data.sections?.loans === false ? (
                 <p className="py-4 text-xs text-amber-700">
@@ -272,7 +315,7 @@ export default function MemberDashboardPage() {
                 </p>
               ) : nextLoan ? (
                 <Task
-                  href="/member/loans"
+                  href={"/member/loans?loan=" + encodeURIComponent(nextLoan.id)}
                   title="Check your next repayment"
                   detail={new Intl.DateTimeFormat("en-NG", {
                     dateStyle: "medium",
@@ -359,18 +402,17 @@ export default function MemberDashboardPage() {
             />
             {data.sections?.applications === false ? (
               <Empty text="Applications are temporarily unavailable." />
-            ) : data.applications?.length ? (
+            ) : tracker.length ? (
               <div className="divide-y divide-slate-100">
-                {data.applications.slice(0, 3).map((a) => (
+                {tracker.slice(0, 3).map((a) => (
                   <Link
                     key={a.id}
-                    href="/member/applications"
+                    href={a.href}
                     className="flex items-center justify-between gap-3 py-3"
                   >
                     <span className="min-w-0">
                       <span className="block truncate text-sm font-medium">
-                        {a.cooperative_services?.service_name ||
-                          "Service application"}
+                        {a.name}
                       </span>
                       <span className="mt-1 block text-[11px] text-slate-500">
                         View request details
@@ -387,7 +429,11 @@ export default function MemberDashboardPage() {
             ) : (
               <Empty
                 icon={ClipboardList}
-                text="You have no applications yet."
+                text={
+                  data.sections?.loans === false
+                    ? "Loan applications unavailable."
+                    : "No recent service requests or open loan applications."
+                }
               />
             )}
           </section>
@@ -574,7 +620,10 @@ function SavingsBreakdown({
           </p>
         )}
       </div>
-      <Link href="/member/savings?tab=programmes" className="fy-primary fy-ghost">
+      <Link
+        href="/member/savings?tab=programmes"
+        className="fy-primary fy-ghost"
+      >
         Savings programmes <ArrowRight size={15} />
       </Link>
     </section>

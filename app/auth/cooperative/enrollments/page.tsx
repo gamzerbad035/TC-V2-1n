@@ -1,3 +1,4 @@
+import { SavingsNavigation } from "@/components/cooperative/savings-navigation";
 import { staffOwner } from "@/lib/staff-owner";
 import { Metadata } from "next";
 import { redirect } from "next/navigation";
@@ -6,8 +7,8 @@ import { EnrollmentsManager } from "@/components/cooperative/enrollments-manager
 import { CooperativeNav } from "@/components/cooperative/cooperative-nav";
 
 export const metadata: Metadata = {
-  title: "Programme enrollments - CoovantaOS",
-  description: "View and manage member savings program enrollments",
+  title: "Programme enrolments - CoovantaOS",
+  description: "View and manage member savings programme enrolments",
 };
 
 export const dynamic = "force-dynamic";
@@ -31,10 +32,11 @@ export default async function EnrollmentsPage() {
     <div className="min-h-screen bg-background">
       <CooperativeNav user={user} organization={organization} />
 
-      <main className="container mx-auto p-6">
+      <main className="mx-auto max-w-6xl p-4 sm:p-8">
+        <SavingsNavigation current="enrollments" />
         <div className="space-y-6">
           <div>
-            <h1 className="text-3xl font-bold">Programme enrollments</h1>
+            <h1 className="text-3xl font-bold">Programme enrolments</h1>
             <p className="text-muted-foreground mt-2">
               Review who joined each savings programme and track contributions.
             </p>

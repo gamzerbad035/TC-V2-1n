@@ -353,7 +353,7 @@ export function AvailableSavingsPrograms({
       {offerError && <p role="alert">{offerError}</p>}
       {!programs.length && (
         <div className="rounded-2xl border border-dashed px-5 py-12 text-center">
-          <Landmark className="mx-auto mb-3 text-teal-700" />
+          <Landmark className="mx-auto mb-3 text-blue-700" />
           <h3 className="font-semibold">No programmes available yet</h3>
           <p className="mt-2 text-sm text-muted-foreground">
             Your cooperative’s next programme will appear here. You can still
@@ -367,9 +367,9 @@ export function AvailableSavingsPrograms({
             key={p.id}
             className="flex min-w-0 flex-col gap-4 rounded-2xl border bg-card p-5 shadow-sm"
           >
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-teal-800">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-blue-800">
               <span>{formats[p.program_type]}</span>
-              <span className="rounded-full bg-teal-50 px-3 py-1">
+              <span className="rounded-full bg-blue-50 px-3 py-1">
                 {p.isEnrolled
                   ? "Joined"
                   : p.status === "Scheduled"
@@ -406,7 +406,7 @@ export function AvailableSavingsPrograms({
                 Group progress · {money(+p.total_contributions_actual)} of{" "}
                 {money(+p.total_contributions_target)}
                 <progress
-                  className="mt-2 h-2 w-full accent-teal-700"
+                  className="mt-2 h-2 w-full accent-blue-700"
                   aria-label="Group progress"
                   value={p.total_contributions_actual}
                   max={p.total_contributions_target}
@@ -420,7 +420,7 @@ export function AvailableSavingsPrograms({
                   : p.current_participants + " enrolled"}
               </span>
               <Button
-                className="bg-teal-900 text-white hover:bg-teal-800"
+                className="bg-blue-700 text-white hover:bg-blue-800"
                 onClick={() =>
                   p.isEnrolled ? onViewEnrollment?.() : openDetailsDialog(p)
                 }
@@ -486,7 +486,7 @@ export function AvailableSavingsPrograms({
                   </p>
                 </div>
                 <div
-                  className="space-y-2 rounded-xl bg-teal-50 p-4 text-sm text-teal-950"
+                  className="space-y-2 rounded-xl bg-blue-50 p-4 text-sm text-blue-950"
                   aria-live="polite"
                 >
                   <p className="flex flex-wrap items-center gap-2">

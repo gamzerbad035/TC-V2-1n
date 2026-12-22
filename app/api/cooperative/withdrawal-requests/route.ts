@@ -1,8 +1,8 @@
 import { walletMode } from "@/lib/cooperative-wallet";
 import { savingsRequestBalances } from "@/lib/member-savings-snapshot";
 import { cooperativeActor } from "@/lib/console/server";
-import { type NextRequest, NextResponse } from "next/server";
-import { createClient, createAdminClient } from "@/lib/supabase/server";
+import { NextResponse } from "next/server";
+import { createAdminClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
@@ -15,25 +15,14 @@ export async function GET() {
         { status: 401 },
       );
     const adminClient = createAdminClient();
-    // Fetch withdrawal requests with member details
+    const mode = await walletMode(actor.organizationId);
     const { data: requests, error } = await adminClient
       .from("withdrawal_requests")
       .select(
         `
-        *,
-        members (
-          id,
-          full_name,
-          first_name,
-          last_name,
-          email,
-          phone,
-          member_id,
-          bank_account_number,
-          bank_account_name,
-          bank_code,
-          bank_name
-        ),
+        id,member_id,savings_plan_id,amount,reason,status,release_destination,
+        rejection_reason,processed_at,created_at,
+        members (id,full_name,first_name,last_name,member_id),
         savings_plans (
           id,
           plan_name,
@@ -43,7 +32,7 @@ export async function GET() {
       `,
       )
       .eq("organization_id", actor.organizationId)
-      .eq("financial_mode", await walletMode(actor.organizationId))
+      .eq("financial_mode", mode)
       .order("created_at", { ascending: false });
 
     if (error) {
@@ -55,6 +44,7 @@ export async function GET() {
     }
 
     return NextResponse.json({
+      mode,
       requests: await savingsRequestBalances(
         actor.organizationId,
         requests || [],

@@ -2,6 +2,8 @@ import { InboxButton } from "@/components/cooperative/inbox-preview";
 import Link from "@/components/shared/navigation-link";
 import {
   ArrowUpRight,
+  CreditCard,
+  ArrowUpFromLine,
   ArrowRight,
   FileText,
   UserCheck,
@@ -75,6 +77,7 @@ export interface CooperativeOverviewProps {
     subscription_end_date?: string | null;
   };
   stats: {
+    queue?: import("@/lib/cooperative-work-queue").WorkQueue;
     totalMembers: number | null;
     activeMembers?: number | null;
     activeLoans: number | null;
@@ -102,14 +105,69 @@ export function CooperativeOverview({
   invite,
 }: CooperativeOverviewProps) {
   const plan = SUBSCRIPTION_PLANS[org.subscription_plan as SubscriptionPlan];
+  const queue = [
+    {
+      label: "Member approvals",
+      count: s.pendingMembers,
+      href: "/members",
+      icon: UserCheck,
+    },
+    {
+      label: "Loan applications",
+      count: s.queue?.applications,
+      href: "/loans?stage=applications",
+      icon: CreditCard,
+    },
+    {
+      label: "Offers & funding",
+      count: s.queue?.offers,
+      href: "/loans?stage=funding",
+      icon: Wallet,
+    },
+    {
+      label: "Personal withdrawals",
+      count: s.queue?.personal,
+      href: "/withdrawal-requests",
+      icon: PiggyBank,
+    },
+    {
+      label: "Approved for release",
+      count: s.queue?.releases,
+      href: "/withdrawal-requests?view=release",
+      icon: ArrowUpFromLine,
+    },
+    {
+      label: "Programme withdrawals",
+      count: s.queue?.programme,
+      href: "/savings-requests",
+      icon: PiggyBank,
+    },
+    {
+      label: "Service requests",
+      count: s.pendingApplications,
+      href: "/applications",
+      icon: FileText,
+    },
+    ...(s.queue?.legacy !== 0
+      ? [
+          {
+            label: "Reconcile older requests",
+            count: s.queue?.legacy,
+            href: "/withdrawal-requests?view=reconcile",
+            icon: FileText,
+          },
+        ]
+      : []),
+  ].sort((a, b) => Number(!!b.count) - Number(!!a.count));
   const tools = [
     { path: "/wallet", label: "Manage wallet", icon: Wallet },
     { path: "/deposits", label: "Member transactions", icon: ArrowRight },
     {
-      path: "/savings-requests",
-      label: "Programme withdrawals",
+      path: "/member-savings",
+      label: "Member savings",
       icon: PiggyBank,
     },
+    { path: "/loans", label: "Loan management", icon: CreditCard },
     { path: "/inbox", label: "Inbox", icon: Inbox },
     ...(staffSubscriptionActive(org)
       ? [
@@ -190,43 +248,35 @@ export function CooperativeOverview({
           className={panel + " flex flex-col gap-3"}
         >
           <h2 className={title}>Review queue</h2>
-          {[
-            {
-              label: "Member approvals",
-              count: s.pendingMembers,
-              href: "/members",
-              icon: UserCheck,
-            },
-            {
-              label: "Service requests",
-              count: s.pendingApplications,
-              href: "/applications",
-              icon: FileText,
-            },
-          ].map(({ label, count, href, icon: Icon }) => (
-            <Link
-              key={href}
-              href={root + href}
-              className="flex items-center gap-2 py-1.5 text-[13px] hover:text-blue-700"
-            >
-              <span className="grid size-8 shrink-0 place-items-center rounded-full bg-blue-50 text-blue-700">
-                <Icon size={16} />
-              </span>
-              {label}
-              <strong className="ml-auto text-base">{count ?? "—"}</strong>
-            </Link>
-          ))}
-          <Link
-            href={root + (s.pendingMembers ? "/members" : "/applications")}
-            className="fy-primary mt-auto"
-          >
-            {s.pendingMembers
-              ? "Review members"
-              : s.pendingApplications
-                ? "Review requests"
-                : "View service requests"}
-            <ArrowRight size={15} />
-          </Link>
+          <div className="divide-y divide-slate-100">
+            {queue.map(({ label, count, href, icon: Icon }) => (
+              <Link
+                key={href}
+                href={root + href}
+                className="flex items-center gap-2 py-2.5 text-[13px] hover:text-blue-700"
+              >
+                <Icon className="shrink-0 text-blue-600" size={16} />
+                {label}
+                <strong
+                  className={
+                    "ml-auto min-w-6 rounded-md px-1.5 py-0.5 text-center tabular-nums " +
+                    (count ? "bg-blue-50 text-blue-800" : "text-slate-500")
+                  }
+                >
+                  {count ?? "—"}
+                </strong>
+              </Link>
+            ))}
+          </div>
+          {queue.some((x) => x.count == null) ? (
+            <p role="status" className="text-xs text-amber-800">
+              Some counts are unavailable. Open a queue to check it.
+            </p>
+          ) : queue.every((x) => !x.count) ? (
+            <p className="text-xs text-slate-500">
+              No outstanding requests in these queues.
+            </p>
+          ) : null}
         </section>
         <div className="fy-side">
           <section style={{ gridArea: "pr" }} className={panel + " fy-grow"}>

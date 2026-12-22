@@ -1,3 +1,4 @@
+import { SavingsNavigation } from "@/components/cooperative/savings-navigation";
 import { staffOwner } from "@/lib/staff-owner";
 import { redirect } from "next/navigation";
 import { createClient, createAdminClient } from "@/lib/supabase/server";
@@ -28,7 +29,8 @@ export default async function WithdrawalRequestsPage() {
         organization={organization}
         pendingCount={0}
       />
-      <main className="container mx-auto p-6">
+      <main className="mx-auto max-w-6xl p-4 sm:p-8">
+        <SavingsNavigation current="withdrawal-requests" />
         <div className="mb-6">
           <h1 className="text-3xl font-bold text-foreground">
             Personal withdrawals

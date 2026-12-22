@@ -1,3 +1,4 @@
+import { savingsQueue, loanQueue } from "@/lib/cooperative-work-queue";
 import { personalSavings } from "@/lib/reporting/load";
 import { Promotions } from "@/components/marketing/offers";
 import { cooperativeWalletSnapshot } from "@/lib/cooperative-wallet-snapshot";
@@ -62,6 +63,8 @@ export default async function CooperativeDashboardPage() {
     recent,
     active,
     series,
+    withdrawals,
+    lending,
   ] = await Promise.all([
     admin
       .from("members")
@@ -101,6 +104,11 @@ export default async function CooperativeDashboardPage() {
       .eq("organization_id", org.id)
       .eq("status", "active"),
     registrationHistory(admin, org.id),
+    snapshot
+      .then((s) => s.mode)
+      .catch(() => null)
+      .then((mode) => savingsQueue(admin, org.id, mode)),
+    loanQueue(admin, org.id),
   ]);
   const initialNotices = await loadCooperativeNotices();
 
@@ -133,6 +141,7 @@ export default async function CooperativeDashboardPage() {
         }
         organization={org}
         stats={{
+          queue: { ...withdrawals, ...lending },
           totalMembers: members.error ? null : members.count || 0,
           activeMembers: active.error ? null : active.count || 0,
           activeLoans: loans.error ? null : loans.count || 0,

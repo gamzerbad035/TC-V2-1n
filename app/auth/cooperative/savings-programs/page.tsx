@@ -1,3 +1,4 @@
+import { SavingsNavigation } from "@/components/cooperative/savings-navigation";
 import { redirect } from "next/navigation";
 import { staffOwner } from "@/lib/staff-owner";
 import { createAdminClient } from "@/lib/supabase/server";
@@ -16,6 +17,7 @@ export default async function Page() {
     <div className="min-h-screen bg-slate-50">
       <CooperativeNav organization={org} />
       <main className="mx-auto max-w-6xl p-4 sm:p-8">
+        <SavingsNavigation current="savings-programs" />
         <SavingsProgramsManager organizationId={org.id} />
       </main>
     </div>

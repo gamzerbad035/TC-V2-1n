@@ -108,6 +108,10 @@ export async function GET() {
       wallet,
       transactions:
         mode === "test" ? snapshotTransactions(wallet) : transactions,
+      savingsBreakdown: {
+        personal: totals.personal_savings ?? null,
+        programme: totals.programme_savings ?? null,
+      },
       totalSavings:
         Number(totals.personal_savings || 0) +
         Number(totals.programme_savings || 0),

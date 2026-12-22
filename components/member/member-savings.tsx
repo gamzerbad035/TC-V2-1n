@@ -1,11 +1,12 @@
 "use client";
 import { useActionPassword } from "./use-action-password";
 import { AutomaticSavings } from "./automatic-savings";
-import { savingsDay, savingsReleaseTerms } from "@/lib/savings-goal";
+import { goalFunds, withdrawalLabel } from "@/lib/savings-release";
+import { savingsAmount, savingsReleaseTerms } from "@/lib/savings-goal";
 import { SavingsGoalCreate } from "@/components/member/savings-goal-create";
 import { useMemberRequestKey } from "@/lib/member-request-key";
 
-import { useState, useEffect } from "react";
+import { useRef, useState, useEffect } from "react";
 import {
   Card,
   CardContent,
@@ -79,59 +80,24 @@ interface SavingsTransaction {
   created_at: string;
 }
 
-interface MemberBankDetails {
-  bank_account_number?: string;
-  bank_account_name?: string;
-  bank_code?: string;
-  bank_name?: string;
-}
-
 interface MemberSavingsProps {
   walletBalance: number;
   walletAvailable?: boolean;
   onWalletUpdate: () => void;
-  memberBankDetails?: MemberBankDetails;
 }
-
-const NIGERIAN_BANKS: Record<string, string> = {
-  "044": "Access Bank",
-  "023": "Citibank Nigeria",
-  "063": "Diamond Bank",
-  "050": "Ecobank Nigeria",
-  "084": "Enterprise Bank",
-  "070": "Fidelity Bank",
-  "011": "First Bank of Nigeria",
-  "214": "First City Monument Bank",
-  "058": "Guaranty Trust Bank",
-  "030": "Heritage Bank",
-  "301": "Jaiz Bank",
-  "082": "Keystone Bank",
-  "014": "MainStreet Bank",
-  "076": "Polaris Bank",
-  "039": "Stanbic IBTC Bank",
-  "232": "Sterling Bank",
-  "032": "Union Bank of Nigeria",
-  "033": "United Bank for Africa",
-  "215": "Unity Bank",
-  "035": "Wema Bank",
-  "057": "Zenith Bank",
-  "100": "Opay",
-  "101": "PalmPay",
-  "102": "Kuda Bank",
-  "103": "Moniepoint",
-};
 
 export function MemberSavings({
   walletBalance,
   walletAvailable = true,
   onWalletUpdate,
-  memberBankDetails,
 }: MemberSavingsProps) {
   const requestKey = useMemberRequestKey();
   const { requestPassword, passwordDialog } = useActionPassword();
   const [savingsPlans, setSavingsPlans] = useState<SavingsPlan[]>([]);
   const [loading, setLoading] = useState(true);
-  const [totalSavings, setTotalSavings] = useState(0);
+  const [requestsReady, setRequestsReady] = useState(false);
+  const [reason, setReason] = useState("");
+  const busy = useRef(false);
   const [loadError, setLoadError] = useState("");
   const [requestsError, setRequestsError] = useState("");
   const [withdrawalRequests, setWithdrawalRequests] = useState<any[]>([]);
@@ -153,6 +119,7 @@ export function MemberSavings({
   }, []);
 
   const fetchSavingsPlans = async () => {
+    setLoading(true);
     setLoadError("");
     try {
       const res = await fetch("/api/member/savings", {
@@ -163,7 +130,6 @@ export function MemberSavings({
       if (!res.ok) throw Error(data.error || "Savings could not be loaded.");
       if (res.ok) {
         setSavingsPlans(data.savingsPlans || []);
-        setTotalSavings(data.totalSavings || 0);
       }
     } catch (error) {
       setLoadError(
@@ -175,6 +141,7 @@ export function MemberSavings({
   };
 
   const fetchWithdrawalRequests = async () => {
+    setRequestsReady(false);
     setRequestsError("");
     try {
       const res = await fetch("/api/member/withdrawal-requests", {
@@ -182,18 +149,28 @@ export function MemberSavings({
       });
       const data = await res.json();
 
-      if (!res.ok) throw Error("Release requests could not be loaded.");
+      if (!res.ok || !Array.isArray(data.requests))
+        throw Error("Release requests could not be loaded.");
       if (res.ok) {
-        setWithdrawalRequests(data.requests || []);
+        setWithdrawalRequests(data.requests);
+        setRequestsReady(true);
       }
     } catch (error) {
+      setWithdrawalRequests([]);
       setRequestsError(
         "Release requests could not be loaded. Retry before requesting another release.",
       );
     }
   };
 
+  function funds(plan: SavingsPlan) {
+    return goalFunds(plan, requestsReady ? withdrawalRequests : null);
+  }
+  const current = selectedPlan ? funds(selectedPlan) : null;
+  const early = !!current?.locked;
+  const limit = current ? (early ? current.unreserved : current.available) : 0;
   const handleDeposit = async () => {
+    if (busy.current) return;
     if (!walletAvailable) {
       toast.error("Refresh your wallet before adding money.");
       return;
@@ -203,9 +180,9 @@ export function MemberSavings({
       return;
     }
 
-    const amount = Number(depositAmount);
-    if (!Number.isFinite(amount) || amount <= 0) {
-      toast.error("Please enter a valid amount");
+    const amount = savingsAmount(depositAmount);
+    if (amount == null) {
+      toast.error("Enter a positive amount with up to two decimal places");
       return;
     }
 
@@ -214,10 +191,15 @@ export function MemberSavings({
       return;
     }
 
+    busy.current = true;
     setProcessing(true);
     try {
       const password = await requestPassword(
-        "Move funds from your wallet into savings.",
+        "Move " +
+          formatCurrency(amount) +
+          " from your wallet to " +
+          selectedPlan.name +
+          ".",
       );
       if (!password) return;
       const res = await fetch(
@@ -265,58 +247,94 @@ export function MemberSavings({
     } catch (error) {
       toast.error("An error occurred");
     } finally {
+      busy.current = false;
       setProcessing(false);
     }
   };
 
   const handleWithdraw = async () => {
+    if (busy.current || !walletAvailable || !current) return;
     if (!selectedPlan || !withdrawAmount) {
       toast.error("Please enter an amount");
       return;
     }
 
-    const amount = Number(withdrawAmount);
-    if (!Number.isFinite(amount) || amount <= 0) {
-      toast.error("Please enter a valid amount");
+    const amount = savingsAmount(withdrawAmount);
+    if (amount == null) {
+      toast.error("Enter a positive amount with up to two decimal places");
       return;
     }
 
-    if (amount > selectedPlan.current_amount) {
-      toast.error("Insufficient savings balance");
+    if (early && reason.trim().length < 3) {
+      toast.error("Enter a reason for early release.");
+      return;
+    }
+    if (amount > limit) {
+      toast.error("This amount exceeds your unreserved savings.");
       return;
     }
 
+    busy.current = true;
     setProcessing(true);
     try {
       const password = await requestPassword(
-        "Withdraw savings to your wallet.",
+        early
+          ? "Request early release of " +
+              formatCurrency(amount) +
+              " from " +
+              selectedPlan.name +
+              ". The amount will be reserved for review."
+          : "Move " +
+              formatCurrency(amount) +
+              " from " +
+              selectedPlan.name +
+              " to your wallet now.",
       );
       if (!password) return;
-      const res = await fetch(
-        `/api/member/savings/${selectedPlan.id}/withdraw`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "Idempotency-Key": requestKey.get({
-              plan: selectedPlan.id,
-              action: "withdraw",
+      const res = early
+        ? await fetch("/api/member/withdrawal-requests", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              password,
               amount,
+              reason: reason.trim(),
+              savings_plan_id: selectedPlan.id,
             }),
-          },
-          credentials: "include",
-          body: JSON.stringify({ amount, password }),
-        },
-      );
+          })
+        : await fetch(`/api/member/savings/${selectedPlan.id}/withdraw`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "Idempotency-Key": requestKey.get({
+                plan: selectedPlan.id,
+                action: "withdraw",
+                amount,
+              }),
+            },
+            credentials: "include",
+            body: JSON.stringify({ amount, password }),
+          });
 
       const data = await res.json();
 
       if (!res.ok) {
-        toast.error(data.error || "Failed to withdraw");
+        toast.error(
+          data.error ||
+            "Withdrawal could not be confirmed. Check your request history.",
+        );
+        if (early && res.status >= 500) {
+          setWithdrawDialogOpen(false);
+          await fetchWithdrawalRequests();
+        }
         return;
       }
 
-      toast.success(data.message || "Withdrawal successful!");
+      toast.success(
+        early
+          ? "Request sent. Your savings are reserved until a decision or release."
+          : data.message || "Savings released to wallet.",
+      );
       requestKey.clear();
       setWithdrawDialogOpen(false);
       setWithdrawAmount("");
@@ -324,8 +342,17 @@ export function MemberSavings({
       fetchWithdrawalRequests();
       onWalletUpdate();
     } catch (error) {
-      toast.error("An error occurred");
+      toast.error(
+        "Check your history before retrying. The outcome could not be confirmed.",
+      );
+      setWithdrawDialogOpen(false);
+      await Promise.all([
+        fetchSavingsPlans(),
+        fetchWithdrawalRequests(),
+        onWalletUpdate(),
+      ]);
     } finally {
+      busy.current = false;
       setProcessing(false);
     }
   };
@@ -355,11 +382,14 @@ export function MemberSavings({
       return;
     }
     setSelectedPlan(plan);
+    setDepositAmount("");
     setDepositDialogOpen(true);
   };
 
   const openWithdrawDialog = (plan: SavingsPlan) => {
     setSelectedPlan(plan);
+    setWithdrawAmount("");
+    setReason("");
     setWithdrawDialogOpen(true);
   };
 
@@ -419,10 +449,10 @@ export function MemberSavings({
         <div>
           <h2 className="text-xl font-semibold flex items-center gap-2">
             <PiggyBank className="h-5 w-5 text-[#0055E7]" />
-            My Savings
+            Personal goals
           </h2>
           <p className="text-sm text-muted-foreground">
-            Create and manage your savings goals
+            Choose a goal, add money from your wallet or set a schedule.
           </p>
         </div>
         <SavingsGoalCreate
@@ -431,25 +461,6 @@ export function MemberSavings({
           }}
         />
       </div>
-
-      {/* Total Savings Card */}
-      <Card className="bg-gradient-to-br from-[#0055E7] to-[#1a0c5b] text-white">
-        <CardHeader className="pb-2">
-          <CardDescription className="text-blue-200">
-            Total Savings
-          </CardDescription>
-          <CardTitle className="text-3xl flex items-center gap-2">
-            <TrendingUp className="h-8 w-8" />
-            {loadError ? "Unavailable" : formatCurrency(totalSavings)}
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <p className="text-sm text-blue-200">
-            Across {savingsPlans.filter((p) => p.status === "active").length}{" "}
-            active savings plan(s)
-          </p>
-        </CardContent>
-      </Card>
 
       {/* Savings Plans List */}
       {loading ? (
@@ -460,150 +471,172 @@ export function MemberSavings({
         <Card className="border-dashed">
           <CardContent className="text-center py-12">
             <PiggyBank className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-            <h3 className="text-lg font-medium mb-2">No Savings Plans Yet</h3>
+            <h3 className="text-lg font-medium mb-2">No personal goals yet</h3>
             <p className="text-sm text-muted-foreground mb-4">
-              Start saving for your goals by creating your first savings plan
+              Create a goal to choose a target amount and withdrawal conditions.
             </p>
-            <SavingsGoalCreate
-              onCreated={() => {
-                void fetchSavingsPlans();
-              }}
-            />
           </CardContent>
         </Card>
       ) : (
         <div className="grid gap-4 md:grid-cols-2">
-          {savingsPlans.map((plan) => (
-            <Card
-              key={plan.id}
-              className={
-                plan.status === "completed"
-                  ? "border-green-200 bg-green-50/50"
-                  : ""
-              }
-            >
-              <CardHeader className="pb-2">
-                <div className="flex items-start justify-between">
-                  <div>
-                    <CardTitle className="text-lg flex items-center gap-2">
-                      {plan.name}
-                      {plan.lock_until_target && plan.status === "active" && (
-                        <Lock className="h-4 w-4 text-yellow-600" />
+          {savingsPlans.map((plan) => {
+            const info = funds(plan);
+            return (
+              <Card
+                key={plan.id}
+                className={
+                  plan.status === "completed"
+                    ? "border-green-200 bg-green-50/50"
+                    : ""
+                }
+              >
+                <CardHeader className="pb-2">
+                  <div className="flex items-start justify-between">
+                    <div>
+                      <CardTitle className="text-lg flex items-center gap-2">
+                        {plan.name}
+                        {plan.lock_until_target && plan.status === "active" && (
+                          <Lock className="h-4 w-4 text-yellow-600" />
+                        )}
+                      </CardTitle>
+                      {plan.description && (
+                        <CardDescription className="mt-1">
+                          {plan.description}
+                        </CardDescription>
                       )}
-                    </CardTitle>
-                    {plan.description && (
-                      <CardDescription className="mt-1">
-                        {plan.description}
-                      </CardDescription>
-                    )}
+                    </div>
+                    <Badge
+                      variant={
+                        plan.status === "completed"
+                          ? "default"
+                          : plan.status === "active"
+                            ? "secondary"
+                            : "outline"
+                      }
+                    >
+                      {plan.status === "completed" && (
+                        <CheckCircle2 className="h-3 w-3 mr-1" />
+                      )}
+                      {plan.status}
+                    </Badge>
                   </div>
-                  <Badge
-                    variant={
-                      plan.status === "completed"
-                        ? "default"
-                        : plan.status === "active"
-                          ? "secondary"
-                          : "outline"
-                    }
-                  >
-                    {plan.status === "completed" && (
-                      <CheckCircle2 className="h-3 w-3 mr-1" />
-                    )}
-                    {plan.status}
-                  </Badge>
-                </div>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div>
-                  <div className="flex justify-between text-sm mb-1">
-                    <span className="text-muted-foreground">Progress</span>
-                    <span className="font-medium">
-                      {formatCurrency(plan.current_amount)} /{" "}
-                      {formatCurrency(plan.target_amount)}
-                    </span>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div>
+                    <div className="flex justify-between text-sm mb-1">
+                      <span className="text-muted-foreground">Progress</span>
+                      <span className="font-medium">
+                        {formatCurrency(plan.current_amount)} /{" "}
+                        {formatCurrency(plan.target_amount)}
+                      </span>
+                    </div>
+                    <Progress
+                      value={getProgressPercentage(
+                        plan.current_amount,
+                        plan.target_amount,
+                      )}
+                      className="h-2"
+                    />
+                    <p className="text-xs text-muted-foreground mt-1">
+                      {getProgressPercentage(
+                        plan.current_amount,
+                        plan.target_amount,
+                      ).toFixed(0)}
+                      % of target
+                    </p>
                   </div>
-                  <Progress
-                    value={getProgressPercentage(
-                      plan.current_amount,
-                      plan.target_amount,
-                    )}
-                    className="h-2"
+
+                  {plan.target_date && (
+                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                      <Calendar className="h-4 w-4" />
+                      Earliest withdrawal: {formatDate(plan.target_date)}
+                    </div>
+                  )}
+
+                  <AutomaticSavings
+                    kind="goal"
+                    target={plan.id}
+                    name={plan.name}
                   />
-                  <p className="text-xs text-muted-foreground mt-1">
-                    {getProgressPercentage(
-                      plan.current_amount,
-                      plan.target_amount,
-                    ).toFixed(0)}
-                    % of target
+                  <p className="text-xs text-muted-foreground">
+                    {savingsReleaseTerms(
+                      plan.lock_until_target &&
+                        Number(plan.current_amount) <
+                          Number(plan.target_amount),
+                      plan.target_date || null,
+                    )}{" "}
                   </p>
-                </div>
-
-                {plan.target_date && (
-                  <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                    <Calendar className="h-4 w-4" />
-                    Earliest withdrawal: {formatDate(plan.target_date)}
+                  <div className="rounded-lg bg-blue-50 p-3 text-sm text-blue-950">
+                    {info ? (
+                      <>
+                        <div className="flex flex-wrap justify-between gap-1">
+                          Available to release{" "}
+                          <strong>{formatCurrency(info.available)}</strong>
+                        </div>
+                        {info.reserved > 0 && (
+                          <p className="mt-1 text-xs">
+                            {formatCurrency(info.reserved)} reserved for pending
+                            or approved requests.
+                          </p>
+                        )}
+                        {info.locked && info.unreserved > 0 && (
+                          <p className="mt-1 text-xs">
+                            Early release requires cooperative approval.
+                          </p>
+                        )}
+                      </>
+                    ) : requestsError ? (
+                      "Release amount unavailable"
+                    ) : (
+                      "Checking reservations…"
+                    )}
                   </div>
-                )}
-
-                <AutomaticSavings
-                  kind="goal"
-                  target={plan.id}
-                  name={plan.name}
-                />
-                <p className="text-xs text-muted-foreground">
-                  {savingsReleaseTerms(
-                    plan.lock_until_target &&
-                      Number(plan.current_amount) < Number(plan.target_amount),
-                    plan.target_date || null,
-                  )}{" "}
-                  Pending release requests reserve funds; contact your
-                  cooperative about early release.
-                </p>
-              </CardContent>
-              <CardFooter className="flex flex-wrap gap-2 pt-0">
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => openDetailsDialog(plan)}
-                  className="flex-1"
-                >
-                  <History className="h-4 w-4 mr-1" />
-                  History
-                </Button>
-                {plan.status === "active" && (
+                </CardContent>
+                <CardFooter className="flex flex-wrap gap-2 pt-0 [&_button]:min-h-9 [&_button]:h-auto [&_button]:whitespace-normal">
                   <Button
                     size="sm"
-                    disabled={!walletAvailable}
-                    onClick={() => openDepositDialog(plan)}
+                    variant="outline"
+                    onClick={() => openDetailsDialog(plan)}
                     className="flex-1"
                   >
-                    <ArrowDownToLine className="h-4 w-4 mr-1" />
-                    Add money
+                    <History className="h-4 w-4 mr-1" />
+                    History
                   </Button>
-                )}
-                {["active", "completed"].includes(plan.status) &&
-                  Number(plan.current_amount) > 0 && (
+                  {plan.status === "active" && (
                     <Button
                       size="sm"
-                      variant="outline"
-                      disabled={
-                        (plan.lock_until_target &&
-                          Number(plan.current_amount) <
-                            Number(plan.target_amount)) ||
-                        Boolean(
-                          plan.target_date && plan.target_date > savingsDay(),
-                        )
-                      }
-                      onClick={() => openWithdrawDialog(plan)}
+                      disabled={!walletAvailable}
+                      onClick={() => openDepositDialog(plan)}
                       className="flex-1"
                     >
-                      <ArrowUpFromLine className="h-4 w-4 mr-1" />
-                      Release to wallet
+                      <ArrowDownToLine className="h-4 w-4 mr-1" />
+                      Add money
                     </Button>
                   )}
-              </CardFooter>
-            </Card>
-          ))}
+                  {["active", "completed"].includes(plan.status) &&
+                    Number(plan.current_amount) > 0 && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={
+                          processing ||
+                          !walletAvailable ||
+                          !info ||
+                          info.unreserved <= 0
+                        }
+                        onClick={() => openWithdrawDialog(plan)}
+                        className="flex-1 whitespace-normal h-auto"
+                      >
+                        <ArrowUpFromLine className="h-4 w-4 mr-1" />
+                        {info?.locked
+                          ? "Request early release"
+                          : "Release to wallet"}
+                      </Button>
+                    )}
+                </CardFooter>
+              </Card>
+            );
+          })}
         </div>
       )}
 
@@ -613,7 +646,7 @@ export function MemberSavings({
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <History className="h-5 w-5" />
-              Withdrawal Requests
+              Withdrawal requests
             </CardTitle>
             <CardDescription>
               History of your withdrawal requests and their status
@@ -632,19 +665,20 @@ export function MemberSavings({
                 return (
                   <div
                     key={request.id}
-                    className="flex items-center justify-between p-3 bg-muted/50 rounded-lg"
+                    className="flex flex-wrap items-center justify-between gap-2 p-3 bg-muted/50 rounded-lg"
                   >
-                    <div className="flex-1">
-                      <div className="flex items-center gap-2">
+                    <div className="min-w-0 flex-1 break-words">
+                      <div className="flex flex-wrap items-center gap-2">
                         <p className="font-medium text-sm">
                           {request.savings_plans?.plan_name || "Savings Plan"}
                         </p>
                         <Badge
                           className={
-                            statusStyles[request.status] || "bg-gray-100"
+                            "whitespace-normal " +
+                            (statusStyles[request.status] || "bg-gray-100")
                           }
                         >
-                          {request.status}
+                          {withdrawalLabel(request)}
                         </Badge>
                       </div>
                       <p className="text-xs text-muted-foreground">
@@ -664,8 +698,8 @@ export function MemberSavings({
                         </p>
                       )}
                     </div>
-                    <p className="font-semibold text-red-600">
-                      -{formatCurrency(request.amount)}
+                    <p className="font-semibold">
+                      {formatCurrency(request.amount)}
                     </p>
                   </div>
                 );
@@ -676,7 +710,12 @@ export function MemberSavings({
       )}
 
       {/* Deposit Dialog */}
-      <Dialog open={depositDialogOpen} onOpenChange={setDepositDialogOpen}>
+      <Dialog
+        open={depositDialogOpen}
+        onOpenChange={(v) => {
+          if (!processing) setDepositDialogOpen(v);
+        }}
+      >
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Add to Savings</DialogTitle>
@@ -695,6 +734,9 @@ export function MemberSavings({
               <Label>Amount to Add (NGN)</Label>
               <Input
                 type="number"
+                min="0.01"
+                step="0.01"
+                disabled={processing}
                 placeholder="Enter amount"
                 value={depositAmount}
                 onChange={(e) => setDepositAmount(e.target.value)}
@@ -710,8 +752,8 @@ export function MemberSavings({
           <DialogFooter>
             <Button
               variant="outline"
+              disabled={processing}
               onClick={() => {
-                requestKey.clear();
                 setDepositDialogOpen(false);
               }}
             >
@@ -721,7 +763,8 @@ export function MemberSavings({
               onClick={handleDeposit}
               disabled={
                 processing ||
-                !depositAmount ||
+                !walletAvailable ||
+                !savingsAmount(depositAmount) ||
                 Number(depositAmount) > walletBalance
               }
               className="bg-[#0055E7] hover:bg-[#0044B8]"
@@ -736,49 +779,65 @@ export function MemberSavings({
       </Dialog>
 
       {/* Withdraw Dialog */}
-      <Dialog open={withdrawDialogOpen} onOpenChange={setWithdrawDialogOpen}>
+      <Dialog
+        open={withdrawDialogOpen}
+        onOpenChange={(v) => {
+          if (!processing) setWithdrawDialogOpen(v);
+        }}
+      >
         <DialogContent className="max-w-md">
           <DialogHeader>
-            <DialogTitle>Withdraw from Savings</DialogTitle>
+            <DialogTitle>
+              {early ? "Request early release" : "Release to wallet"}
+            </DialogTitle>
             <DialogDescription>
-              Release available savings from {selectedPlan?.name}
+              {selectedPlan?.name} → Member wallet
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-4">
             <div className="p-3 bg-muted rounded-lg">
-              <p className="text-sm text-muted-foreground">Savings Balance</p>
-              <p className="text-xl font-semibold">
-                {formatCurrency(selectedPlan?.current_amount || 0)}
+              <p className="text-sm text-muted-foreground">
+                {early ? "Available to request" : "Available to release"}
               </p>
+              <p className="text-xl font-semibold">{formatCurrency(limit)}</p>
             </div>
 
-            <Alert>
-              <AlertTitle>Destination: your member wallet</AlertTitle>
-              <AlertDescription>
-                Available savings are released to your wallet. Date locks,
-                target locks and pending withdrawal reservations still apply.
-                This action does not send a bank payment.
-              </AlertDescription>
-            </Alert>
+            <p className="text-sm text-slate-600">
+              {early
+                ? "Your cooperative will review the reason. The amount stays reserved until the request is declined or approved and released to your wallet."
+                : "This transfer moves savings directly into your wallet."}
+            </p>
             <div className="space-y-2">
               <Label>Amount to Withdraw (NGN)</Label>
               <Input
                 type="number"
+                min="0.01"
+                step="0.01"
+                disabled={processing}
                 placeholder="Enter amount"
                 value={withdrawAmount}
                 onChange={(e) => setWithdrawAmount(e.target.value)}
               />
             </div>
-            <p className="text-xs text-muted-foreground">
-              Savings locked by a date or target cannot be released here.
-              Contact your cooperative to discuss an early-release request.
-            </p>
+            {early && (
+              <label className="block text-sm">
+                Reason for early release
+                <textarea
+                  disabled={processing}
+                  value={reason}
+                  onChange={(e) => setReason(e.target.value)}
+                  minLength={3}
+                  maxLength={2000}
+                  className="mt-2 block w-full rounded-lg border p-3"
+                />
+              </label>
+            )}
           </div>
           <DialogFooter>
             <Button
               variant="outline"
+              disabled={processing}
               onClick={() => {
-                requestKey.clear();
                 setWithdrawDialogOpen(false);
               }}
             >
@@ -788,15 +847,17 @@ export function MemberSavings({
               onClick={handleWithdraw}
               disabled={
                 processing ||
-                !withdrawAmount ||
-                Number(withdrawAmount) > (selectedPlan?.current_amount || 0)
+                !walletAvailable ||
+                !savingsAmount(withdrawAmount) ||
+                (early && reason.trim().length < 3) ||
+                Number(withdrawAmount) > limit
               }
               className="bg-[#0055E7] hover:bg-[#0044B8]"
             >
               {processing ? (
                 <Loader2 className="h-4 w-4 animate-spin mr-2" />
               ) : null}
-              Release to wallet
+              {early ? "Send request" : "Release to wallet"}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -819,7 +880,7 @@ export function MemberSavings({
                 selectedPlan.savings_transactions.map((tx) => (
                   <div
                     key={tx.id}
-                    className="flex items-center justify-between p-3 bg-muted/50 rounded-lg"
+                    className="flex flex-wrap items-center justify-between gap-2 p-3 bg-muted/50 rounded-lg"
                   >
                     <div className="flex items-center gap-3">
                       <div
