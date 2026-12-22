@@ -134,6 +134,16 @@ const tips: Record<string, [string, string, string]> = {
     "Use Lending rules to open applications. Review each request and its guarantors before a decision. Funding and repayment are separate steps.",
     "/reports",
   ],
+  "/operations": [
+    "Cooperative operations",
+    "Record paid shares and compulsory contributions, review welfare claims and reconcile authorised payroll receipts. Propose dividend allocations before opening an AGM vote.",
+    "/member-savings",
+  ],
+  "/member/operations": [
+    "My cooperative",
+    "Check your shares and monthly contributions. Review payroll consent for each month, request welfare support or check in and vote at an AGM.",
+    "/member/dashboard",
+  ],
   "/member-savings": [
     "Member savings",
     "Use Programmes and Enrolments for shared savings. Review personal requests, then release approved funds to the member wallet. Programme approval credits the wallet immediately.",

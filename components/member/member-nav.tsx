@@ -8,6 +8,7 @@ import Link from "@/components/shared/navigation-link";
 import { useEffect, useState } from "react";
 import {
   MessageCircle,
+  Users,
   LayoutDashboard,
   Wallet,
   PiggyBank,
@@ -43,6 +44,7 @@ export const memberNavigation = [
   { href: "/member/wallet", label: "Wallet", icon: Wallet },
   { href: "/member/savings", label: "Savings", icon: PiggyBank },
   { href: "/member/loans", label: "My loans", icon: Landmark },
+  { href: "/member/operations", label: "My cooperative", icon: Users },
   { href: "/member/services", label: "Cooperative offers", icon: Layers },
   { href: "/member/applications", label: "Applications", icon: ClipboardList },
   { href: "/member/profile", label: "My profile", icon: UserRound },
