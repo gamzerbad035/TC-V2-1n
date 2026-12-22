@@ -42,7 +42,7 @@ export const memberNavigation = [
   { href: "/member/dashboard", label: "Overview", icon: LayoutDashboard },
   { href: "/member/wallet", label: "Wallet", icon: Wallet },
   { href: "/member/savings", label: "Savings", icon: PiggyBank },
-  { href: "/member/loans", label: "Loans", icon: Landmark },
+  { href: "/member/loans", label: "My loans", icon: Landmark },
   { href: "/member/services", label: "Cooperative offers", icon: Layers },
   { href: "/member/applications", label: "Applications", icon: ClipboardList },
   { href: "/member/profile", label: "My profile", icon: UserRound },

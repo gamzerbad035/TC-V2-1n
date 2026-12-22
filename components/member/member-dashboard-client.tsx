@@ -16,7 +16,7 @@ export function MemberDashboardClient({ data }: { data: any }) {
     totalLoanBalance,
     pendingApplications,
     walletBalance,
-    availableLoanTypes,
+
     featuredServices,
     contributions,
   } = data
@@ -92,54 +92,9 @@ export function MemberDashboardClient({ data }: { data: any }) {
           </Card>
         </div>
 
-        {/* Available Loan Types */}
-        {availableLoanTypes.length > 0 && (
-          <div className="mb-6 md:mb-8">
-            <div className="mb-3 flex items-center justify-between md:mb-4">
-              <div>
-                <h2 className="text-lg font-bold md:text-2xl">Available Loan Products</h2>
-                <p className="text-xs text-muted-foreground md:text-sm">Apply for loans from your cooperative</p>
-              </div>
-              <Link href="/member/services">
-                <Button variant="outline" size="sm">
-                  View All
-                </Button>
-              </Link>
-            </div>
-
-            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-              {availableLoanTypes.map((loanType: any) => (
-                <Card key={loanType.id} className="transition-shadow hover:shadow-lg">
-                  <CardHeader>
-                    <div className="flex items-center justify-between">
-                      <CardTitle className="text-lg">{loanType.name}</CardTitle>
-                      <Badge variant="secondary">{loanType.code}</Badge>
-                    </div>
-                    <CardDescription>{loanType.description}</CardDescription>
-                  </CardHeader>
-                  <CardContent className="space-y-3">
-                    <div className="grid grid-cols-2 gap-2 text-sm">
-                      <div>
-                        <p className="text-muted-foreground">Interest Rate</p>
-                        <p className="font-semibold text-primary">{loanType.interest_rate}%</p>
-                      </div>
-                      <div>
-                        <p className="text-muted-foreground">Loan Range</p>
-                        <p className="font-semibold">
-                          ₦{Number(loanType.min_amount).toLocaleString()} - ₦
-                          {Number(loanType.max_amount).toLocaleString()}
-                        </p>
-                      </div>
-                    </div>
-                    <Link href={`/member/loans?product=${encodeURIComponent(loanType.id)}`}>
-                      <Button className="w-full">Apply Now</Button>
-                    </Link>
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
-          </div>
-        )}
+        <Link href="/member/loans" className="mb-6 inline-flex font-medium text-blue-700">
+          My loans and applications →
+        </Link>
 
         {/* Featured Services */}
         {featuredServices.length > 0 && (

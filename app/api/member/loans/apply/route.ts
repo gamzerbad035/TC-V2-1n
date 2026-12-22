@@ -1,3 +1,4 @@
+import { loanMessage } from "@/lib/loan-messages";
 import { sendActivitySMS } from "@/lib/activity-sms";
 import { productQuote } from "@/lib/loan-quote";
 import { type NextRequest, NextResponse } from "next/server";
@@ -138,7 +139,7 @@ export async function POST(request: NextRequest) {
       (!guarantorName || !guarantorPhone)
     )
       return NextResponse.json(
-        { error: "This product requires guarantor name and phone" },
+        { error: "Enter the guarantor’s name and phone number for this loan" },
         { status: 400 },
       );
     if (
@@ -187,7 +188,7 @@ export async function POST(request: NextRequest) {
         return NextResponse.json(
           {
             error:
-              "Your savings do not meet this product's minimum savings requirement",
+              "Your savings do not meet the minimum savings requirement for this loan",
           },
           { status: 400 },
         );
@@ -313,7 +314,7 @@ export async function POST(request: NextRequest) {
       .single();
 
     if (loanError?.code === "P0001")
-      return NextResponse.json({ error: loanError.message }, { status: 409 });
+      return NextResponse.json({ error: loanMessage(loanError.message) }, { status: 409 });
     if (loanError?.code === "23505")
       return NextResponse.json(
         {

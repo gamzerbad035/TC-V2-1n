@@ -62,7 +62,7 @@ const links = [
   { path: "/members", label: "Members", icon: Users, group: "Workspace" },
   {
     path: "/applications",
-    label: "Applications",
+    label: "Member services",
     icon: FileText,
     group: "Workspace",
   },
@@ -93,12 +93,6 @@ const links = [
   {
     path: "/loans",
     label: "Loan management",
-    icon: CreditCard,
-    group: "Finance",
-  },
-  {
-    path: "/loan-types",
-    label: "Products & services",
     icon: CreditCard,
     group: "Finance",
   },
@@ -248,9 +242,11 @@ export function CooperativeNav({
         ? " deposits payments"
         : l.path === "/savings-requests"
           ? " savings requests"
-          : l.path === "/loan-types"
-            ? " loan products"
-            : "")
+          : l.path === "/loans"
+            ? " lending rules applications eligibility repayments guarantors"
+            : l.path === "/applications"
+              ? " service applications"
+              : "")
     )
       .toLowerCase()
       .includes(filter.trim().toLowerCase()),

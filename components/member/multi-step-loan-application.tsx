@@ -1,7 +1,6 @@
 "use client";
 import { LoanQuotePreview } from "@/components/shared/loan-quote-preview";
 import { productQuote } from "@/lib/loan-quote";
-import { ProductGallery } from "@/components/shared/product-gallery";
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -50,7 +49,7 @@ interface LoanType {
   interest_type?: string;
   processing_fee_percent?: number;
   requires_collateral?: boolean;
-  images?: string[];
+  description?: string | null;
   min_savings_percent?: number;
   membership_months?: number;
   savings_floor?: number;
@@ -120,7 +119,9 @@ export function MultiStepLoanApplication({
   const [formData, setFormData] = useState<FormData>({
     loanTypeId: loanTypes.some((type) => type.id === initialLoanTypeId)
       ? initialLoanTypeId
-      : "",
+      : loanTypes.length === 1
+        ? loanTypes[0].id
+        : "",
     amount: "",
     duration: "",
     purpose: "",
@@ -161,19 +162,19 @@ export function MultiStepLoanApplication({
       )
     )
       problem =
-        "Contact your cooperative to arrange a collateral or specialist review for this product.";
+        "Contact your cooperative to arrange a collateral or specialist review for this loan.";
     else if (
       formData.amount &&
       (requested < selectedType.min_amount ||
         requested > selectedType.max_amount)
     )
-      problem = "Enter an amount within the product limits.";
+      problem = "Enter an amount within the loan limits.";
     else if (
       formData.duration &&
       (months < selectedType.min_duration_months ||
         months > selectedType.max_duration_months)
     )
-      problem = "Select a term within the product limits.";
+      problem = "Select a term within the loan limits.";
     else if (requested && months)
       try {
         estimate = productQuote(requested, selectedType, months);
@@ -395,60 +396,63 @@ export function MultiStepLoanApplication({
       case 1:
         return (
           <div className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="loanType">Loan Type *</Label>
-              <Select
-                value={formData.loanTypeId}
-                onValueChange={(value) =>
-                  setFormData({
-                    ...formData,
-                    loanTypeId: value,
-                    duration: "",
-                    guarantorName: "",
-                    guarantorPhone: "",
-                    guarantorEmail: "",
-                    guarantorAddress: "",
-                    guarantorRelationship: "",
-                    guarantorOccupation: "",
-                    guarantorNumber: "",
-                    guarantor2Number: "",
-                    guarantor2Name: "",
-                    guarantor2Phone: "",
-                    acceptTerms: false,
-                  })
-                }
-              >
-                <SelectTrigger
-                  className="w-full min-w-0 [&_span]:truncate"
-                  id="loanType"
+            {loanTypes.length > 1 && (
+              <div className="space-y-2">
+                <Label htmlFor="loanType">Loan type *</Label>
+                <Select
+                  value={formData.loanTypeId}
+                  onValueChange={(value) =>
+                    setFormData({
+                      ...formData,
+                      loanTypeId: value,
+                      duration: "",
+                      guarantorName: "",
+                      guarantorPhone: "",
+                      guarantorEmail: "",
+                      guarantorAddress: "",
+                      guarantorRelationship: "",
+                      guarantorOccupation: "",
+                      guarantorNumber: "",
+                      guarantor2Number: "",
+                      guarantor2Name: "",
+                      guarantor2Phone: "",
+                      acceptTerms: false,
+                    })
+                  }
                 >
-                  <SelectValue placeholder="Select loan type">
-                    {selectedType?.name}
-                  </SelectValue>
-                </SelectTrigger>
-                <SelectContent>
-                  {loanTypes.map((type) => (
-                    <SelectItem key={type.id} value={type.id}>
-                      <div className="flex flex-col">
-                        <span className="font-medium">{type.name}</span>
-                        <span className="text-xs text-muted-foreground">
-                          {type.interest_rate}% per year · ₦
-                          {type.min_amount.toLocaleString()} - ₦
-                          {type.max_amount.toLocaleString()}
-                        </span>
-                      </div>
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
+                  <SelectTrigger
+                    className="w-full min-w-0 [&_span]:truncate"
+                    id="loanType"
+                  >
+                    <SelectValue placeholder="Select loan type">
+                      {selectedType?.name}
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    {loanTypes.map((type) => (
+                      <SelectItem key={type.id} value={type.id}>
+                        <div className="flex flex-col">
+                          <span className="font-medium">{type.name}</span>
+                          <span className="text-xs text-muted-foreground">
+                            {type.interest_rate}% per year · ₦
+                            {type.min_amount.toLocaleString()} - ₦
+                            {type.max_amount.toLocaleString()}
+                          </span>
+                        </div>
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
 
             {selectedType && (
               <div className="space-y-2">
-                <ProductGallery
-                  name={selectedType.name}
-                  images={selectedType.images}
-                />
+                {selectedType.description && (
+                  <p className="whitespace-pre-wrap break-words text-sm text-slate-600">
+                    {selectedType.description}
+                  </p>
+                )}
                 <div className="rounded-xl bg-blue-50 p-3 text-sm text-[#062363]">
                   <p className="font-semibold">
                     {selectedType.interest_rate}% per year ·{" "}
@@ -527,7 +531,7 @@ export function MultiStepLoanApplication({
                         (_, i) => selectedType.min_duration_months + i,
                       ).map((months) => (
                         <SelectItem key={months} value={months.toString()}>
-                          {months} months
+                          {months} {months === 1 ? "month" : "months"}
                         </SelectItem>
                       ))}
                   </SelectContent>
@@ -658,7 +662,7 @@ export function MultiStepLoanApplication({
         if (!guarantors)
           return (
             <p className="rounded-xl bg-blue-50 p-4 text-sm text-blue-900">
-              This product does not require a guarantor. Continue to funding
+              This loan does not require a guarantor. Continue to funding
               details.
             </p>
           );
@@ -979,7 +983,7 @@ export function MultiStepLoanApplication({
           <div className="space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="font-semibold text-[#062363]">
-                {selectedType?.name || "Choose a product"}
+                {selectedType?.name || "Loan application"}
               </h3>
               <Badge variant="secondary">
                 Step {currentStep} of {totalSteps}

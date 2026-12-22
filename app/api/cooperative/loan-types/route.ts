@@ -1,34 +1,38 @@
 import { NextResponse } from "next/server";
-import { cooperativeActor, recordAdminEvent } from "@/lib/console/server";
+import { staffOwner } from "@/lib/staff-owner";
+import { recordAdminEvent } from "@/lib/console/server";
 import { createAdminClient } from "@/lib/supabase/server";
-import { loanProductInput } from "@/lib/cooperative-products";
+import { lendingRuleInput, ownerRuleFields } from "@/lib/lending-rules";
 export async function GET() {
-  const actor = await cooperativeActor();
+  const actor = await staffOwner();
   if (!actor)
     return NextResponse.json(
-      { error: "Administrator required" },
+      { error: "Cooperative owner required" },
       { status: 403 },
     );
   const { data, error } = await createAdminClient()
     .from("loan_types")
-    .select("*")
+    .select(ownerRuleFields)
     .eq("organization_id", actor.organizationId)
     .order("created_at", { ascending: false });
   return error
     ? NextResponse.json(
-        { error: "Loan products unavailable. Please retry." },
+        { error: "Lending rules unavailable. Please retry." },
         { status: 503 },
       )
-    : NextResponse.json({ loanTypes: data || [] });
+    : NextResponse.json(
+        { loanTypes: data || [] },
+        { headers: { "Cache-Control": "private, no-store" } },
+      );
 }
 export async function POST(request: Request) {
-  const actor = await cooperativeActor();
+  const actor = await staffOwner();
   if (!actor)
     return NextResponse.json(
-      { error: "Administrator required" },
+      { error: "Cooperative owner required" },
       { status: 403 },
     );
-  const p = loanProductInput.safeParse(await request.json());
+  const p = lendingRuleInput.safeParse(await request.json().catch(() => null));
   if (!p.success)
     return NextResponse.json(
       { error: p.error.issues[0].message },
@@ -37,11 +41,11 @@ export async function POST(request: Request) {
   const { data, error } = await createAdminClient()
     .from("loan_types")
     .insert({ ...p.data, organization_id: actor.organizationId })
-    .select()
+    .select(ownerRuleFields)
     .single();
   if (error)
     return NextResponse.json(
-      { error: "Loan product could not be saved" },
+      { error: "Lending rules could not be saved" },
       { status: 503 },
     );
   await recordAdminEvent(request, actor, "loan.product_created", "success", {

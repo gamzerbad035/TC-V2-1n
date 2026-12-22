@@ -2,7 +2,11 @@
 
 ## Cooperative workflow
 
-Open **Finance → Loan management** in the cooperative portal. The owner can use **Products & rules** to set the membership period, savings floor, required savings percentage, savings multiple, open loan limit, grace period and independent review requirement. Keep rates and fees in the product editor. A zero multiple disables that cap. The open loan limit includes approved loans awaiting funding and outstanding loans across products. The grace period affects overdue reporting. It does not change any payment date.
+Open **Finance → Loan management** in the cooperative portal. The owner opens **Lending rules → Set loan terms**. Enter a loan type, the amount range, repayment period, annual interest, calculation method and one-time fee. Check the repayment example. Set the membership period, savings floor, required savings percentage, savings multiple, open loan limit, guarantors, grace period and independent review requirement. Use **Review terms → Open applications** to make the terms available to members.
+
+**Archive** closes a loan type to new applications. Existing loans retain their agreements and schedules. A cooperative with no open rules cannot accept new applications. Archived rules stay under **Archived rules** until the owner reviews and reopens them. Loan forms have no photo field. Manage non-lending requests under **Member services**. Old `/loan-types` links open the register.
+
+ A zero multiple disables that cap. The open loan limit includes approved loans awaiting funding and outstanding loans across loan types. The grace period affects overdue reporting. It does not change any payment date.
 
 1. Check **Applications** and **Guarantors**. Each required guarantor needs an active account at the same cooperative, a member number and a matching phone. Each responds in **My loans**. A declined guarantee blocks approval. Return the application with a reason so the member can apply again.
 2. In **Assessment**, compare membership history, savings, existing debt, income and repayment amounts. Record your assessment or use an authorised officer's recommendation. If independent review is enabled, the approving officer must be a different person.
@@ -25,5 +29,5 @@ A repayment review request leaves current obligations in place. An owner can pro
 
 - Keep wallet funding and deductions disabled for test-mode applications. Use the isolated PostgreSQL fixtures in `tests/loan-lifecycle.test.mjs` for rehearsals.
 - The daily job uses the database date in Africa/Lagos. It requires the configured cron credential. Never invoke it against production as a deployment test.
-- Investigate mismatched schedules through the loan statement and ledger. Do not infer consent from loan approval, a product setting or a previous payment.
+- Investigate mismatched schedules through the loan statement and ledger. Do not infer consent from loan approval, a lending rule or a previous payment.
 - Before a rollback, preserve the consent records, collection attempts, repayment history and both wallet entries. Avoid reintroducing the legacy collection handler.

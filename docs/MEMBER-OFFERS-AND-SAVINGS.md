@@ -2,7 +2,7 @@
 
 ## Navigation and cooperative ownership
 
-Loan offers open /member/loans?product=<id> and select only a product returned by the signed member's cooperative. Savings offers open /member/savings?tab=programmes&programme=<id> and display that programme's terms before joining. Unavailable or closed offers show a clear message. URLs never initiate enrolment, contributions or loan applications.
+Members apply directly from My loans. Older loan links can only select an active loan type returned by the signed member’s cooperative. Cooperative offers contains services and savings programmes. Savings offers open /member/savings?tab=programmes&programme=<id> and display that programme's terms before joining. Unavailable or closed offers show a clear message. URLs never initiate enrolment, contributions or loan applications.
 
 The maintained member pages are Overview, Wallet, Savings, Loans, Cooperative offers, Applications and Profile. Old /member/finance bookmarks redirect to the maintained savings, loans or wallet page. Programme savings links select the programme tab. The duplicate programme/personal savings screens and unreachable tab are removed. Funded loans have an explicit repayment action which loads a fresh wallet and uses the existing atomic, retry-safe repayment API.
 
@@ -28,6 +28,6 @@ Before release, run:
     pnpm typecheck
     pnpm build
 
-Then verify with test accounts: each offer opens its selected product; inactive/cross-cooperative IDs are rejected; pending members cannot fund/apply; both withdrawal locks and reservations hold; create retry adds only one zero-funded goal; programme enrolment/contributions refresh balances; eligible completed goals can release; loan repayment updates both balances once; unavailable APIs show Retry. Test Paystack in test mode. No live money movement was performed for this review.
+Then verify with test accounts: each legacy link opens only available terms; inactive/cross-cooperative IDs are rejected; pending members cannot fund/apply; both withdrawal locks and reservations hold; create retry adds only one zero-funded goal; programme enrolment/contributions refresh balances; eligible completed goals can release; loan repayment updates both balances once; unavailable APIs show Retry. Test Paystack in test mode. No live money movement was performed for this review.
 
 The existing broad legacy RLS rollout and release limitations documented elsewhere in this PR remain outstanding. This revision does not change database privileges, balances, programme terms, subscription entitlements or payout rules.

@@ -1,3 +1,4 @@
+import { loanMessage } from "@/lib/loan-messages";
 import { createAdminClient } from "@/lib/supabase/server";
 import { getMemberSession } from "@/lib/member-auth";
 import { NextResponse } from "next/server";
@@ -21,7 +22,7 @@ export async function POST(request: Request) {
       months < 1
     )
       return NextResponse.json(
-        { error: "Choose a product, amount and term." },
+        { error: "Choose a loan type, amount and term." },
         { status: 400 },
       );
     const { data, error } = await createAdminClient().rpc(
@@ -40,12 +41,16 @@ export async function POST(request: Request) {
         {
           error:
             error?.code === "P0001"
-              ? error.message
+              ? loanMessage(error.message)
               : "Eligibility could not be verified.",
         },
         { status: 409 },
       );
-    return NextResponse.json({ ...data, eligibility: data });
+    const eligibility = {
+      ...data,
+      failedChecks: (data.failedChecks ?? []).map(loanMessage),
+    };
+    return NextResponse.json({ ...eligibility, eligibility });
   } catch {
     return NextResponse.json(
       { error: "Could not check eligibility. Try again." },

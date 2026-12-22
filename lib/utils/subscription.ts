@@ -85,7 +85,7 @@ export const SUBSCRIPTION_PLANS = {
     features: [
       "Up to 500 members",
       "Everything in Basic, plus:",
-      "Unlimited savings & loan products",
+      "Unlimited savings programmes and loan types",
       "500 member SMS units per month",
       "Advanced reporting & analytics",
       "Member dashboard announcements",
@@ -109,7 +109,7 @@ export const SUBSCRIPTION_PLANS = {
     features: [
       "Up to 500 members",
       "Everything in Basic, plus:",
-      "Unlimited savings & loan products",
+      "Unlimited savings programmes and loan types",
       "500 member SMS units per month",
       "Advanced reporting & analytics",
       "Member dashboard announcements",

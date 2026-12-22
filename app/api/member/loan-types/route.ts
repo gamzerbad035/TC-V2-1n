@@ -1,40 +1,49 @@
-import { NextResponse } from "next/server"
-import { createAdminClient } from "@/lib/supabase/server"
-import { getMemberSession } from "@/lib/member-auth"
+import { memberRuleFields } from "@/lib/lending-rules";
+import { NextResponse } from "next/server";
+import { createAdminClient } from "@/lib/supabase/server";
+import { getMemberSession } from "@/lib/member-auth";
 
 export async function GET() {
   try {
-    const session = await getMemberSession()
+    const session = await getMemberSession();
 
     if (!session) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const supabase = createAdminClient()
+    const supabase = createAdminClient();
 
     // Use organizationId (UUID) as primary, fallback to cooperativeId if needed
-    const orgId = session.organizationId || session.cooperativeId
-    
+    const orgId = session.organizationId || session.cooperativeId;
+
     const { data: loanTypes, error: loanTypesError } = await supabase
       .from("loan_types")
-      .select("*")
+      .select(memberRuleFields)
       .eq("organization_id", orgId)
       .eq("status", "active")
-      .order("name")
-    
+      .order("name");
+
     if (loanTypesError) {
-      console.error("[v0] Error fetching loan types:", loanTypesError)
-      return NextResponse.json({ 
-        error: "Failed to fetch loan types",
-        details: loanTypesError.message 
-      }, { status: 500 })
+      console.error("[v0] Error fetching loan types:", loanTypesError);
+      return NextResponse.json(
+        {
+          error: "Failed to fetch loan types",
+        },
+        { status: 500 },
+      );
     }
 
-    return NextResponse.json({
-      loanTypes: loanTypes || [],
-    })
+    return NextResponse.json(
+      {
+        loanTypes: loanTypes || [],
+      },
+      { headers: { "Cache-Control": "private, no-store" } },
+    );
   } catch (error) {
-    console.error("Loan types API error:", error)
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
+    console.error("Loan types API error:", error);
+    return NextResponse.json(
+      { error: "Internal server error" },
+      { status: 500 },
+    );
   }
 }

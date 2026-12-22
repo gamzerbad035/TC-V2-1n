@@ -40,9 +40,9 @@ const cooperative: Step[] = [
     PiggyBank,
   ],
   [
-    "Review applications",
-    "Create a loan product for members to see in Cooperative offers. Applications is where you review their submissions.",
-    "/applications",
+    "Manage lending",
+    "Set lending rules, review applications and guarantors, then track funding and repayment in Loan management.",
+    "/loans",
     Landmark,
   ],
   [
@@ -73,8 +73,8 @@ const member: Step[] = [
   ],
   [
     "Apply and track progress",
-    "Compare terms in Cooperative offers. After applying, check Applications for the decision and Loans for repayments.",
-    "/services",
+    "Open My loans to check the terms and repayment estimate, apply and follow the decision.",
+    "/loans",
     Landmark,
   ],
 ];
@@ -105,9 +105,9 @@ const tips: Record<string, [string, string, string]> = {
     "/support",
   ],
   "/applications": [
-    "Applications",
-    "Review each request against the published terms. Members can follow the decision in Applications.",
-    "/loan-types",
+    "Member services",
+    "Set up services and review member requests. Members can follow decisions in Applications.",
+    "/members",
   ],
   "/enrollments": [
     "Enrollments",
@@ -129,10 +129,10 @@ const tips: Record<string, [string, string, string]> = {
     "Check the member’s personal goal, balance and requested amount. Approved funds return to the member’s wallet.",
     "/member-savings",
   ],
-  "/loan-types": [
-    "Loans & services",
-    "Set the terms members will see in Cooperative offers. Review submitted requests in Applications.",
-    "/applications",
+  "/loans": [
+    "Loan management",
+    "Use Lending rules to open applications. Review each request and its guarantors before a decision. Funding and repayment are separate steps.",
+    "/reports",
   ],
   "/member-savings": [
     "Member savings",
@@ -211,7 +211,7 @@ const tips: Record<string, [string, string, string]> = {
   ],
   "/member/services": [
     "Cooperative offers",
-    "Compare requirements and repayment terms before applying. Track submitted requests in Applications.",
+    "Compare services and savings programmes. Track submitted requests in Applications.",
     "/member/applications",
   ],
   "/member/applications": [

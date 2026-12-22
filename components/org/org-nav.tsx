@@ -34,7 +34,7 @@ import {
   Activity,
   Wallet,
   MessageSquare,
-  Package,
+
   PiggyBank,
   FileCheck,
 } from "lucide-react";
@@ -111,14 +111,14 @@ export function OrgNav({ user, organization }: OrgNavProps) {
       requiresFeature: null,
     },
     {
-      href: "/auth/cooperative/loan-types",
-      label: "Products & Services",
-      icon: Package,
+      href: "/auth/cooperative/loans",
+      label: "Loan management",
+      icon: CreditCard,
       requiresFeature: null,
     },
     {
       href: "/auth/cooperative/applications",
-      label: "Applications",
+      label: "Member services",
       icon: ClipboardList,
       requiresFeature: null,
     },

@@ -14,50 +14,40 @@ export async function GET() {
     const supabase = createAdminClient();
     const orgId = session.organizationId || session.cooperativeId;
 
-    // Fetch member, organization, services, loan types, and savings programs in parallel
-    const [
-      memberRes,
-      organizationRes,
-      servicesRes,
-      loanTypesRes,
-      savingsProgramsRes,
-    ] = await Promise.all([
-      supabase.from("members").select("*").eq("id", session.memberId).eq("organization_id", orgId).single(),
-      supabase
-        .from("organizations")
-        .select("id,name,cooperative_id")
-        .eq("id", orgId)
-        .single(),
-      supabase
-        .from("cooperative_services")
-        .select("*")
-        .eq("organization_id", orgId)
-        .eq("status", "active")
-        .order("created_at", { ascending: false }),
-      supabase
-        .from("loan_types")
-        .select("*")
-        .eq("organization_id", orgId)
-        .eq("status", "active")
-        .order("created_at", { ascending: false }),
-      supabase
-        .from("savings_programs")
-        .select("*")
-        .eq("organization_id", orgId)
-        .eq("is_active", true)
-        .order("created_at", { ascending: false }),
-    ]);
+    // Fetch member, organization, services, and savings programs in parallel
+    const [memberRes, organizationRes, servicesRes, savingsProgramsRes] =
+      await Promise.all([
+        supabase
+          .from("members")
+          .select("*")
+          .eq("id", session.memberId)
+          .eq("organization_id", orgId)
+          .single(),
+        supabase
+          .from("organizations")
+          .select("id,name,cooperative_id")
+          .eq("id", orgId)
+          .single(),
+        supabase
+          .from("cooperative_services")
+          .select("*")
+          .eq("organization_id", orgId)
+          .eq("status", "active")
+          .order("created_at", { ascending: false }),
+        supabase
+          .from("savings_programs")
+          .select("*")
+          .eq("organization_id", orgId)
+          .eq("is_active", true)
+          .order("created_at", { ascending: false }),
+      ]);
 
     if (
       !memberRes.data ||
       !organizationRes.data ||
-      [
-        memberRes,
-        organizationRes,
-        servicesRes,
-        loanTypesRes,
-        savingsProgramsRes,
-      ].some((r) => r.error)
+      [memberRes, organizationRes, servicesRes, savingsProgramsRes].some(
+        (r) => r.error,
+      )
     )
       return NextResponse.json(
         { error: "Cooperative offers could not be loaded. Please retry." },
@@ -68,7 +58,6 @@ export async function GET() {
       member: memberRes.data ? publicMember(memberRes.data) : null,
       organization: organizationRes.data,
       services: servicesRes.data || [],
-      loanTypes: loanTypesRes.data || [],
       savingsPrograms: (savingsProgramsRes.data || []).map((p) => ({
         ...p,
         min_contribution: p.minimum_contribution,
