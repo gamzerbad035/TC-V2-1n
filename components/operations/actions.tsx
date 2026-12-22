@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/dialog";
 import {
   names,
+  entries,
   money,
   type Snapshot,
   type Action,
@@ -216,7 +217,7 @@ export function ActionDialog({
         return;
       }
       if (!res.success) throw Error();
-      done(names[kind] + " · Saved as entry " + res.seq);
+      done(entries[kind] + " · Entry " + res.seq);
     } catch {
       setError(
         "Could not confirm the result. Close this window and refresh the register before trying again.",

@@ -35,6 +35,31 @@ export const names = {
   dividend: "Record dividend payment",
 };
 export type Action = keyof typeof names;
+export const entries: Record<Action, string> = {
+  price: "Share price set",
+  issue: "Shares issued",
+  cycle: "Monthly contribution set",
+  receipt: "Contribution received",
+  consent: "Payroll authorised",
+  revoke: "Payroll authorisation revoked",
+  payroll: "Payroll receipt matched",
+  gift: "Welfare contribution received",
+  claim: "Support requested",
+  accept: "Claim approved",
+  decline: "Claim declined",
+  settle: "Welfare payment recorded",
+  income: "Income received",
+  expense: "Expense paid",
+  reverse: "Entry reversed",
+  meeting: "AGM scheduled",
+  open: "Voting opened",
+  attend: "Attendance recorded",
+  vote: "Vote cast",
+  close: "AGM closed",
+  cancel: "AGM cancelled",
+  proposal: "Dividend proposed",
+  dividend: "Dividend payment recorded",
+};
 export type Role = "member" | "owner";
 export type Person = {
   id: string;

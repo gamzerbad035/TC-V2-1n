@@ -1,6 +1,7 @@
 import {
   accounts,
   names,
+  entries,
   type Account,
   type Action,
   type Allocation,
@@ -151,7 +152,10 @@ export function register(ctx: Context) {
         seq: row.seq,
         member: row.member_id || "",
         parent: row.parent_id || "",
-        label: names[row.kind],
+        label:
+          row.kind === "close" && row.amount > 0
+            ? "Dividend declared"
+            : entries[row.kind],
         kind: row.kind,
         date: row.created_at,
         amount: row.amount,

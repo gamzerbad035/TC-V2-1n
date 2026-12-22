@@ -641,9 +641,11 @@ export function Operations({ role }: { role: Role }) {
             }
             description={
               tab === "dues"
-                ? "Open one month at a time. An obligation is separate from a payment. Receipts increase member contributions only after verification."
+                ? owner
+                  ? "Set one amount for all active members for a month. Record direct payments after verification. Use Payroll to match employer remittances."
+                  : "Choose a month to see what you owe and what you have paid. To pay through your employer, open Payroll and authorise that month’s outstanding amount."
                 : owner
-                  ? "Export all authorised rows for the selected month. Check the latest file with your employer before processing. Record each remitted line once."
+                  ? "Export all current authorisations for the selected month. Replace any earlier file with the latest one before processing. Match each employer remittance once."
                   : "Authorise the outstanding amount for one month. Revoke before payroll is processed. No money is deducted here."
             }
             actions={
@@ -669,7 +671,10 @@ export function Operations({ role }: { role: Role }) {
               <Metrics
                 items={[
                   ["Expected", money(sum(selected))],
-                  ["Received", money(sum(selected) - totalDue(selected))],
+                  [
+                    owner ? "Received" : "Paid",
+                    money(sum(selected) - totalDue(selected)),
+                  ],
                   ["Outstanding", money(totalDue(selected))],
                   ["Payroll authorised", money(totalDue(approved))],
                 ]}
@@ -689,8 +694,8 @@ export function Operations({ role }: { role: Role }) {
                     <div>
                       <p className="font-medium">{who(r.member)}</p>
                       <p className={hint}>
-                        {money(r.amount - r.balance)} received of{" "}
-                        {money(r.amount)}
+                        {money(r.amount - r.balance)}{" "}
+                        {owner ? "received" : "paid"} of {money(r.amount)}
                         {r.payroll > 0 && " · Payroll " + money(r.payroll)}
                       </p>
                     </div>
@@ -735,7 +740,9 @@ export function Operations({ role }: { role: Role }) {
               <p className={hint}>
                 {current
                   ? "No matching members."
-                  : "No contribution months have been opened."}
+                  : owner
+                    ? "Open a contribution month under Contributions to begin."
+                    : "Your cooperative has not assigned you a monthly contribution yet."}
               </p>
             )}
           </Block>
