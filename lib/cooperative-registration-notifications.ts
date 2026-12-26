@@ -120,7 +120,9 @@ export async function sendRegistrationDecision(
       org.name,
       `Cooperative ID: ${org.cooperative_id}`,
       approve
-        ? "Your background review is complete and your cooperative has been approved. Your subscription term begins now."
+        ? org.existingTerm
+          ? "Your cooperative has been approved. Your subscription dates remain unchanged."
+          : "Your background review is complete and your cooperative has been approved. Your subscription term begins now."
         : "Your cooperative application was not approved. " + notes,
       approve
         ? `Sign in with your Cooperative ID and password: ${loginUrl}`

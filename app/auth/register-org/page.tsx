@@ -1,14 +1,14 @@
 "use client";
 import { useOffers, OfferPrice } from "@/components/marketing/offers";
+import { IdentityCheck } from "@/components/auth/identity-check";
 import { PublicHelp } from "@/components/support/public-help";
 import {
-  CAC_AUTHORITY,
+  societyType,
+  societyTypes,
+  societyError,
+  nationalRegistry,
   CAC_LIMIT_MESSAGE,
   cacFilesError,
-  cacNumber,
-  namesCacAuthority,
-  cacType,
-  cacTypes,
   type CacFiles,
 } from "@/lib/cac-registration";
 import { RegistrationLocation } from "@/components/auth/registration-location";
@@ -74,7 +74,7 @@ const headings = [
   "Documents and administrator",
 ];
 const descriptions = [
-  "Your seven-day trial starts when you verify your email. Paid plans start after payment and approval.",
+  "Trials start on registration and last seven days. Live payments require a background check. Paid plans start after payment and approval.",
   "Use the name on your registration certificate. Your members will use the web address below to sign in.",
   "Copy the details from your registration certificate, then add your cooperative’s contact information.",
   "Set up the person responsible for this account. We’ll send a verification code to their email.",
@@ -123,6 +123,7 @@ export default function RegisterOrgPage() {
 
     // Step 3: Legal & Contact Information
     registrationType: "",
+    cvn: "",
     registrationNumber: "",
     issuingAuthority: "",
     dateOfRegistration: "",
@@ -187,11 +188,8 @@ export default function RegisterOrgPage() {
     }));
   };
 
-  const cac = cacType(formData.registrationType);
-  const number = cac && cacNumber(cac, formData.registrationNumber);
-  const numberHelp =
-    cac && `Enter 6 or 7 digits. The ${cac.prefix} prefix is optional.`;
-
+  const evidence = societyType(formData.registrationType);
+  const number = formData.registrationNumber.trim();
   const validateStep = (step: number): boolean => {
     setError(null);
 
@@ -259,15 +257,9 @@ export default function RegisterOrgPage() {
         setError("Choose a registration type.");
         return false;
       }
-      if (!cac && namesCacAuthority(formData.issuingAuthority)) {
-        setError(
-          "For CAC registration, select Business Name or Limited Company.",
-        );
-        return false;
-      }
-      if (cac && !number) {
-        setError(numberHelp);
-        document.getElementById("registrationNumber")?.focus();
+      const issue = societyError(formData);
+      if (issue) {
+        setError(issue);
         return false;
       }
       if (
@@ -299,7 +291,9 @@ export default function RegisterOrgPage() {
         return false;
       }
     } else if (step === 4) {
-      const issue = cac && cacFilesError(cac, documents);
+      const issue = evidence
+        ? cacFilesError(evidence, documents)
+        : "Select the issuing authority first.";
       if (issue) {
         setError(issue);
         return false;
@@ -479,14 +473,6 @@ export default function RegisterOrgPage() {
         }
         if (!/^\d{6}$/.test(emailCode))
           throw Error("Enter the six-digit verification code.");
-        if (formData.selectedPlan === "trial") {
-          if (!formData.receivingAccountConsent)
-            throw Error(
-              "Authorize receiving-account setup to start your trial.",
-            );
-          if (!bot.ready)
-            throw Error("Complete the security check to continue.");
-        }
         const response = await fetch("/api/cooperative/registration-email", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -497,7 +483,7 @@ export default function RegisterOrgPage() {
           throw Error(value.error || "The code could not be verified.");
         setVerifiedEmail(email);
         setEmailCode("");
-        if (formData.selectedPlan !== "trial") return;
+        return;
       }
       if (!formData.receivingAccountConsent)
         throw Error("Authorize receiving-account setup to continue.");
@@ -522,7 +508,7 @@ export default function RegisterOrgPage() {
 
       const payload = JSON.stringify({
         ...formData,
-        registrationNumber: number ?? formData.registrationNumber,
+        registrationNumber: number,
         turnstileToken: bot.token,
         subscriptionPlan: formData.selectedPlan,
         ...(formData.selectedPlan !== "trial"
@@ -537,17 +523,16 @@ export default function RegisterOrgPage() {
         address: fullAddress,
       });
       const upload = new FormData();
-      if (cac) {
+      if (evidence) {
         upload.set("payload", payload);
-        for (const { kind } of cac.documents) {
+        for (const { kind } of evidence.documents) {
           const file = documents[kind];
           if (file) upload.set(kind, file, kind);
         }
       }
       const response = await fetch("/api/cooperative/register", {
         method: "POST",
-        headers: cac ? undefined : { "Content-Type": "application/json" },
-        body: cac ? upload : payload,
+        body: upload,
       }).finally(bot.reset);
       if (response.status === 413) {
         setCurrentStep(4);
@@ -555,6 +540,12 @@ export default function RegisterOrgPage() {
       }
       const data = await response.json();
 
+      if (response.ok && data.preview === true) {
+        toast.success(
+          "Preview validation passed. No files were stored, account created or payment started.",
+        );
+        return;
+      }
       if (!response.ok) {
         if (response.status === 409) {
           apply(null);
@@ -565,7 +556,7 @@ export default function RegisterOrgPage() {
 
         if (/cooperative address.*reserved/i.test(errorMessage))
           setCurrentStep(2);
-        if (data.code === "CAC_DOCUMENTS_INVALID") setCurrentStep(4);
+        if (data.code === "REGISTRATION_DOCUMENTS_INVALID") setCurrentStep(4);
         if (data.code === "EMAIL_VERIFICATION_REQUIRED") {
           setVerifiedEmail("");
           setCodeSentTo("");
@@ -665,9 +656,7 @@ export default function RegisterOrgPage() {
                   Step {currentStep} of 5
                 </p>
                 <h2 className="font-heading text-[21px] font-semibold leading-tight tracking-tight text-[#08275e] sm:text-[28px]">
-                  {currentStep === 4 && !cac
-                    ? "Primary administrator"
-                    : headings[currentStep - 1]}
+                  {headings[currentStep - 1]}
                 </h2>
                 <p className="mt-2 max-w-2xl text-[13px] leading-6 text-slate-600 sm:text-sm">
                   {descriptions[currentStep - 1]}
@@ -713,7 +702,7 @@ export default function RegisterOrgPage() {
                       {verifiedEmail ===
                       formData.adminEmail.trim().toLowerCase()
                         ? formData.selectedPlan === "trial"
-                          ? "Your trial is ready to start."
+                          ? "Review your information before starting your trial."
                           : "Check your details before continuing to secure checkout."
                         : codeSentTo ===
                             formData.adminEmail.trim().toLowerCase()
@@ -723,6 +712,18 @@ export default function RegisterOrgPage() {
                             : `Request a verification code for ${formData.adminEmail}.`}
                     </p>
                   </div>
+                  {verified && (
+                    <IdentityCheck
+                      key={
+                        verifiedEmail +
+                        formData.adminName +
+                        formData.adminDateOfBirth
+                      }
+                      email={verifiedEmail}
+                      name={formData.adminName}
+                      date={formData.adminDateOfBirth}
+                    />
+                  )}
                   {verifiedEmail !==
                   formData.adminEmail.trim().toLowerCase() ? (
                     <div className="mx-auto max-w-sm space-y-4">
@@ -1028,9 +1029,9 @@ export default function RegisterOrgPage() {
                             ...prev,
                             registrationType: value,
                             registrationNumber: "",
-                            issuingAuthority: cacType(value)
-                              ? CAC_AUTHORITY
-                              : "",
+                            cvn: "",
+                            issuingAuthority:
+                              value === "coop_ncsr" ? nationalRegistry : "",
                           }));
                         }}
                       >
@@ -1044,63 +1045,49 @@ export default function RegisterOrgPage() {
                           className="w-[var(--radix-select-trigger-width)] rounded-xl"
                           collisionPadding={12}
                         >
-                          {Object.entries(cacTypes).map(([key, type]) => (
+                          {Object.entries(societyTypes).map(([key, type]) => (
                             <SelectItem key={key} value={key}>
                               {type.label}
                             </SelectItem>
                           ))}
-                          <SelectItem value="state">
-                            State Cooperative Ministry
-                          </SelectItem>
-                          <SelectItem value="union">
-                            Union/Association
-                          </SelectItem>
                         </SelectContent>
                       </Select>
                     </div>
 
+                    {formData.registrationType === "coop_union" && (
+                      <p className="text-sm text-slate-600">
+                        Use the union’s own cooperative registration
+                        certificate. An affiliation letter alone is
+                        insufficient.
+                      </p>
+                    )}
                     <div className="grid items-start gap-5 sm:grid-cols-2">
                       <div className="grid min-w-0 content-start gap-2">
+                        <Label htmlFor="cvn">
+                          Cooperative Verification Number (optional)
+                        </Label>
+                        <Input
+                          id="cvn"
+                          maxLength={80}
+                          placeholder="CVN, if issued by NCSR"
+                          value={formData.cvn}
+                          onChange={(e) => handleChange("cvn", e.target.value)}
+                        />
+                      </div>
+                      <div className="grid min-w-0 content-start gap-2">
                         <Label htmlFor="registrationNumber">
-                          {cac ? `${cac.prefix} Number` : "Registration number"}
+                          Cooperative registration number
                         </Label>
                         <Input
                           id="registrationNumber"
                           required
-                          placeholder={
-                            cac
-                              ? `e.g. ${cac.prefix}123456`
-                              : "As shown on the certificate"
-                          }
-                          aria-describedby={cac ? "cac-hint" : undefined}
-                          aria-invalid={
-                            !!(cac && formData.registrationNumber && !number)
-                          }
+                          maxLength={100}
+                          placeholder="As shown on your certificate"
                           value={formData.registrationNumber}
                           onChange={(e) =>
                             handleChange("registrationNumber", e.target.value)
                           }
                         />
-                        {cac && (
-                          <p
-                            id="cac-hint"
-                            aria-live="polite"
-                            className={
-                              formData.registrationNumber && !number
-                                ? "text-xs text-destructive"
-                                : "text-xs text-muted-foreground"
-                            }
-                          >
-                            {number ? (
-                              <span className="inline-flex items-center gap-1 text-emerald-700">
-                                <CheckCircle2 className="size-3.5" />
-                                {number} · Valid format
-                              </span>
-                            ) : (
-                              numberHelp
-                            )}
-                          </p>
-                        )}
                       </div>
                       <div className="grid min-w-0 content-start gap-2">
                         <Label htmlFor="issuingAuthority">
@@ -1109,8 +1096,8 @@ export default function RegisterOrgPage() {
                         <Input
                           id="issuingAuthority"
                           required
-                          readOnly={!!cac}
-                          placeholder="e.g. Ministry of Commerce"
+                          readOnly={formData.registrationType === "coop_ncsr"}
+                          placeholder="Authority shown on the certificate"
                           value={formData.issuingAuthority}
                           onChange={(e) =>
                             handleChange("issuingAuthority", e.target.value)
@@ -1232,10 +1219,10 @@ export default function RegisterOrgPage() {
               {/* Step 4: Primary Admin Details */}
               {currentStep === 4 && (
                 <div className="space-y-4">
-                  {cac && number && (
+                  {evidence && number && (
                     <>
                       <CacDocuments
-                        type={cac}
+                        type={evidence}
                         number={number}
                         files={documents}
                         onChange={(files) => {
@@ -1339,7 +1326,7 @@ export default function RegisterOrgPage() {
                 </div>
               )}
 
-              {currentStep === 5 && (
+              {currentStep === 5 && verified && (
                 <label className="mx-auto mt-5 flex max-w-xl items-start gap-3 text-sm leading-relaxed text-slate-700">
                   <input
                     type="checkbox"
@@ -1353,7 +1340,8 @@ export default function RegisterOrgPage() {
                     }
                   />
                   I authorize CoovantaOS to use the registered cooperative and
-                  contact details to set up its payment receiving account.
+                  contact details to set up its payment receiving account after
+                  approval.
                 </label>
               )}
               {currentStep === 5 && bot.field}
@@ -1400,9 +1388,8 @@ export default function RegisterOrgPage() {
                         formData.selectedPlan !== "trial" &&
                         !!promo.trim() &&
                         !validOffer) ||
-                      ((formData.selectedPlan === "trial" ||
-                        codeSentTo !==
-                          formData.adminEmail.trim().toLowerCase() ||
+                      ((codeSentTo !==
+                        formData.adminEmail.trim().toLowerCase() ||
                         verifiedEmail ===
                           formData.adminEmail.trim().toLowerCase()) &&
                         !bot.ready)
@@ -1418,11 +1405,7 @@ export default function RegisterOrgPage() {
                       "Send verification code"
                     ) : verifiedEmail !==
                       formData.adminEmail.trim().toLowerCase() ? (
-                      formData.selectedPlan === "trial" ? (
-                        "Verify & start trial"
-                      ) : (
-                        "Verify email"
-                      )
+                      "Verify email"
                     ) : formData.selectedPlan === "trial" ? (
                       "Start trial"
                     ) : (

@@ -1,7 +1,12 @@
 import { platformActor, recordAdminEvent } from "@/lib/console/server";
 import { createAdminClient } from "@/lib/supabase/server";
-import { CAC_MIMES, cacType, MAX_CAC_BYTES } from "@/lib/cac-registration";
-import { CAC_BUCKET } from "@/lib/cac-storage";
+import {
+  CAC_MIMES,
+  societyType,
+  cacType,
+  MAX_CAC_BYTES,
+} from "@/lib/cac-registration";
+import { CAC_BUCKET, SOCIETY_BUCKET } from "@/lib/cac-storage";
 
 export async function GET(
   request: Request,
@@ -25,11 +30,12 @@ export async function GET(
       .eq("id", id)
       .maybeSingle();
     if (org.error) return fail(503);
-    const type = cacType(org.data?.registration_type);
+    const society = societyType(org.data?.registration_type);
+    const type = society ?? cacType(org.data?.registration_type);
     const document = type?.documents.find((d) => d.kind === kind);
     if (!document || !org.data) return fail(404);
     const { data, error } = await db.storage
-      .from(CAC_BUCKET)
+      .from(society ? SOCIETY_BUCKET : CAC_BUCKET)
       .download(`${org.data.id}/${document.kind}`);
     if (
       error ||
@@ -55,7 +61,7 @@ export async function GET(
           : "jpg";
     return new Response(data, {
       headers: {
-        "Content-Disposition": `attachment; filename="CAC-${document.kind}-${id.slice(0, 8)}.${extension}"`,
+        "Content-Disposition": `attachment; filename="${society ? "Cooperative" : "CAC"}-${document.kind}-${id.slice(0, 8)}.${extension}"`,
         "Content-Type": "application/octet-stream",
         "Cache-Control": "private, no-store",
         "X-Content-Type-Options": "nosniff",

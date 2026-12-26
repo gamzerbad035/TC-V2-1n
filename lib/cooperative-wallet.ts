@@ -1,3 +1,4 @@
+import { financeHold } from "@/lib/cac-registration";
 import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/server";
 export const moneyInput = z
@@ -31,6 +32,17 @@ export async function paymentSettings(org: string) {
     .maybeSingle();
   if (error || !data?.secret_key || !data.is_enabled)
     throw Error("Enable Paystack and save both keys in Payment settings");
+  if (data.secret_key.startsWith("sk_live_")) {
+    const check = await createAdminClient()
+      .from("organizations")
+      .select("registration_type,status,approved_by")
+      .eq("id", org)
+      .maybeSingle();
+    if (check.error || !check.data || financeHold(check.data))
+      throw Error(
+        "Complete cooperative verification before using live payments.",
+      );
+  }
   return data;
 }
 export class PaymentProviderError extends Error {

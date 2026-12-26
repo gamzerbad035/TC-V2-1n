@@ -1,4 +1,8 @@
-import { readAuthCookie, writeAuthCookie, clearAuthCookie } from "@/lib/auth-cookie-options";
+import {
+  readAuthCookie,
+  writeAuthCookie,
+  clearAuthCookie,
+} from "@/lib/auth-cookie-options";
 import {
   createHmac,
   randomInt,
@@ -80,7 +84,7 @@ export async function verifyRegistrationCode(email: string, code: string) {
     expected = Buffer.from(p.digest, "hex");
   if (expected.length !== actual.length || !timingSafeEqual(actual, expected))
     return false;
-  await write({ email, verified: true });
+  await write({ id: p.id, email, verified: true });
   return true;
 }
 export async function registrationEmailVerified(email: string) {
@@ -95,4 +99,10 @@ export async function clearRegistrationEmail() {
     path: "/",
     maxAge: 0,
   });
+}
+export async function registrationAttempt(email: string) {
+  const p = await read();
+  return p?.verified === true && p.email === email && typeof p.id === "string"
+    ? p.id
+    : null;
 }
