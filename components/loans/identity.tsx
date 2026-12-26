@@ -1,0 +1,348 @@
+"use client";
+import { useEffect, useState, useCallback } from "react";
+import { ShieldCheck, RefreshCw } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { premblyLink } from "@/lib/prembly-link";
+type Review = {
+  id: string;
+  name: string;
+  number: string;
+  requested: string;
+  method: string;
+  reference?: string;
+};
+type Status = {
+  method?: string;
+  state?: string;
+  preview?: boolean;
+  sandbox?: boolean;
+  live?: boolean;
+  expires?: string;
+  reviews?: Review[];
+};
+const date = (s: string) =>
+  new Date(s).toLocaleDateString("en-NG", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+const panel =
+  "rounded-2xl border border-slate-200 bg-white p-4 text-sm leading-6 text-slate-700 sm:p-5";
+export function Identity({
+  owner = false,
+  onReady,
+}: {
+  owner?: boolean;
+  onReady?: (ok: boolean) => void;
+}) {
+  const [data, set] = useState<Status>(),
+    [busy, working] = useState(false),
+    [error, warn] = useState(""),
+    [notice, say] = useState(""),
+    [url, link] = useState(""),
+    [selected, pick] = useState(""),
+    [consent, agree] = useState(false);
+  const endpoint = owner
+    ? "/api/cooperative/loan-identity"
+    : "/api/member/loan-identity";
+  const load = useCallback(
+    async (signal?: AbortSignal) => {
+      try {
+        const res = await fetch(endpoint, { cache: "no-store", signal });
+        const state = await res.json();
+        if (!res.ok) throw Error(state.error);
+        if (signal?.aborted) return;
+        set(state);
+        onReady?.(state.state === "verified");
+        warn("");
+      } catch {
+        if (!signal?.aborted) {
+          warn("Could not refresh identity checks. Try again.");
+          onReady?.(false);
+        }
+      }
+    },
+    [endpoint, onReady],
+  );
+  useEffect(() => {
+    const ctrl = new AbortController();
+    void load(ctrl.signal);
+    return () => ctrl.abort();
+  }, [load]);
+  async function act(action: string, review?: string) {
+    if (busy) return;
+    working(true);
+    warn("");
+    say("");
+    try {
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action,
+          review,
+          matched: consent,
+          evidence: consent,
+          consent,
+          sandbox: !!data?.sandbox,
+        }),
+      });
+      const r = await res.json();
+      if (!res.ok) throw Error(r.error || "Please try again.");
+      if (r.url) {
+        link(premblyLink(r.url));
+        return;
+      }
+      if (r.test) {
+        say("Test result · " + r.test + ". A test cannot verify a member.");
+        return;
+      }
+      say(
+        action === "retry"
+          ? "Member asked to return for another check."
+          : owner
+            ? "Identity review recorded."
+            : "Review requested.",
+      );
+      pick("");
+      agree(false);
+      link("");
+      await load();
+    } catch (e) {
+      warn(
+        e instanceof Error
+          ? e.message
+          : "Unable to confirm. Refresh before trying again.",
+      );
+    } finally {
+      working(false);
+    }
+  }
+  const ok = data?.state === "verified";
+  const online = data?.live || data?.sandbox;
+  const rows = data?.reviews || [];
+  return (
+    <section
+      className={panel}
+      aria-label={owner ? "Identity reviews" : "Member identity"}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="inline-flex items-center gap-2 font-semibold text-[#092963]">
+          <ShieldCheck className="size-5 text-blue-700" />
+          {owner
+            ? "Identity reviews"
+            : ok
+              ? "Identity verified"
+              : "Member identity"}
+          {owner && data ? (
+            <span className="rounded-full bg-blue-50 px-2 text-xs text-blue-800">
+              {rows.length}
+              {rows.length === 50 ? "+" : ""} pending
+            </span>
+          ) : null}
+        </h3>
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          disabled={busy}
+          onClick={() => void load()}
+        >
+          <RefreshCw className="mr-1 size-4" />
+          Refresh
+        </Button>
+      </div>
+      {error && (
+        <p role="alert" className="my-2 text-red-700">
+          {error}
+        </p>
+      )}
+      {notice && (
+        <p role="status" className="my-2 font-medium text-blue-800">
+          {notice}
+        </p>
+      )}
+      {!data && !error && <p role="status">Checking records…</p>}
+      {owner && data && (
+        <>
+          {!rows.length && (
+            <p>
+              New borrower and guarantor identity requests will appear here.
+            </p>
+          )}
+          {rows.map((r) => (
+            <div key={r.id} className="mt-3 border-t pt-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="font-semibold">
+                    {r.name} · {r.number}
+                  </p>
+                  <p className="text-xs text-slate-600">
+                    {date(r.requested)} ·{" "}
+                    {r.method === "prembly"
+                      ? "Prembly report"
+                      : "In-person check"}
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() => {
+                    pick(r.id === selected ? "" : r.id);
+                    agree(false);
+                  }}
+                >
+                  {selected === r.id ? "Close" : "Review"}
+                </Button>
+              </div>
+              {selected === r.id && (
+                <div className="mt-3 space-y-3 rounded-xl bg-slate-50 p-4">
+                  <p>
+                    {r.method === "prembly"
+                      ? "Open the matching Prembly report in the provider dashboard. Confirm the NIN, face and liveness results and match the person to the member record. Reference " +
+                        r.reference
+                      : "Meet the member in person. Compare their face and original government-issued photo ID with the name and date of birth in your register."}
+                  </p>
+                  <p>
+                    Do not copy an ID number or upload a photograph. This check
+                    does not approve a loan or mandate.
+                  </p>
+                  <label className="flex items-start gap-2">
+                    <input
+                      type="checkbox"
+                      className="mt-1 size-4 shrink-0"
+                      checked={consent}
+                      onChange={(e) => agree(e.target.checked)}
+                    />
+                    I independently checked the evidence and confirmed this
+                    person matches the membership record.
+                  </label>
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      type="button"
+                      disabled={!consent || busy || data.preview}
+                      onClick={() => act("verify", r.id)}
+                    >
+                      Confirm identity
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={busy || data.preview}
+                      onClick={() => act("retry", r.id)}
+                    >
+                      Request another check
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </div>
+          ))}
+        </>
+      )}
+      {!owner &&
+        data &&
+        (ok ? (
+          <p className="text-emerald-800">
+            Valid {data.expires ? "until " + date(data.expires) : ""}. Your
+            cooperative assesses the loan separately.
+          </p>
+        ) : data.state === "pending" ? (
+          <p className="mt-2">
+            Awaiting cooperative review.{" "}
+            {data.method === "prembly"
+              ? "Your cooperative will check the report."
+              : "Bring your original government-issued photo ID to your cooperative."}{" "}
+            Return here and refresh after confirmation.
+          </p>
+        ) : (
+          <div className="mt-2 space-y-3">
+            {data.state === "retry" && (
+              <p role="status">
+                Contact your cooperative to correct the details and request
+                another check.
+              </p>
+            )}
+            {["expired", "invalidated"].includes(data.state || "") && (
+              <p>Your previous check is no longer valid.</p>
+            )}
+            <p>
+              Before applying or accepting a guarantee, confirm your identity
+              once. Checks are valid for up to one year. Changes to your details
+              may require another check.
+            </p>
+            <p>
+              For in-person review, request a check and take your original photo
+              ID to the cooperative. CoovantaOS records the decision and review
+              dates.
+            </p>
+            {data.sandbox && (
+              <p className="font-medium text-amber-800">
+                Sandbox only. Use sample information. Never provide a real NIN
+                or selfie. Stop if asked for a live camera capture.
+              </p>
+            )}
+            {data.live && (
+              <p>
+                For online checks we send your name and email to Prembly. They
+                check your NIN, selfie and liveness. Your cooperative reviews
+                the result. You can choose in-person review instead.
+              </p>
+            )}
+            <label className="flex items-start gap-2">
+              <input
+                type="checkbox"
+                className="mt-1 size-4 shrink-0"
+                checked={consent}
+                onChange={(e) => agree(e.target.checked)}
+              />
+              I agree to the selected identity check for borrowing or
+              guaranteeing a loan.
+            </label>
+            <div className="flex flex-wrap gap-2">
+              {!data.preview && (
+                <Button
+                  type="button"
+                  disabled={busy || !consent}
+                  onClick={() => act("request")}
+                >
+                  Request in-person review
+                </Button>
+              )}
+              {online && !url && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={busy || !consent}
+                  onClick={() => act("start")}
+                >
+                  {data.sandbox ? "Start sandbox test" : "Verify with Prembly"}
+                </Button>
+              )}
+              {online && url && consent && (
+                <>
+                  <a
+                    className="self-center font-semibold text-blue-700 underline"
+                    href={url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    Open Prembly
+                  </a>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={busy}
+                    onClick={() => act("status")}
+                  >
+                    Check result
+                  </Button>
+                </>
+              )}
+            </div>
+          </div>
+        ))}
+    </section>
+  );
+}

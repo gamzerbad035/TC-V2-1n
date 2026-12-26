@@ -1,16 +1,15 @@
 import {
-  CAC_AUTHORITY,
+  societyType,
+  societyError,
   CAC_LIMIT_MESSAGE,
-  cacType,
-  cacNumber,
-  namesCacAuthority,
   type CacFiles,
 } from "@/lib/cac-registration";
 import { readDocuments, stageDocuments } from "@/lib/cac-storage";
 import { validCooperativeSubdomain } from "@/lib/cooperative-domain-policy";
-import { ensureCooperativeAccount } from "@/lib/cooperative-account-setup";
+
 import { guardTurnstile } from "@/lib/turnstile";
 import {
+  registrationPhoneVerified,
   registrationEmailVerified,
   clearRegistrationEmail,
 } from "@/lib/cooperative-email-code";
@@ -20,7 +19,7 @@ import { registrationProfile, profileAliases } from "@/lib/cooperative-profile";
 import { validateAge } from "@/lib/utils/validation";
 import { allowAuthRequest } from "@/lib/auth-actions";
 import { normalizeEmail, validPassword } from "@/lib/auth-input";
-import { after, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
   SUBSCRIPTION_PLANS,
@@ -88,31 +87,13 @@ export async function POST(request: Request) {
         },
         { status: 400 },
       );
-    const cac = cacType(body.registrationType);
-    if (cac) {
-      const number = cacNumber(cac, body.registrationNumber);
-      if (!number)
-        return NextResponse.json(
-          {
-            error: `Enter a 6 or 7 digit ${cac.prefix} number from the certificate.`,
-          },
-          { status: 400 },
-        );
-      body.registrationNumber = number;
-      body.issuingAuthority = CAC_AUTHORITY;
-    } else if (
-      form ||
-      namesCacAuthority(body.issuingAuthority) ||
-      !["state", "union"].includes(body.registrationType)
-    ) {
+    const evidence = societyType(body.registrationType);
+    const issue = societyError(body);
+    if (!evidence || issue)
       return NextResponse.json(
-        {
-          error:
-            "Choose Business Name, Limited Company, State Cooperative Ministry or Union/Association.",
-        },
+        { error: issue || "Choose a cooperative registration type." },
         { status: 400 },
       );
-    }
     const profile = registrationProfile(body);
     if (!profile.success)
       return NextResponse.json(
@@ -126,6 +107,7 @@ export async function POST(request: Request) {
     if (
       typeof body.adminRole !== "string" ||
       !body.adminRole.trim() ||
+      body.adminRole.length > 100 ||
       typeof body.adminPhone !== "string" ||
       !/^\+?[0-9 ()-]{10,30}$/.test(body.adminPhone) ||
       body.adminPhone.replace(/\D/g, "").length < 10 ||
@@ -226,15 +208,23 @@ export async function POST(request: Request) {
       );
 
     let documents: CacFiles | undefined;
-    if (cac) {
-      const result = await readDocuments(cac, form);
+    if (evidence) {
+      const result = await readDocuments(evidence, form);
       if ("error" in result)
         return NextResponse.json(
-          { error: result.error, code: "CAC_DOCUMENTS_INVALID" },
+          { error: result.error, code: "REGISTRATION_DOCUMENTS_INVALID" },
           { status: 400 },
         );
       documents = result.files;
     }
+    if (
+      process.env.VERCEL_ENV === "preview" ||
+      (!process.env.VERCEL_ENV && new URL(request.url).hostname.endsWith(".vercel.app"))
+    ) {
+      return NextResponse.json({ preview: true, success: true });
+    }
+    if(!await registrationPhoneVerified(adminEmail,body.adminPhone))
+      return NextResponse.json({error:"Verify the administrator’s mobile number before continuing.",code:"PHONE_VERIFICATION_REQUIRED"},{status:403})
     const supabase = createAdminClient();
 
     // Only the verified registration path can start a trial. Paid plans remain gated.
@@ -309,15 +299,20 @@ export async function POST(request: Request) {
       );
     }
 
-    if (cac && documents) {
-      staged = stageDocuments(supabase, cac, documents);
+    if (evidence && documents) {
+      staged = stageDocuments(supabase, evidence, documents, {
+        cvn: body.cvn?.trim() || "",
+        position: body.adminRole.trim(),
+        emailVerified: true, phoneVerified:true,
+        identity: "manual",
+      });
       try {
         await staged.upload();
       } catch {
         return NextResponse.json(
           {
             error:
-              "CAC documents could not be saved securely. Please retry. No account was created.",
+              "Registration documents could not be saved securely. Please retry. No account was created.",
           },
           { status: 503 },
         );
@@ -470,13 +465,7 @@ export async function POST(request: Request) {
       }
     }
 
-    after(async () => {
-      try {
-        await ensureCooperativeAccount(orgData.id);
-      } catch {
-        console.error("Cooperative receiving account setup requires retry");
-      }
-    });
+    // Receiving-account provisioning is deferred until approval.
     await clearRegistrationEmail();
     let confirmationEmailSent = false;
     if (isTrial) {
@@ -530,7 +519,11 @@ export async function POST(request: Request) {
       email: adminEmail,
       plan: selectedPlan,
       planName: planDetails.name,
-      priceNaira: isTrial ? 0 : body.expectedPrice === undefined ? undefined : body.expectedPrice/100,
+      priceNaira: isTrial
+        ? 0
+        : body.expectedPrice === undefined
+          ? undefined
+          : body.expectedPrice / 100,
       isTrial,
       status: orgData.status,
       trialEndDate: isTrial ? orgData.subscription_end_date : undefined,

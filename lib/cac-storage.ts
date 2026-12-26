@@ -5,13 +5,40 @@ import {
   CAC_MIMES,
   MAX_CAC_BYTES,
   cacFilesError,
-  type CacType,
+  type EvidenceType,
   type CacFiles,
 } from "./cac-registration";
 
 type Database = ReturnType<typeof createAdminClient>;
 export const CAC_BUCKET = "cooperative-registration-documents";
 
+export const SOCIETY_BUCKET = "coovanta-society-evidence";
+export type EvidenceSummary = {
+  cvn: string;
+  position: string;
+  emailVerified: true;
+  phoneVerified?: true;
+  identity: "manual";
+};
+export async function evidenceSummary(db: Database, id: string) {
+  const { data, error } = await db.storage
+    .from(SOCIETY_BUCKET)
+    .download(id + "/application.json");
+  if (error || !data || data.size > 4096) return null;
+  const row = JSON.parse(await data.text());
+  return typeof row.cvn === "string" &&
+    typeof row.position === "string" &&
+    row.emailVerified === true &&
+    row.identity === "manual"
+    ? ({
+        position: row.position as string,
+        cvn: row.cvn as string,
+        emailVerified: true,
+        ...(row.phoneVerified===true?{phoneVerified:true as const}:{}),
+        identity: "manual",
+      } as const)
+    : null;
+}
 async function matchesFileType(file: File) {
   const start = new Uint8Array(await file.slice(0, 8).arrayBuffer());
   const ends = new Uint8Array(await file.slice(-1024).arrayBuffer());
@@ -35,13 +62,15 @@ async function matchesFileType(file: File) {
   );
 }
 
-export async function readDocuments(type: CacType, form: FormData | null) {
+export async function readDocuments(type: EvidenceType, form: FormData | null) {
   const files: CacFiles = {};
   const kinds: string[] = type.documents.map((d) => d.kind);
   if (form) {
     for (const [key] of form.entries()) {
       if (key !== "payload" && !kinds.includes(key))
-        return { error: "Attach only the requested CAC documents." } as const;
+        return {
+          error: "Attach only the requested registration documents.",
+        } as const;
     }
     for (const { kind } of type.documents) {
       const values = form.getAll(kind);
@@ -63,7 +92,8 @@ export async function readDocuments(type: CacType, form: FormData | null) {
       .digest("hex");
     if (hashes.has(hash))
       return {
-        error: "Choose a different file for each required CAC document.",
+        error:
+          "Choose a different file for each required registration document.",
       } as const;
     hashes.add(hash);
   }
@@ -71,22 +101,27 @@ export async function readDocuments(type: CacType, form: FormData | null) {
 }
 
 // Use only server-generated IDs and fixed document keys. Never store applicant filenames.
-export function stageDocuments(db: Database, type: CacType, files: CacFiles) {
+export function stageDocuments(
+  db: Database,
+  type: EvidenceType,
+  files: CacFiles,
+  summary: EvidenceSummary,
+) {
   const id = crypto.randomUUID();
   const paths: string[] = [];
   return {
     id,
     async upload() {
       const storage = db.storage;
-      let bucket = await storage.getBucket(CAC_BUCKET);
+      let bucket = await storage.getBucket(SOCIETY_BUCKET);
       if (bucket.error) {
         // A concurrent first registration may already have created the bucket.
-        await storage.createBucket(CAC_BUCKET, {
+        await storage.createBucket(SOCIETY_BUCKET, {
           public: false,
           fileSizeLimit: MAX_CAC_BYTES,
-          allowedMimeTypes: CAC_MIMES,
+          allowedMimeTypes: [...CAC_MIMES, "application/json"],
         });
-        bucket = await storage.getBucket(CAC_BUCKET);
+        bucket = await storage.getBucket(SOCIETY_BUCKET);
       }
       if (bucket.error || bucket.data?.public !== false)
         throw Error("Private storage unavailable");
@@ -95,7 +130,7 @@ export function stageDocuments(db: Database, type: CacType, files: CacFiles) {
         const path = `${id}/${kind}`;
         paths.push(path);
         const result = await storage
-          .from(CAC_BUCKET)
+          .from(SOCIETY_BUCKET)
           .upload(path, await file.arrayBuffer(), {
             contentType: file.type,
             upsert: false,
@@ -103,6 +138,16 @@ export function stageDocuments(db: Database, type: CacType, files: CacFiles) {
           });
         if (result.error) throw Error("Storage write failed");
       }
+      const path = id + "/application.json";
+      paths.push(path);
+      const saved = await storage
+        .from(SOCIETY_BUCKET)
+        .upload(path, new TextEncoder().encode(JSON.stringify(summary)), {
+          contentType: "application/json",
+          upsert: false,
+          cacheControl: "0",
+        });
+      if (saved.error) throw Error("Cannot store review information");
     },
     discard: () => removeDocuments(db, paths),
   };
@@ -111,7 +156,7 @@ export function stageDocuments(db: Database, type: CacType, files: CacFiles) {
 export async function removeDocuments(db: Database, paths: string[]) {
   if (!paths.length) return true;
   try {
-    const { error } = await db.storage.from(CAC_BUCKET).remove(paths);
+    const { error } = await db.storage.from(SOCIETY_BUCKET).remove(paths);
     if (!error) return true;
   } catch {}
   console.error(

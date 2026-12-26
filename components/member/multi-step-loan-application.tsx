@@ -1,4 +1,5 @@
 "use client";
+import { Identity } from "@/components/loans/identity";
 import { LoanQuotePreview } from "@/components/shared/loan-quote-preview";
 import { productQuote } from "@/lib/loan-quote";
 
@@ -112,6 +113,7 @@ export function MultiStepLoanApplication({
   onSuccess,
 }: MultiStepLoanApplicationProps) {
   const router = useRouter();
+  const [identityReady, setIdentityReady] = useState(false);
   const [currentStep, setCurrentStep] = useState(1);
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState<string[]>([]);
@@ -189,6 +191,7 @@ export function MultiStepLoanApplication({
 
   const steps = [
     { number: 1, title: "Loan details", icon: FileText },
+    { number: 1.5, title: "Identity", icon: CheckCircle2 },
     { number: 2, title: "Applicant details", icon: Briefcase },
     {
       number: 3,
@@ -277,6 +280,7 @@ export function MultiStepLoanApplication({
   };
 
   const handleNext = async () => {
+    if (currentStep === 1.5 && !identityReady) return;
     if (validateStep(currentStep)) {
       if (currentStep === 1) {
         setLoading(true);
@@ -1052,6 +1056,8 @@ export function MultiStepLoanApplication({
           <CardDescription>
             {currentStep === 1 &&
               "Provide details about the loan you're applying for"}
+            {currentStep === 1.5 &&
+              "Confirm your identity before sharing your financial details."}
             {currentStep === 2 &&
               "Tell us about your employment and financial situation"}
             {currentStep === 3 && "Provide guarantor information"}
@@ -1060,7 +1066,11 @@ export function MultiStepLoanApplication({
           </CardDescription>
         </CardHeader>
         <CardContent>
-          {renderStep()}
+          {currentStep === 1.5 ? (
+            <Identity onReady={setIdentityReady} />
+          ) : (
+            renderStep()
+          )}
           {currentStep === 1 && selectedType && (
             <div className="mt-4 rounded-lg bg-slate-50 p-3 text-xs text-slate-600 leading-6">
               Minimum membership · {selectedType.membership_months || 0} months
@@ -1091,7 +1101,10 @@ export function MultiStepLoanApplication({
           </Button>
 
           {index < steps.length - 1 ? (
-            <Button onClick={handleNext} disabled={loading}>
+            <Button
+              onClick={handleNext}
+              disabled={loading || (currentStep === 1.5 && !identityReady)}
+            >
               {currentStep === 1
                 ? loading
                   ? "Checking…"

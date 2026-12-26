@@ -1,6 +1,8 @@
 "use client"
 
 import {PhoneCheck} from "@/components/member/phone-check"
+import {Identity} from "@/components/loans/identity"
+import {useActionPassword} from "@/components/member/use-action-password"
 import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
 import { MemberNav } from "@/components/member/member-nav"
@@ -47,6 +49,7 @@ const NIGERIAN_BANKS = [
 export default function MemberProfilePage() {
   const router = useRouter()
   const [loading, setLoading] = useState(true)
+  const {requestPassword,passwordDialog}=useActionPassword()
   const [saving, setSaving] = useState(false)
   const [member, setMember] = useState<any>(null)
   const [organization, setOrganization] = useState<any>(null)
@@ -152,6 +155,9 @@ export default function MemberProfilePage() {
       return
     }
 
+    const bankChanged=["bank_account_number","bank_account_name","bank_code","bank_name"].some(k=>String(formData[k]??"").trim()!==String(member[k]??""))
+    const confirmPassword=bankChanged?await requestPassword("Change your bank details? Your identity will need to be confirmed again."):undefined
+    if(bankChanged&&!confirmPassword)return
     setSaving(true)
     setError(null)
     setValidationErrors([])
@@ -161,7 +167,7 @@ export default function MemberProfilePage() {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify(formData),
+        body: JSON.stringify({...formData,confirmPassword}),
       })
 
       const data = await res.json()
@@ -249,6 +255,8 @@ export default function MemberProfilePage() {
           </Alert>
         )}
 
+        {passwordDialog}
+        <div className="mb-5"><Identity key={JSON.stringify([member.full_name,member.phone,member.date_of_birth,member.bank_code,member.bank_account_number])}/></div>
         {/* Profile Header */}
         <Card className="mb-6">
           <CardContent className="p-6">
