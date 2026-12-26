@@ -77,14 +77,7 @@ export function canAccessFeature(
       return { hasAccess: true } // All plans
 
     case "loan_management":
-      if (tier === "trial") {
-        return {
-          hasAccess: false,
-          reason: "Loan management not available on trial",
-          upgradeRequired: true,
-          requiredTier: "basic",
-        }
-      }
+      // Tracking remains available when online intake is closed.
       return { hasAccess: true }
 
     case "financial_reports":
@@ -146,15 +139,7 @@ export function canAccessFeature(
       return { hasAccess: true }
 
     case "contribution_tracking":
-      if (tier === "trial" || tier === "basic") {
-        return {
-          hasAccess: false,
-          reason: "Contribution tracking available on Standard plan and above",
-          upgradeRequired: true,
-          requiredTier: "standard",
-        }
-      }
-      return { hasAccess: true }
+      return { hasAccess: tier !== "trial" }
 
     case "unlimited_products":
       if (tier === "trial" || tier === "basic") {

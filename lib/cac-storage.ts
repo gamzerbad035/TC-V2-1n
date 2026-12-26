@@ -17,6 +17,7 @@ export type EvidenceSummary = {
   cvn: string;
   position: string;
   emailVerified: true;
+  phoneVerified?: true;
   identity: "manual";
 };
 export async function evidenceSummary(db: Database, id: string) {
@@ -33,6 +34,7 @@ export async function evidenceSummary(db: Database, id: string) {
         position: row.position as string,
         cvn: row.cvn as string,
         emailVerified: true,
+        ...(row.phoneVerified===true?{phoneVerified:true as const}:{}),
         identity: "manual",
       } as const)
     : null;

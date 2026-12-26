@@ -106,3 +106,67 @@ export async function registrationAttempt(email: string) {
     ? p.id
     : null;
 }
+
+export async function verifyRegistrationPhone(
+  email: string,
+  raw: string,
+  code?: string,
+) {
+  const { smsPhone } = await import("@/lib/sms-policy");
+  const phone = smsPhone(raw);
+  const p = await read();
+  if (
+    !phone ||
+    !p ||
+    p.email !== email ||
+    p.verified !== true ||
+    typeof p.id !== "string"
+  )
+    return "expired";
+  const { sendRegistrationPin, verifyOTP } = await import("@/lib/sms");
+  if (code === undefined) {
+    if (typeof p.sentAt === "number" && Date.now() - p.sentAt < 60000)
+      return "limit";
+    for (const id of [p.id, email, phone]) {
+      if (!(await allowAuthRequest("registration-sms:" + id, 3)))
+        return "limit";
+    }
+    const pinId = await sendRegistrationPin(phone);
+    if (!pinId) return "unavailable";
+    await write({
+      id: p.id,
+      email,
+      verified: true,
+      phone,
+      pinId,
+      sentAt: Date.now(),
+    });
+    return "sent";
+  }
+  if (
+    p.phone !== phone ||
+    typeof p.pinId !== "string" ||
+    typeof p.sentAt !== "number" ||
+    Date.now() - p.sentAt >= 300000 ||
+    !/^\d{6}$/.test(code)
+  )
+    return "invalid";
+  if (!(await allowAuthRequest("registration-pin:" + p.pinId, 3)))
+    return "limit";
+  const result = await verifyOTP({ pinId: p.pinId, pin: code });
+  if (!result.verified) return "invalid";
+  await write({ id: p.id, email, verified: true, phone, phoneVerified: true });
+  return "verified";
+}
+export async function registrationPhoneVerified(email: string, raw: string) {
+  const { smsPhone } = await import("@/lib/sms-policy");
+  const p = await read();
+  return (
+    !!p &&
+    p.verified === true &&
+    p.email === email &&
+    p.phoneVerified === true &&
+    !!p.phone &&
+    p.phone === smsPhone(raw)
+  );
+}

@@ -119,3 +119,42 @@ export async function testStatus(c: Config, s: Subject, receipt?: string) {
     return "pending";
   return "review";
 }
+
+// The two credential sets are mutually exclusive. The browser never supplies
+// a workflow, personal profile, provider result, or session id.
+export function liveConfig() {
+  const key = process.env.PREMBLY_LIVE_SECRET_KEY?.trim(),
+    flow = process.env.PREMBLY_LIVE_WORKFLOW_ID?.trim();
+  if (
+    process.env.VERCEL_ENV !== "production" ||
+    process.env.PREMBLY_MEMBER_LIVE !== "true" ||
+    !key?.startsWith("live_sk_") ||
+    key.length <= 8 ||
+    !flow ||
+    !/^wf_[a-zA-Z0-9_-]{1,128}$/.test(flow)
+  )
+    return null;
+  return { key, flow };
+}
+export async function beginMember(c: Config, s: Subject) {
+  const [first_name, ...rest] = s.name.trim().split(/\s+/);
+  if (!first_name || !rest.length || !s.email)
+    throw Error("Check your membership record.");
+  const d = await request(c, "initiate/", {
+    workflow_id: c.flow,
+    first_name,
+    last_name: rest.join(" "),
+    email: s.email,
+  });
+  if (!validId(d.session_id)) throw Error("Invalid session");
+  const until = String(Date.now() + 1800000);
+  return {
+    url: premblyLink(d.session_url || d.link),
+    receipt: [d.session_id, until, tag(c, s, d.session_id, until)].join("."),
+  };
+}
+export async function completedMember(c: Config, s: Subject, receipt: string) {
+  if ((await testStatus(c, s, receipt)) !== "completed") return null;
+  // The cooperative must independently check the report against its register.
+  return receipt.split(".")[0];
+}

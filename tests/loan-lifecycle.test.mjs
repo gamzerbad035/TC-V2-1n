@@ -36,6 +36,7 @@ test("loan life cycle, agreement, collection safety, recovery and clearance", as
         : source,
     );
   }
+  await db.exec(read("scripts/member_lending_identity.sql"));
   const ids = Array.from({ length: 12 }, () => crypto.randomUUID());
   const [
     org,
@@ -144,6 +145,49 @@ test("loan life cycle, agreement, collection safety, recovery and clearance", as
     (await rpc("loan_qualification", org, member, product, 9000, 3)).isEligible,
     false,
   );
+  const identity = (actor, role, action, review = null, tenant = org) =>
+    rpc("member_identity_action", tenant, actor, role, action, review, null);
+  await assert.rejects(submit(loan), /identity verification/);
+  const request = await identity(member, "member", "request");
+  assert.equal(await identity(member, "member", "request"), request);
+  await assert.rejects(
+    identity(member, "member", "verify", request),
+    /Invalid identity/,
+  );
+  await assert.rejects(
+    identity(owner, "owner", "verify", request, other),
+    /administrator/,
+  );
+  await assert.rejects(
+    identity(g1, "owner", "verify", request),
+    /administrator/,
+  );
+  await identity(owner, "owner", "retry", request);
+  await assert.rejects(
+    identity(owner, "owner", "verify", request),
+    /Request changed/,
+  );
+  const verify = async (who) =>
+    identity(
+      owner,
+      "owner",
+      "verify",
+      await identity(who, "member", "request"),
+    );
+  await verify(member);
+  assert.equal(await rpc("member_identity_current", other, member), false);
+  await db.exec("reset role");
+  await query("update members set phone='08010001212' where id=$1", member);
+  await db.exec("set role service_role");
+  assert.equal(await rpc("member_identity_current", org, member), false);
+  await verify(member);
+  await db.exec(
+    "reset role;update organizations set subscription_plan='basic_monthly';set role service_role",
+  );
+  await assert.rejects(submit(loan), /Standard/);
+  await db.exec(
+    "reset role;update organizations set subscription_plan='standard_monthly';set role service_role",
+  );
   await assert.rejects(submit(loan, ["MEM01", "MEM02"]), /guarantor/);
   await submit(loan);
   assert.deepEqual(await rpc("loan_portfolio", other, null, null), []);
@@ -164,6 +208,9 @@ test("loan life cycle, agreement, collection safety, recovery and clearance", as
   await assert.rejects(act(loan, "guarantee"), /closed/);
   await assert.rejects(act(loan, "fund"), /Invalid member/);
   await assert.rejects(act(loan, "assess", owner), /guarantors/);
+  await assert.rejects(act(loan, "guarantee", g1), /identity verification/);
+  await verify(g1);
+  await verify(g2);
   await act(loan, "guarantee", g1);
   await assert.rejects(act(loan, "guarantee", g1), /already answered/);
   await act(loan, "guarantee", g2);
@@ -178,6 +225,16 @@ test("loan life cycle, agreement, collection safety, recovery and clearance", as
   await act(loan, "authorise", owner);
   await assert.rejects(act(loan, "fund", owner, { amount: 1201 }), /principal/);
   assert.deepEqual(await available(), { member: 500, coop: 10000 });
+  await query(
+    "update member_identity_reviews set expires_at=now()-interval '1 day', reviewed_at=now()-interval '1 year' where member_id=$1 and state='verified'",
+    member,
+  );
+  await assert.rejects(
+    act(loan, "fund", owner, { amount: 1200 }),
+    /identity verification/,
+  );
+  assert.deepEqual(await available(), { member: 500, coop: 10000 });
+  await verify(member);
   await act(loan, "fund", owner, { amount: 1200 });
   await assert.rejects(act(loan, "fund", owner, { amount: 1200 }), /unfunded/);
   assert.deepEqual(await available(), { member: 1700, coop: 8800 });

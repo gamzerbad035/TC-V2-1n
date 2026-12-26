@@ -1,6 +1,6 @@
 "use client";
 import { useOffers, OfferPrice } from "@/components/marketing/offers";
-import { IdentityCheck } from "@/components/auth/identity-check";
+import { smsPhone } from "@/lib/sms-policy";
 import { PublicHelp } from "@/components/support/public-help";
 import {
   societyType,
@@ -77,7 +77,7 @@ const descriptions = [
   "Trials start on registration and last seven days. Live payments require a background check. Paid plans start after payment and approval.",
   "Use the name on your registration certificate. Your members will use the web address below to sign in.",
   "Copy the details from your registration certificate, then add your cooperative’s contact information.",
-  "Set up the person responsible for this account. We’ll send a verification code to their email.",
+  "Set up the person responsible for this account. We’ll verify their email and Nigerian mobile number.",
 ];
 export default function RegisterOrgPage() {
   const bot = useTurnstile("signup");
@@ -96,6 +96,15 @@ export default function RegisterOrgPage() {
   }, [resendAt]);
   const [codeSentTo, setCodeSentTo] = useState("");
   const [emailCode, setEmailCode] = useState("");
+  const [smsSent, setSmsSent] = useState(false);
+  const [phoneDone, setPhoneDone] = useState(false);
+  const [pin, setPin] = useState("");
+  const preview = process.env.NEXT_PUBLIC_VERCEL_ENV === "preview";
+  function resetPhone() {
+    setSmsSent(false);
+    setPhoneDone(false);
+    setPin("");
+  }
   const [verifiedEmail, setVerifiedEmail] = useState("");
   const [documents, setDocuments] = useState<CacFiles>({});
   const [currentStep, setCurrentStep] = useState(1);
@@ -168,6 +177,7 @@ export default function RegisterOrgPage() {
         ?.scrollIntoView({ block: "nearest" });
   }, [error]);
   const handleChange = (field: string, value: string) => {
+    if (field === "adminEmail" || field === "adminPhone") resetPhone();
     if (
       field === "adminEmail" &&
       value.trim().toLowerCase() !== formData.adminEmail.trim().toLowerCase()
@@ -311,12 +321,9 @@ export default function RegisterOrgPage() {
         return false;
       }
 
-      if (
-        !/^\+?[0-9 ()-]{10,30}$/.test(formData.adminPhone) ||
-        !/^\d{10,15}$/.test(formData.adminPhone.replace(/\D/g, ""))
-      ) {
+      if (!smsPhone(formData.adminPhone)) {
+        setError("Enter a Nigerian mobile number, for example 08012345678.");
         document.getElementById("adminPhone")?.focus();
-        setError("Enter an administrator phone number with 10 to 15 digits.");
         return false;
       }
       // Validate age (must be 18+)
@@ -442,6 +449,33 @@ export default function RegisterOrgPage() {
       setIsLoading(false);
     }
   }
+  async function checkPhone(send: boolean) {
+    const response = await fetch("/api/cooperative/registration-email", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: send ? "sms" : "confirm-sms",
+        phone: formData.adminPhone,
+        email: verifiedEmail,
+        code: pin,
+      }),
+    });
+    const result = await response.json();
+    if (!response.ok) {
+      if (result.code === "expired") {
+        setVerifiedEmail("");
+        setCodeSentTo("");
+        resetPhone();
+      }
+      throw Error(result.error || "Please try again.");
+    }
+    setPin("");
+    if (send) {
+      setSmsSent(true);
+      setResendAt(Date.now() + 60000);
+      setSecondsLeft(60);
+    } else setPhoneDone(true);
+  }
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (currentStep < 5) {
@@ -483,6 +517,10 @@ export default function RegisterOrgPage() {
           throw Error(value.error || "The code could not be verified.");
         setVerifiedEmail(email);
         setEmailCode("");
+        return;
+      }
+      if (!preview && !phoneDone) {
+        await checkPhone(!smsSent);
         return;
       }
       if (!formData.receivingAccountConsent)
@@ -557,7 +595,9 @@ export default function RegisterOrgPage() {
         if (/cooperative address.*reserved/i.test(errorMessage))
           setCurrentStep(2);
         if (data.code === "REGISTRATION_DOCUMENTS_INVALID") setCurrentStep(4);
+        if (data.code === "PHONE_VERIFICATION_REQUIRED") resetPhone();
         if (data.code === "EMAIL_VERIFICATION_REQUIRED") {
+          resetPhone();
           setVerifiedEmail("");
           setCodeSentTo("");
           setEmailCode("");
@@ -639,8 +679,9 @@ export default function RegisterOrgPage() {
       <main className="mx-auto w-full max-w-[1216px] px-3 pb-12 pt-4 sm:px-8 sm:pt-8">
         {process.env.NEXT_PUBLIC_VERCEL_ENV === "preview" && (
           <p className="mb-4 rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-950">
-            Registration preview · Use sample documents and a test inbox you control.
-            Email codes are delivered. Validation stops before account creation, document storage or payment.
+            Registration preview · Use sample documents and a test inbox you
+            control. Email codes are delivered. Validation stops before account
+            creation, document storage or payment.
           </p>
         )}
         <section
@@ -721,16 +762,66 @@ export default function RegisterOrgPage() {
                     </p>
                   </div>
                   {verified && (
-                    <IdentityCheck
-                      key={
-                        verifiedEmail +
-                        formData.adminName +
-                        formData.adminDateOfBirth
-                      }
-                      email={verifiedEmail}
-                      name={formData.adminName}
-                      date={formData.adminDateOfBirth}
-                    />
+                    <section className="mx-auto max-w-xl space-y-3 rounded-xl border border-blue-100 bg-blue-50/50 p-4 text-sm">
+                      <h3 className="font-semibold text-[#08275e]">
+                        {phoneDone ? "Mobile verified" : "Administrator mobile"}
+                      </h3>
+                      <p>
+                        {formData.adminPhone} ·{" "}
+                        {preview
+                          ? "SMS is disabled in preview. No account can be created here."
+                          : phoneDone
+                            ? "Confirmed by SMS."
+                            : smsSent
+                              ? "Enter the code sent by SMS within five minutes."
+                              : "We’ll send a six-digit code by SMS."}
+                      </p>
+                      {smsSent && !phoneDone && (
+                        <>
+                          <Label htmlFor="sms-code">SMS code</Label>
+                          <Input
+                            id="sms-code"
+                            inputMode="numeric"
+                            autoComplete="one-time-code"
+                            value={pin}
+                            onChange={(e) =>
+                              setPin(
+                                e.target.value.replace(/\D/g, "").slice(0, 6),
+                              )
+                            }
+                          />
+                          <Button
+                            type="button"
+                            variant="outline"
+                            disabled={isLoading || secondsLeft > 0}
+                            onClick={async () => {
+                              setIsLoading(true);
+                              setError(null);
+                              try {
+                                await checkPhone(true);
+                              } catch (e) {
+                                setError(
+                                  e instanceof Error
+                                    ? e.message
+                                    : "Try again later.",
+                                );
+                              } finally {
+                                setIsLoading(false);
+                              }
+                            }}
+                          >
+                            {secondsLeft
+                              ? "Resend in " + secondsLeft + "s"
+                              : "Resend SMS"}
+                          </Button>
+                        </>
+                      )}
+                      <p className="text-xs leading-5 text-slate-600">
+                        Our team checks the signed resolution and confirms your
+                        authority with the cooperative before live payment
+                        access.
+                      </p>
+                    </section>
                   )}
                   {verifiedEmail !==
                   formData.adminEmail.trim().toLowerCase() ? (
@@ -1334,7 +1425,7 @@ export default function RegisterOrgPage() {
                 </div>
               )}
 
-              {currentStep === 5 && verified && (
+              {currentStep === 5 && verified && (preview || phoneDone) && (
                 <label className="mx-auto mt-5 flex max-w-xl items-start gap-3 text-sm leading-relaxed text-slate-700">
                   <input
                     type="checkbox"
@@ -1393,6 +1484,11 @@ export default function RegisterOrgPage() {
                     disabled={
                       isLoading ||
                       (verified &&
+                        !preview &&
+                        !phoneDone &&
+                        smsSent &&
+                        pin.length !== 6) ||
+                      (verified &&
                         formData.selectedPlan !== "trial" &&
                         !!promo.trim() &&
                         !validOffer) ||
@@ -1414,6 +1510,12 @@ export default function RegisterOrgPage() {
                     ) : verifiedEmail !==
                       formData.adminEmail.trim().toLowerCase() ? (
                       "Verify email"
+                    ) : !preview && !phoneDone ? (
+                      smsSent ? (
+                        "Verify mobile"
+                      ) : (
+                        "Send SMS code"
+                      )
                     ) : process.env.NEXT_PUBLIC_VERCEL_ENV === "preview" ? (
                       "Validate preview"
                     ) : formData.selectedPlan === "trial" ? (

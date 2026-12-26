@@ -153,7 +153,7 @@ test("verified registration gates paid access and starts a seven-day trial witho
         "export async function readDocuments(){return {files:{}}}export function stageDocuments(){return {id:crypto.randomUUID(),upload:async()=>{},discard:async()=>{}}}",
       "next/server": `export const after=()=>{};export const NextResponse={json:(data,init)=>Response.json(data,init)}`,
       "@/lib/auth-actions": `export const allowAuthRequest=async()=>true`,
-      "@/lib/cooperative-email-code": `export const registrationEmailVerified=async()=>globalThis.__profileRegistration.verified!==false;export const clearRegistrationEmail=async()=>{}`,
+      "@/lib/cooperative-email-code": `export const registrationPhoneVerified=async()=>globalThis.__profileRegistration?.phone!==false;export const registrationEmailVerified=async()=>globalThis.__profileRegistration.verified!==false;export const clearRegistrationEmail=async()=>{}`,
       "@/lib/cooperative-registration-notifications": `export async function sendRegistrationOpened(org,email,trial){globalThis.__profileRegistration.mail.push(trial);return true}`,
       "@/lib/cooperative-onboarding": `export async function beginCooperativeOnboarding(actor,plan){return {authorization_url:plan==='trial'?undefined:'https://checkout.paystack.com/fixture',statusUrl:'/auth/registration-status'}}`,
       "@/lib/email": `export const sendEmail=async()=>({success:true});export const emailTemplates={}`,
@@ -182,6 +182,10 @@ test("verified registration gates paid access and starts a seven-day trial witho
     );
     assert.equal(s.authCalls, 0);
     s.verified = true;
+    s.phone = false;
+    assert.equal((await POST(request(registration))).status, 403);
+    assert.equal(s.authCalls, 0);
+    s.phone = true;
     let response = await POST(
       request({ ...registration, socialLinks: "https://x.com/schoolcoop" }),
     );
@@ -486,7 +490,7 @@ test("Cooperative-only registration requires distinct private documents and roll
     "@/lib/cooperative-onboarding":
       "export const beginCooperativeOnboarding=async()=>({})",
     "@/lib/cooperative-email-code":
-      "export const registrationEmailVerified=async()=>globalThis.__cac.state.verified;export const clearRegistrationEmail=async()=>{}",
+      "export const registrationPhoneVerified=async()=>globalThis.__profileRegistration?.phone!==false;export const registrationEmailVerified=async()=>globalThis.__cac.state.verified;export const clearRegistrationEmail=async()=>{}",
     "@/lib/auth-actions": "export const allowAuthRequest=async()=>true",
     "@/lib/supabase/admin":
       "export const createAdminClient=()=>globalThis.__cac.client",
@@ -571,6 +575,7 @@ test("Cooperative-only registration requires distinct private documents and roll
       cvn: "",
       position: "President",
       emailVerified: true,
+      phoneVerified: true,
       identity: "manual",
     });
     const download = (kind) =>
@@ -962,59 +967,4 @@ test("Administrative decisions require complete evidence and never extend a tria
   assert.equal((await submit(all)).status, 409);
   assert.equal(state.calls, 1);
   assert.equal(state.writes.length, 1);
-});
-
-test("Prembly endpoints require same-origin, verified email and test-only consent before contacting the provider", async (t) => {
-  const { POST } = await bundle(
-    'export {POST} from "./app/api/cooperative/registration-identity/route"',
-    {
-      "@/lib/auth-actions": "export const allowAuthRequest=async()=>true",
-      "@/lib/cooperative-email-code":
-        'export const registrationAttempt=async email=>email==="demo@example.invalid"?"attempt":null',
-      "next/headers":
-        'const values=new Map();export const cookies=async()=>({get:name=>values.get(name),set:(name,value,opts)=>{if(!opts.secure||!opts.httpOnly||opts.sameSite!=="strict")throw Error();values.set(name,{value})}})',
-      "@/lib/prembly-sandbox":
-        'export const sandboxConfig=()=>({}),beginTest=async()=>({url:"test-link",receipt:"server-issued"}),testStatus=async(c,s,v)=>v==="server-issued"?"pending":"expired"',
-    },
-  );
-  const origin = "https://example.invalid";
-  const call = (values = {}, source = origin) =>
-    POST(
-      new Request(origin + "/api/cooperative/registration-identity", {
-        method: "POST",
-        headers: { origin: source, "Content-Type": "application/json" },
-        body: JSON.stringify({
-          email: "demo@example.invalid",
-          action: "start",
-          testOnly: true,
-          name: "Test User",
-          date: "1990-01-01",
-          ...values,
-        }),
-      }),
-    );
-  assert.equal((await call({}, "https://fake.invalid")).status, 400);
-  assert.equal((await call({ email: "other@example.invalid" })).status, 403);
-  assert.equal((await call({ testOnly: false })).status, 400);
-  assert.deepEqual(
-    await (await call({ action: "status", receipt: "server-issued" })).json(),
-    { result: "expired" },
-  );
-  assert.deepEqual(await (await call()).json(), { url: "test-link" });
-  assert.deepEqual(
-    await (await call({ action: "status", result: "matched" })).json(),
-    { result: "pending" },
-  );
-});
-
-test("pre-account identity checks are confined to the cooperative sandbox preview", async () => {
-  const { sandboxRegistrationPaths } = await bundle(
-    'export {sandboxRegistrationPaths} from "./lib/browser-account-policy"',
-  );
-  const branch = "feat/cooperative-verification";
-  assert.deepEqual(sandboxRegistrationPaths("production", branch), []);
-  assert.deepEqual(sandboxRegistrationPaths("preview", "main"), []);
-  assert.deepEqual(sandboxRegistrationPaths("preview", branch), [
-    "/api/cooperative/registration-identity",
-  ]);
 });

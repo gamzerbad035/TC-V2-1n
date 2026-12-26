@@ -1,4 +1,6 @@
 import "server-only";
+import {staffSubscriptionActive} from "@/lib/staff-permissions"
+import {advancedOperation} from "./model"
 import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
 import { staffOwner } from "@/lib/staff-owner";
@@ -26,6 +28,9 @@ export async function operations(req: Request, role: Role) {
       return fail("Sign in with an active account.", 401);
     const db = createAdminClient(),
       mode = await walletMode(org);
+    const {data:plan,error:planError}=await db.from("organizations").select("status,subscription_plan,subscription_status,subscription_end_date").eq("id",org).single()
+    if(planError||!plan)throw Error()
+    const advanced=staffSubscriptionActive(plan)
     const isWrite = req.method === "POST";
     let body: Record<string, unknown> = {};
     if (isWrite) {
@@ -49,6 +54,7 @@ export async function operations(req: Request, role: Role) {
       )
         return fail("Refresh the current register before continuing.");
     }
+    if(isWrite&&!advanced&&advancedOperation(body.kind))return fail("New payroll, welfare, AGM and dividend activity requires Standard or Premium.",403)
     async function directory() {
       const people: Person[] = [];
       for (let offset = 0; ; offset += 500) {
@@ -107,7 +113,7 @@ export async function operations(req: Request, role: Role) {
       actor,
       legacy: prior.count ?? 0,
     });
-    if (!isWrite) return NextResponse.json(book.view(), { headers });
+    if (!isWrite) return NextResponse.json({...book.view(),advanced}, { headers });
     // Other attendees can check in and vote concurrently. Rebuild the entry
     // against current data and require that the same ballot was already open.
     const ballot =

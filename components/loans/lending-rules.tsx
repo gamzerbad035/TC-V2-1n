@@ -589,7 +589,7 @@ export function LendingRules() {
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
-            Lending rules
+            Loan policies
           </h1>
           <p className="mt-1 text-sm text-slate-600">
             {editing
@@ -604,7 +604,7 @@ export function LendingRules() {
             onClick={() => edit("new")}
           >
             <Plus size={16} />
-            Add loan type
+            Add loan policy
           </button>
         )}
       </header>
