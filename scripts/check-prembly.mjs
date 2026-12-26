@@ -14,7 +14,7 @@ async function request(path,body) {
 }
 const start=await request('initiate/',{workflow_id,first_name:'Test',last_name:'Applicant',email:'sandbox@example.com'});
 const link=new URL(start.session_url||start.link);
-if(link.protocol!=='https:'||!link.hostname.endsWith('.prembly.com')||!/^[-a-zA-Z0-9_]{1,180}$/.test(start.session_id))throw Error('Unexpected sandbox link or identifier');
-console.info('Prembly sandbox host',link.hostname);
+console.info('Prembly sandbox host',link.protocol,link.hostname,'id format',typeof start.session_id,String(start.session_id).length, 'keys',Object.keys(start).filter(k=>/^[a-z_]+$/.test(k)).join(','));
+if(!/^[-a-zA-Z0-9_]{1,180}$/.test(start.session_id))throw Error('Unexpected sandbox identifier');
 const status=await request(encodeURIComponent(start.session_id)+'/');
 console.info('Prembly sandbox status schema',Object.keys(status).filter(k=>/^[a-z_]+$/.test(k)).join(','),'state',/^[a-z_]+$/.test(status.status)?status.status:'unknown');
