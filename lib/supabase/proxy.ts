@@ -3,6 +3,7 @@ import { getBrowserAccount } from "@/lib/browser-account";
 import {
   loginPortals,
   registrationApis,
+  sandboxRegistrationPaths,
   mayContinueSignIn,
 } from "@/lib/browser-account-policy";
 import { hasSameRequestOrigin } from "@/lib/request-origin";
@@ -28,6 +29,7 @@ const publicCooperativeApis = new Set([
   "/api/cooperative/subdomain",
   "/api/cooperative/portal-lookup",
   "/api/cooperative/registration-email",
+  ...sandboxRegistrationPaths(),
   "/api/cooperative/onboarding",
   "/api/cooperative/logout",
   "/api/cooperative/verify",

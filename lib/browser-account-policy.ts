@@ -16,9 +16,20 @@ export const loginPortals: Record<string, AccountPortal> = {
   "/api/member/login": "member",
   "/api/member/auth/login": "member",
 };
+// New applicants have no portal session. The route verifies the email challenge
+// before calling VOVE and is only available on the designated sandbox preview.
+export function sandboxRegistrationPaths(
+  environment = process.env.VERCEL_ENV,
+  branch = process.env.VERCEL_GIT_COMMIT_REF,
+): string[] {
+  return environment === "preview" && branch === "feat/cooperative-verification"
+    ? ["/api/cooperative/registration-identity"]
+    : [];
+}
 export const registrationApis = new Set([
   "/api/cooperative/register",
   "/api/cooperative/registration-email",
+  ...sandboxRegistrationPaths(),
   "/api/member/signup",
   "/api/member/auth/register",
 ]);

@@ -983,3 +983,15 @@ test("VOVE endpoints require same-origin, verified email and test-only consent b
     { result: "pending" },
   );
 });
+
+test("pre-account identity checks are confined to the cooperative sandbox preview", async () => {
+  const { sandboxRegistrationPaths } = await bundle(
+    'export {sandboxRegistrationPaths} from "./lib/browser-account-policy"',
+  );
+  const branch = "feat/cooperative-verification";
+  assert.deepEqual(sandboxRegistrationPaths("production", branch), []);
+  assert.deepEqual(sandboxRegistrationPaths("preview", "main"), []);
+  assert.deepEqual(sandboxRegistrationPaths("preview", branch), [
+    "/api/cooperative/registration-identity",
+  ]);
+});
