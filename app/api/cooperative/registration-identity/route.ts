@@ -1,7 +1,8 @@
+import { cookies } from "next/headers";
 import { allowAuthRequest } from "@/lib/auth-actions";
 import { registrationAttempt } from "@/lib/cooperative-email-code";
 import { normalizeEmail } from "@/lib/auth-input";
-import { beginTest, testStatus, sandboxConfig } from "@/lib/vove-sandbox";
+import { beginTest, testStatus, sandboxConfig } from "@/lib/prembly-sandbox";
 const reply = (body: object, status = 200) =>
   Response.json(body, {
     status,
@@ -11,7 +12,7 @@ const reply = (body: object, status = 200) =>
     },
   });
 export async function GET() {
-  return reply({ sandbox: !!sandboxConfig() });
+  return reply({ provider: "prembly", sandbox: !!sandboxConfig() });
 }
 export async function POST(req: Request) {
   const c = sandboxConfig();
@@ -44,15 +45,27 @@ export async function POST(req: Request) {
       return reply({ error: "Verify your email again to continue." }, 403);
     if (
       !(await allowAuthRequest(
-        "registration-vove:" + b.action + ":" + email,
+        "registration-prembly:" + b.action + ":" + email,
         b.action === "start" ? 3 : 20,
       ))
     )
       return reply({ error: "Please wait before trying again." }, 429);
     const subject = { attempt, email, name: b.name, date: b.date };
-    return b.action === "start"
-      ? reply({ url: await beginTest(c, subject) })
-      : reply({ result: await testStatus(c, subject) });
+    const jar = await cookies();
+    const cookie = "__Host-coovanta-prembly-preview";
+    if (b.action === "status") {
+      const result = await testStatus(c, subject, jar.get(cookie)?.value);
+      return reply({ result });
+    }
+    const { url, receipt } = await beginTest(c, subject);
+    jar.set(cookie, receipt, {
+      httpOnly: true,
+      secure: true,
+      path: "/",
+      sameSite: "strict",
+      maxAge: 600,
+    });
+    return reply({ url });
   } catch {
     return reply(
       {

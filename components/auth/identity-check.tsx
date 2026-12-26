@@ -1,4 +1,5 @@
 "use client";
+import { premblyLink } from "@/lib/prembly-link";
 import { useState, useEffect, useRef } from "react";
 const endpoint = "/api/cooperative/registration-identity";
 export function IdentityCheck({
@@ -21,7 +22,7 @@ export function IdentityCheck({
     fetch(endpoint, { cache: "no-store" })
       .then((r) => r.json())
       .then((x) => {
-        if (active) show(x.sandbox === true);
+        if (active) show(x.provider === "prembly" && x.sandbox === true);
       })
       .catch(() => {});
     return () => {
@@ -45,20 +46,24 @@ export function IdentityCheck({
         return;
       }
       if (action === "start") {
-        const location = new URL(result.url);
-        if (location.origin !== "https://web.voveid.net") throw Error();
-        link(location.href);
+        link(premblyLink(result.url));
+        say("Open Prembly in a new tab, then return here to check the result.");
+      } else if (result.result === "expired") {
+        link("");
+        say("The test session expired. Prepare a new test.");
+      } else if (result.result === "completed") {
+        link("");
+        agree(false);
         say(
-          "Open the test in a new tab. Come back here to retrieve the result.",
+          "Prembly sandbox session completed. This does not approve an application.",
         );
-      } else
+      } else {
         say(
-          result.result === "matched"
-            ? "Sandbox match confirmed. This test does not approve your application."
-            : result.result === "pending"
-              ? "Test still pending. Finish the hosted check and try again."
-              : "No confirmed match. Review the test session in VOVE.",
+          result.result === "pending"
+            ? "The session is still in progress. Complete it in Prembly and check again."
+            : "This test needs review in the Prembly dashboard.",
         );
+      }
     } catch {
       say("Unable to confirm the sandbox result. Try again later.");
     } finally {
@@ -78,11 +83,11 @@ export function IdentityCheck({
       </p>
       {enabled && (
         <div className="space-y-3 border-t pt-3">
-          <h4 className="font-medium">VOVE ID · Sandbox only</h4>
+          <h4 className="font-medium">Prembly · Sandbox</h4>
           <p>
-            Use provider test documents and simulated identity data only. Do not
-            enter a real NIN or submit a real selfie. This test has no effect on
-            registration.
+            This test uses sample details for the NIN and liveness check. Never
+            use a real NIN or selfie. If asked for a live camera capture, close
+            the test.
           </p>
           <label className="flex items-start gap-2">
             <input
@@ -96,7 +101,7 @@ export function IdentityCheck({
                 say("");
               }}
             />
-            I am using test data and agree to launch the VOVE sandbox.
+            I agree to open a Prembly test session with sample details.
           </label>
           <div className="flex flex-wrap gap-2">
             {url ? (
@@ -108,7 +113,7 @@ export function IdentityCheck({
                   referrerPolicy="no-referrer"
                   className={button}
                 >
-                  Open VOVE test
+                  Open Prembly test
                 </a>
                 <button
                   type="button"

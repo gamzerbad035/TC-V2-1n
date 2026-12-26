@@ -17,7 +17,7 @@ export const loginPortals: Record<string, AccountPortal> = {
   "/api/member/auth/login": "member",
 };
 // New applicants have no portal session. The route verifies the email challenge
-// before calling VOVE and is only available on the designated sandbox preview.
+// before calling Prembly and is only available on the designated sandbox preview.
 export function sandboxRegistrationPaths(
   environment = process.env.VERCEL_ENV,
   branch = process.env.VERCEL_GIT_COMMIT_REF,
