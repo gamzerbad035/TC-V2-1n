@@ -637,6 +637,12 @@ export default function RegisterOrgPage() {
         </div>
       </header>
       <main className="mx-auto w-full max-w-[1216px] px-3 pb-12 pt-4 sm:px-8 sm:pt-8">
+        {process.env.NEXT_PUBLIC_VERCEL_ENV === "preview" && (
+          <p className="mb-4 rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-950">
+            Registration preview · Use sample documents and a test inbox you control.
+            Email codes are delivered. Validation stops before account creation, document storage or payment.
+          </p>
+        )}
         <section
           id="registration-steps"
           tabIndex={-1}
@@ -1406,6 +1412,8 @@ export default function RegisterOrgPage() {
                     ) : verifiedEmail !==
                       formData.adminEmail.trim().toLowerCase() ? (
                       "Verify email"
+                    ) : process.env.NEXT_PUBLIC_VERCEL_ENV === "preview" ? (
+                      "Validate preview"
                     ) : formData.selectedPlan === "trial" ? (
                       "Start trial"
                     ) : (

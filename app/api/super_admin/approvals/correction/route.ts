@@ -21,7 +21,7 @@ export async function POST(req: Request) {
     const { orgId, message } = await req.json();
     if (
       typeof orgId !== "string" ||
-      !/[a-f0-9-]{36}/i.test(orgId) ||
+      !/^[a-f0-9-]{36}$/i.test(orgId) ||
       typeof message !== "string" ||
       message.trim().length < 10 ||
       message.length > 800

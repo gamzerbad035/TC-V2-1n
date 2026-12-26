@@ -217,8 +217,8 @@ export async function POST(request: Request) {
       documents = result.files;
     }
     if (
-      process.env.VERCEL_ENV === "preview" &&
-      process.env.VERCEL_GIT_COMMIT_REF === "feat/cooperative-verification"
+      process.env.VERCEL_ENV === "preview" ||
+      (!process.env.VERCEL_ENV && new URL(request.url).hostname.endsWith(".vercel.app"))
     ) {
       return NextResponse.json({ preview: true, success: true });
     }

@@ -56,7 +56,7 @@ const registration = {
   yearEstablished: "2015",
   primarySector: "Education",
   businessDescription: "We provide savings and loans to teachers.",
-  registrationType: "state",
+  registrationType: "coop_state",
   registrationNumber: "REG-12345",
   issuingAuthority: "State Ministry",
   dateOfRegistration: "2016-01-20",
@@ -147,6 +147,10 @@ test("verified registration gates paid access and starts a seven-day trial witho
   const { POST } = await bundle(
     'export {POST} from "./app/api/cooperative/register/route";',
     {
+      "@/lib/turnstile": "export const guardTurnstile=async()=>null",
+      "@/lib/offer-price": "export const offerPrice=async()=>{throw Error()}",
+      "@/lib/cac-storage":
+        "export async function readDocuments(){return {files:{}}}export function stageDocuments(){return {id:crypto.randomUUID(),upload:async()=>{},discard:async()=>{}}}",
       "next/server": `export const after=()=>{};export const NextResponse={json:(data,init)=>Response.json(data,init)}`,
       "@/lib/auth-actions": `export const allowAuthRequest=async()=>true`,
       "@/lib/cooperative-email-code": `export const registrationEmailVerified=async()=>globalThis.__profileRegistration.verified!==false;export const clearRegistrationEmail=async()=>{}`,
@@ -289,7 +293,7 @@ test("cooperative settings reject profile fields even with valid sessions; only 
   const mocks = {
     "next/server": `export const after=()=>{};export const NextResponse={json:(data,init)=>Response.json(data,init)}`,
     "@/lib/console/server": `export const cooperativeActor=async()=>({organizationId:'org-a'});export const platformActor=async()=>globalThis.__profileEdit.platform;export async function recordAdminEvent(){return true}`,
-    "@/lib/supabase/server": `export function createAdminClient(){return {from(){const q={select:()=>q,eq:()=>q,maybeSingle:async()=>({data:{name:'Old name'},error:null}),update:data=>{globalThis.__profileEdit.writes.push(data);return q},then:resolve=>resolve({error:null})};return q}}}`,
+    "@/lib/supabase/server": `export function createAdminClient(){return {from(){const q={select:()=>q,eq:()=>q,maybeSingle:async()=>({data:{name:'Old name',registration_type:'coop_state'},error:null}),update:data=>{globalThis.__profileEdit.writes.push(data);return q},then:resolve=>resolve({error:null})};return q}}}`,
     "@/lib/supabase/admin": `export function createAdminClient(){throw Error('Profile writes must be rejected before database access')}`,
   };
   const request = (body) =>
@@ -411,7 +415,7 @@ test("a new unpaid cooperative activates once only after live verified settlemen
   }
 });
 
-test("CAC registration requires distinct private documents for the selected entity and rolls back failed uploads", async () => {
+test("Cooperative-only registration requires distinct private documents and rolls back failed uploads", async () => {
   const state = {
     files: new Map(),
     authCalls: 0,
@@ -471,6 +475,7 @@ test("CAC registration requires distinct private documents for the selected enti
     },
   };
   const mocks = {
+    "@/lib/offer-price": "export const offerPrice=async()=>{throw Error()}",
     "next/server":
       "export const after=()=>{}; export const NextResponse=Response;",
     "@/lib/turnstile": "export const guardTurnstile=async()=>null",
@@ -518,65 +523,75 @@ test("CAC registration requires distinct private documents for the selected enti
         }),
       );
     };
-    const bn = ["certificate"],
-      ltd = [...bn, "statusReport", "memart"];
-    assert.equal((await submit("cac_bn", "1234567", bn)).status, 403);
+    const docs = ["certificate", "bylaws", "resolution"];
+    const valid = ["coop_state", "KD/2026/123", docs];
+    assert.equal((await submit(...valid)).status, 403);
     assert.equal(state.bucket, null);
     state.verified = true;
     for (const args of [
-      ["cac_bn", "BN12345", bn],
-      ["cac_ltd", "RC12345678", ltd],
-      ["cac", "RC123456"],
-      ["cac_ltd", "RC123456"],
-      ["cac_ltd", "BN123456", ltd],
-      ["cac_bn", "RC123456", bn],
-      ["cac_bn", "BN000000", bn],
-      ["cac_bn", "BN1234567890123", bn],
-      ["cac_bn", "BN1e4", bn],
-      ["cac_ltd", "RC123456", bn],
-      ["cac_ltd", "RC123456", ltd.slice(0, 2)],
-      ["cac_bn", "123456", ltd],
-      ["cac_bn", "123456", bn, { certificate: "not a PDF" }],
-      ["cac_bn", "123456", bn, { certificate: new Uint8Array(4000001) }],
-      ["cac_ltd", "123456", ltd, { memart: "%PDF-1.4\ncertificate\n%%EOF" }],
-      ["cac_bn", "123456", ["certificate", "certificate"]],
+      ["cac_bn", "123456", ["certificate"]],
+      ["cac_ltd", "123456", ["certificate", "statusReport", "memart"]],
+      ["state", "123456", docs],
+      ["union", "123456", docs],
+      ["coop_state", "BN 123456", docs],
+      ["coop_state", "RC1234567", docs],
+      ["coop_state", "123456"],
+      ["coop_state", "123456", docs.slice(0, 2)],
+      [...valid, { certificate: "not a pdf" }],
+      [...valid, { certificate: new Uint8Array(4000001) }],
+      [...valid, { resolution: "%PDF-1.4\ncertificate\n%%EOF" }],
+      ["coop_union", "123456", [...docs, "certificate"]],
+      ["coop_federal", "123456", [...docs, "memart"]],
     ])
       assert.equal((await submit(...args)).status, 400, args[0]);
     assert.equal(state.bucket, null);
-    state.failKind = "statusReport";
-    assert.equal((await submit("cac_ltd", "123456", ltd)).status, 503);
-    assert.equal(state.files.size, 0);
+    for (const kind of ["bylaws", "resolution", "application.json"]) {
+      state.failKind = kind;
+      assert.equal((await submit(...valid)).status, 503);
+      assert.equal(state.files.size, 0);
+    }
     assert.equal(state.bucket.public, false);
     state.bucket.public = true;
-    assert.equal((await submit("cac_bn", "123456", bn)).status, 503);
+    assert.equal((await submit(...valid)).status, 503);
     assert.equal(state.authCalls, 0);
     state.bucket.public = false;
     state.failKind = null;
     state.failAuth = true;
-    assert.equal((await submit("cac_bn", "123456", bn)).status, 409);
+    assert.equal((await submit(...valid)).status, 409);
     assert.equal(state.files.size, 0);
     state.failAuth = false;
-    assert.equal((await submit("cac_bn", "bn-001234", bn)).status, 200);
-    assert.equal((await submit("cac_ltd", "1234567", ltd)).status, 200);
-    const [business, company] = state.rows;
-    assert.equal(business.registration_number, "BN001234");
-    assert.equal(company.registration_number, "RC1234567");
-    assert.equal(company.issuing_authority, "Corporate Affairs Commission");
+    assert.equal((await submit(...valid)).status, 200);
+    const [company] = state.rows;
+    assert.equal(company.registration_number, "KD/2026/123");
     assert.equal(state.files.size, 4);
-    assert.ok(state.files.has(company.id + "/memart"));
+    const summary = JSON.parse(
+      await state.files.get(company.id + "/application.json").text(),
+    );
+    assert.deepEqual(summary, {
+      cvn: "",
+      position: "President",
+      emailVerified: true,
+      identity: "manual",
+    });
     const download = (kind) =>
       GET(new Request("https://example.invalid"), {
         params: Promise.resolve({ id: state.reviewOrg.id, kind }),
       });
-    state.reviewOrg = business;
+    state.reviewOrg = company;
     assert.equal((await download("certificate")).status, 403);
     state.actor = { userId: "owner" };
     state.audit = true;
     assert.equal((await download("memart")).status, 404);
     assert.equal((await download("../certificate")).status, 404);
-    state.reviewOrg = company;
+    assert.equal((await download("application.json")).status, 404);
+    assert.equal((await download("resolution")).status, 200);
+    state.reviewOrg = { id: crypto.randomUUID(), registration_type: "cac_ltd" };
+    state.files.set(
+      state.reviewOrg.id + "/memart",
+      new Blob(["memart"], { type: "application/pdf" }),
+    );
     state.audit = false;
-    assert.equal((await download("certificate")).status, 503);
+    assert.equal((await download("memart")).status, 503);
     state.audit = true;
     const response = await download("memart");
     assert.equal(response.status, 200);
@@ -655,7 +670,7 @@ test("retired manual subscription controls cannot write billing data", async () 
   }
 });
 
-test("CAC digit limits apply separately from the optional RC and BN prefixes", async () => {
+test("Legacy CAC digit limits apply separately from the optional RC and BN prefixes", async () => {
   const { cacNumber, cacTypes } = await bundle(
     'export * from "./lib/cac-registration";',
   );
@@ -720,5 +735,251 @@ test("Nigerian registration only accepts local areas in their selected state or 
       lga: "Accra Metropolitan",
     }).success,
     true,
+  );
+});
+
+test("State, NCSR, federal and union checks preserve legacy access and isolate trial payments", async () => {
+  const {
+    societyError,
+    societyType,
+    societyTypes,
+    financeHold,
+    nationalRegistry,
+  } = await bundle('export * from "./lib/cac-registration"');
+  assert.equal(societyType("toString"), null);
+  for (const t of Object.keys(societyTypes)) {
+    const x = {
+      ...registration,
+      registrationType: t,
+      issuingAuthority:
+        t === "coop_ncsr" ? nationalRegistry : "Registrar of Co-operatives",
+    };
+    assert.equal(societyError(x), null);
+    assert.equal(societyError({ ...x, cvn: "CVN/25-480" }), null);
+    for (const invalid of [
+      { issuingAuthority: "CAC" },
+      { issuingAuthority: "Corporate Affairs Commission" },
+      { registrationNumber: "BN-123456" },
+      { cvn: {} },
+    ])
+      assert.ok(societyError({ ...x, ...invalid }));
+    const active = {
+      registration_type: t,
+      status: "active",
+      approved_by: "system_auto_trial",
+    };
+    assert.ok(financeHold(active));
+    assert.ok(!financeHold({ ...active, approved_by: "reviewer" }));
+    assert.ok(!financeHold({ ...active, registration_type: "state" }));
+  }
+});
+
+test("VOVE hosted test binds the email attempt, pinned flow and full NIN face result, and cannot run in production", async (t) => {
+  const { subjectRef, sandboxConfig, beginTest, testStatus } = await bundle(
+    'export * from "./lib/vove-sandbox"',
+  );
+  const config = {
+    VERCEL_ENV: "preview",
+    VERCEL_GIT_COMMIT_REF: "feat/cooperative-verification",
+    VOVE_SANDBOX_API_KEY: "test-only",
+    VOVE_SANDBOX_PUBLIC_KEY: "public",
+    VOVE_SANDBOX_FLOW_ID: "flow",
+  };
+  const previous = Object.fromEntries(
+      Object.keys(config).map((k) => [k, process.env[k]]),
+    ),
+    prior = globalThis.fetch;
+  t.after(() => {
+    globalThis.fetch = prior;
+    for (const [k, v] of Object.entries(previous)) {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
+  });
+  Object.assign(process.env, config);
+  process.env.VERCEL_ENV = "production";
+  assert.equal(sandboxConfig(), null);
+  process.env.VERCEL_ENV = "preview";
+  const c = sandboxConfig();
+  const s = {
+    attempt: "a",
+    name: "Amina Example",
+    email: "admin@example.invalid",
+    date: "1990-02-01",
+  };
+  const refId = subjectRef(c, s);
+  assert.notEqual(refId, subjectRef(c, { ...s, attempt: "b" }));
+  const check = {
+    country: "NG",
+    registry: "NIN",
+    status: "completed",
+    data: { firstName: "AMINA", lastName: "EXAMPLE", dateOfBirth: s.date },
+    result: {
+      outcome: "verified",
+      verificationStatus: "verified",
+      verificationReason: "face_match_verified",
+    },
+  };
+  const result = {
+    refId,
+    flowId: c.flow,
+    status: "successful",
+    governmentRegistryChecks: [check],
+  };
+  let response = result;
+  globalThis.fetch = async (url, init) => {
+    assert.equal(init.headers["x-api-key"], c.key);
+    if (init.method === "POST") {
+      assert.equal(url, "https://api.voveid.net/v2/sessions");
+      assert.deepEqual(JSON.parse(init.body), { refId, flowId: c.flow });
+      return Response.json({ success: true, token: "short-test-token" });
+    }
+    assert.equal(url, "https://api.voveid.net/v2/users/" + refId);
+    return Response.json(response);
+  };
+  const link = new URL(await beginTest(c, s));
+  assert.equal(link.origin, "https://web.voveid.net");
+  assert.equal(link.searchParams.get("environment"), "Sandbox");
+  assert.ok(!link.href.includes(c.key));
+  assert.equal(await testStatus(c, s), "matched");
+  for (const change of [
+    { status: "caution" },
+    { flowId: "other" },
+    { refId: "other" },
+    { governmentRegistryChecks: [] },
+    {
+      governmentRegistryChecks: [
+        {
+          ...check,
+          result: {
+            ...check.result,
+            verificationReason: "registry_lookup_verified",
+          },
+        },
+      ],
+    },
+    {
+      governmentRegistryChecks: [
+        { ...check, data: { ...check.data, lastName: "Other" } },
+      ],
+    },
+    {
+      governmentRegistryChecks: [
+        { ...check, data: { ...check.data, dateOfBirth: "1991-02-01" } },
+      ],
+    },
+  ]) {
+    response = { ...result, ...change };
+    assert.equal(await testStatus(c, s), "review");
+  }
+});
+
+test("Administrative decisions require complete evidence and never extend a trial or activate a paid plan directly", async (t) => {
+  const id = crypto.randomUUID(),
+    state = (globalThis.__reviewFixture = {
+      actor: null,
+      org: {
+        id,
+        registration_type: "coop_state",
+        approved_by: "system_auto_trial",
+        status: "active",
+        subscription_plan: "trial",
+      },
+      writes: [],
+      calls: 0,
+      files: ["certificate", "bylaws"],
+      logged: true,
+    });
+  t.after(() => delete globalThis.__reviewFixture);
+  const { reviewRegistration } = await bundle(
+    'export {reviewRegistration} from "./lib/registration-review"',
+    {
+      "next/server": "export const NextResponse=Response",
+      "@/lib/cooperative-account-setup":
+        "export const ensureCooperativeAccount=async()=>{}",
+      "@/lib/cooperative-registration-notifications":
+        "export const sendRegistrationDecision=async()=>true",
+      "@/lib/console/server":
+        "const s=globalThis.__reviewFixture;export const platformActor=async()=>s.actor,recordAdminEvent=async()=>s.logged,requestMetadata=()=>({})",
+      "@/lib/supabase/server": `const s=globalThis.__reviewFixture;export const createAdminClient=()=>({
+ from(){let patch;const q={select:()=>q,eq:()=>q,update(v){patch=v;return q},async maybeSingle(){if(patch){s.writes.push(patch);Object.assign(s.org,patch)}return {data:s.org}}};return q},
+ rpc:async()=>{s.calls++;return {error:{code:"P0001",message:"No payment"}}},
+ storage:{from:()=>({download:async()=>({data:new Blob([JSON.stringify({position:"Chair",cvn:"",identity:"manual",emailVerified:true})])}),list:async()=>({data:s.files.map(name=>({name}))})})}
+})`,
+    },
+  );
+  const submit = (checks) =>
+    reviewRegistration(
+      new Request("https://example.invalid", {
+        method: "POST",
+        body: JSON.stringify({
+          orgId: id,
+          reviewNotes: "Checked with registrar",
+          checks,
+        }),
+      }),
+      true,
+    );
+  const all = { registry: true, bylaws: true, identity: true };
+  assert.equal((await submit(all)).status, 403);
+  state.actor = { userId: "reviewer" };
+  assert.equal((await submit({ ...all, identity: false })).status, 400);
+  assert.equal((await submit(all)).status, 409);
+  state.files.push("resolution");
+  state.logged = false;
+  assert.equal((await submit(all)).status, 503);
+  assert.equal(state.writes.length, 0);
+  state.logged = true;
+  assert.equal((await submit(all)).status, 200);
+  assert.deepEqual(Object.keys(state.writes[0]).sort(), [
+    "approved_at",
+    "approved_by",
+  ]);
+  assert.equal(state.calls, 0);
+  state.org = {
+    ...state.org,
+    status: "pending",
+    approved_by: null,
+    subscription_plan: "standard_annual",
+  };
+  assert.equal((await submit(all)).status, 409);
+  assert.equal(state.calls, 1);
+  assert.equal(state.writes.length, 1);
+});
+
+test("VOVE endpoints require same-origin, verified email and test-only consent before contacting the provider", async (t) => {
+  const { POST } = await bundle(
+    'export {POST} from "./app/api/cooperative/registration-identity/route"',
+    {
+      "@/lib/auth-actions": "export const allowAuthRequest=async()=>true",
+      "@/lib/cooperative-email-code":
+        'export const registrationAttempt=async email=>email==="demo@example.invalid"?"attempt":null',
+      "@/lib/vove-sandbox":
+        'export const sandboxConfig=()=>({}),beginTest=async()=>"sandbox-test",testStatus=async()=>"pending"',
+    },
+  );
+  const origin = "https://example.invalid";
+  const call = (values = {}, source = origin) =>
+    POST(
+      new Request(origin + "/api/cooperative/registration-identity", {
+        method: "POST",
+        headers: { origin: source, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: "demo@example.invalid",
+          action: "start",
+          testOnly: true,
+          name: "Test User",
+          date: "1990-01-01",
+          ...values,
+        }),
+      }),
+    );
+  assert.equal((await call({}, "https://fake.invalid")).status, 400);
+  assert.equal((await call({ email: "other@example.invalid" })).status, 403);
+  assert.equal((await call({ testOnly: false })).status, 400);
+  assert.equal((await call()).status, 200);
+  assert.deepEqual(
+    await (await call({ action: "status", result: "matched" })).json(),
+    { result: "pending" },
   );
 });
