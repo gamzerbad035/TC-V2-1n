@@ -774,16 +774,15 @@ test("State, NCSR, federal and union checks preserve legacy access and isolate t
   }
 });
 
-test("VOVE hosted test binds the email attempt, pinned flow and full NIN face result, and cannot run in production", async (t) => {
-  const { subjectRef, sandboxConfig, beginTest, testStatus } = await bundle(
-    'export * from "./lib/vove-sandbox"',
+test("Prembly hosted test pins the workflow and does not send applicant data or accept a live credential", async (t) => {
+  const { sandboxConfig, beginTest, testStatus } = await bundle(
+    'export * from "./lib/prembly-sandbox"',
   );
   const config = {
     VERCEL_ENV: "preview",
     VERCEL_GIT_COMMIT_REF: "feat/cooperative-verification",
-    VOVE_SANDBOX_API_KEY: "test-only",
-    VOVE_SANDBOX_PUBLIC_KEY: "public",
-    VOVE_SANDBOX_FLOW_ID: "flow",
+    PREMBLY_SANDBOX_SECRET_KEY: "test_sk_example",
+    PREMBLY_SANDBOX_WORKFLOW_ID: "wf_example",
   };
   const previous = Object.fromEntries(
       Object.keys(config).map((k) => [k, process.env[k]]),
@@ -807,71 +806,89 @@ test("VOVE hosted test binds the email attempt, pinned flow and full NIN face re
     email: "admin@example.invalid",
     date: "1990-02-01",
   };
-  const refId = subjectRef(c, s);
-  assert.notEqual(refId, subjectRef(c, { ...s, attempt: "b" }));
-  const check = {
-    country: "NG",
-    registry: "NIN",
-    status: "completed",
-    data: { firstName: "AMINA", lastName: "EXAMPLE", dateOfBirth: s.date },
-    result: {
-      outcome: "verified",
-      verificationStatus: "verified",
-      verificationReason: "face_match_verified",
-    },
-  };
-  const result = {
-    refId,
-    flowId: c.flow,
-    status: "successful",
-    governmentRegistryChecks: [check],
-  };
-  let response = result;
-  globalThis.fetch = async (url, init) => {
-    assert.equal(init.headers["x-api-key"], c.key);
-    if (init.method === "POST") {
-      assert.equal(url, "https://api.voveid.net/v2/sessions");
-      assert.deepEqual(JSON.parse(init.body), { refId, flowId: c.flow });
-      return Response.json({ success: true, token: "short-test-token" });
+  assert.ok(c);
+  process.env.PREMBLY_SANDBOX_SECRET_KEY = "live_sk_example";
+  assert.equal(sandboxConfig(), null);
+  Object.assign(process.env, config);
+  process.env.VERCEL_GIT_COMMIT_REF = "main";
+  assert.equal(sandboxConfig(), null);
+  Object.assign(process.env, config);
+  const host =
+    "https://prembly-compliance-workflow-sdk-git-25185905210.us-west1.run.app";
+  const url = host + "/sample";
+  let target = url;
+  let status = { session_id: "ses_abc", status: "in_progress" };
+  let lookups = 0;
+  globalThis.fetch = async (uri, opts) => {
+    assert.equal(opts.headers["X-API-Key"], c.key);
+    assert.equal(opts.redirect, "error");
+    if (opts.method === "POST") {
+      assert.equal(
+        uri,
+        "https://api.prembly.com/api/v1/workflows/sessions/initiate/",
+      );
+      assert.deepEqual(JSON.parse(opts.body), {
+        workflow_id: c.flow,
+        first_name: "Test",
+        last_name: "Applicant",
+        email: "sandbox@example.com",
+      });
+      return Response.json(
+        { status: true, data: { session_url: target, session_id: "ses_abc" } },
+        { status: 201 },
+      );
     }
-    assert.equal(url, "https://api.voveid.net/v2/users/" + refId);
-    return Response.json(response);
+    lookups++;
+    assert.equal(
+      uri,
+      "https://api.prembly.com/api/v1/workflows/sessions/ses_abc/",
+    );
+    return Response.json({ status: true, data: status });
   };
-  const link = new URL(await beginTest(c, s));
-  assert.equal(link.origin, "https://web.voveid.net");
-  assert.equal(link.searchParams.get("environment"), "Sandbox");
-  assert.ok(!link.href.includes(c.key));
-  assert.equal(await testStatus(c, s), "matched");
-  for (const change of [
-    { status: "caution" },
-    { flowId: "other" },
-    { refId: "other" },
-    { governmentRegistryChecks: [] },
-    {
-      governmentRegistryChecks: [
-        {
-          ...check,
-          result: {
-            ...check.result,
-            verificationReason: "registry_lookup_verified",
-          },
-        },
-      ],
-    },
-    {
-      governmentRegistryChecks: [
-        { ...check, data: { ...check.data, lastName: "Other" } },
-      ],
-    },
-    {
-      governmentRegistryChecks: [
-        { ...check, data: { ...check.data, dateOfBirth: "1991-02-01" } },
-      ],
-    },
+  const start = await beginTest(c, s);
+  assert.equal(start.url, url);
+  for (const candidate of [
+    host + ".example.org/",
+    "https://another.run.app/",
+    "javascript:alert(1)",
+    url.replace("https:", "http:"),
   ]) {
-    response = { ...result, ...change };
-    assert.equal(await testStatus(c, s), "review");
+    target = candidate;
+    await assert.rejects(beginTest(c, s));
   }
+  for (const change of [
+    { attempt: "other" },
+    { email: "b@example.com" },
+    { name: "Other User" },
+    { date: "2000-02-01" },
+  ]) {
+    assert.equal(
+      await testStatus(c, { ...s, ...change }, start.receipt),
+      "expired",
+    );
+  }
+  assert.equal(
+    await testStatus({ ...c, flow: "wf_alternate" }, s, start.receipt),
+    "expired",
+  );
+  assert.equal(await testStatus(c, s, start.receipt + "x"), "expired");
+  assert.equal(await testStatus(c, s, undefined), "expired");
+  assert.equal(lookups, 0);
+  assert.equal(await testStatus(c, s, start.receipt), "pending");
+  status = { ...status, status: "completed", session_id: "ses_wrong" };
+  assert.equal(await testStatus(c, s, start.receipt), "review");
+  status.session_id = "ses_abc";
+  status.process_status = "manual_review";
+  assert.equal(await testStatus(c, s, start.receipt), "review");
+  status.process_status = "completed";
+  assert.equal(await testStatus(c, s, start.receipt), "completed");
+  status.workflow_id = "other";
+  assert.equal(await testStatus(c, s, start.receipt), "review");
+  status = { status: "unknown", session_id: "ses_abc" };
+  assert.equal(await testStatus(c, s, start.receipt), "review");
+  globalThis.fetch = async () =>
+    Response.json({ status: false }, { status: 403 });
+  await assert.rejects(testStatus(c, s, start.receipt));
 });
 
 test("Administrative decisions require complete evidence and never extend a trial or activate a paid plan directly", async (t) => {
@@ -947,15 +964,17 @@ test("Administrative decisions require complete evidence and never extend a tria
   assert.equal(state.writes.length, 1);
 });
 
-test("VOVE endpoints require same-origin, verified email and test-only consent before contacting the provider", async (t) => {
+test("Prembly endpoints require same-origin, verified email and test-only consent before contacting the provider", async (t) => {
   const { POST } = await bundle(
     'export {POST} from "./app/api/cooperative/registration-identity/route"',
     {
       "@/lib/auth-actions": "export const allowAuthRequest=async()=>true",
       "@/lib/cooperative-email-code":
         'export const registrationAttempt=async email=>email==="demo@example.invalid"?"attempt":null',
-      "@/lib/vove-sandbox":
-        'export const sandboxConfig=()=>({}),beginTest=async()=>"sandbox-test",testStatus=async()=>"pending"',
+      "next/headers":
+        'const values=new Map();export const cookies=async()=>({get:name=>values.get(name),set:(name,value,opts)=>{if(!opts.secure||!opts.httpOnly||opts.sameSite!=="strict")throw Error();values.set(name,{value})}})',
+      "@/lib/prembly-sandbox":
+        'export const sandboxConfig=()=>({}),beginTest=async()=>({url:"test-link",receipt:"server-issued"}),testStatus=async(c,s,v)=>v==="server-issued"?"pending":"expired"',
     },
   );
   const origin = "https://example.invalid";
@@ -977,7 +996,11 @@ test("VOVE endpoints require same-origin, verified email and test-only consent b
   assert.equal((await call({}, "https://fake.invalid")).status, 400);
   assert.equal((await call({ email: "other@example.invalid" })).status, 403);
   assert.equal((await call({ testOnly: false })).status, 400);
-  assert.equal((await call()).status, 200);
+  assert.deepEqual(
+    await (await call({ action: "status", receipt: "server-issued" })).json(),
+    { result: "expired" },
+  );
+  assert.deepEqual(await (await call()).json(), { url: "test-link" });
   assert.deepEqual(
     await (await call({ action: "status", result: "matched" })).json(),
     { result: "pending" },

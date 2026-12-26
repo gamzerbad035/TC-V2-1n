@@ -707,9 +707,11 @@ export default function RegisterOrgPage() {
                     <p className="mt-2 text-sm text-muted-foreground">
                       {verifiedEmail ===
                       formData.adminEmail.trim().toLowerCase()
-                        ? formData.selectedPlan === "trial"
-                          ? "Review your information before starting your trial."
-                          : "Check your details before continuing to secure checkout."
+                        ? process.env.NEXT_PUBLIC_VERCEL_ENV === "preview"
+                          ? "Review your sample application. Validation won’t start a trial or collect payment."
+                          : formData.selectedPlan === "trial"
+                            ? "Review your information before starting your trial."
+                            : "Check your details before continuing to secure checkout."
                         : codeSentTo ===
                             formData.adminEmail.trim().toLowerCase()
                           ? `We sent a six-digit code to ${codeSentTo}.`
