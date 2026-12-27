@@ -125,22 +125,46 @@ export async function LoanCards({
     );
   const db = createAdminClient(),
     ids = loans.map((l) => l.id);
+  // Each loan page can contain more instalments and events than the REST row cap.
+  async function related(
+    table: string,
+    fields: string,
+    order: string,
+    member = false,
+    ascending = false,
+  ) {
+    const items: Row[] = [];
+    for (;;) {
+      let q = db
+        .from(table)
+        .select(fields, { count: "exact" })
+        .eq("organization_id", org)
+        .in("loan_id", ids);
+      if (member) q = q.eq("member_id", id);
+      const { data, error, count } = await q
+        .order(order, { ascending })
+        .order("id")
+        .range(items.length, items.length + 499);
+      if (error || !data || count === null) return { data: null, error: true };
+      items.push(...data);
+      if (items.length >= count) return { data: items, error: false };
+      if (!data.length) return { data: null, error: true };
+    }
+  }
   const [dues, guarantors, cases, events, types, repayments] =
     await Promise.all([
-      db
-        .from("loan_repayment_schedules")
-        .select(
-          "loan_id,installment_number,due_date,total_amount,amount_paid,balance,status,paid_date,payment_reference",
-        )
-        .eq("organization_id", org)
-        .eq("member_id", id)
-        .in("loan_id", ids)
-        .order("installment_number"),
-      db
-        .from("loan_guarantor_approvals")
-        .select("loan_id,guarantor_name,approval_status")
-        .eq("organization_id", org)
-        .in("loan_id", ids),
+      related(
+        "loan_repayment_schedules",
+        "loan_id,installment_number,due_date,total_amount,amount_paid,balance,status,paid_date,payment_reference",
+        "installment_number",
+        true,
+        true,
+      ),
+      related(
+        "loan_guarantor_approvals",
+        "loan_id,guarantor_name,approval_status",
+        "created_at",
+      ),
       db
         .from("loan_cases")
         .select(
@@ -149,12 +173,7 @@ export async function LoanCards({
         .eq("organization_id", org)
         .eq("member_id", id)
         .in("loan_id", ids),
-      db
-        .from("loan_events")
-        .select("loan_id,action,created_at")
-        .eq("organization_id", org)
-        .in("loan_id", ids)
-        .order("created_at", { ascending: false }),
+      related("loan_events", "loan_id,action,created_at", "created_at"),
       db
         .from("loan_types")
         .select("id,name")
@@ -166,12 +185,11 @@ export async function LoanCards({
             .filter(Boolean)
             .concat("00000000-0000-0000-0000-000000000000"),
         ),
-      db
-        .from("repayments")
-        .select("loan_id,amount,payment_date,payment_method,reference_number")
-        .eq("organization_id", org)
-        .in("loan_id", ids)
-        .order("payment_date", { ascending: false }),
+      related(
+        "repayments",
+        "loan_id,amount,payment_date,payment_method,reference_number",
+        "payment_date",
+      ),
     ]);
   return (
     <div className="space-y-3 py-3">
