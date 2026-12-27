@@ -43,7 +43,6 @@ interface Member {
   date_of_birth?: string
   member_id?: string
   status: string
-  monthly_contribution_amount?: number
   monthly_income?: number
   next_of_kin_name?: string
   next_of_kin_phone?: string
@@ -102,7 +101,6 @@ export function MemberEditForm({ member, organizationId }: MemberEditFormProps) 
     monthly_income: member.monthly_income || 0,
     date_of_birth: member.date_of_birth || "",
     status: member.status || "pending",
-    monthly_contribution_amount: member.monthly_contribution_amount || 0,
     next_of_kin_name: member.next_of_kin_name || "",
     next_of_kin_phone: member.next_of_kin_phone || "",
     next_of_kin_relationship: member.next_of_kin_relationship || "",
@@ -123,6 +121,7 @@ export function MemberEditForm({ member, organizationId }: MemberEditFormProps) 
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...formData,
+          status: formData.status === member.status ? undefined : formData.status,
           full_name: `${formData.first_name} ${formData.last_name}`.trim(),
           organizationId,
         }),
@@ -146,7 +145,7 @@ export function MemberEditForm({ member, organizationId }: MemberEditFormProps) 
   return (
     <div className="space-y-6">
       <div className="flex items-center gap-4">
-        <Button variant="ghost" size="icon" onClick={() => router.back()}>
+        <Button aria-label="Go back" variant="ghost" size="icon" onClick={() => router.back()}>
           <ArrowLeft className="h-5 w-5" />
         </Button>
         <div>
@@ -168,8 +167,8 @@ export function MemberEditForm({ member, organizationId }: MemberEditFormProps) 
       )}
 
       <form onSubmit={handleSubmit}>
-        <Tabs defaultValue="overview" className="w-full">
-          <TabsList className="grid w-full grid-cols-7">
+        <Tabs defaultValue="personal" className="w-full">
+          <TabsList className="flex w-full justify-start overflow-x-auto [&>button]:shrink-0">
             <TabsTrigger value="overview">Overview</TabsTrigger>
             <TabsTrigger value="savings">Savings</TabsTrigger>
             <TabsTrigger value="personal">Personal</TabsTrigger>
@@ -247,15 +246,8 @@ export function MemberEditForm({ member, organizationId }: MemberEditFormProps) 
                         : "Not provided"}
                     </p>
                   </div>
-                  <div className="space-y-1">
-                    <Label className="text-xs text-muted-foreground">Monthly Contribution</Label>
-                    <p className="font-medium">
-                      {member.monthly_contribution_amount
-                        ? `₦${member.monthly_contribution_amount.toLocaleString()}`
-                        : "Not set"}
-                    </p>
-                  </div>
-                  <div className="space-y-1">
+
+                <div className="space-y-1">
                     <Label className="text-xs text-muted-foreground">Member Since</Label>
                     <p className="font-medium">
                       {member.created_at
@@ -448,6 +440,7 @@ export function MemberEditForm({ member, organizationId }: MemberEditFormProps) 
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
+                      {["approved", "rejected"].includes(member.status) && <SelectItem value={member.status}>{member.status}</SelectItem>}
                       <SelectItem value="pending">Pending</SelectItem>
                       <SelectItem value="active">Active</SelectItem>
                       <SelectItem value="suspended">Suspended</SelectItem>
@@ -455,14 +448,7 @@ export function MemberEditForm({ member, organizationId }: MemberEditFormProps) 
                     </SelectContent>
                   </Select>
                 </div>
-                <div className="space-y-2">
-                  <Label>Monthly Contribution (NGN)</Label>
-                  <Input
-                    type="number"
-                    value={formData.monthly_contribution_amount}
-                    onChange={(e) => setFormData({ ...formData, monthly_contribution_amount: Number(e.target.value) })}
-                  />
-                </div>
+
               </CardContent>
             </Card>
           </TabsContent>

@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/dialog";
 import { useEffect, useState } from "react";
 import {
+  ChevronDown,
   LayoutDashboard,
   Landmark,
   Users,
@@ -58,22 +59,31 @@ const links = [
     icon: Headphones,
     group: "Workspace",
   },
-  { path: "/members", label: "Members", icon: Users, group: "Workspace" },
+  {
+    path: "/members",
+    label: "Members",
+    folder: "Membership",
+    icon: Users,
+    group: "Workspace",
+  },
   {
     path: "/applications",
     label: "Member services",
+    folder: "Membership",
     icon: FileText,
     group: "Workspace",
   },
   {
     path: "/wallet",
     label: "Cooperative wallet",
+    folder: "Wallet & payments",
     icon: Wallet,
     group: "Finance",
   },
   {
     path: "/deposits",
     label: "Member transactions",
+    folder: "Wallet & payments",
     icon: ArrowRightLeft,
     group: "Finance",
   },
@@ -106,12 +116,14 @@ const links = [
     path: "/broadcasts",
     paid: true,
     label: "Announcements",
+    folder: "Communications",
     icon: MessageSquare,
     group: "Management",
   },
   {
     path: "/sms",
     label: "SMS messages",
+    folder: "Communications",
     icon: MessageSquare,
     group: "Management",
     paid: true,
@@ -119,6 +131,7 @@ const links = [
   {
     path: "/staff",
     label: "Staff & roles",
+    folder: "Staff & access",
     icon: UserCog,
     group: "Management",
     paid: true,
@@ -126,6 +139,7 @@ const links = [
   {
     path: "/staff-monitoring",
     label: "Staff monitoring",
+    folder: "Staff & access",
     icon: Activity,
     group: "Management",
     paid: true,
@@ -133,6 +147,7 @@ const links = [
   {
     path: "/audit-logs",
     label: "Activity history",
+    folder: "Staff & access",
     icon: Activity,
     group: "Management",
   },
@@ -155,7 +170,7 @@ export function CooperativeNav({
   pendingCount = 0,
   organizationName,
 }: {
-  user?: User;
+  user?: Pick<User, "id" | "email">;
   organization?: Partial<Organization>;
   pendingCount?: number;
   organizationName?: string;
@@ -219,6 +234,8 @@ export function CooperativeNav({
   const matches = links.filter((l) =>
     (
       l.label +
+      " " +
+      (l.folder || "") +
       (l.path === "/operations"
         ? " share capital dividend payroll contributions welfare fund accounts journal AGM meetings surplus"
         : l.path === "/deposits"
@@ -229,13 +246,67 @@ export function CooperativeNav({
               ? " lending rules applications eligibility repayments guarantors"
               : l.path === "/applications"
                 ? " service applications"
-                : "")
+                : l.path === "/members"
+                  ? " directory profiles"
+                  : "")
     )
       .toLowerCase()
       .includes(filter.trim().toLowerCase()),
   );
   const visible = links.filter((l) => !l.paid || paid),
     locked = links.filter((l) => l.paid && !paid);
+  type Item = (typeof links)[number];
+  const sections = Array.from(
+    new Set(visible.map((l) => l.group)),
+    (group) => [group, visible.filter((l) => l.group === group)] as const,
+  );
+  function isActive(l: Item) {
+    const href = "/auth/cooperative" + l.path;
+    return (
+      currentPath === href ||
+      (!!l.path && currentPath.startsWith(href + "/")) ||
+      (l.path === "/member-savings" &&
+        [
+          "/enrollments",
+          "/withdrawal-requests",
+          "/savings-programs",
+          "/savings-requests",
+        ].some((path) => currentPath.endsWith(path)))
+    );
+  }
+  function renderLink(l: Item, child = false) {
+    const href = "/auth/cooperative" + l.path,
+      Icon = l.icon,
+      active = isActive(l);
+    return (
+      <Link
+        key={href}
+        href={href}
+        onClick={() => setOpen(false)}
+        aria-current={active ? "page" : undefined}
+        className={`relative flex min-h-10 items-center gap-3 py-2 text-[13px] transition-colors ${child ? "pl-5 pr-4" : "px-6"} ${active ? "bg-blue-50 font-semibold text-[#0055e7] before:absolute before:left-0 before:h-8 before:w-1 before:rounded-r-full before:bg-blue-600" : "text-slate-600 hover:bg-slate-50 hover:text-blue-700"}`}
+      >
+        {!child && <Icon className="size-4 shrink-0" />}
+        {l.label}
+        {l.path === "/inbox" && count > 0 && (
+          <span
+            aria-label={count + " unread"}
+            className="ml-auto text-xs font-semibold text-blue-700"
+          >
+            {count}
+          </span>
+        )}
+        {l.path === "/members" && pendingCount > 0 && (
+          <span
+            aria-label={pendingCount + " pending"}
+            className="ml-auto rounded bg-amber-100 px-1.5 text-xs text-amber-800"
+          >
+            {pendingCount}
+          </span>
+        )}
+      </Link>
+    );
+  }
   const { confirmSignOut, signOutDialog } = useSignOutConfirmation();
   async function logout() {
     if (!(await confirmSignOut())) return;
@@ -303,53 +374,52 @@ export function CooperativeNav({
             aria-label="Cooperative navigation"
             className="min-h-0 flex-1 overflow-y-auto pb-4 [scrollbar-width:thin]"
           >
-            {visible.map((l, i) => {
-              const href = "/auth/cooperative" + l.path;
-              const Icon = l.icon;
-
-              const active =
-                currentPath === href ||
-                (l.path === "/member-savings" &&
-                  [
-                    "/enrollments",
-                    "/withdrawal-requests",
-                    "/savings-programs",
-                    "/savings-requests",
-                  ].some((path) => currentPath.endsWith(path))) ||
-                (l.path === "/members" && pathname.startsWith(href + "/")) ||
-                (l.path === "/settings" && pathname.startsWith(href + "/"));
-              return (
-                <div key={href}>
-                  {(i === 0 || visible[i - 1].group !== l.group) && (
-                    <p className="mb-2 mt-4 px-6 text-[10px] font-semibold uppercase tracking-[.18em] text-slate-500">
-                      {l.group}
-                    </p>
-                  )}
-                  <Link
-                    href={href}
-                    onClick={() => setOpen(false)}
-                    aria-current={active ? "page" : undefined}
-                    className={`relative flex min-h-10 items-center gap-3 px-6 py-2 text-[13px] transition-colors ${active ? "bg-blue-50 font-semibold text-[#0055e7] before:absolute before:left-0 before:h-8 before:w-1 before:rounded-r-full before:bg-blue-600" : "text-slate-600 hover:bg-slate-50 hover:text-blue-700"}`}
-                  >
-                    <Icon className="h-4 w-4 shrink-0" />
-                    {l.label}
-                    {l.path === "/inbox" && count > 0 && (
-                      <span
-                        aria-label={count + " unread"}
-                        className="ml-auto text-xs font-semibold text-blue-700"
+            {sections.map(([section, items]) => (
+              <div key={section}>
+                <p className="mb-2 mt-4 px-6 text-[10px] font-semibold uppercase tracking-[.18em] text-slate-500">
+                  {section}
+                </p>
+                {items.map((item) => {
+                  if (!item.folder) return renderLink(item);
+                  const children = items.filter(
+                    (l) => l.folder === item.folder,
+                  );
+                  if (children[0] !== item) return null;
+                  if (children.length === 1) return renderLink(item);
+                  const Icon = item.icon;
+                  const selected = children.some(isActive);
+                  return (
+                    <details
+                      key={item.folder + currentPath}
+                      open={selected}
+                      className="group"
+                    >
+                      <summary
+                        className={`flex min-h-10 cursor-pointer list-none items-center gap-3 px-6 py-2 text-[13px] hover:bg-slate-50 [&::-webkit-details-marker]:hidden ${selected ? "font-medium text-blue-700" : "text-slate-600"}`}
                       >
-                        {count}
-                      </span>
-                    )}
-                    {l.path === "/members" && pendingCount > 0 ? (
-                      <span className="ml-auto rounded bg-amber-100 px-1.5 text-xs text-amber-800">
-                        {pendingCount}
-                      </span>
-                    ) : null}
-                  </Link>
-                </div>
-              );
-            })}
+                        <Icon size={16} />
+                        {item.folder}
+                        {item.path === "/members" && pendingCount > 0 && (
+                          <span
+                            className="rounded bg-amber-100 px-1.5 text-xs text-amber-800 group-open:hidden"
+                            aria-label={pendingCount + " pending"}
+                          >
+                            {pendingCount}
+                          </span>
+                        )}
+                        <ChevronDown
+                          size={15}
+                          className="ml-auto transition-transform group-open:rotate-180"
+                        />
+                      </summary>
+                      <div className="ml-8 border-l border-slate-200">
+                        {children.map((l) => renderLink(l, true))}
+                      </div>
+                    </details>
+                  );
+                })}
+              </div>
+            ))}
             {!!locked.length && (
               <details className="mx-4 mt-4 rounded-xl border border-blue-100 bg-blue-50/50 p-3 text-[13px]">
                 <summary className="cursor-pointer font-medium text-blue-800">

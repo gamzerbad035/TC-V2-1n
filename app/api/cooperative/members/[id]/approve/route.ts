@@ -39,9 +39,9 @@ export async function POST(
       return NextResponse.json({ error: "Member not found" }, { status: 404 });
     }
 
-    if (member.status === "active") {
+    if (member.status !== "pending") {
       return NextResponse.json(
-        { error: "Member is already active" },
+        { error: "This application is no longer pending" },
         { status: 400 },
       );
     }
@@ -58,7 +58,7 @@ export async function POST(
     const memberName =
       member.full_name || `${member.first_name} ${member.last_name}`;
 
-    const { error: updateError } = await supabase
+    const { data: updated, error: updateError } = await supabase
       .from("members")
       .update({
         status: "active",
@@ -69,7 +69,10 @@ export async function POST(
         virtual_account_name: memberName,
       })
       .eq("id", memberId)
-      .eq("organization_id", organizationId);
+      .eq("organization_id", organizationId)
+      .eq("status", "pending")
+      .select("id")
+      .maybeSingle();
 
     if (updateError) {
       console.error("Error updating member:", updateError);
@@ -79,6 +82,11 @@ export async function POST(
       );
     }
 
+    if (!updated)
+      return NextResponse.json(
+        { error: "This application is no longer pending." },
+        { status: 409 },
+      );
     // Create member wallet if not exists
     const { data: existingWallet } = await supabase
       .from("member_wallets")

@@ -78,6 +78,7 @@ test("staff grants require the native session, current tenant identity, active l
           id: "org-a",
           name: "Coop",
           slug: "coop",
+          portal_subdomain: "unity",
           status: "active",
           subscription_plan: "standard_monthly",
           subscription_status: "active",
@@ -109,7 +110,7 @@ test("staff grants require the native session, current tenant identity, active l
       .sign(new TextEncoder().encode(process.env.JWT_SECRET));
     const m = await bundle("export * from './lib/staff-auth'", {
       "@/lib/supabase/server": dbMock,
-      "next/headers": `export async function headers(){return new Headers()} export async function cookies(){const s=globalThis.__staffTest;return {get:n=>s.cookies.has(n)?{value:s.cookies.get(n)}:undefined,set:(n,v)=>s.cookies.set(n,v),delete:n=>s.cookies.delete(n)}}`,
+      "next/headers": `export async function headers(){return new Headers({host:"unity.coovantaos.com.ng"})} export async function cookies(){const s=globalThis.__staffTest;return {get:n=>s.cookies.has(n)?{value:s.cookies.get(n)}:undefined,set:(n,v)=>s.cookies.set(n,v),delete:n=>s.cookies.delete(n)}}`,
     });
     const input = {
       staffDbId: "staff-a",
@@ -127,6 +128,9 @@ test("staff grants require the native session, current tenant identity, active l
     assert.equal((await m.getStaffSession()).staffDbId, "staff-a");
     const row = s.tables.cooperative_users[0],
       org = s.tables.organizations[0];
+    org.portal_subdomain = "elsewhere";
+    assert.equal(await m.getStaffSession(), null, "a different cooperative cannot open the session");
+    org.portal_subdomain = "unity";
     row.status = "suspended";
     assert.equal(await m.getStaffSession(), null);
     row.status = "active";
