@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
 import { ShieldCheck, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ninjaLink } from "@/lib/ninja-url.mjs";
@@ -43,6 +43,7 @@ export function Identity({
     [url, link] = useState(""),
     [selected, pick] = useState(""),
     [consent, agree] = useState(false);
+  const opened = useRef(false);
   const endpoint = owner
     ? "/api/cooperative/loan-identity"
     : "/api/member/loan-identity";
@@ -54,6 +55,7 @@ export function Identity({
         if (!res.ok) throw Error(state.error);
         if (signal?.aborted) return;
         set(state);
+        if (!state.checking) link("");
         onReady?.(state.state === "verified");
         warn("");
       } catch {
@@ -90,6 +92,7 @@ export function Identity({
       const r = await res.json();
       if (!res.ok) throw Error(r.error || "Please try again.");
       if (r.url) {
+        opened.current = false;
         link(ninjaLink(r.url));
         await load();
         return;
@@ -134,6 +137,22 @@ export function Identity({
       working(false);
     }
   }
+  // A return to the tab is only a cue to fetch the server's own result.
+  // Never read an outcome or verification ID from a redirect URL.
+  useEffect(() => {
+    if (owner || !consent || busy || !data?.checking || !url) return;
+    const resume = () => {
+      if (!opened.current || document.visibilityState !== "visible") return;
+      opened.current = false;
+      void act("status");
+    };
+    window.addEventListener("focus", resume);
+    document.addEventListener("visibilitychange", resume);
+    return () => {
+      window.removeEventListener("focus", resume);
+      document.removeEventListener("visibilitychange", resume);
+    };
+  });
   const ok = data?.state === "verified";
   const online = data?.live;
   const rows = data?.reviews || [];
@@ -354,6 +373,9 @@ export function Identity({
                     <a
                       className="self-center font-semibold text-blue-700 underline"
                       href={url}
+                      onClick={() => {
+                        opened.current = true;
+                      }}
                       target="_blank"
                       rel="noopener noreferrer"
                     >

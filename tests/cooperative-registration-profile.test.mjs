@@ -1104,3 +1104,172 @@ test("member identity review uses trusted session scope and sandbox outcomes nev
     },
   ]);
 });
+
+test("Ninja member route uses only the saved membership and provider outcome, including after a reload", async (t) => {
+  const prior = process.env.VERCEL_ENV;
+  process.env.VERCEL_ENV = "production";
+  t.after(() => {
+    delete globalThis.__ninja;
+    if (prior === undefined) delete process.env.VERCEL_ENV;
+    else process.env.VERCEL_ENV = prior;
+  });
+  const org = {
+    subscription_plan: "basic_monthly",
+    status: "approved",
+    subscription_status: "active",
+    subscription_end_date: "2099-10-01",
+  };
+  const member = {
+    organizationId: "tenant",
+    memberId: "member",
+    status: "active",
+  };
+  const values = {
+    first_name: "James",
+    last_name: "Bond",
+    date_of_birth: "1975-01-01",
+  };
+  const saved = {
+    id: "internal",
+    flow_id: "vf_test",
+    state: "starting",
+    started_at: new Date().toISOString(),
+  };
+  let requests = 0,
+    result = "pending",
+    finished;
+  const trace = (globalThis.__ninja = {
+    member,
+    provider: {
+      sandbox: false,
+      flow: async () => {
+        requests++;
+        return "vf_test";
+      },
+      start: async (flow, ref, data) => {
+        assert.deepEqual([flow, ref, data], ["vf_test", "internal", values]);
+        return {
+          id: "vs_test",
+          url: "https://www.ninja.ng/kyc/?t=token",
+          expires: new Date(Date.now() + 3600000).toISOString(),
+        };
+      },
+      status: async (...args) => {
+        assert.deepEqual(args, ["vs_test", "vf_test", "internal"]);
+        return result;
+      },
+    },
+    db: {
+      from(table) {
+        const filters = {};
+        let patch;
+        const q = {
+          select: () => q,
+          limit: () => q,
+          order: () => q,
+          update: (x) => {
+            patch = x;
+            return q;
+          },
+          eq: (k, v) => {
+            filters[k] = v;
+            return q;
+          },
+          maybeSingle: async () => {
+            assert.equal(filters.organization_id, "tenant");
+            assert.equal(filters.member_id, "member");
+            return { data: table === "ninja_member_attempts" ? saved : null };
+          },
+          single: async () => {
+            if (table === "organizations") {
+              assert.equal(filters.id, "tenant");
+              return { data: org };
+            }
+            assert.equal(table, "ninja_member_attempts");
+            assert.deepEqual(filters, {
+              organization_id: "tenant",
+              member_id: "member",
+              id: "internal",
+              state: "starting",
+            });
+            assert.deepEqual(Object.keys(patch).sort(), [
+              "expires_at",
+              "session_id",
+              "state",
+            ]);
+            Object.assign(saved, patch);
+            return { data: { id: "internal" } };
+          },
+        };
+        return q;
+      },
+      rpc: async (name, args) => {
+        assert.equal(args.p_org, "tenant");
+        assert.equal(args.p_member, "member");
+        if (name === "ninja_member_start")
+          return { data: { id: "internal", values } };
+        assert.equal(name, "ninja_member_finish");
+        finished = args;
+        return { data: args.p_outcome };
+      },
+    },
+  });
+  const { identityRoute } = await bundle(
+    'export {identityRoute} from "./lib/loan-identity"',
+    {
+      "@/lib/member-auth":
+        "export const getMemberSession=async()=>globalThis.__ninja.member",
+      "@/lib/staff-owner": "export const staffOwner=async()=>null",
+      "@/lib/auth-actions": "export const allowAuthRequest=async()=>true",
+      "@/lib/ninja-server.mjs":
+        "export const ninjaClient=()=>globalThis.__ninja.provider",
+      "@/lib/supabase/server":
+        "export const createAdminClient=()=>globalThis.__ninja.db",
+    },
+  );
+  const send = (action, consent = true) =>
+    identityRoute(
+      new Request("https://coop.invalid/api/member/loan-identity", {
+        method: action ? "POST" : "GET",
+        headers: {
+          origin: "https://coop.invalid",
+          "content-type": "application/json",
+        },
+        body: action
+          ? JSON.stringify({
+              action,
+              consent,
+              member: "fake",
+              session: "fake",
+              outcome: "verified",
+              org: "other",
+              values: { first_name: "fake" },
+            })
+          : undefined,
+      }),
+      "member",
+    );
+  assert.equal((await send("start")).status, 409);
+  org.subscription_plan = "standard_annual";
+  assert.equal((await send("start", false)).status, 400);
+  assert.equal(requests, 0);
+  assert.deepEqual(await (await send("start")).json(), {
+    url: "https://www.ninja.ng/kyc/?t=token",
+  });
+  assert.equal(requests, 1);
+  const info = await (await send()).json();
+  assert.equal(info.checking, true);
+  assert.equal(info.url, undefined);
+  assert.equal(info.session_id, undefined);
+  assert.deepEqual(await (await send("status")).json(), { outcome: "pending" });
+  assert.equal(finished, undefined);
+  result = "review";
+  assert.deepEqual(await (await send("status")).json(), { outcome: "review" });
+  assert.deepEqual(finished, {
+    p_member: "member",
+    p_org: "tenant",
+    p_attempt: "internal",
+    p_session: "vs_test",
+    p_outcome: "review",
+  });
+});
