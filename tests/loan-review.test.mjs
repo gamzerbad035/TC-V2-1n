@@ -559,6 +559,7 @@ test("only the lending workspace serves loan setup, with no upload or gallery in
 test("member loan terms require active rules from the signed cooperative and exclude legacy photo fields", async () => {
   const calls = [];
   globalThis.__memberRules = calls;
+  globalThis.__loanPlan = "basic_monthly";
   try {
     const { GET } = await bundle(
       "export {GET} from './app/api/member/loan-types/route'",
@@ -569,6 +570,10 @@ test("member loan terms require active rules from the signed cooperative and exc
           "export async function getMemberSession(){return {organizationId:'org-a'}}",
         "@/lib/supabase/server": `export function createAdminClient(){
         return {from(table) {
+          if(table==="organizations"){
+           const plan={select:()=>plan,eq:(k,id)=>{if(id!=="org-a")throw Error();return plan},single:async()=>({data:{status:"active",subscription_plan:globalThis.__loanPlan,subscription_status:"active",subscription_end_date:"2099-01-01"}})}
+           return plan
+          }
           const q = {
             select(fields) {globalThis.__memberRules.push([table,fields]);return q},
             eq(k,v) {globalThis.__memberRules.push([k,v]);return q},
@@ -578,6 +583,9 @@ test("member loan terms require active rules from the signed cooperative and exc
       }`,
       },
     );
+    assert.equal((await (await GET()).json()).planLimited, true);
+    assert.equal(calls.length, 0);
+    globalThis.__loanPlan = "standard_annual";
     const response = await GET();
     assert.equal(response.status, 200);
     assert.deepEqual((await response.json()).loanTypes, []);
@@ -588,6 +596,7 @@ test("member loan terms require active rules from the signed cooperative and exc
       ["status", "active"],
     ]);
   } finally {
+    delete globalThis.__loanPlan;
     delete globalThis.__memberRules;
   }
 });

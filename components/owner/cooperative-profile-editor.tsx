@@ -1,6 +1,6 @@
 "use client";
 import { BusinessFields } from "@/components/auth/business-fields";
-import { cacType } from "@/lib/cac-registration";
+import { societyType, cacType } from "@/lib/cac-registration";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -123,12 +123,19 @@ export function CooperativeProfileEditor({
                               : "text"
                       }
                       readOnly={
-                        !!cacType(organization.registration_type) &&
-                        ["registration_type", "issuing_authority"].includes(key)
+                        (!!societyType(organization.registration_type) &&
+                          key === "registration_type") ||
+                        (!!cacType(organization.registration_type) &&
+                          ["registration_type", "issuing_authority"].includes(
+                            key,
+                          ))
                       }
                       value={
                         (key === "registration_type" &&
-                          cacType(organization.registration_type)?.label) ||
+                          (
+                            societyType(organization.registration_type) ??
+                            cacType(organization.registration_type)
+                          )?.label) ||
                         profile[key] ||
                         ""
                       }

@@ -1,5 +1,11 @@
 import { z } from "zod";
-import { CAC_AUTHORITY, cacNumber, cacType } from "@/lib/cac-registration";
+import {
+  societyError,
+  societyType,
+  CAC_AUTHORITY,
+  cacNumber,
+  cacType,
+} from "@/lib/cac-registration";
 import { NextResponse } from "next/server";
 import { platformActor, recordAdminEvent } from "@/lib/console/server";
 import { createAdminClient } from "@/lib/supabase/server";
@@ -71,6 +77,27 @@ export async function PATCH(
         { error: "Enter a business description." },
         { status: 400 },
       );
+    if (
+      societyType(previous.registration_type) ||
+      societyType(parsed.data.registration_type)
+    ) {
+      const problem = societyError({
+        registrationType: parsed.data.registration_type,
+        registrationNumber: parsed.data.registration_number,
+        issuingAuthority: parsed.data.issuing_authority,
+      });
+      if (
+        problem ||
+        previous.registration_type !== parsed.data.registration_type
+      )
+        return NextResponse.json(
+          {
+            error:
+              problem || "Keep the original cooperative registration type.",
+          },
+          { status: 400 },
+        );
+    }
     const type = cacType(previous.registration_type);
     if (
       (type || cacType(parsed.data.registration_type)) &&

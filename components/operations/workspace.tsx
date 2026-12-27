@@ -27,6 +27,7 @@ import {
   accounts,
   names,
   type Action,
+  advancedOperation,
   type Snapshot,
   type Role,
   type Item,
@@ -285,7 +286,7 @@ export function Operations({ role }: { role: Role }) {
   ) => (
     <button
       className={main ? primary : plain}
-      disabled={loading}
+      disabled={loading || (data.advanced === false && advancedOperation(kind))}
       onClick={() => begin({ kind, ...options })}
     >
       {label}
@@ -515,6 +516,13 @@ export function Operations({ role }: { role: Role }) {
           </button>
         ))}
       </nav>
+      {data.advanced === false &&
+        ["payroll", "welfare", "agm", "dividends"].includes(tab) && (
+          <p className={box + " text-sm"}>
+            Starting new activity here requires Standard or Premium. You can
+            still review prior records and revoke existing authorisations.
+          </p>
+        )}
       {flash && (
         <p
           role="status"

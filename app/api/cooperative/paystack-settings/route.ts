@@ -1,3 +1,4 @@
+import { financeHold } from "@/lib/cac-registration";
 import { ensureCooperativeAccount } from "@/lib/cooperative-account-setup";
 import { recordAdminEvent } from "@/lib/console/server";
 import { NextResponse } from "next/server";
@@ -48,6 +49,21 @@ export async function POST(request: Request) {
       { status: 400 },
     );
   const admin = createAdminClient();
+  if (public_key.startsWith("pk_live_")) {
+    const { data: org, error } = await admin
+      .from("organizations")
+      .select("registration_type,status,approved_by")
+      .eq("id", session.organizationId)
+      .maybeSingle();
+    if (error || !org || financeHold(org))
+      return NextResponse.json(
+        {
+          error:
+            "Complete cooperative verification before configuring live payments.",
+        },
+        { status: 403 },
+      );
+  }
   const { data: existing } = await admin
     .from("paystack_settings")
     .select("id, secret_key, managed_by_platform")

@@ -1,5 +1,11 @@
 "use client";
-import { cacType } from "@/lib/cac-registration";
+import {
+  cacType,
+  societyType,
+  evidenceChecks,
+  pendingSocietyReview,
+} from "@/lib/cac-registration";
+import { CorrectionDialog } from "./correction-dialog";
 import { CacReview } from "@/components/owner/cac-review";
 
 import type { Organization } from "@/lib/types";
@@ -60,6 +66,8 @@ type ReviewOrg = Pick<
   | "social_links"
   | "business_description"
 > & {
+  approved_by?: string;
+  evidence?: { position: string; cvn: string } | null;
   rejected_at?: string;
   primary_contact_person?: string;
   primary_sector?: string;
@@ -84,6 +92,10 @@ export function ApprovalsTable({
   const reviewingCac = cacType(
     localOrgs.find((org) => org.id === approvalOrgId)?.registration_type,
   );
+  const reviewingSociety = societyType(
+    localOrgs.find((o) => o.id === approvalOrgId)?.registration_type,
+  );
+  const [checks, setChecks] = useState<Record<string, boolean>>({});
   const [reviewNotes, setReviewNotes] = useState("");
   const router = useRouter();
 
@@ -116,7 +128,7 @@ export function ApprovalsTable({
       const response = await fetch("/api/super_admin/approvals/approve", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ orgId, reviewNotes }),
+        body: JSON.stringify({ orgId, reviewNotes, checks }),
       });
 
       const data = await response.json();
@@ -215,7 +227,9 @@ export function ApprovalsTable({
       <div className="space-y-3">
         {localOrgs.map((o) => {
           const payment = receipt(o);
-          const pending = status === "pending" && readyForCheck(o, payment);
+          const pending =
+            status === "pending" &&
+            (readyForCheck(o, payment) || pendingSocietyReview(o));
           return (
             <details
               key={o.id}
@@ -274,6 +288,12 @@ export function ApprovalsTable({
                 </dl>
                 <BusinessSummary organization={o} />
                 <CacReview organization={o} />
+                {pendingSocietyReview(o) && (
+                  <p className="text-sm text-amber-800">
+                    Workspace open · Financial review pending. Approval
+                    preserves the current subscription dates.
+                  </p>
+                )}
                 {payment && (
                   <p className="break-all text-xs text-slate-600">
                     {payment.mode === "test" ? "Test payment" : "Payment"}{" "}
@@ -306,6 +326,9 @@ export function ApprovalsTable({
                         ? "Resend registration email"
                         : "Resend decision email"}
                   </Button>
+                  {pending && societyType(o.registration_type) && (
+                    <CorrectionDialog id={o.id} name={o.name} />
+                  )}
                   {pending && (
                     <>
                       <Button
@@ -319,6 +342,7 @@ export function ApprovalsTable({
                       <Button
                         className="bg-indigo-700 hover:bg-indigo-800"
                         onClick={() => {
+                          setChecks({});
                           setApprovalOrgId(o.id);
                           setReviewNotes("");
                         }}
@@ -356,6 +380,23 @@ export function ApprovalsTable({
               discrepancy before approving.
             </p>
           )}
+          {reviewingSociety && (
+            <div className="space-y-2">
+              {Object.entries(evidenceChecks).map(([key, label]) => (
+                <label key={key} className="flex items-start gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    className="mt-1"
+                    checked={!!checks[key]}
+                    onChange={(e) =>
+                      setChecks({ ...checks, [key]: e.target.checked })
+                    }
+                  />
+                  {label}
+                </label>
+              ))}
+            </div>
+          )}
           <Label htmlFor="review-notes">Background-check findings</Label>
           <Textarea
             id="review-notes"
@@ -374,7 +415,12 @@ export function ApprovalsTable({
               Cancel
             </Button>
             <Button
-              disabled={Boolean(isApproving) || reviewNotes.trim().length < 10}
+              disabled={
+                Boolean(isApproving) ||
+                (reviewingSociety !== null &&
+                  Object.keys(evidenceChecks).some((k) => !checks[k])) ||
+                reviewNotes.trim().length < 10
+              }
               onClick={() => approvalOrgId && handleApprove(approvalOrgId)}
             >
               {isApproving ? "Approving…" : "Approve cooperative"}

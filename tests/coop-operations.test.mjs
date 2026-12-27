@@ -339,3 +339,38 @@ test("Postgres enforces tenant, role, mode, ledger pairing, replay, sequence and
   );
   await assert.rejects(run(price, 4), /permission denied/);
 });
+
+test("new advanced activities are separate from core accounts and exit rights", async () => {
+  const { outputFiles } = await build({
+    entryPoints: ["lib/operations/model.ts"],
+    write: false,
+    bundle: true,
+    format: "esm",
+  });
+  const { advancedOperation } = await import(
+    "data:text/javascript;base64," +
+      Buffer.from(outputFiles[0].text).toString("base64")
+  );
+  for (const kind of [
+    "claim",
+    "gift",
+    "meeting",
+    "proposal",
+    "consent",
+    "payroll",
+  ])
+    assert.equal(advancedOperation(kind), true);
+  for (const kind of [
+    "price",
+    "issue",
+    "receipt",
+    "cycle",
+    "revoke",
+    "income",
+    "expense",
+    "reverse",
+    "settle",
+    "close",
+  ])
+    assert.equal(advancedOperation(kind), false);
+});

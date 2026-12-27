@@ -1,3 +1,4 @@
+import {confirmMemberActionPassword} from "@/lib/member-action-password"
 import {staffSubscriptionActive} from "@/lib/staff-permissions"
 import { publicMember } from "@/lib/public-member"
 import { type NextRequest, NextResponse } from "next/server"
@@ -53,7 +54,7 @@ export async function PUT(request: NextRequest) {
     // Get current member data first
     const { data: currentMember, error: fetchError } = await supabase
       .from("members")
-      .select("first_name, last_name, full_name, phone")
+      .select("first_name, last_name, full_name, phone, bank_account_name, bank_account_number, bank_code, bank_name")
       .eq("id", session.memberId).eq("organization_id", session.organizationId)
       .single()
 
@@ -176,6 +177,15 @@ export async function PUT(request: NextRequest) {
       updateData.full_name = `${firstName} ${lastName}`.trim()
     }
 
+    const changedBank=["bank_account_number","bank_account_name","bank_code","bank_name"].some(k=> k in updateData && String(updateData[k]??"")!==String((currentMember as Record<string,unknown>)[k]??""))
+    if(changedBank){
+      const denied=await confirmMemberActionPassword(session,data.confirmPassword)
+      if(denied)return denied
+      if(currentMember.bank_account_number){
+        const status=await supabase.rpc("member_identity_current",{p_org:session.organizationId,p_member:session.memberId})
+        if(status.error||status.data!==true)return NextResponse.json({error:"Complete your identity check before replacing an existing bank account."},{status:403})
+      }
+    }
     // Verify we have at least one field to update
     if (Object.keys(updateData).length === 0) {
       return NextResponse.json({

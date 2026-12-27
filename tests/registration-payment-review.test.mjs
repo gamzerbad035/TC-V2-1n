@@ -356,11 +356,11 @@ test("review API derives the platform actor and approval decision server-side an
     'export {reviewRegistration} from "./lib/registration-review";',
     {
       "next/server": `export const NextResponse={json:(data,init)=>Response.json(data,init)}`,
-      "@/lib/console/server": `export const platformActor=async()=>globalThis.__registrationDecision.actor;export const requestMetadata=()=>({ip_source:'unavailable',user_agent:'reported browser'})`,
+      "@/lib/console/server": `export const recordAdminEvent=async()=>{throw Error("unexpected trial decision")};export const platformActor=async()=>globalThis.__registrationDecision.actor;export const requestMetadata=()=>({ip_source:'unavailable',user_agent:'reported browser'})`,
       "@/lib/email": `export async function sendEmail(){globalThis.__registrationDecision.emails++;return {success:true}}`,
       "@/lib/cooperative-registration-notifications": `export async function sendRegistrationDecision(){globalThis.__registrationDecision.emails++;return true}`,
       "@/lib/auth-input": `export const siteUrl=()=>"https://example.invalid"`,
-      "@/lib/supabase/server": `export function createAdminClient(){return {rpc:async(name,args)=>{const s=globalThis.__registrationDecision;s.calls.push(args);return {error:s.error,data:s.error?null:{success:true,organization:{id:args.p_org,name:'Applicant',cooperative_id:'COOP-TEST'},refundReviewRequired:false}}},from(){const q={select:()=>q,eq:()=>q,single:async()=>({data:{email:'owner@example.invalid'},error:null})};return q}}}`,
+      "@/lib/supabase/server": `export function createAdminClient(){return {rpc:async(name,args)=>{const s=globalThis.__registrationDecision;s.calls.push(args);return {error:s.error,data:s.error?null:{success:true,organization:{id:args.p_org,name:'Applicant',cooperative_id:'COOP-TEST'},refundReviewRequired:false}}},from(){const q={select:()=>q,eq:(_,id)=>{q.id=id;return q},maybeSingle:async()=>({data:{id:q.id,status:"pending",registration_type:"cac_ltd"},error:null}),single:async()=>({data:{email:'owner@example.invalid'},error:null})};return q}}}`,
     },
   );
   const body = {
@@ -385,8 +385,10 @@ test("review API derives the platform actor and approval decision server-side an
     };
     assert.equal((await reviewRegistration(request(), true)).status, 409);
     assert.equal(s.emails, 0);
+    assert.equal(s.calls.length, 1);
     s.error = null;
     assert.equal((await reviewRegistration(request(), true)).status, 200);
+    assert.equal(s.calls.length, 2);
     assert.equal(s.calls.at(-1).p_actor, "real-platform");
     assert.equal(s.calls.at(-1).p_approve, true);
     assert.equal(s.emails, 1);

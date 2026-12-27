@@ -1,4 +1,5 @@
 "use client";
+import { Identity } from "@/components/loans/identity";
 import { loanNextStep, loanFilter } from "@/lib/loan-steps";
 import { useEffect, useState, useRef, useCallback } from "react";
 import {
@@ -240,10 +241,12 @@ type Run = (a: Action, label: string) => Promise<void>;
 export function LoanDesk({
   owner = false,
   refresh = 0,
+  limited = false,
   intake = "unknown",
 }: {
   owner?: boolean;
   refresh?: number;
+  limited?: boolean;
   intake?: "open" | "closed" | "unknown";
 }) {
   const url = owner
@@ -257,6 +260,7 @@ export function LoanDesk({
     [search, setSearch] = useState(""),
     [error, setError] = useState(""),
     [selected, select] = useState("");
+  const [identityReady, setIdentityReady] = useState(false);
   const [saving, setSaving] = useState(false),
     [loading, setLoading] = useState(true);
   const { requestPassword, passwordDialog } = useActionPassword();
@@ -388,13 +392,15 @@ export function LoanDesk({
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-4 text-sm font-medium text-blue-800">
-            <Link
-              href="/auth/cooperative/loans?view=rules"
-              className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-[#092963] hover:bg-blue-50"
-            >
-              <SlidersHorizontal className="size-4" />
-              Lending rules
-            </Link>
+            {!limited && (
+              <Link
+                href="/auth/cooperative/loans?view=rules"
+                className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-[#092963] hover:bg-blue-50"
+              >
+                <SlidersHorizontal className="size-4" />
+                Loan policies
+              </Link>
+            )}
             <Link
               href="/auth/cooperative/reports"
               className="inline-flex items-center gap-1"
@@ -405,7 +411,7 @@ export function LoanDesk({
           </div>
         </header>
       )}
-      {owner && intake !== "open" && (
+      {owner && !limited && intake !== "open" && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-blue-100 bg-blue-50 p-4 text-sm text-[#092963]">
           <div>
             <h2 className="font-semibold">
@@ -423,16 +429,38 @@ export function LoanDesk({
             href="/auth/cooperative/loans?view=rules"
             className="rounded-xl bg-[#0055e7] px-4 py-2.5 font-medium text-white hover:bg-blue-800"
           >
-            {intake === "closed" ? "Set lending rules" : "Check rules"}
+            {intake === "closed" ? "Set loan policies" : "Check rules"}
           </Link>
         </div>
       )}
+      {owner ? <Identity owner /> : <Identity onReady={setIdentityReady} />}
       {data.guarantees.length > 0 && (
         <section className="space-y-3 rounded-2xl border border-blue-200 bg-blue-50 p-4">
           <h2 className="flex items-center gap-2 font-semibold">
             <ShieldCheck className="size-5" />
             Guarantee requests & commitments
           </h2>
+          <p className="text-sm">
+            Outstanding on loans you currently guarantee, including accepted
+            commitments on pending applications ·{" "}
+            <strong>
+              {money(
+                data.guarantees
+                  .filter(
+                    (g) =>
+                      g.response === "approved" &&
+                      [
+                        "pending",
+                        "approved",
+                        "active",
+                        "disbursed",
+                        "defaulted",
+                      ].includes(g.status),
+                  )
+                  .reduce((n, g) => n + Number(g.balance), 0),
+              )}
+            </strong>
+          </p>
           {data.guarantees.map((g) => (
             <div className="rounded-xl border bg-white p-4 text-sm" key={g.id}>
               <p className="font-semibold">
@@ -451,7 +479,7 @@ export function LoanDesk({
                   </p>
                   <div className="flex flex-wrap gap-2">
                     <Button
-                      disabled={saving}
+                      disabled={saving || !identityReady}
                       onClick={() =>
                         run(
                           { action: "guarantee", loanId: g.id },

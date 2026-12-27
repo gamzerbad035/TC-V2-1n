@@ -1,3 +1,9 @@
+import {
+  societyType,
+  societyTypes,
+  pendingSocietyReview,
+} from "@/lib/cac-registration";
+import { evidenceSummary } from "@/lib/cac-storage";
 import { requirePlatformActor } from "@/lib/console/page-access";
 import { createAdminClient } from "@/lib/supabase/server";
 import { OwnerNav } from "@/components/owner/owner-nav";
@@ -11,7 +17,7 @@ export default async function Page() {
   const db = createAdminClient();
   const fields =
     "id,name,cooperative_id,email,phone,status,subscription_plan,approved_at,approved_by,rejected_at,rejection_reason,created_at,registration_number,registration_type,date_of_registration,issuing_authority,business_description,social_links,primary_sector,primary_contact_person,address";
-  const [pending, approved, rejected, payments] = await Promise.all([
+  const [pending, approved, rejected, payments, trials] = await Promise.all([
     db
       .from("organizations")
       .select(fields)
@@ -32,13 +38,30 @@ export default async function Page() {
       .order("rejected_at", { ascending: false })
       .limit(10),
     platformInvoices(),
+    db
+      .from("organizations")
+      .select(fields)
+      .eq("status", "active")
+      .eq("approved_by", "system_auto_trial")
+      .in("registration_type", Object.keys(societyTypes))
+      .order("created_at"),
   ]);
-  if (pending.error || approved.error || rejected.error)
+  if (trials.error || pending.error || approved.error || rejected.error)
     throw Error(
       "Unable to load registrations. Refresh before making a decision.",
     );
   const receipt = registrationReceipts(payments, billingMode);
-  const ready = pending.data.filter((o) => readyForCheck(o, receipt(o)));
+  const ready = await Promise.all(
+    [
+      ...pending.data.filter((o) => readyForCheck(o, receipt(o))),
+      ...trials.data.filter(pendingSocietyReview),
+    ].map(async (o) => ({
+      ...o,
+      evidence: societyType(o.registration_type)
+        ? await evidenceSummary(db, o.id).catch(() => null)
+        : null,
+    })),
+  );
   const history = [...approved.data, ...rejected.data]
     .sort(
       (a, b) =>
@@ -53,7 +76,7 @@ export default async function Page() {
         <PageHeading
           eyebrow="Cooperative onboarding"
           title="Background checks"
-          description="Verify each cooperative’s identity, activities and registration documents. Paid applications appear here after automatic payment verification."
+          description="Verify each cooperative’s identity, activities and registration documents. Trials can explore the workspace during review. Paid applications appear after payment confirmation."
         />
         {billingMode === "test" && (
           <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">

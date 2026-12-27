@@ -21,7 +21,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    if (!session || !session.memberId) {
+    if (!session || !session.memberId || session.requirePasswordChange) {
       return NextResponse.json(
         { error: "Please log in to apply for a loan" },
         { status: 401 },

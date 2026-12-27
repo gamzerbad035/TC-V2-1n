@@ -1,7 +1,7 @@
 import { z } from "zod";
 // Explicit projections keep old media and internal fields out of the loan forms.
 export const memberRuleFields =
-  "id,name,description,interest_rate,interest_type,min_amount,max_amount,min_duration_months,max_duration_months,processing_fee_percent,requires_guarantor,num_guarantors_required,requires_collateral,min_savings_percent,membership_months,savings_floor,savings_multiple,open_limit,grace_days";
+  "id,name,description,interest_rate,interest_type,min_amount,max_amount,min_duration_months,max_duration_months,processing_fee_percent,requires_guarantor,num_guarantors_required,requires_collateral,min_savings_percent,membership_months,savings_floor,savings_multiple,open_limit,guarantee_limit,grace_days";
 export const ownerRuleFields = `${memberRuleFields},independent_review,status,updated_at`;
 export const lendingRuleInput = z
   .object({
@@ -46,6 +46,12 @@ export const lendingRuleInput = z
       .number()
       .min(0)
       .max(999999)
+      .multipleOf(0.01)
+      .optional(),
+    guarantee_limit: z.coerce
+      .number()
+      .min(0)
+      .max(9999999999999)
       .multipleOf(0.01)
       .optional(),
     open_limit: z.coerce.number().int().min(1).max(20).optional(),

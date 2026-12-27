@@ -1,7 +1,9 @@
+import { hasSameRequestOrigin } from "@/lib/request-origin";
 import { guardTurnstile } from "@/lib/turnstile";
 import { NextResponse } from "next/server";
 import { normalizeEmail } from "@/lib/auth-input";
 import {
+  verifyRegistrationPhone,
   sendRegistrationCode,
   verifyRegistrationCode,
 } from "@/lib/cooperative-email-code";
@@ -14,6 +16,48 @@ export async function POST(request: Request) {
         { error: "Enter a valid email address." },
         { status: 400 },
       );
+    if (body.action === "sms" || body.action === "confirm-sms") {
+      if (
+        !request.headers.get("origin") ||
+        !hasSameRequestOrigin(request) ||
+        !request.headers.get("content-type")?.startsWith("application/json")
+      )
+        return NextResponse.json(
+          { error: "Invalid request." },
+          { status: 403 },
+        );
+      const result = await verifyRegistrationPhone(
+        email,
+        body.phone,
+        body.action === "sms"
+          ? undefined
+          : typeof body.code === "string"
+            ? body.code
+            : "",
+      );
+      if (result === "sent" || result === "verified")
+        return NextResponse.json({ success: true, result });
+      const errors = {
+        expired: "Verify your email again.",
+        limit: "Too many attempts. Please wait before trying again.",
+        unavailable:
+          "The text message could not be sent. Please try again later.",
+        invalid: "The SMS code is incorrect or expired.",
+      };
+      return NextResponse.json(
+        { error: errors[result], code: result },
+        {
+          status:
+            result === "expired"
+              ? 403
+              : result === "limit"
+                ? 429
+                : result === "unavailable"
+                  ? 503
+                  : 400,
+        },
+      );
+    }
     if (body.action === "send") {
       const botError = await guardTurnstile(
         request,
@@ -40,7 +84,9 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid request." }, { status: 400 });
   } catch {
     return NextResponse.json(
-      { error: "Email verification is unavailable. Please try again shortly." },
+      {
+        error: "Contact verification is unavailable. Please try again shortly.",
+      },
       { status: 503 },
     );
   }

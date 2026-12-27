@@ -3,7 +3,7 @@ import { FileCheck2, Upload, X } from "lucide-react";
 import {
   CAC_MIMES,
   cacFilesError,
-  type CacType,
+  type EvidenceType,
   type CacFiles,
 } from "@/lib/cac-registration";
 
@@ -13,7 +13,7 @@ export function CacDocuments({
   files,
   onChange,
 }: {
-  type: CacType;
+  type: EvidenceType;
   number: string;
   files: CacFiles;
   onChange: (files: CacFiles) => void;
@@ -26,7 +26,7 @@ export function CacDocuments({
   return (
     <fieldset className="min-w-0 space-y-3 rounded-xl border bg-slate-50 p-3 sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h4 className="font-semibold">CAC documents</h4>
+        <h4 className="font-semibold">Cooperative documents</h4>
         <span className="break-all rounded-md bg-primary/10 px-2 py-1 text-xs font-medium text-primary">
           {number}
         </span>
@@ -37,6 +37,7 @@ export function CacDocuments({
       </p>
       {type.documents.map(({ kind, label }) => {
         const file = files[kind];
+        const d = type.documents.find((x) => x.kind === kind);
         return (
           <div
             key={kind}
@@ -46,6 +47,11 @@ export function CacDocuments({
               <label htmlFor={kind} className="text-sm font-medium">
                 {label} <span className="text-destructive">*</span>
               </label>
+              {d && "hint" in d && (
+                <p className="mt-1 text-xs leading-5 text-slate-600">
+                  {d.hint}
+                </p>
+              )}
               {file && (
                 <p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
                   <FileCheck2 aria-hidden className="size-4 shrink-0" />

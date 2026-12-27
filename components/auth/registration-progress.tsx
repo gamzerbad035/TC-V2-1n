@@ -9,8 +9,8 @@ const steps = [
   ["Choose a plan", "Trial or paid subscription"],
   ["Cooperative profile", "Identity and web address"],
   ["Registration details", "Certificate and contacts"],
-  ["Administrator", "Account and security"],
-  ["Verification", "Confirm your email"],
+  ["Documents and administrator", "Evidence and account security"],
+  ["Verification", "Verify email and review"],
 ];
 
 export function RegistrationProgress({
