@@ -170,7 +170,7 @@ export function CooperativeNav({
   pendingCount = 0,
   organizationName,
 }: {
-  user?: User;
+  user?: Pick<User, "id" | "email">;
   organization?: Partial<Organization>;
   pendingCount?: number;
   organizationName?: string;

@@ -44,7 +44,7 @@ export function MemberStatistics({
       <div
         role="group"
         aria-label="Filter members by status"
-        className="grid grid-cols-2 gap-3 md:grid-cols-4"
+        className="grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-4"
       >
         {tiles.map(({ key, title, icon: Icon, color }) => {
           const active = selected === key;
@@ -54,17 +54,17 @@ export function MemberStatistics({
               key={key}
               aria-pressed={active}
               onClick={() => onSelect(key)}
-              className={`flex min-w-0 flex-col gap-2 rounded-2xl border p-4 text-left transition-colors hover:border-blue-400 focus-visible:outline-blue-600 xl:p-5 ${active ? "bg-[#062363] text-white border-[#062363]" : "bg-white text-slate-700 border-slate-200"}`}
+              className={`flex min-w-0 flex-row items-center justify-between gap-1 sm:flex-col sm:items-start sm:gap-2 rounded-2xl border p-3 sm:p-4 text-left transition-colors hover:border-blue-400 focus-visible:outline-blue-600 xl:p-5 ${active ? "bg-[#062363] text-white border-[#062363]" : "bg-white text-slate-700 border-slate-200"}`}
             >
               <span className="flex w-full items-center justify-between gap-1 text-xs font-medium sm:text-sm">
                 {title}
                 <span
-                  className={`rounded-full p-1.5 ${active ? "bg-white/15" : color}`}
+                  className={`hidden sm:inline-flex rounded-full p-1.5 ${active ? "bg-white/15" : color}`}
                 >
                   <Icon size={16} />
                 </span>
               </span>
-              <span className="text-2xl font-semibold tabular-nums">
+              <span className="text-lg sm:text-2xl font-semibold tabular-nums">
                 {(key === "all"
                   ? total
                   : (counts.get(key) ?? 0)

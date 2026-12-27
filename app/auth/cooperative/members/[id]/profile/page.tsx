@@ -92,14 +92,14 @@ async function Savings({ org, id }: { org: string; id: string }) {
             Test mode · Wallet and savings amounts are simulated.
           </p>
         )}
-        <dl className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <dl className="grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-4">
           {values.map(({ title, icon: Icon, value }) => (
-            <div className={panel} key={title}>
+            <div className={panel + " max-sm:p-3"} key={title}>
               <dt className="flex items-center gap-2 text-xs text-slate-600">
-                <Icon size={16} className="text-blue-600" />
+                <Icon size={16} className="hidden sm:block text-blue-600" />
                 {title}
               </dt>
-              <dd className="mt-2 break-words text-lg font-semibold tabular-nums text-[#062363]">
+              <dd className="mt-2 [overflow-wrap:anywhere] text-sm sm:text-lg font-semibold tabular-nums text-[#062363]">
                 {value}
               </dd>
             </div>
@@ -195,7 +195,10 @@ export default async function MemberProfile({
   const canEdit = owner?.organizationId === org;
   return (
     <div className="min-h-screen">
-      <CooperativeNav organization={actor.organization} />
+      <CooperativeNav
+        user={{ id: actor.userId, email: actor.email }}
+        organization={actor.organization}
+      />
       <main className="mx-auto space-y-5">
         <Link
           className="inline-flex items-center gap-2 text-sm font-medium text-blue-700"

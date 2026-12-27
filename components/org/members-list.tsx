@@ -57,17 +57,17 @@ export function MembersList({
       />
       <section
         aria-label="Member directory"
-        className="mt-6 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"
+        className="mt-4 sm:mt-6 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"
       >
-        <div className="grid grid-cols-2 gap-2 p-4 md:grid-cols-[1fr_auto_auto]">
+        <div className="grid grid-cols-2 gap-2 p-3 sm:p-4 md:grid-cols-[1fr_auto_auto]">
           <div className="relative col-span-2 md:col-span-1">
             <Search
               aria-hidden
-              className="absolute left-3.5 top-3 size-4 text-slate-500"
+              className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-slate-500"
             />
             <input
               aria-label="Search by name, ID, email or phone"
-              className={control + " w-full pl-10 pr-9"}
+              className={control + " w-full pl-10! pr-9!"}
               placeholder="Name, ID, email or phone"
               value={query}
               onChange={(e) => {
@@ -90,7 +90,7 @@ export function MembersList({
           </div>
           <select
             aria-label="Membership status"
-            className={control}
+            className={control + " max-sm:px-1.5!"}
             value={status}
             onChange={(e) => choose(e.target.value)}
           >
@@ -103,7 +103,7 @@ export function MembersList({
           </select>
           <select
             aria-label="Sort members"
-            className={control}
+            className={control + " max-sm:px-1.5!"}
             value={order}
             onChange={(e) => {
               sort(e.target.value);

@@ -38,17 +38,18 @@ export default async function MembersPage() {
   return (
     <div className="min-h-screen">
       <CooperativeNav
+        user={{ id: actor.userId, email: actor.email }}
         organization={organization}
         pendingCount={pendingMembers}
       />
       <main className="mx-auto">
-        <header className="mb-6 flex flex-wrap items-center justify-between gap-4">
+        <header className="mb-4 sm:mb-6 flex flex-wrap items-center justify-between gap-4">
           <div>
             <p className="mb-1 text-xs font-medium uppercase tracking-wider text-teal-700">
               Membership
             </p>
             <h1 className="text-3xl font-semibold text-[#062363]">Members</h1>
-            <p className="mt-1 text-sm text-slate-600">
+            <p className="mt-1 hidden sm:block text-sm text-slate-600">
               Open a profile to review an application or manage a member’s
               account.
             </p>
