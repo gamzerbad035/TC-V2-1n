@@ -162,7 +162,7 @@ test("member dashboard preserves account data and marks partial failure when not
       "@/lib/console/server": `export const visibleAnnouncements=async()=>{throw Error('notice outage')}`,
       "@/lib/member-auth": `export const getMemberSession=async()=>({memberId:'member-a',organizationId:'org-a'})`,
       "@/lib/public-member": `export const publicMember=m=>({id:m.id,full_name:m.full_name})`,
-      "@/lib/supabase/server": `export function createAdminClient(){return {rpc:async()=>({data:{total_savings:50},error:null}),from(table){let data=table==='members'?{id:'member-a',full_name:'Member'}:table==='organizations'?{id:'org-a',name:'Cooperative'}:table==='member_wallets'?{id:'wallet',balance:10}:[];const result={data,error:null};const q={select:()=>q,eq:()=>q,order:()=>q,limit:()=>q,single:async()=>result,maybeSingle:async()=>result,then:resolve=>resolve(result)};return q}}}`,
+      "@/lib/supabase/server": `export function createAdminClient(){return {rpc:async()=>({data:{total_savings:50},error:null}),from(table){let data=table==='members'?{id:'member-a',full_name:'Member'}:table==='organizations'?{id:'org-a',name:'Cooperative'}:table==='member_wallets'?{id:'wallet',balance:10}:[];const result={data,error:null};const q={select:()=>q,eq:()=>q,in:()=>q,order:()=>q,limit:()=>q,single:async()=>result,maybeSingle:async()=>result,then:resolve=>resolve(result)};return q}}}`,
     },
   );
   const r = await GET();

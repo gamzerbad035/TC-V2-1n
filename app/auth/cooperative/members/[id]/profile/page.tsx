@@ -1,3 +1,11 @@
+import {
+  LoanCards,
+  RecordList,
+  RecordPager,
+  recordTabs,
+  size,
+  type RecordTab,
+} from "@/components/org/member-records";
 import { Suspense } from "react";
 import { notFound, redirect } from "next/navigation";
 import {
@@ -115,66 +123,96 @@ async function Savings({ org, id }: { org: string; id: string }) {
     );
   }
 }
-async function RecentLoans({ org, id }: { org: string; id: string }) {
-  const { data, error } = await createAdminClient()
-    .from("loans")
-    .select("id,created_at,loan_amount,status")
-    .eq("organization_id", org)
-    .eq("member_id", id)
-    .order("created_at", { ascending: false })
-    .limit(5);
+type Query = { records?: string; page?: string };
+async function History({
+  org,
+  id,
+  query,
+}: {
+  org: string;
+  id: string;
+  query: Query;
+}) {
+  const tab: RecordTab =
+    query.records && Object.hasOwn(recordTabs, query.records)
+      ? (query.records as RecordTab)
+      : "loans";
+  const page = Math.max(
+    0,
+    Math.min(100000, (parseInt(query.page || "1") || 1) - 1),
+  );
+  const link = (section: string, n = 0) =>
+    `/auth/cooperative/members/${id}/profile?records=${section}&page=${n + 1}#records`;
+  const href = (n: number) => link(tab, n);
+  const loans =
+    tab === "loans"
+      ? await createAdminClient()
+          .from("loans")
+          .select(
+            "id,loan_type_id,created_at,loan_amount,interest_rate,duration_months,total_amount,amount_paid,balance,status,application_date,purpose,approval_date,disbursement_date,rejection_reason",
+          )
+          .eq("organization_id", org)
+          .eq("member_id", id)
+          .order("created_at", { ascending: false })
+          .order("id")
+          .range(page * size, page * size + size)
+      : null;
   return (
-    <section className={panel}>
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="font-semibold text-[#062363]">
-          Recent loan applications
-        </h2>
-        <Link
-          className="text-sm font-medium text-blue-700"
-          href="/auth/cooperative/loans"
-        >
-          Loan management
-        </Link>
-      </div>
-      {error || !data ? (
-        <p role="status" className="text-sm text-slate-600">
-          Loan history is unavailable. Refresh to try again.
-        </p>
-      ) : !data.length ? (
-        <p className="text-sm text-slate-600">No loan applications recorded.</p>
+    <section id="records" className={panel + " scroll-mt-24"}>
+      <header className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-lg font-semibold text-[#062363]">Member records</h2>
+        {tab === "loans" && (
+          <Link
+            className="text-sm font-medium text-blue-700"
+            href="/auth/cooperative/loans"
+          >
+            Loan management
+          </Link>
+        )}
+      </header>
+      <nav aria-label="Member records" className="mb-4 flex flex-wrap gap-2">
+        {Object.entries(recordTabs).map(([key, name]) => (
+          <Link
+            key={key}
+            aria-current={key === tab ? "page" : undefined}
+            prefetch={false}
+            href={link(key)}
+            className={`rounded-full px-3 py-2 text-xs font-medium ${key === tab ? "bg-blue-700 text-white" : "bg-slate-100 text-slate-700 hover:bg-blue-50"}`}
+          >
+            {name}
+          </Link>
+        ))}
+      </nav>
+      {tab === "loans" ? (
+        loans?.error || !loans?.data ? (
+          <p role="alert">Loan records unavailable. Refresh to try again.</p>
+        ) : (
+          <>
+            <LoanCards loans={loans.data.slice(0, size)} org={org} id={id} />
+            <RecordPager
+              page={page}
+              more={loans.data.length > size}
+              href={href}
+            />
+          </>
+        )
       ) : (
-        <ul className="divide-y">
-          {data.map((loan) => (
-            <li
-              key={loan.id}
-              className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm"
-            >
-              <span className="text-slate-600">
-                {memberDate(loan.created_at)}
-              </span>
-              <span className="font-medium tabular-nums">
-                {loan.loan_amount != null
-                  ? money(Number(loan.loan_amount))
-                  : "Unavailable"}
-              </span>
-              <span className="rounded-full bg-slate-100 px-3 py-1 text-xs capitalize">
-                {loan.status?.replaceAll("_", " ")}
-              </span>
-            </li>
-          ))}
-        </ul>
+        <RecordList org={org} id={id} tab={tab} page={page} href={href} />
       )}
     </section>
   );
 }
 export default async function MemberProfile({
   params,
+  searchParams,
 }: {
+  searchParams: Promise<Query>;
   params: Promise<{ id: string }>;
 }) {
   const actor = await cooperativeActor();
   if (!actor) redirect("/auth/login");
   const { id } = await params;
+  const query = await searchParams;
   if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)) notFound();
   const org = actor.organizationId;
   const [{ data: m, error }, owner] = await Promise.all([
@@ -255,6 +293,17 @@ export default async function MemberProfile({
             <Savings id={id} org={org} />
           </Suspense>
         )}
+        {canEdit && (
+          <Suspense
+            fallback={
+              <p role="status" className={panel}>
+                Loading member records…
+              </p>
+            }
+          >
+            <History org={org} id={id} query={query} />
+          </Suspense>
+        )}
         <div className="grid gap-4 xl:grid-cols-2">
           <Details
             title="Contact & employment"
@@ -286,17 +335,6 @@ export default async function MemberProfile({
             ]}
           />
         </div>
-        {canEdit && (
-          <Suspense
-            fallback={
-              <p role="status" className={panel}>
-                Loading loan history…
-              </p>
-            }
-          >
-            <RecentLoans org={org} id={id} />
-          </Suspense>
-        )}
       </main>
     </div>
   );

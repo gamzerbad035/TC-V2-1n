@@ -204,7 +204,7 @@ test("registration refuses a missing/reserved address before creating an Auth id
       "@/lib/cooperative-account-setup": `export const ensureCooperativeAccount=async()=>{}`,
       "@/lib/cooperative-registration-notifications": `export const sendRegistrationOpened=async()=>true`,
       "@/lib/cooperative-onboarding": `export const beginCooperativeOnboarding=async()=>({})`,
-      "@/lib/cooperative-email-code": `export const registrationEmailVerified=async()=>true;export const clearRegistrationEmail=async()=>{}`,
+      "@/lib/cooperative-email-code": `export const registrationEmailVerified=async()=>true;export const registrationPhoneVerified=async()=>true;export const clearRegistrationEmail=async()=>{}`,
       "@/lib/auth-actions": `export const allowAuthRequest=async()=>true`,
       "@/lib/supabase/admin": `export const createAdminClient=()=>{globalThis.__tenantAuth();throw Error('Unexpected database access')}`,
     },

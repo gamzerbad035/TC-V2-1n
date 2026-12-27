@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
+import { useCheckout } from "@/components/collections/checkout";
 import { useRouter } from "next/navigation";
 import { MemberNav } from "@/components/member/member-nav";
 import {
@@ -98,6 +99,11 @@ export default function MemberWalletPage() {
     }
   };
 
+  const checkout = useCheckout(
+    "member",
+    paymentsEnabled,
+    () => void fetchWalletData(),
+  );
   const handlePaystackSuccess = useCallback(async (reference: string) => {
     try {
       const verifyRes = await fetch("/api/member/wallet/verify-deposit", {
@@ -133,6 +139,7 @@ export default function MemberWalletPage() {
     setStartingPayment(true);
     setDepositError("");
     try {
+      if (await checkout.start(Number(depositAmount))) return;
       const r = await fetch("/api/member/wallet/initialize-deposit", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -229,10 +236,11 @@ export default function MemberWalletPage() {
             </AlertDescription>
           </Alert>
         )}
-        {paymentsEnabled && (
+        {checkout.feedback}
+        {checkout.available && (
           <p className="mb-5 text-sm text-slate-600">
             Choose Fund wallet for secure checkout. Your balance updates after
-            verification, less processing fees.
+            verification. Processing fees depend on the provider.
           </p>
         )}
         {/* Balance Cards */}
@@ -269,7 +277,8 @@ export default function MemberWalletPage() {
                     </DialogDescription>
                   </DialogHeader>
                   <div className="space-y-4 pt-4">
-                    {!paymentsEnabled && (
+                    {checkout.picker}
+                    {!checkout.available && (
                       <Alert variant="destructive">
                         <AlertCircle className="h-4 w-4" />
                         <AlertDescription>
@@ -297,7 +306,7 @@ export default function MemberWalletPage() {
                         <AlertDescription>{depositError}</AlertDescription>
                       </Alert>
                     )}
-                    {paymentsEnabled && member && isValidDeposit ? (
+                    {checkout.available && member && isValidDeposit ? (
                       <Button
                         type="button"
                         disabled={startingPayment}
@@ -313,7 +322,7 @@ export default function MemberWalletPage() {
                         disabled
                         className="w-full bg-[#0055E7] hover:bg-[#0044B8]"
                       >
-                        {!paymentsEnabled
+                        {!checkout.available
                           ? "Payment not configured"
                           : !isValidDeposit
                             ? "Enter amount (min ₦100)"

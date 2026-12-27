@@ -1,3 +1,4 @@
+import Link from "@/components/shared/navigation-link";
 import { savingsQueue, loanQueue } from "@/lib/cooperative-work-queue";
 import { personalSavings } from "@/lib/reporting/load";
 import { Promotions } from "@/components/marketing/offers";
@@ -65,6 +66,9 @@ export default async function CooperativeDashboardPage() {
     series,
     withdrawals,
     lending,
+    connection,
+    alternatives,
+    owner,
   ] = await Promise.all([
     admin
       .from("members")
@@ -109,6 +113,24 @@ export default async function CooperativeDashboardPage() {
       .catch(() => null)
       .then((mode) => savingsQueue(admin, org.id, mode)),
     loanQueue(admin, org.id),
+    admin
+      .from("paystack_settings")
+      .select("is_enabled")
+      .eq("organization_id", org.id)
+      .maybeSingle(),
+    admin
+      .from("collection_connections")
+      .select("id")
+      .eq("organization_id", org.id)
+      .eq("enabled", true)
+      .limit(1),
+    admin
+      .from("organization_admins")
+      .select("user_id")
+      .eq("organization_id", org.id)
+      .eq("user_id", session.userId)
+      .eq("status", "active")
+      .maybeSingle(),
   ]);
   const initialNotices = await loadCooperativeNotices();
 
@@ -132,6 +154,29 @@ export default async function CooperativeDashboardPage() {
         }
         notices={
           <>
+            {owner.data &&
+              !connection.error &&
+              !connection.data?.is_enabled &&
+              !alternatives.error &&
+              !alternatives.data?.length && (
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-blue-100 bg-blue-50 p-4 text-sm">
+                  <div>
+                    <p className="font-semibold text-[#062363]">
+                      Set up wallet deposits
+                    </p>
+                    <p className="mt-1 text-slate-600">
+                      Connect a merchant account when you’re ready. You can
+                      continue using the workspace without keys.
+                    </p>
+                  </div>
+                  <Link
+                    className="font-medium text-blue-700"
+                    href="/auth/cooperative/settings?tab=payment"
+                  >
+                    Open payment guide →
+                  </Link>
+                </div>
+              )}
             <Promotions user={user.id} />
             <ServiceNotices
               organizationId={org.id}

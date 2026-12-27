@@ -1106,3 +1106,12 @@ alter table public."loan_eligibility_checks" add FOREIGN KEY (loan_type_id) REFE
 alter table public."loan_eligibility_checks" add FOREIGN KEY (member_id) REFERENCES members(id) ON DELETE CASCADE;
 alter table public."loan_eligibility_checks" add FOREIGN KEY (organization_id) REFERENCES organizations(id) ON DELETE CASCADE;
 grant all on all tables in schema public to anon, authenticated, service_role;
+
+-- PGlite test double for the Supabase Vault extension used by payment settings.
+create schema vault;
+create table vault.decrypted_secrets(id uuid primary key default gen_random_uuid(),decrypted_secret text);
+create function vault.create_secret(text) returns uuid language sql as 'insert into vault.decrypted_secrets(decrypted_secret)values($1)returning id';
+revoke all on function vault.create_secret(text) from public;
+grant usage on schema vault to service_role;
+grant select,insert on vault.decrypted_secrets to service_role;
+grant execute on function vault.create_secret(text) to service_role;

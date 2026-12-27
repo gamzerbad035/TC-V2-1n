@@ -523,8 +523,6 @@ export default function RegisterOrgPage() {
         await checkPhone(!smsSent);
         return;
       }
-      if (!formData.receivingAccountConsent)
-        throw Error("Authorize receiving-account setup to continue.");
       if (!bot.ready) throw Error("Complete the security check to continue.");
       if (
         formData.selectedPlan !== "trial" &&
@@ -1430,22 +1428,36 @@ export default function RegisterOrgPage() {
               )}
 
               {currentStep === 5 && verified && (preview || phoneDone) && (
-                <label className="mx-auto mt-5 flex max-w-xl items-start gap-3 text-sm leading-relaxed text-slate-700">
-                  <input
-                    type="checkbox"
-                    className="mt-1 size-4 shrink-0 accent-primary"
-                    checked={formData.receivingAccountConsent}
-                    onChange={(e) =>
-                      setFormData((prev) => ({
-                        ...prev,
-                        receivingAccountConsent: e.target.checked,
-                      }))
-                    }
-                  />
-                  I authorize CoovantaOS to use the registered cooperative and
-                  contact details to set up its payment receiving account after
-                  approval.
-                </label>
+                <section className="mx-auto mt-5 max-w-xl rounded-2xl border bg-slate-50 p-5 text-sm leading-6 text-slate-700">
+                  <h3 className="font-semibold text-[#062363]">
+                    Payment setup is optional
+                  </h3>
+                  <p className="mt-1">
+                    Already have keys? After registration, sign in as the owner
+                    and open <strong>Settings → Payment</strong> to connect
+                    Paystack, Flutterwave, Monnify or Interswitch.
+                  </p>
+                  <p className="mt-2">
+                    No keys yet? Finish registration now and follow the setup
+                    guide later. Subscription fees are separate.
+                  </p>
+                  <label className="mt-4 flex border-t pt-3 items-start gap-3 text-sm leading-relaxed text-slate-700">
+                    <input
+                      type="checkbox"
+                      className="mt-1 size-4 shrink-0 accent-primary"
+                      checked={formData.receivingAccountConsent}
+                      onChange={(e) =>
+                        setFormData((prev) => ({
+                          ...prev,
+                          receivingAccountConsent: e.target.checked,
+                        }))
+                      }
+                    />
+                    Optional · I authorise CoovantaOS to use the registered
+                    cooperative and contact details to set up its Paystack
+                    receiving account after approval.
+                  </label>
+                </section>
               )}
               {currentStep === 5 && bot.field}
               {/* Navigation Buttons */}

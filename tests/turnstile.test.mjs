@@ -146,7 +146,7 @@ test("cooperative registration rejects an unverified bot token before account cr
       {
         "next/server": `export const after=()=>{};export const NextResponse={json:(data,init)=>Response.json(data,init)}`,
         "@/lib/supabase/admin": `export function createAdminClient(){throw Error('Account creation must never run')}`,
-        "@/lib/cooperative-email-code": `export async function registrationEmailVerified(){return true}export async function clearRegistrationEmail(){}`,
+        "@/lib/cooperative-email-code": `export async function registrationEmailVerified(){return true}export async function registrationPhoneVerified(){return true}export async function clearRegistrationEmail(){}`,
         "@/lib/cooperative-onboarding": `export async function beginCooperativeOnboarding(){throw Error('Checkout must not run')}`,
         "@/lib/email": `export const sendEmail=async()=>({success:true});export const emailTemplates={}`,
       },

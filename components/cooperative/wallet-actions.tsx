@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { useCheckout } from "@/components/collections/checkout";
 import { useRouter } from "next/navigation";
 import { ArrowDownLeft, ArrowUpRight, Send, ShieldCheck } from "lucide-react";
 import {
@@ -47,6 +48,7 @@ export function CooperativeWalletActions({
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [ready, setReady] = useState<boolean | null>(null);
+  const checkout = useCheckout("owner", ready === true, () => router.refresh());
   const requestId = useRef("");
   const recoveredReferences = useRef(new Set<string>());
   const recoveryKey = unverifiedTestReferences.join(",");
@@ -180,6 +182,8 @@ export function CooperativeWalletActions({
     setBusy(true);
     setError("");
     try {
+      if (action === "deposit" && (await checkout.start(Number(amount))))
+        return;
       const r = await fetch(
         "/api/cooperative/wallet/" +
           (action === "deposit"
@@ -259,6 +263,7 @@ export function CooperativeWalletActions({
   }
   return (
     <section className="space-y-4">
+      {checkout.feedback}
       {error && !action && (
         <p
           role="alert"
@@ -367,11 +372,13 @@ export function CooperativeWalletActions({
             </DialogTitle>
             <DialogDescription>
               {action === "deposit"
-                ? "Confirm your payment in secure checkout. Your wallet receives the amount paid less processing fees."
+                ? "Confirm your payment in secure checkout. Processing fees depend on your provider."
                 : `Available cooperative balance: NGN ${Number(walletBalance).toLocaleString()}`}
             </DialogDescription>
           </DialogHeader>
-          {action !== "transfer" && ready === false ? (
+          {(action === "withdraw" ||
+            (action === "deposit" && !checkout.available)) &&
+          ready === false ? (
             <div className="space-y-4 rounded-xl border bg-slate-50 p-5 text-sm">
               <p>Online payments are disabled or no secret key is stored.</p>
               <Button asChild>
@@ -380,6 +387,7 @@ export function CooperativeWalletActions({
             </div>
           ) : (
             <form onSubmit={submit} className="space-y-4">
+              {action === "deposit" && checkout.picker}
               {action === "transfer" && (
                 <div className="space-y-2">
                   <Label htmlFor="wallet-member">Active member</Label>
