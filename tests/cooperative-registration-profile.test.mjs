@@ -1047,8 +1047,8 @@ test("member identity review uses trusted session scope and sandbox outcomes nev
       "@/lib/staff-owner":
         "export const staffOwner=async()=>({organizationId:'one',userId:'owner'})",
       "@/lib/auth-actions": "export const allowAuthRequest=async()=>true",
-      "@/lib/prembly-sandbox":
-        "export const sandboxConfig=()=>process.env.VERCEL_ENV==='preview'?{}:null,liveConfig=()=>null,testStatus=async()=>'completed',beginTest=async()=>{},beginMember=async()=>{},completedMember=async()=>{}",
+      "@/lib/ninja-server.mjs":
+        "export const ninjaClient=()=>process.env.VERCEL_ENV==='preview'?{sandbox:true}:null",
       "@/lib/supabase/server": `export function createAdminClient(){const q={select:()=>q,eq:()=>q,single:async()=>({data:{status:"active"}})};return {from:()=>q,rpc:async(name,args)=>{globalThis.__review.calls.push(args);return {error:null}}}}`,
     },
   );
@@ -1062,12 +1062,11 @@ test("member identity review uses trusted session scope and sandbox outcomes nev
       role,
     );
   process.env.VERCEL_ENV = "preview";
-  assert.deepEqual(
-    await (
-      await call({ action: "status", sandbox: true, consent: true })
-    ).json(),
-    { test: "completed" },
+  assert.equal(
+    (await call({ action: "status", sandbox: true, consent: true })).status,
+    409,
   );
+  assert.equal((await call({ action: "start", consent: true })).status, 409);
   assert.equal((await call({ action: "request", consent: true })).status, 403);
   process.env.VERCEL_ENV = "production";
   const request = {

@@ -2,7 +2,7 @@
 import { useEffect, useState, useCallback } from "react";
 import { ShieldCheck, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { premblyLink } from "@/lib/prembly-link";
+import { ninjaLink } from "@/lib/ninja-url.mjs";
 type Review = {
   id: string;
   name: string;
@@ -15,7 +15,8 @@ type Status = {
   method?: string;
   state?: string;
   preview?: boolean;
-  sandbox?: boolean;
+  checking?: boolean;
+  cooldown?: string;
   live?: boolean;
   expires?: string;
   reviews?: Review[];
@@ -84,17 +85,32 @@ export function Identity({
           matched: consent,
           evidence: consent,
           consent,
-          sandbox: !!data?.sandbox,
         }),
       });
       const r = await res.json();
       if (!res.ok) throw Error(r.error || "Please try again.");
       if (r.url) {
-        link(premblyLink(r.url));
+        link(ninjaLink(r.url));
+        await load();
         return;
       }
-      if (r.test) {
-        say("Test result · " + r.test + ". A test cannot verify a member.");
+      if (r.outcome) {
+        if (r.outcome === "pending") {
+          say(
+            "Your check is still in progress. Finish on Ninja and check again.",
+          );
+          return;
+        }
+        link("");
+        agree(false);
+        say(
+          r.outcome === "failed"
+            ? "Ninja could not confirm your identity. Contact your cooperative or request in-person review."
+            : r.outcome === "review"
+              ? "More evidence is needed. Take your original photo ID to your cooperative."
+              : "Ninja confirmed the match. Your cooperative will review it.",
+        );
+        await load();
         return;
       }
       say(
@@ -119,7 +135,7 @@ export function Identity({
     }
   }
   const ok = data?.state === "verified";
-  const online = data?.live || data?.sandbox;
+  const online = data?.live;
   const rows = data?.reviews || [];
   return (
     <section
@@ -179,9 +195,11 @@ export function Identity({
                   </p>
                   <p className="text-xs text-slate-600">
                     {date(r.requested)} ·{" "}
-                    {r.method === "prembly"
-                      ? "Prembly report"
-                      : "In-person check"}
+                    {r.method === "ninja"
+                      ? "Ninja · matched"
+                      : r.method === "ninja_review"
+                        ? "Ninja · original ID required"
+                        : "In-person check"}
                   </p>
                 </div>
                 <Button
@@ -199,8 +217,8 @@ export function Identity({
               {selected === r.id && (
                 <div className="mt-3 space-y-3 rounded-xl bg-slate-50 p-4">
                   <p>
-                    {r.method === "prembly"
-                      ? "Open the matching Prembly report in the provider dashboard. Confirm the NIN, face and liveness results and match the person to the member record. Reference " +
+                    {r.method === "ninja"
+                      ? "Ninja matched the member’s registered names, birth date, NIN record, face and liveness. Check this member against your register before confirming. Reference " +
                         r.reference
                       : "Meet the member in person. Compare their face and original government-issued photo ID with the name and date of birth in your register."}
                   </p>
@@ -251,8 +269,8 @@ export function Identity({
         ) : data.state === "pending" ? (
           <p className="mt-2">
             Awaiting cooperative review.{" "}
-            {data.method === "prembly"
-              ? "Your cooperative will check the report."
+            {data.method === "ninja"
+              ? "Your cooperative will confirm the Ninja result."
               : "Bring your original government-issued photo ID to your cooperative."}{" "}
             Return here and refresh after confirmation.
           </p>
@@ -277,17 +295,27 @@ export function Identity({
               ID to the cooperative. CoovantaOS records the decision and review
               dates.
             </p>
-            {data.sandbox && (
-              <p className="font-medium text-amber-800">
-                Sandbox only. Use sample information. Never provide a real NIN
-                or selfie. Stop if asked for a live camera capture.
-              </p>
-            )}
             {data.live && (
               <p>
-                For online checks we send your name and email to Prembly. They
-                check your NIN, selfie and liveness. Your cooperative reviews
-                the result. You can choose in-person review instead.
+                For online verification, we send Ninja your first name, last
+                name and date of birth from the membership register. Enter your
+                NIN and complete a live camera check on Ninja’s page. CoovantaOS
+                stores the reference and result. Your cooperative reviews the
+                result separately.
+              </p>
+            )}
+            {data.checking && (
+              <p role="status">
+                An online check is open. Finish it in the Ninja tab and check
+                the result here within one hour. Requesting in-person review
+                replaces this check.
+              </p>
+            )}
+            {!data.checking && data.cooldown && (
+              <p>
+                Another online check is available after{" "}
+                {new Date(data.cooldown).toLocaleString("en-NG")}. You can still
+                request an in-person check.
               </p>
             )}
             <label className="flex items-start gap-2">
@@ -310,26 +338,28 @@ export function Identity({
                   Request in-person review
                 </Button>
               )}
-              {online && !url && (
+              {online && !data.checking && !data.cooldown && !url && (
                 <Button
                   type="button"
                   variant="outline"
                   disabled={busy || !consent}
                   onClick={() => act("start")}
                 >
-                  {data.sandbox ? "Start sandbox test" : "Verify with Prembly"}
+                  Verify with Ninja
                 </Button>
               )}
-              {online && url && consent && (
+              {online && (url || data.checking) && consent && (
                 <>
-                  <a
-                    className="self-center font-semibold text-blue-700 underline"
-                    href={url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    Open Prembly
-                  </a>
+                  {url && (
+                    <a
+                      className="self-center font-semibold text-blue-700 underline"
+                      href={url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      Open Ninja
+                    </a>
+                  )}
                   <Button
                     type="button"
                     variant="outline"
