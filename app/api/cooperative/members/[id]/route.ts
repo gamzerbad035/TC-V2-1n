@@ -1,3 +1,5 @@
+import { cooperativeActor } from "@/lib/console/server";
+import { staffOwner } from "@/lib/staff-owner";
 import { publicMember } from "@/lib/public-member";
 import { memberWalletSnapshot } from "@/lib/cooperative-wallet-snapshot";
 import { memberSavingsSnapshot } from "@/lib/member-savings-snapshot";
@@ -129,23 +131,39 @@ export async function PUT(
   try {
     const { id } = await params;
     const body = await request.json();
-    console.log("[v0] Member update request for ID:", id);
-    console.log("[v0] Update body received:", {
-      ...body,
-      organizationId: body.organizationId,
-    });
-
-    const { organizationId, ...updateData } = body;
-
-    if (!organizationId) {
-      console.log("[v0] Missing organization ID");
+    const owner = await staffOwner();
+    if (!owner || owner.organizationId !== body.organizationId)
       return NextResponse.json(
-        { error: "Organization ID required" },
-        { status: 400 },
+        { error: "Member access denied" },
+        { status: 403 },
       );
-    }
-
-    const supabase = await createAdminClient();
+    const organizationId = owner.organizationId;
+    const fields = [
+      "first_name",
+      "last_name",
+      "full_name",
+      "email",
+      "phone",
+      "address",
+      "occupation",
+      "employer",
+      "monthly_income",
+      "date_of_birth",
+      "status",
+      "next_of_kin_name",
+      "next_of_kin_phone",
+      "next_of_kin_relationship",
+      "bank_account_number",
+      "bank_account_name",
+      "bank_code",
+    ];
+    const updateData = Object.fromEntries(
+      fields
+        .filter((field) => Object.hasOwn(body, field))
+        .map((field) => [field, body[field]]),
+    );
+    if (updateData.date_of_birth === "") updateData.date_of_birth = null;
+    const supabase = createAdminClient();
 
     // Update member
     const { data, error } = await supabase
@@ -168,7 +186,7 @@ export async function PUT(
     }
 
     console.log("[v0] Member updated successfully");
-    return NextResponse.json({ success: true, member: data });
+    return NextResponse.json({ success: true, member: publicMember(data) });
   } catch (error: any) {
     console.error("[v0] Member update exception:", error);
     return NextResponse.json(
@@ -195,16 +213,20 @@ export async function DELETE(
 
     const supabase = createAdminClient();
 
-    // Delete member's related data first
-    await supabase.from("member_wallets").delete().eq("member_id", id);
-    await supabase.from("member_pins").delete().eq("member_id", id);
-
-    // Delete member
-    const { error } = await supabase
+    const actor = await cooperativeActor();
+    if (!actor || actor.organizationId !== organizationId)
+      return NextResponse.json(
+        { error: "Member access denied" },
+        { status: 403 },
+      );
+    // Member wallets and PINs already cascade. Keep the deletion atomic.
+    const { data: removed, error } = await supabase
       .from("members")
       .delete()
       .eq("id", id)
-      .eq("organization_id", organizationId);
+      .eq("organization_id", actor.organizationId)
+      .select("id")
+      .maybeSingle();
 
     if (error) {
       console.error("[Member Delete] Error:", error);
@@ -214,6 +236,11 @@ export async function DELETE(
       );
     }
 
+    if (!removed)
+      return NextResponse.json(
+        { error: "Member unavailable" },
+        { status: 404 },
+      );
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error("[Member Delete] Error:", error);

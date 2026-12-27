@@ -1,0 +1,187 @@
+"use client";
+import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { ChevronDown, Mail, Trash2, UserX } from "lucide-react";
+import { toast } from "sonner";
+import { usePortalHref } from "@/components/auth/portal-host";
+import { MemberAccountEmail } from "@/components/cooperative/member-account-email";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+} from "@/components/ui/dropdown-menu";
+import {
+  AlertDialog,
+  AlertDialogContent,
+  AlertDialogTitle,
+  AlertDialogDescription,
+  AlertDialogHeader,
+  AlertDialogFooter,
+  AlertDialogCancel,
+} from "@/components/ui/alert-dialog";
+
+const decisions = {
+  approve: [
+    "Approve",
+    "This activates the membership and may send an approval notification.",
+  ],
+  reject: ["Reject", "This will mark the application as rejected."],
+  suspend: ["Suspend", "This will block account access until reactivation."],
+  delete: [
+    "Delete",
+    "This permanently removes the member and can remove associated wallet records. This cannot be undone.",
+  ],
+};
+type Decision = keyof typeof decisions;
+export function MemberActions({
+  member,
+  status,
+  organizationId,
+}: {
+  member: { id: string; full_name: string; email: string };
+  status: string;
+  organizationId: string;
+}) {
+  const router = useRouter(),
+    href = usePortalHref();
+  const [email, setEmail] = useState<
+    "resend_account" | "password_reset" | null
+  >(null);
+  const [action, select] = useState<Decision | null>(null);
+  const [busy, setBusy] = useState(false),
+    [refreshing, transition] = useTransition();
+  const [error, setError] = useState("");
+  const disabled = busy || refreshing;
+  function ask(next: Decision | null) {
+    setError("");
+    select(next);
+  }
+  async function confirm() {
+    if (!action || disabled) return;
+    setBusy(true);
+    setError("");
+    try {
+      const remove = action === "delete";
+      const response = await fetch(
+        `/api/cooperative/members/${member.id}${remove ? "" : "/" + action}`,
+        {
+          method: remove ? "DELETE" : "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ organizationId }),
+        },
+      );
+      const data = await response.json();
+      if (!response.ok || !data.success)
+        throw Error(data.error || "The request could not be completed.");
+      ask(null);
+      toast.success(remove ? "Member deleted" : "Membership updated");
+      transition(() => {
+        if (remove) router.replace(href("/auth/cooperative/members"));
+        router.refresh();
+      });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      {status === "pending" && (
+        <div className="flex flex-wrap items-center gap-2">
+          <Button disabled={disabled} onClick={() => ask("approve")}>
+            Approve member
+          </Button>
+          <Button
+            variant="outline"
+            disabled={disabled}
+            onClick={() => ask("reject")}
+          >
+            Reject
+          </Button>
+        </div>
+      )}
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button variant="outline" className="ml-auto" disabled={disabled}>
+            Account actions <ChevronDown size={16} />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="max-w-[90vw]">
+          <DropdownMenuItem
+            disabled={!member.email}
+            onSelect={() => setEmail("resend_account")}
+          >
+            <Mail size={16} />
+            Resend setup or verification email
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            disabled={!member.email}
+            onSelect={() => setEmail("password_reset")}
+          >
+            <Mail size={16} />
+            Send password reset
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          {status !== "suspended" && (
+            <DropdownMenuItem onSelect={() => ask("suspend")}>
+              <UserX size={16} />
+              Suspend member
+            </DropdownMenuItem>
+          )}
+          <DropdownMenuItem
+            className="text-red-700"
+            onSelect={() => ask("delete")}
+          >
+            <Trash2 size={16} />
+            Delete member
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      {email && (
+        <MemberAccountEmail
+          member={member}
+          action={email}
+          onClose={() => setEmail(null)}
+        />
+      )}
+      <AlertDialog
+        open={!!action}
+        onOpenChange={(v) => {
+          if (!v && !disabled) ask(null);
+        }}
+      >
+        {action && (
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle className="break-words">
+                {decisions[action][0]} {member.full_name}?
+              </AlertDialogTitle>
+              <AlertDialogDescription>
+                {decisions[action][1]}
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            {error && (
+              <p role="alert" className="text-sm text-red-700">
+                {error}
+              </p>
+            )}
+            <AlertDialogFooter>
+              <AlertDialogCancel disabled={disabled}>Cancel</AlertDialogCancel>
+              <Button
+                disabled={disabled}
+                variant={action === "approve" ? "default" : "destructive"}
+                onClick={confirm}
+              >
+                {disabled ? "Saving…" : decisions[action][0]}
+              </Button>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        )}
+      </AlertDialog>
+    </div>
+  );
+}
