@@ -105,11 +105,11 @@ export function PaystackSettingsForm({
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-lg">
           <KeyRound className="h-5 w-5 text-teal-600" />
-          Payment gateway
+          Paystack
         </CardTitle>
         <CardDescription>
-          Configure one Paystack connection for this cooperative’s wallet and
-          member payments.
+          Paystack handles checkout, bank payouts and eligible receiving
+          accounts. Test keys switch the wallet to simulated balances.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">

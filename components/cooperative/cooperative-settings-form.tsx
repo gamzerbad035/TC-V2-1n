@@ -8,7 +8,7 @@ import { toast } from "sonner";
 
 import { CooperativeSecuritySettings } from "@/components/cooperative/security-settings";
 import { CooperativeReceivingAccount } from "@/components/cooperative/receiving-account";
-import { PaystackSettingsForm } from "@/components/cooperative/paystack-settings-form";
+import { CollectionSettings } from "@/components/collections/settings";
 import type React from "react";
 
 import { useState, useEffect } from "react";
@@ -480,7 +480,7 @@ export function CooperativeSettingsForm({
         </TabsContent>
 
         <TabsContent value="payment" className="space-y-6">
-          <PaystackSettingsForm organizationId={organization.id} />
+          <CollectionSettings org={organization.id} />
           <CooperativeReceivingAccount organizationId={organization.id} />
         </TabsContent>
 
