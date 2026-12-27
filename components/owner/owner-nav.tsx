@@ -16,6 +16,7 @@ import {
   Settings,
   BarChart3,
   MessageSquare,
+  PanelsTopLeft,
   MessageCircle,
   Menu,
   ShieldCheck,
@@ -100,6 +101,12 @@ const items = [
     label: "Email & promotions",
     group: "Operations",
     icon: MessageSquare,
+  },
+  {
+    href: "/auth/super_admin/popups",
+    label: "Website popups",
+    group: "Operations",
+    icon: PanelsTopLeft,
   },
   {
     href: "/auth/super_admin/broadcasts",

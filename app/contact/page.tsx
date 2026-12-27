@@ -1,4 +1,5 @@
 "use client";
+import { Promotions } from "@/components/marketing/offers";
 
 import {
   address,
@@ -146,6 +147,7 @@ export default function ContactPage() {
       <SiteHeader />
 
       <main>
+        <Promotions page="contact" />
         <section className="border-b border-border bg-accent/40">
           <div className="mx-auto max-w-7xl px-4 py-10 text-center sm:px-6 lg:px-8 lg:py-14">
             <p className="text-sm font-medium uppercase tracking-wider text-primary">

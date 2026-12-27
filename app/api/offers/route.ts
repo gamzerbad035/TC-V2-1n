@@ -1,3 +1,4 @@
+import { popupOptions } from "@/lib/popup";
 import { currentPricing } from "@/lib/pricing-server";
 import { paidPlans, priceKobo } from "@/lib/plan-prices";
 import { createAdminClient } from "@/lib/supabase/server";
@@ -58,6 +59,7 @@ export async function GET(req: Request) {
         title,
         body,
         cta: config.cta,
+        ...(kind === "popup" ? popupOptions(config) : {}),
         id,
         ends_at,
       }));

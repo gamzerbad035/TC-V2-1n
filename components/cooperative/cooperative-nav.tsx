@@ -325,32 +325,28 @@ export function CooperativeNav({
                       {l.group}
                     </p>
                   )}
-                  {l.path === "/inbox" ? (
-                    <InboxButton className="flex min-h-10 w-full items-center gap-3 px-6 py-2 text-[13px] text-slate-600 hover:bg-blue-50 hover:text-blue-700">
-                      <Icon size={16} />
-                      Inbox
-                      {count > 0 && (
-                        <span className="ml-auto text-xs font-semibold text-blue-700">
-                          {count}
-                        </span>
-                      )}
-                    </InboxButton>
-                  ) : (
-                    <Link
-                      href={href}
-                      onClick={() => setOpen(false)}
-                      aria-current={active ? "page" : undefined}
-                      className={`relative flex min-h-10 items-center gap-3 px-6 py-2 text-[13px] transition-colors ${active ? "bg-blue-50 font-semibold text-[#0055e7] before:absolute before:left-0 before:h-8 before:w-1 before:rounded-r-full before:bg-blue-600" : "text-slate-600 hover:bg-slate-50 hover:text-blue-700"}`}
-                    >
-                      <Icon className="h-4 w-4 shrink-0" />
-                      {l.label}
-                      {l.path === "/members" && pendingCount > 0 ? (
-                        <span className="ml-auto rounded bg-amber-100 px-1.5 text-xs text-amber-800">
-                          {pendingCount}
-                        </span>
-                      ) : null}
-                    </Link>
-                  )}
+                  <Link
+                    href={href}
+                    onClick={() => setOpen(false)}
+                    aria-current={active ? "page" : undefined}
+                    className={`relative flex min-h-10 items-center gap-3 px-6 py-2 text-[13px] transition-colors ${active ? "bg-blue-50 font-semibold text-[#0055e7] before:absolute before:left-0 before:h-8 before:w-1 before:rounded-r-full before:bg-blue-600" : "text-slate-600 hover:bg-slate-50 hover:text-blue-700"}`}
+                  >
+                    <Icon className="h-4 w-4 shrink-0" />
+                    {l.label}
+                    {l.path === "/inbox" && count > 0 && (
+                      <span
+                        aria-label={count + " unread"}
+                        className="ml-auto text-xs font-semibold text-blue-700"
+                      >
+                        {count}
+                      </span>
+                    )}
+                    {l.path === "/members" && pendingCount > 0 ? (
+                      <span className="ml-auto rounded bg-amber-100 px-1.5 text-xs text-amber-800">
+                        {pendingCount}
+                      </span>
+                    ) : null}
+                  </Link>
                 </div>
               );
             })}
@@ -475,14 +471,6 @@ export function CooperativeNav({
                         <Lock size={14} />
                         {item.label}
                       </button>
-                    ) : item.path === "/inbox" ? (
-                      <InboxButton
-                        key={item.path}
-                        className="flex w-full items-center gap-2 rounded-xl p-2.5 hover:bg-blue-50"
-                      >
-                        <Inbox size={16} />
-                        Inbox
-                      </InboxButton>
                     ) : (
                       <Link
                         key={item.path}

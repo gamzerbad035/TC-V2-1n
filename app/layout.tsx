@@ -1,3 +1,5 @@
+import { Suspense } from "react";
+import { AppLoading } from "@/components/shared/page-loading";
 import { BackToTop } from "@/components/shared/back-to-top";
 import { staffHost } from "@/lib/desk/host";
 import { tenantSubdomain } from "@/lib/cooperative-domain-policy";
@@ -65,7 +67,7 @@ export default async function RootLayout({
         >
           <BackToTop />
           <Toaster position="top-right" richColors />
-          {children}
+          <Suspense fallback={<AppLoading />}>{children}</Suspense>
         </body>
       </html>
     );
@@ -94,7 +96,7 @@ export default async function RootLayout({
           <SessionTimeout />
           <SupportLauncher />
           <BackToTop />
-          {children}
+          <Suspense fallback={<AppLoading />}>{children}</Suspense>
           <PWAInstallPrompt />
         </PortalHostProvider>
       </body>

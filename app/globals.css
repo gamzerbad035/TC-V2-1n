@@ -382,13 +382,6 @@
   }
 }
 
-.brand-splash {
-  background-image: radial-gradient(ellipse at center, #fff 0%, transparent 68%),
-    linear-gradient(135deg, #eaf6ff, #f6faff 54%, #e5f3ff);
-}
-.dark .brand-splash {
-  background-image: radial-gradient(ellipse at center, #123675, transparent 70%);
-}
 .brand-orbit {
   background: conic-gradient(transparent 8%, #00b9f2 63%, #0055e7 96%, transparent 96%);
   mask: radial-gradient(closest-side, transparent calc(100% - 3px), black calc(100% - 2px));
