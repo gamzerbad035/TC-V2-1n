@@ -168,19 +168,22 @@ test("overview page passes the shared balance through and preserves wallet failu
     const { default: Page } = await bundle(
       'export {default} from "./app/auth/cooperative/page"',
       {
-        "@/lib/cooperative-wallet-snapshot": `export async function cooperativeWalletSnapshot(id){if(id!=='org-a')throw Error('Wrong tenant');if(globalThis.__overviewBalance.failed)throw Error('Database unavailable');return {wallet:{balance:globalThis.__overviewBalance.amount}}}`,
-        "@/lib/admin-auth": `export async function getAdminSession(){return {organizationId:'org-a'}}`,
-        "@/lib/supabase/server": `export async function createClient(){return {auth:{getUser:async()=>({data:{user:{id:'owner'}}})}}}export function createAdminClient(){return {from(table){globalThis.__overviewBalance.tables.push(table);const q={select:()=>q,eq:(col,v)=>{if(col==="organization_id"&&v!=="org-a")throw Error("Incorrect scope");return q},gte:()=>q,range:()=>q,in:()=>q,order:()=>q,limit:()=>q,maybeSingle:async()=>({data:{id:'org-a',name:'Cooperative'},error:null}),then:resolve=>resolve({data:[],count:3,error:null})};return q}}}`,
+        "@/lib/cooperative-wallet-snapshot": `export async function cooperativeWalletSnapshot(id){if(id!=='org-a')throw Error('Wrong tenant');if(globalThis.__overviewBalance.failed)throw Error('Database unavailable');return {mode:"live",wallet:{balance:globalThis.__overviewBalance.amount}}}`,
+        "@/lib/admin-auth": `export async function getAdminSession(){return {organizationId:'org-a',userId:'owner'}}`,
+        "@/lib/supabase/server": `export async function createClient(){return {auth:{getUser:async()=>({data:{user:{id:'owner'}}})}}}export function createAdminClient(){return {from(table){globalThis.__overviewBalance.tables.push(table);const q={select:()=>q,eq:(col,v)=>{if(col==="organization_id"&&v!=="org-a")throw Error("Incorrect scope");return q},gte:()=>q,range:()=>q,or:()=>q,in:()=>q,order:()=>q,limit:()=>q,maybeSingle:async()=>({data:{id:'org-a',name:'Cooperative'},error:null}),then:resolve=>resolve({data:[],count:3,error:null})};return q}}}`,
         "@/lib/cooperative-notices": `export async function loadCooperativeNotices(){return {announcements:[],failed:false}}`,
+        "@/components/marketing/offers": `export function Promotions(){return null}`,
         "@/components/cooperative/service-notices": `export function ServiceNotices(){return null}`,
         "@/components/cooperative/registration-link-display": `export function RegistrationLinkDisplay(){return null}`,
         "@/components/cooperative/cooperative-nav": `export function CooperativeNav(){return null}`,
         "@/components/dashboard/overview": `export function CooperativeOverview(props){globalThis.__overviewBalance.props=props;return null}`,
+        "@/components/shared/navigation-link": `export default function Link({children}){return children}`,
         "next/navigation": `export function redirect(){throw Error('Unexpected redirect')}`,
       },
     );
     renderToStaticMarkup(await Page());
     assert.equal(s.props.stats.walletBalance, 78901450.35);
+    assert.match(renderToStaticMarkup(s.props.notices), /Open payment guide/);
     assert.equal(s.props.error, false);
     assert.equal(s.tables.includes("cooperative_wallets"), false);
     s.failed = true;
@@ -199,7 +202,7 @@ test("member dashboard and wallet API use the same scoped balance and selected t
     "@/lib/cooperative-wallet-snapshot": `export async function memberWalletSnapshot(org,member){const s=globalThis.__memberSnapshot;s.scope.push([org,member]);if(s.failed)throw Error('Unavailable');return {mode:s.mode,wallet:{id:'wallet',balance:s.balance,transactions:[{id:'entry',reference:'selected-ref',amount:5,transaction_type:'deposit',status:'completed',direction:'credit'}]}}}export const snapshotTransactions=w=>w.transactions.map(x=>({...x,reference_number:x.reference,metadata:{direction:x.direction}}));`,
     "@/lib/member-auth": `export async function getMemberSession(){return {memberId:'member-a',organizationId:'org-a'}}`,
     "@/lib/console/server": `export async function visibleAnnouncements(){return []}`,
-    "@/lib/supabase/server": `export function createAdminClient(){return {rpc:async()=>({data:{personal_savings:0,programme_savings:0},error:null}),from(table){const data=table==='members'?{id:'member-a',organization_id:'org-a',full_name:'Member'}:table==='organizations'?{id:'org-a',name:'Cooperative'}:table==='paystack_settings'?{is_enabled:true,managed_by_platform:true}:[];const q={select:()=>q,eq:()=>q,order:()=>q,limit:()=>q,single:async()=>({data,error:null}),maybeSingle:async()=>({data,error:null}),then:resolve=>resolve({data,error:null})};return q}}}`,
+    "@/lib/supabase/server": `export function createAdminClient(){return {rpc:async()=>({data:{personal_savings:0,programme_savings:0},error:null}),from(table){const data=table==='members'?{id:'member-a',organization_id:'org-a',full_name:'Member'}:table==='organizations'?{id:'org-a',name:'Cooperative'}:table==='paystack_settings'?{is_enabled:true,managed_by_platform:true}:[];const q={select:()=>q,eq:()=>q,in:()=>q,order:()=>q,limit:()=>q,single:async()=>({data,error:null}),maybeSingle:async()=>({data,error:null}),then:resolve=>resolve({data,error:null})};return q}}}`,
     "next/server": `export const NextResponse={json:(b,o)=>Response.json(b,o)}`,
   };
   try {
