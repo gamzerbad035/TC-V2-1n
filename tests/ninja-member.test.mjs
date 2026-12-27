@@ -150,3 +150,21 @@ test("No automatic retries or secret response leakage on provider failure", asyn
   await assert.rejects(ninjaClient(prod).flow(), { message: "Ninja HTTP 503" });
   assert.equal(n, 1);
 });
+
+test("Production setup validates and reuses the flow without minting links or checking IDs", async (t) => {
+  let flow = null;
+  let creates = 0;
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    assert.equal(url, "https://api.ninja.boucloud.io/api/flows");
+    if (options.method === "GET") return Response.json(flow ? [flow] : []);
+    creates++;
+    flow = { ...JSON.parse(options.body), id: "vf_live", sandbox: false };
+    return Response.json(flow);
+  });
+  const api = ninjaClient(prod);
+  assert.equal(await api.flow(), "vf_live");
+  assert.equal(await api.flow(), "vf_live");
+  assert.equal(creates, 1);
+  flow.liveness_required = false;
+  await assert.rejects(api.flow(), /Flow mismatch/);
+});

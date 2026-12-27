@@ -25,3 +25,25 @@ if (
     }
   }
 }
+
+// Configure/validate the shared production flow before member traffic. This never
+// creates a verification link or performs a billable check. A provider outage
+// should leave the independent in-person path available.
+if (process.env.VERCEL_ENV === "production" && process.env.NINJA_SECRET_KEY) {
+  try {
+    const api = ninjaClient();
+    if (!api || api.sandbox) throw Error("Configuration");
+    await api.flow();
+    console.log(
+      "Ninja production flow confirmed with NIN, face match and liveness.",
+    );
+  } catch (error) {
+    const message =
+      /^(Configuration|Ninja HTTP [0-9]{3}|Flow list|Multiple flows|Flow mismatch)$/.test(
+        error?.message,
+      )
+        ? error.message
+        : "connection or response";
+    console.warn("Ninja production flow could not be confirmed", message);
+  }
+}
