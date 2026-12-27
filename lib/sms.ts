@@ -222,8 +222,8 @@ export async function verifyOTP({
 }
 
 // Registration predates the cooperative and cannot use an organisation's SMS units.
-export async function sendRegistrationPin(phone:string) {
-  if (!termiiReady() || !phone || smsPhone(phone)!==phone) return null
-  const result=await deliver(phone)
-  return result.state==="accepted" ? result.pinId : null
+export async function sendRegistrationPin(phone: string) {
+  if (!termiiReady() || !phone || smsPhone(phone) !== phone) return null;
+  const result = await deliver(phone);
+  return result.state === "accepted" ? result.pinId : null;
 }

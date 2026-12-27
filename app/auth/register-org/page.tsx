@@ -742,7 +742,9 @@ export default function RegisterOrgPage() {
                     <h2 className="text-xl font-semibold">
                       {verifiedEmail ===
                       formData.adminEmail.trim().toLowerCase()
-                        ? "Email verified"
+                        ? phoneDone
+                          ? "Email and mobile verified"
+                          : "Email verified"
                         : "Verify your email"}
                     </h2>
                     <p className="mt-2 text-sm text-muted-foreground">
@@ -750,9 +752,11 @@ export default function RegisterOrgPage() {
                       formData.adminEmail.trim().toLowerCase()
                         ? process.env.NEXT_PUBLIC_VERCEL_ENV === "preview"
                           ? "Review your sample application. Validation won’t start a trial or collect payment."
-                          : formData.selectedPlan === "trial"
-                            ? "Review your information before starting your trial."
-                            : "Check your details before continuing to secure checkout."
+                          : !phoneDone
+                            ? "Confirm the mobile number of your appointed administrator."
+                            : formData.selectedPlan === "trial"
+                              ? "Review your information before starting your trial."
+                              : "Check your details before continuing to secure checkout."
                         : codeSentTo ===
                             formData.adminEmail.trim().toLowerCase()
                           ? `We sent a six-digit code to ${codeSentTo}.`
@@ -1489,6 +1493,7 @@ export default function RegisterOrgPage() {
                         smsSent &&
                         pin.length !== 6) ||
                       (verified &&
+                        (preview || phoneDone) &&
                         formData.selectedPlan !== "trial" &&
                         !!promo.trim() &&
                         !validOffer) ||

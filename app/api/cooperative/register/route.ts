@@ -219,12 +219,19 @@ export async function POST(request: Request) {
     }
     if (
       process.env.VERCEL_ENV === "preview" ||
-      (!process.env.VERCEL_ENV && new URL(request.url).hostname.endsWith(".vercel.app"))
+      (!process.env.VERCEL_ENV &&
+        new URL(request.url).hostname.endsWith(".vercel.app"))
     ) {
       return NextResponse.json({ preview: true, success: true });
     }
-    if(!await registrationPhoneVerified(adminEmail,body.adminPhone))
-      return NextResponse.json({error:"Verify the administrator’s mobile number before continuing.",code:"PHONE_VERIFICATION_REQUIRED"},{status:403})
+    if (!(await registrationPhoneVerified(adminEmail, body.adminPhone)))
+      return NextResponse.json(
+        {
+          error: "Verify the administrator’s mobile number before continuing.",
+          code: "PHONE_VERIFICATION_REQUIRED",
+        },
+        { status: 403 },
+      );
     const supabase = createAdminClient();
 
     // Only the verified registration path can start a trial. Paid plans remain gated.
@@ -303,7 +310,8 @@ export async function POST(request: Request) {
       staged = stageDocuments(supabase, evidence, documents, {
         cvn: body.cvn?.trim() || "",
         position: body.adminRole.trim(),
-        emailVerified: true, phoneVerified:true,
+        emailVerified: true,
+        phoneVerified: true,
         identity: "manual",
       });
       try {

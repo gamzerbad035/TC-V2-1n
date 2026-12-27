@@ -1,5 +1,16 @@
 -- Apply after loan_lifecycle.sql and coop_operations.sql. No changes to existing
 -- accounts, loans, repayments, guarantees, balances or mandates.
+alter table public.loan_types add column guarantee_limit numeric(15,2) not null default 0 check(guarantee_limit>=0);
+alter table public.loan_cases add column guarantee_limit numeric(15,2) not null default 0;
+create function public.capture_guarantee_limit() returns trigger language plpgsql security invoker set search_path='' as $$
+begin
+ select t.guarantee_limit into strict new.guarantee_limit from public.loans l join public.loan_types t on t.id=l.loan_type_id and t.organization_id=l.organization_id
+  where l.id=new.loan_id and l.organization_id=new.organization_id;
+ return new;
+end $$;
+revoke all on function public.capture_guarantee_limit() from public,anon,authenticated;
+grant execute on function public.capture_guarantee_limit() to service_role;
+create trigger capture_guarantee_terms before insert on public.loan_cases for each row execute function public.capture_guarantee_limit();
 create table public.member_identity_reviews (
  id uuid primary key default gen_random_uuid(),
  organization_id uuid not null references public.organizations(id) on delete cascade,
@@ -10,7 +21,7 @@ create table public.member_identity_reviews (
  method text not null default 'in_person' check(method in ('in_person','prembly')),
  provider_session text unique,
  check((method='in_person')=(provider_session is null)),
- check(state<>'verified' or (reviewed_at is not null and reviewed_by is not null and expires_at>reviewed_at))
+ check(state<>'verified' or (reviewed_at is not null and reviewed_by is not null and expires_at is not null and expires_at>reviewed_at))
 );
 alter table public.member_identity_reviews enable row level security;
 revoke all on public.member_identity_reviews from public,anon,authenticated,service_role;
@@ -68,11 +79,23 @@ create trigger member_identity_changed after update of organization_id,user_id,f
 for each row execute function public.invalidate_member_identity();
 
 create function public.lending_identity_check() returns trigger language plpgsql security invoker set search_path='' as $$
-declare who uuid; t text;
+declare who uuid; t text; cap numeric; committed numeric; proposed numeric;
 begin
  if tg_table_name='loan_guarantor_approvals' then
     if new.approval_status is distinct from 'approved' then return new; end if;
     who:=new.guarantor_member_id;
+    -- Serialise concurrent promises by the same guarantor. Count the full
+    -- outstanding balance once per guaranteed loan, including pending offers.
+    perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(who::text,10));
+    select c.guarantee_limit,l.total_amount into strict cap,proposed from public.loan_cases c join public.loans l on l.id=c.loan_id
+      where c.loan_id=new.loan_id and c.organization_id=new.organization_id and l.organization_id=new.organization_id;
+    if cap>0 then
+      select coalesce(sum(l.balance),0) into committed from public.loans l where l.organization_id=new.organization_id
+        and l.id<>new.loan_id and l.status in ('pending','approved','active','disbursed','defaulted') and exists(
+           select from public.loan_guarantor_approvals g where g.loan_id=l.id and g.organization_id=l.organization_id
+           and g.guarantor_member_id=who and g.approval_status='approved');
+      if committed+proposed>cap then raise exception 'This guarantee would exceed your cooperative’s guarantee limit.'; end if;
+    end if;
  elsif tg_table_name='loans' then
     if new.loan_type_id is null then return new;end if;
     if tg_op='INSERT' and new.status='pending' then

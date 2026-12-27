@@ -123,11 +123,16 @@ export type Meeting = {
   basis: string;
   allocations: Allocation[];
 };
-export function advancedOperation(kind:unknown){
- return typeof kind==="string" && ["consent","payroll","gift","claim","meeting","proposal"].includes(kind)
+export function advancedOperation(kind: unknown) {
+  return (
+    typeof kind === "string" &&
+    ["consent", "payroll", "gift", "claim", "meeting", "proposal"].includes(
+      kind,
+    )
+  );
 }
 export type Snapshot = {
-  advanced?:boolean;
+  advanced?: boolean;
   role: Role;
   mode: "live" | "test";
   version: number;

@@ -56,6 +56,7 @@ interface LoanType {
   savings_floor?: number;
   savings_multiple?: number;
   open_limit?: number;
+  guarantee_limit?: number;
   grace_days?: number;
   min_amount: number;
   max_amount: number;
@@ -113,6 +114,7 @@ export function MultiStepLoanApplication({
   onSuccess,
 }: MultiStepLoanApplicationProps) {
   const router = useRouter();
+  const [eligibleLimit, setEligibleLimit] = useState<number | null>(null);
   const [identityReady, setIdentityReady] = useState(false);
   const [currentStep, setCurrentStep] = useState(1);
   const [loading, setLoading] = useState(false);
@@ -295,6 +297,11 @@ export function MultiStepLoanApplication({
             }),
           });
           const data = await result.json();
+          setEligibleLimit(
+            Number.isFinite(Number(data.maxEligibleAmount))
+              ? Number(data.maxEligibleAmount)
+              : null,
+          );
           if (!result.ok || !data.isEligible) {
             setErrors(
               data.failedChecks?.length
@@ -315,6 +322,7 @@ export function MultiStepLoanApplication({
           setLoading(false);
         }
       }
+      if (currentStep === 1) setIdentityReady(false);
       setCurrentStep(steps[index + 1]?.number ?? currentStep);
       document
         .getElementById("loan-progress")
@@ -323,6 +331,7 @@ export function MultiStepLoanApplication({
   };
 
   const handleBack = () => {
+    setIdentityReady(false);
     setCurrentStep(steps[index - 1]?.number ?? 1);
     setErrors([]);
     document
@@ -1066,6 +1075,20 @@ export function MultiStepLoanApplication({
           </CardDescription>
         </CardHeader>
         <CardContent>
+          {currentStep === 1.5 && eligibleLimit !== null && (
+            <p className="mb-4 rounded-xl bg-blue-50 px-4 py-3 text-sm leading-6 text-blue-950">
+              Your current borrowing limit is{" "}
+              <strong>₦{eligibleLimit.toLocaleString("en-NG")}</strong>. The
+              cooperative will review affordability before making a decision.
+            </p>
+          )}
+          {currentStep === 3 && Number(selectedType?.guarantee_limit) > 0 && (
+            <p className="mb-3 text-sm">
+              Each guarantor’s total commitments, including this loan, must stay
+              within ₦
+              {Number(selectedType?.guarantee_limit).toLocaleString("en-NG")}.
+            </p>
+          )}
           {currentStep === 1.5 ? (
             <Identity onReady={setIdentityReady} />
           ) : (

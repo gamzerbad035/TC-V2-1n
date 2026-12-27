@@ -1,4 +1,4 @@
-import {staffSubscriptionActive} from "@/lib/staff-permissions"
+import { staffSubscriptionActive } from "@/lib/staff-permissions";
 import { memberRuleFields } from "@/lib/lending-rules";
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/server";
@@ -17,9 +17,19 @@ export async function GET() {
     // Use organizationId (UUID) as primary, fallback to cooperativeId if needed
     const orgId = session.organizationId || session.cooperativeId;
 
-    const {data:plan,error:planError}=await supabase.from("organizations").select("status,subscription_plan,subscription_status,subscription_end_date").eq("id",orgId).single()
-    if(planError||!plan)throw Error("Plan unavailable")
-    if(!staffSubscriptionActive(plan)) return NextResponse.json({loanTypes:[],planLimited:true},{headers:{"Cache-Control":"private, no-store"}})
+    const { data: plan, error: planError } = await supabase
+      .from("organizations")
+      .select(
+        "status,subscription_plan,subscription_status,subscription_end_date",
+      )
+      .eq("id", orgId)
+      .single();
+    if (planError || !plan) throw Error("Plan unavailable");
+    if (!staffSubscriptionActive(plan))
+      return NextResponse.json(
+        { loanTypes: [], planLimited: true },
+        { headers: { "Cache-Control": "private, no-store" } },
+      );
     const { data: loanTypes, error: loanTypesError } = await supabase
       .from("loan_types")
       .select(memberRuleFields)

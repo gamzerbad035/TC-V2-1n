@@ -51,6 +51,10 @@ function Summary({ rule: r }: { rule: Terms }) {
       "Guarantors",
       r.num_guarantors_required || (r.requires_guarantor ? 1 : "None"),
     ],
+    [
+      "Guarantee limit per member",
+      r.guarantee_limit ? money(r.guarantee_limit) : "No fixed cap",
+    ],
     ["Minimum savings", money(r.savings_floor || 0)],
     ["Savings as a share of the loan", (r.min_savings_percent || 0) + "%"],
     [
@@ -100,6 +104,7 @@ function initialValues(rule?: LendingRule) {
     savings_floor: String(rule?.savings_floor ?? 0),
     min_savings_percent: String(rule?.min_savings_percent ?? 0),
     savings_multiple: String(rule?.savings_multiple ?? 0),
+    guarantee_limit: String(rule?.guarantee_limit ?? 0),
     open_limit: String(rule?.open_limit ?? 1),
     grace_days: String(rule?.grace_days ?? 0),
     num_guarantors_required: String(
@@ -401,6 +406,15 @@ function RuleEditor({
                     <option value="2">Two members</option>
                   </select>
                 </label>
+                {Number(draft.num_guarantors_required) > 0 &&
+                  numberField(
+                    "guarantee_limit",
+                    "Total guarantee limit per member (₦)",
+                    0,
+                    9999999999999,
+                    0.01,
+                    "Includes the full repayment amount plus balances on other guarantees. Enter 0 for no fixed cap.",
+                  )}
                 {numberField(
                   "grace_days",
                   "Grace period (days)",

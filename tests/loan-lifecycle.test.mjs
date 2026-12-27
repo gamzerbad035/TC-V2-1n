@@ -211,6 +211,15 @@ test("loan life cycle, agreement, collection safety, recovery and clearance", as
   await assert.rejects(act(loan, "guarantee", g1), /identity verification/);
   await verify(g1);
   await verify(g2);
+  await query(
+    "update loan_cases set guarantee_limit=1000 where loan_id=$1",
+    loan,
+  );
+  await assert.rejects(act(loan, "guarantee", g1), /guarantee limit/);
+  await query(
+    "update loan_cases set guarantee_limit=1236 where loan_id=$1",
+    loan,
+  );
   await act(loan, "guarantee", g1);
   await assert.rejects(act(loan, "guarantee", g1), /already answered/);
   await act(loan, "guarantee", g2);

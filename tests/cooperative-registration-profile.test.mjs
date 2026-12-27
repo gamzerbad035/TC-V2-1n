@@ -968,3 +968,140 @@ test("Administrative decisions require complete evidence and never extend a tria
   assert.equal(state.calls, 1);
   assert.equal(state.writes.length, 1);
 });
+
+test("administrator OTP binds both contact channels and consumes provider confirmation", async (t) => {
+  const prior = process.env.JWT_SECRET;
+  process.env.JWT_SECRET = "test-only".repeat(6);
+  globalThis.__contacts = { sms: 0 };
+  t.after(() => {
+    delete globalThis.__contacts;
+    if (prior === undefined) delete process.env.JWT_SECRET;
+    else process.env.JWT_SECRET = prior;
+  });
+  const s = globalThis.__contacts;
+  const api = await bundle('export * from "./lib/cooperative-email-code"', {
+    "next/headers": "export const cookies=async()=>({})",
+    "@/lib/auth-actions": "export const allowAuthRequest=async()=>true",
+    "@/lib/email":
+      "export const sendEmail=async ({code})=>{globalThis.__contacts.code=code;return {success:true}}",
+    "@/lib/cooperative-registration-email":
+      "export const registrationCodeEmail=code=>({code})",
+    "@/lib/auth-cookie-options":
+      "export const readAuthCookie=async()=>({value:globalThis.__contacts.value});export const clearAuthCookie=async()=>{};export const writeAuthCookie=async(_,name,value)=>{globalThis.__contacts.value=value}",
+    "@/lib/sms":
+      "export const sendRegistrationPin=async phone=>{globalThis.__contacts.sms++;return 'pin-'+phone};export const verifyOTP=async({pinId,pin})=>({verified:pinId==='pin-2348012345678'&&pin==='123456'})",
+  });
+  const email = "one@example.invalid",
+    phone = "08012345678";
+  assert.equal(await api.verifyRegistrationPhone(email, phone), "expired");
+  await api.sendRegistrationCode(email);
+  assert.equal(await api.verifyRegistrationPhone(email, phone), "expired");
+  assert.equal(s.sms, 0);
+  assert.equal(await api.verifyRegistrationCode(email, s.code), true);
+  assert.equal(await api.verifyRegistrationPhone(email, phone), "sent");
+  assert.equal(await api.verifyRegistrationPhone(email, phone), "limit");
+  assert.equal(
+    await api.verifyRegistrationPhone(email, phone, "123457"),
+    "invalid",
+  );
+  assert.equal(
+    await api.verifyRegistrationPhone(email, "08012345679", "123456"),
+    "invalid",
+  );
+  assert.equal(await api.registrationPhoneVerified(email, phone), false);
+  assert.equal(
+    await api.verifyRegistrationPhone(email, "+2348012345678", "123456"),
+    "verified",
+  );
+  assert.equal(await api.registrationPhoneVerified(email, phone), true);
+  assert.equal(
+    await api.registrationPhoneVerified(email, "08012345679"),
+    false,
+  );
+  assert.equal(
+    await api.registrationPhoneVerified("two@example.invalid", phone),
+    false,
+  );
+  await api.sendRegistrationCode(email);
+  assert.equal(await api.registrationPhoneVerified(email, phone), false);
+});
+
+test("member identity review uses trusted session scope and sandbox outcomes never issue approval", async (t) => {
+  const prior = process.env.VERCEL_ENV;
+  t.after(() => {
+    if (prior === undefined) delete process.env.VERCEL_ENV;
+    else process.env.VERCEL_ENV = prior;
+    delete globalThis.__review;
+  });
+  const state = (globalThis.__review = {
+    calls: [],
+    member: { organizationId: "one", memberId: "id-a", status: "active" },
+  });
+  const { identityRoute } = await bundle(
+    'export {identityRoute} from "./lib/loan-identity"',
+    {
+      "next/headers":
+        "export const cookies=async()=>({get:()=>({value:'proof'})})",
+      "@/lib/member-auth":
+        "export const getMemberSession=async()=>globalThis.__review.member",
+      "@/lib/staff-owner":
+        "export const staffOwner=async()=>({organizationId:'one',userId:'owner'})",
+      "@/lib/auth-actions": "export const allowAuthRequest=async()=>true",
+      "@/lib/prembly-sandbox":
+        "export const sandboxConfig=()=>process.env.VERCEL_ENV==='preview'?{}:null,liveConfig=()=>null,testStatus=async()=>'completed',beginTest=async()=>{},beginMember=async()=>{},completedMember=async()=>{}",
+      "@/lib/supabase/server": `export function createAdminClient(){const q={select:()=>q,eq:()=>q,single:async()=>({data:{status:"active"}})};return {from:()=>q,rpc:async(name,args)=>{globalThis.__review.calls.push(args);return {error:null}}}}`,
+    },
+  );
+  const call = (body, role = "member", origin = "https://coop.invalid") =>
+    identityRoute(
+      new Request("https://coop.invalid/api/" + role + "/loan-identity", {
+        method: "POST",
+        headers: { origin, "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      }),
+      role,
+    );
+  process.env.VERCEL_ENV = "preview";
+  assert.deepEqual(
+    await (
+      await call({ action: "status", sandbox: true, consent: true })
+    ).json(),
+    { test: "completed" },
+  );
+  assert.equal((await call({ action: "request", consent: true })).status, 403);
+  process.env.VERCEL_ENV = "production";
+  const request = {
+    action: "request",
+    consent: true,
+    member: "id-b",
+    org: "two",
+    session: "forged",
+  };
+  assert.equal(
+    (await call(request, "member", "https://other.invalid")).status,
+    403,
+  );
+  assert.equal((await call({ ...request, action: "verify" })).status, 400);
+  assert.equal((await call({ ...request, consent: false })).status, 400);
+  assert.equal(
+    (await call({ action: "status", consent: true, sandbox: true })).status,
+    409,
+  );
+  assert.equal(
+    (await call({ action: "verify", review: crypto.randomUUID() }, "owner"))
+      .status,
+    403,
+  );
+  assert.equal(state.calls.length, 0);
+  assert.equal((await call(request)).status, 200);
+  assert.deepEqual(state.calls, [
+    {
+      p_actor: "id-a",
+      p_org: "one",
+      p_kind: "member",
+      p_action: "request",
+      p_review: null,
+      p_session: null,
+    },
+  ]);
+});

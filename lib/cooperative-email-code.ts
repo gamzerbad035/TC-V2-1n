@@ -100,13 +100,6 @@ export async function clearRegistrationEmail() {
     maxAge: 0,
   });
 }
-export async function registrationAttempt(email: string) {
-  const p = await read();
-  return p?.verified === true && p.email === email && typeof p.id === "string"
-    ? p.id
-    : null;
-}
-
 export async function verifyRegistrationPhone(
   email: string,
   raw: string,

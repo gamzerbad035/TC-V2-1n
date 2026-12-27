@@ -1,4 +1,4 @@
-import {staffSubscriptionActive} from "@/lib/staff-permissions"
+import { staffSubscriptionActive } from "@/lib/staff-permissions";
 import { staffOwner } from "@/lib/staff-owner";
 import { LendingRules } from "@/components/loans/lending-rules";
 import { createAdminClient, createClient } from "@/lib/supabase/server";
@@ -17,7 +17,7 @@ export default async function LoanManagement({
     data: { user },
   } = await (await createClient()).auth.getUser();
   if (!user) redirect("/auth/login");
-  const online=staffSubscriptionActive(actor.organization)
+  const online = staffSubscriptionActive(actor.organization);
   const settings = (await searchParams).view === "rules";
   const { count, error } = settings
     ? { count: null, error: null }
@@ -34,12 +34,18 @@ export default async function LoanManagement({
         pendingCount={0}
       />
       <main className="mx-auto max-w-7xl p-4 md:p-8">
-        {!online&&<p className="mb-4 rounded-xl border bg-white p-4 text-sm">Online applications require Standard or Premium. Loan records and existing repayments remain available.</p>}
+        {!online && (
+          <p className="mb-4 rounded-xl border bg-white p-4 text-sm">
+            Online applications require Standard or Premium. Loan records and
+            existing repayments remain available.
+          </p>
+        )}
         {settings && online ? (
           <LendingRules />
         ) : (
           <LoanDesk
-            limited={!online} owner
+            limited={!online}
+            owner
             intake={
               error || count == null ? "unknown" : count ? "open" : "closed"
             }

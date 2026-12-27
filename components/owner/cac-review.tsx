@@ -6,7 +6,11 @@ export function CacReview({
 }: {
   organization: {
     id: string;
-    evidence?: { phoneVerified?:boolean; position: string; cvn: string } | null;
+    evidence?: {
+      phoneVerified?: boolean;
+      position: string;
+      cvn: string;
+    } | null;
     primary_contact_person?: string;
     issuing_authority?: string;
 
@@ -50,7 +54,12 @@ export function CacReview({
                     {org.evidence.position}
                   </p>
                   <p>CVN · {org.evidence.cvn || "Not provided"}</p>
-                  <p>{org.evidence.phoneVerified?"Email and mobile confirmed":"Email confirmed"} at signup · Check authority independently</p>
+                  <p>
+                    {org.evidence.phoneVerified
+                      ? "Email and mobile confirmed"
+                      : "Email confirmed"}{" "}
+                    at signup · Check authority independently
+                  </p>
                 </>
               ) : (
                 <p>

@@ -268,9 +268,9 @@ export function Identity({
               <p>Your previous check is no longer valid.</p>
             )}
             <p>
-              Before applying or accepting a guarantee, confirm your identity
-              once. Checks are valid for up to one year. Changes to your details
-              may require another check.
+              Before borrowing, guaranteeing a loan or replacing bank details,
+              confirm your identity once. Checks are valid for up to one year.
+              Changes to your details may require another check.
             </p>
             <p>
               For in-person review, request a check and take your original photo
@@ -297,8 +297,8 @@ export function Identity({
                 checked={consent}
                 onChange={(e) => agree(e.target.checked)}
               />
-              I agree to the selected identity check for borrowing or
-              guaranteeing a loan.
+              I agree to this identity check for loan, guarantee or bank account
+              requests.
             </label>
             <div className="flex flex-wrap gap-2">
               {!data.preview && (
