@@ -37,6 +37,7 @@ test("loan life cycle, agreement, collection safety, recovery and clearance", as
     );
   }
   await db.exec(read("scripts/member_lending_identity.sql"));
+  await db.exec(read("scripts/ninja_member_identity.sql"));
   const ids = Array.from({ length: 12 }, () => crypto.randomUUID());
   const [
     org,
@@ -148,6 +149,90 @@ test("loan life cycle, agreement, collection safety, recovery and clearance", as
   const identity = (actor, role, action, review = null, tenant = org) =>
     rpc("member_identity_action", tenant, actor, role, action, review, null);
   await assert.rejects(submit(loan), /identity verification/);
+  // No identity information or provider references are accepted from the browser.
+  const start = (who) => rpc("ninja_member_start", org, who, "vf_test");
+  await assert.rejects(start(member), /first name/);
+  await query(
+    "update members set first_name='James',last_name='Bond',date_of_birth='1975-01-01' where organization_id=$1",
+    org,
+  );
+  const bind = async (who, sid) => {
+    const a = await start(who);
+    assert.deepEqual(a.values, {
+      first_name: "James",
+      last_name: "Bond",
+      date_of_birth: "1975-01-01",
+    });
+    await query(
+      "update ninja_member_attempts set state='pending',session_id=$1 where id=$2",
+      sid,
+      a.id,
+    );
+    return a.id;
+  };
+  await db.exec("set role authenticated");
+  await assert.rejects(start(member), /permission denied/);
+  await assert.rejects(
+    query("select * from public.ninja_member_attempts"),
+    /permission denied/,
+  );
+  await db.exec("set role service_role");
+  const aid = await bind(member, "vs_test");
+  const finish = (who, id, sid, outcome, tenant = org) =>
+    rpc("ninja_member_finish", tenant, who, id, sid, outcome);
+  await assert.rejects(start(member), /24 hours/);
+  await assert.rejects(finish(g1, aid, "vs_test", "verified"), /not found/);
+  await assert.rejects(
+    finish(member, aid, "vs_other", "verified"),
+    /not found/,
+  );
+  await assert.rejects(
+    finish(member, aid, "vs_test", "verified", other),
+    /Active member/,
+  );
+  for (let i = 0; i < 2; i++)
+    assert.equal(await finish(member, aid, "vs_test", "verified"), "verified");
+  assert.equal(await rpc("member_identity_current", org, member), false);
+  const row = await one(
+    "select id,method,state from member_identity_reviews where provider_session='vs_test'",
+  );
+  assert.equal(row.state, "pending");
+  assert.equal(row.method, "ninja");
+  await assert.rejects(submit(loan), /identity verification/);
+  await identity(owner, "owner", "retry", row.id);
+  const secondCheck = await bind(g1, "vs_second");
+  await query("update members set last_name='Changed' where id=$1", g1);
+  await assert.rejects(
+    finish(g1, secondCheck, "vs_second", "verified"),
+    /no longer/,
+  );
+  const reviewCheck = await bind(g2, "vs_third");
+  await finish(g2, reviewCheck, "vs_third", "review");
+  const manual = await one(
+    "select id,method from member_identity_reviews where provider_session='vs_third'",
+  );
+  assert.equal(manual.method, "ninja_review");
+  await identity(owner, "owner", "retry", manual.id);
+  await query(
+    "update ninja_member_attempts set started_at=now()-interval '2 days'",
+  );
+  await query("update members set last_name='Bond' where id=$1",g1);
+  const failed = await bind(g1, "vs_fourth");
+  await finish(g1, failed, "vs_fourth", "failed");
+  assert.equal(
+    (
+      await query(
+        "select id from member_identity_reviews where provider_session='vs_fourth'",
+      )
+    ).length,
+    0,
+  );
+  await query(
+    "insert into ninja_member_attempts(organization_id,member_id,flow_id,state) select $1,$2,'vf_test','failed' from generate_series(1,9)",
+    org,
+    g1,
+  );
+  await assert.rejects(start(member), /daily limit/);
   const request = await identity(member, "member", "request");
   assert.equal(await identity(member, "member", "request"), request);
   await assert.rejects(
