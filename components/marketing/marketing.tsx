@@ -1,4 +1,5 @@
 "use client";
+import { PopupCard, actionStyle } from "./popup-card";
 import { Contacts } from "./contacts";
 import { newsletterImage } from "@/lib/newsletter-image";
 import { logoUrl, contact } from "@/lib/email-brand";
@@ -64,7 +65,7 @@ const blank = (kind: Campaign["kind"]): Campaign => ({
   kind,
   title: "",
   body: "",
-  audience: "all",
+  audience: kind === "popup" ? "public" : "all",
   starts_at: new Date().toISOString(),
   ends_at: new Date(Date.now() + 7 * 86400000).toISOString(),
   config: {
@@ -74,13 +75,26 @@ const blank = (kind: Campaign["kind"]): Campaign => ({
     purpose: "all",
     code: "",
     cta: "plans",
+    ...(kind === "popup"
+      ? {
+          delay: 2,
+          duration: 0,
+          frequency: "session" as const,
+          placement: "home" as const,
+          highlights: [],
+        }
+      : {}),
   },
 });
 function audienceName(c: Campaign) {
   if (c.audience === "public")
     return ["newsletter", "update"].includes(c.kind)
       ? "Website subscribers"
-      : "Public homepage";
+      : c.kind === "popup" && c.config.placement === "both"
+        ? "Home and contact pages"
+        : c.kind === "popup" && c.config.placement === "contact"
+          ? "Contact page"
+          : "Public homepage";
   if (c.audience === "all" && c.config.includeWebsite)
     return "Website and cooperative subscribers";
   return c.audience === "all" && ["newsletter", "update"].includes(c.kind)
@@ -99,8 +113,10 @@ function discount(c: Campaign) {
     (c.config.code || "Automatic")
   );
 }
-export function Marketing() {
-  const [tab, choose] = useState(0),
+export function Marketing({
+  popupsOnly = false,
+}: { popupsOnly?: boolean } = {}) {
+  const [tab, choose] = useState(popupsOnly ? 3 : 0),
     [busy, wait] = useState(false),
     [draft, edit] = useState<Campaign | null>(null),
     [prompt, ask] = useState<{
@@ -114,7 +130,9 @@ export function Marketing() {
     return r.json();
   });
   const campaigns: Campaign[] = data?.campaigns || [],
-    rows = campaigns.filter((c) => groups[tab].includes(c.kind));
+    rows = campaigns.filter((c) =>
+      popupsOnly ? c.kind === "popup" : groups[tab].includes(c.kind),
+    );
   async function run(action: string, c?: Campaign, value?: boolean) {
     wait(true);
     try {
@@ -195,34 +213,40 @@ export function Marketing() {
             Communications
           </p>
           <h1 className="text-3xl font-semibold tracking-tight">
-            Email & promotions
+            {popupsOnly ? "Website popups" : "Email & promotions"}
           </h1>
         </div>
         {tab !== 1 && tab !== 4 && (
-          <Button disabled={!data} onClick={() => edit(blank(groups[tab][0]))}>
+          <Button
+            disabled={!data}
+            onClick={() => edit(blank(popupsOnly ? "popup" : groups[tab][0]))}
+          >
             <Plus size={16} />
-            Create {["campaign", "", "discount", "advert"][tab]}
+            Create{" "}
+            {popupsOnly ? "popup" : ["campaign", "", "discount", "advert"][tab]}
           </Button>
         )}
       </header>
-      <nav className="flex flex-wrap gap-1 border-b">
-        {[Mail, CalendarDays, Tag, PanelsTopLeft, Users].map((Icon, i) => (
-          <button
-            key={i}
-            onClick={() => choose(i)}
-            aria-pressed={tab === i}
-            className="flex items-center gap-2 border-b-2 border-transparent px-3 py-3 text-sm font-medium text-slate-600 hover:bg-blue-50 aria-pressed:border-blue-700 aria-pressed:text-blue-700"
-          >
-            <Icon size={16} />
-            {tabs[i]}
-            {i === 4 && data?.enquiries > 0 && (
-              <span className="rounded-full bg-blue-100 px-2 text-xs text-blue-800">
-                {data.enquiries}
-              </span>
-            )}
-          </button>
-        ))}
-      </nav>
+      {!popupsOnly && (
+        <nav className="flex flex-wrap gap-1 border-b">
+          {[Mail, CalendarDays, Tag, PanelsTopLeft, Users].map((Icon, i) => (
+            <button
+              key={i}
+              onClick={() => choose(i)}
+              aria-pressed={tab === i}
+              className="flex items-center gap-2 border-b-2 border-transparent px-3 py-3 text-sm font-medium text-slate-600 hover:bg-blue-50 aria-pressed:border-blue-700 aria-pressed:text-blue-700"
+            >
+              <Icon size={16} />
+              {tabs[i]}
+              {i === 4 && data?.enquiries > 0 && (
+                <span className="rounded-full bg-blue-100 px-2 text-xs text-blue-800">
+                  {data.enquiries}
+                </span>
+              )}
+            </button>
+          ))}
+        </nav>
+      )}
       {error ? (
         <Button onClick={() => mutate()}>
           Could not open campaigns · Retry
@@ -311,7 +335,7 @@ export function Marketing() {
                     "Send batch reaches up to 40 recipients at a time. Each issue goes once to each address subscribed by the start time."
                   : tab === 2
                     ? "The largest eligible automatic discount applies. A promotion code replaces automatic pricing. Discounts apply to new quotes only."
-                    : "Choose a homepage or cooperative dashboard audience. Dismissed adverts stay hidden on that browser."}
+                    : "Schedule a message for website visitors or cooperative dashboards. Only one popup appears per page visit. The latest eligible campaign takes priority."}
               </p>
               <div className="divide-y rounded-2xl border bg-white shadow-sm">
                 {!rows.length && (
@@ -357,6 +381,17 @@ export function Marketing() {
                         </p>
                         <p className="mt-2 text-xs text-slate-500">
                           {date(c.starts_at)} – {date(c.ends_at)} WAT
+                          {c.kind === "popup" && (
+                            <span className="block mt-1">
+                              {c.config.delay
+                                ? "Opens after " + c.config.delay + "s"
+                                : "Opens immediately"}{" "}
+                              ·{" "}
+                              {c.config.duration
+                                ? "Closes after " + c.config.duration + "s"
+                                : "Manual close"}
+                            </span>
+                          )}
                         </p>
                       </div>
                       <div className="flex flex-wrap gap-2">
@@ -366,12 +401,43 @@ export function Marketing() {
                           onClick={() =>
                             edit({
                               ...c,
-                              config: { ...blank(c.kind).config, ...c.config },
+                              config: {
+                                ...blank(c.kind).config,
+                                ...c.config,
+                                ...(c.kind === "popup"
+                                  ? {
+                                      frequency: c.config.frequency ?? "once",
+                                      delay: c.config.delay ?? 0,
+                                    }
+                                  : {}),
+                              },
                             })
                           }
                         >
                           {c.launched ? "View" : "Edit"}
                         </Button>
+                        {c.kind === "popup" && c.launched && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() =>
+                              edit({
+                                ...blank("popup"),
+                                title: c.title,
+                                body: c.body,
+                                audience: c.audience,
+                                config: {
+                                  ...blank("popup").config,
+                                  ...c.config,
+                                  frequency: c.config.frequency ?? "once",
+                                  delay: c.config.delay ?? 0,
+                                },
+                              })
+                            }
+                          >
+                            Duplicate
+                          </Button>
+                        )}
                         {tab === 0 && state === "Active" && (
                           <Button
                             size="sm"
@@ -445,6 +511,7 @@ export function Marketing() {
                   <label>
                     Format
                     <select
+                      disabled={popupsOnly}
                       value={draft.kind}
                       onChange={(e) =>
                         patch({ kind: e.target.value as Campaign["kind"] })
@@ -488,7 +555,11 @@ export function Marketing() {
                           </>
                         )}
                         {tab === 3 && (
-                          <option value="public">Public homepage</option>
+                          <option value="public">
+                            {draft.kind === "popup"
+                              ? "Public website"
+                              : "Public homepage"}
+                          </option>
                         )}
                         {Object.entries(audiences).map(([v, n]) => (
                           <option key={v} value={v}>
@@ -595,11 +666,13 @@ export function Marketing() {
                       />
                     </label>
                   )}
-                  {tab === 0 && (
+                  {(tab === 0 || draft.kind === "popup") && (
                     <div className="space-y-3 rounded-xl border border-dashed bg-slate-50 p-4 sm:col-span-2">
                       {!draft.launched && (
                         <label>
-                          Newsletter image (optional)
+                          {draft.kind === "popup"
+                            ? "Popup image (optional)"
+                            : "Newsletter image (optional)"}
                           <span className="text-xs leading-5 text-slate-500">
                             JPG, PNG or WebP up to 3 MB. Upload only artwork
                             suitable for public sharing.
@@ -643,6 +716,107 @@ export function Marketing() {
                       )}
                     </div>
                   )}
+                  {draft.kind === "popup" && (
+                    <>
+                      <div className="grid gap-2 sm:col-span-2">
+                        <p className="font-medium">
+                          Feature highlights{" "}
+                          <span className="text-xs font-normal text-slate-500">
+                            Optional · up to three
+                          </span>
+                        </p>
+                        {[0, 1, 2].map((i) => (
+                          <input
+                            key={i}
+                            aria-label={"Highlight " + (i + 1)}
+                            placeholder={"Highlight " + (i + 1)}
+                            maxLength={80}
+                            value={draft.config.highlights?.[i] || ""}
+                            onChange={(e) =>
+                              option({
+                                highlights: [0, 1, 2].map((j) =>
+                                  j === i
+                                    ? e.target.value
+                                    : draft.config.highlights?.[j] || "",
+                                ),
+                              })
+                            }
+                          />
+                        ))}
+                      </div>
+                      {draft.audience === "public" && (
+                        <label>
+                          Show on
+                          <select
+                            value={draft.config.placement || "home"}
+                            onChange={(e) =>
+                              option({
+                                placement: e.target
+                                  .value as Campaign["config"]["placement"],
+                              })
+                            }
+                          >
+                            <option value="home">Homepage</option>
+                            <option value="contact">Contact page</option>
+                            <option value="both">
+                              Homepage and contact page
+                            </option>
+                          </select>
+                        </label>
+                      )}
+                      <label>
+                        Show frequency
+                        <select
+                          value={draft.config.frequency || "once"}
+                          onChange={(e) =>
+                            option({
+                              frequency: e.target
+                                .value as Campaign["config"]["frequency"],
+                            })
+                          }
+                        >
+                          <option value="once">Once per browser</option>
+                          <option value="session">Once per tab session</option>
+                          <option value="daily">Once every 24 hours</option>
+                          <option value="page">Every page visit</option>
+                        </select>
+                      </label>
+                      <label>
+                        Delay after page load (seconds)
+                        <input
+                          type="number"
+                          min={0}
+                          max={120}
+                          step={1}
+                          required
+                          value={draft.config.delay ?? 0}
+                          onChange={(e) =>
+                            option({ delay: e.target.valueAsNumber })
+                          }
+                        />
+                        <span className="text-xs text-slate-500">
+                          0 opens immediately · up to 120 seconds
+                        </span>
+                      </label>
+                      <label>
+                        Auto-close (seconds)
+                        <input
+                          type="number"
+                          min={0}
+                          max={300}
+                          step={1}
+                          required
+                          value={draft.config.duration ?? 0}
+                          onChange={(e) =>
+                            option({ duration: e.target.valueAsNumber })
+                          }
+                        />
+                        <span className="text-xs text-slate-500">
+                          0 keeps it open · otherwise 5–300 seconds
+                        </span>
+                      </label>
+                    </>
+                  )}
                   {tab === 3 && (
                     <label className="sm:col-span-2">
                       Action
@@ -671,30 +845,51 @@ export function Marketing() {
                     <p className="mb-3 text-xs font-medium uppercase tracking-widest text-blue-800">
                       Preview · CoovantaOS
                     </p>
-                    {tab === 0 && (
-                      <img
-                        className="mb-4 w-36 rounded bg-white"
-                        src={logoUrl}
-                        alt="CoovantaOS"
-                      />
-                    )}
-                    <strong>{draft.title || "Your title"}</strong>
-                    {tab === 0 && draft.config.image && (
-                      <img
-                        className="mt-3 w-full rounded-lg"
-                        src={newsletterImage(draft.config.image)}
-                        alt={draft.config.alt || "Newsletter preview"}
-                      />
-                    )}
-                    <p className="mt-2 whitespace-pre-wrap leading-relaxed">
-                      {tab === 2
-                        ? discount(draft)
-                        : draft.body || "Your message"}
-                    </p>
-                    {tab === 0 && (
-                      <small className="mt-3 block">
-                        {contact} · Unsubscribe
-                      </small>
+                    {draft.kind === "popup" ? (
+                      <div className="mx-auto max-w-md overflow-hidden rounded-2xl shadow-sm">
+                        <PopupCard
+                          options={draft.config}
+                          title={draft.title || "Your title"}
+                          message={draft.body || "Your message"}
+                          action={
+                            draft.config.cta !== "none" && (
+                              <span className={actionStyle}>
+                                {draft.config.cta === "contact"
+                                  ? "Contact us"
+                                  : "View plans"}
+                              </span>
+                            )
+                          }
+                        />
+                      </div>
+                    ) : (
+                      <>
+                        {tab === 0 && (
+                          <img
+                            className="mb-4 w-36 rounded bg-white"
+                            src={logoUrl}
+                            alt="CoovantaOS"
+                          />
+                        )}
+                        <strong>{draft.title || "Your title"}</strong>
+                        {tab === 0 && draft.config.image && (
+                          <img
+                            className="mt-3 w-full rounded-lg"
+                            src={newsletterImage(draft.config.image)}
+                            alt={draft.config.alt || "Newsletter preview"}
+                          />
+                        )}
+                        <p className="mt-2 whitespace-pre-wrap leading-relaxed">
+                          {tab === 2
+                            ? discount(draft)
+                            : draft.body || "Your message"}
+                        </p>
+                        {tab === 0 && (
+                          <small className="mt-3 block">
+                            {contact} · Unsubscribe
+                          </small>
+                        )}
+                      </>
                     )}
                   </div>
                   {!draft.launched && (
@@ -735,6 +930,12 @@ export function Marketing() {
           <DialogDescription>
             {prompt?.c?.title ||
               "This changes reminder delivery for all eligible cooperatives."}{" "}
+            {action === "activate" && prompt?.c?.kind === "popup" && (
+              <span className="block mt-2">
+                {audienceName(prompt.c)} · {date(prompt.c.starts_at)} –{" "}
+                {date(prompt.c.ends_at)} WAT
+              </span>
+            )}
             {action === "delete" &&
               " This removes the campaign and stops future delivery. Messages already sent or in progress cannot be recalled."}
             {action === "send" &&

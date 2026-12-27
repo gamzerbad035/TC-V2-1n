@@ -1,3 +1,4 @@
+import { popupOptions, type PopupOptions } from "./popup";
 import type { PlanPrices, PaidPlan } from "./plan-prices";
 import { isNewsletterImage } from "./newsletter-image";
 import {
@@ -19,15 +20,13 @@ export type Campaign = {
   audience: string;
   starts_at: string;
   ends_at: string;
-  config: {
+  config: PopupOptions & {
     unit: "percent" | "naira";
     value: number;
     code: string;
     purpose: string;
     plan: string;
     cta: string;
-    image?: string;
-    alt?: string;
     includeWebsite?: boolean;
   };
   active?: boolean;
@@ -119,7 +118,13 @@ export function campaignInput(v: Campaign, prices?: PlanPrices) {
   }
   if (body.length > 420 || !["plans", "contact", "none"].includes(config.cta))
     throw Error("Check the action and keep the advert under 421 characters.");
-  return { ...base, config: { cta: config.cta } };
+  return {
+    ...base,
+    config: {
+      cta: config.cta,
+      ...(kind === "popup" ? popupOptions(config) : {}),
+    },
+  };
 }
 export function matchesAudience(
   audience: string,
