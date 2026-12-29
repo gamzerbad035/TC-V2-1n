@@ -1,8 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { build } from "esbuild";
-import { PGlite } from "@electric-sql/pglite";
-import { readFileSync, readdirSync } from "node:fs";
 const root = new URL("../", import.meta.url).pathname;
 async function bundle(entry, mocks = {}) {
   const result = await build({
@@ -11,6 +9,8 @@ async function bundle(entry, mocks = {}) {
     write: false,
     platform: "node",
     format: "esm",
+    jsx: "automatic",
+    banner:{js:'import {createRequire} from "node:module"; const require = createRequire(process.cwd()+"/package.json");'},
     tsconfig: root + "tsconfig.json",
     plugins: [
       {
@@ -117,4 +117,30 @@ test("staff cannot initiate subscription checkout or authorise account generatio
   const banking=await bundle('export {POST} from "./app/api/cooperative/wallet/receiving-account/route"',mocks);
   assert.equal((await billing.POST(request({action:"checkout",invoiceId:"1"}))).status,403);
   assert.equal((await banking.POST(request({consent:true,useRegisteredDetails:true}))).status,403);
+});
+
+test("administrative overview opens read-only and signals a missing administrator", async()=>{
+  const {render}=await bundle(`
+    import Page from "./app/auth/super_admin/organizations/[id]/page";
+    import {renderToStaticMarkup} from "react-dom/server";
+    export async function render(){
+      return renderToStaticMarkup(await Page({params:Promise.resolve({id:"12345678-1234-4123-8123-123456789abc"})}));
+    }`,{
+    "next/navigation":"export const notFound=()=>{throw Error('unknown fixture')}, useRouter=()=>({})",
+    "@/lib/console/page-access":"export const requirePlatformActor=async()=>({user:{}})",
+    "@/components/owner/owner-nav":"export const OwnerNav=()=>null",
+    "@/components/shared/navigation-link":"export default function Link({children}){return children}",
+    "@/components/owner/cooperative-profile-editor":"export const CooperativeProfileEditor=()=> 'PROFILE_INPUT'",
+    "@/components/owner/cooperative-payment-editor":"export const CooperativePaymentEditor=()=> 'PAYMENT_INPUT'",
+    "@/components/owner/cac-review":"export const CacReview=()=>null",
+    "@/lib/supabase/server":`export function createAdminClient(){return {from:table=>{
+      const data=table==="organizations"?{id:"org",name:"Unity Society",cooperative_id:"COOP1",portal_subdomain:"unity",status:"pending"}:null;
+      const q={select:()=>q,eq:()=>q,maybeSingle:async()=>({data}),count:0};
+      return q;
+    }}}`,
+  });
+  const html=await render();
+  for(const word of ["Unity Society","No active administrator","Overview","Registration","Portal","Payments","Account support"])
+    assert.ok(html.includes(word),word);
+  assert.doesNotMatch(html,/portal-address|PROFILE_INPUT|PAYMENT_INPUT|<input/);
 });
