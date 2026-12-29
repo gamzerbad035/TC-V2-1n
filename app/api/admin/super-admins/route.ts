@@ -1,79 +1,40 @@
 import { validPassword, normalizeEmail } from "@/lib/auth-input";
-import { recordAdminEvent } from "@/lib/console/server";
+import { platformActor, recordAdminEvent } from "@/lib/console/server";
 import { sendAdminInvitation } from "@/lib/admin-invitation";
 import { type NextRequest, NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
+import { removeOrphanedAuthUser } from "@/lib/remove-orphaned-auth-user";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { sendEmail, emailTemplates } from "@/lib/email";
 
 export async function GET(request: NextRequest) {
   try {
-    const supabase = await createClient();
-
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    if (!user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    // Verify super admin status
-    const { data: superAdmin } = await supabase
-      .from("super_admins")
-      .select("*")
-      .eq("user_id", user.id)
-      .single();
-
-    if (!superAdmin) {
-      return NextResponse.json(
-        { error: "Administrative access is required." },
-        { status: 403 },
-      );
-    }
-
+    if (!(await platformActor())) return NextResponse.json({error:"Platform administrator with MFA required."},{status:403});
+    const supabase = createAdminClient();
     // Get all super admins
     const { data: superAdmins, error } = await supabase
       .from("super_admins")
-      .select("*")
+      .select("id,user_id,full_name,email,phone,status,created_at")
+      .eq("role","super_admin")
       .order("created_at", { ascending: false });
 
     if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 });
+      return NextResponse.json({ error: "Administrative accounts are unavailable. Please retry." }, { status: 500 });
     }
 
-    return NextResponse.json({ superAdmins });
+    return NextResponse.json({ superAdmins },{headers:{"Cache-Control":"private, no-store"}});
   } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ error: "Administrative accounts are unavailable. Please retry." }, { status: 500 });
   }
 }
 
 export async function POST(request: NextRequest) {
   try {
-    const supabase = await createClient();
-    const adminClient = createAdminClient();
+    const actor=await platformActor();
+    if(!actor) return NextResponse.json({error:"Platform administrator with MFA required."},{status:403});
+    const user=actor.user;
+    const adminClient=createAdminClient();
+    const supabase=adminClient;
 
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    if (!user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    // Verify super admin status
-    const { data: currentSuperAdmin } = await supabase
-      .from("super_admins")
-      .select("*")
-      .eq("user_id", user.id)
-      .single();
-
-    if (!currentSuperAdmin) {
-      return NextResponse.json(
-        { error: "Administrative access is required." },
-        { status: 403 },
-      );
-    }
-
-    const { full_name, email, phone, password, permissions } =
+    const { full_name, email, phone, password } =
       await request.json();
 
     if (!full_name || !email || !password) {
@@ -84,10 +45,10 @@ export async function POST(request: NextRequest) {
     }
 
     if (
-      !normalizeEmail(email) ||
+      typeof email !== "string" || typeof password !== "string" || !normalizeEmail(email) ||
       !validPassword(password) ||
       typeof full_name !== "string" ||
-      full_name.trim().length > 120
+      !full_name.trim() || full_name.trim().length > 120
     )
       return NextResponse.json(
         {
@@ -97,12 +58,13 @@ export async function POST(request: NextRequest) {
         { status: 400 },
       );
     // Check if email already exists
-    const { data: existingAdmin } = await supabase
+    const { data: existingAdmin, error: checkError } = await supabase
       .from("super_admins")
       .select("id")
       .eq("email", email.toLowerCase())
       .maybeSingle();
 
+    if(checkError)throw checkError;
     if (existingAdmin) {
       return NextResponse.json(
         { error: "An administrative account already uses this email address." },
@@ -139,7 +101,7 @@ export async function POST(request: NextRequest) {
         phone: phone || null,
         role: "super_admin",
         status: "active",
-        permissions: permissions || {
+        permissions: {
           manage_cooperatives: true,
           manage_subscriptions: true,
           view_reports: true,
@@ -189,35 +151,17 @@ export async function POST(request: NextRequest) {
     });
   } catch (error: any) {
     console.error("[v0] Error creating administrative account:", error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ error: "Administrative accounts are unavailable. Please retry." }, { status: 500 });
   }
 }
 
 export async function DELETE(request: NextRequest) {
   try {
-    const supabase = await createClient();
-    const adminClient = createAdminClient();
-
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    if (!user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    // Verify super admin status
-    const { data: currentSuperAdmin } = await supabase
-      .from("super_admins")
-      .select("*")
-      .eq("user_id", user.id)
-      .single();
-
-    if (!currentSuperAdmin) {
-      return NextResponse.json(
-        { error: "Administrative access is required." },
-        { status: 403 },
-      );
-    }
+    const actor=await platformActor();
+    if(!actor) return NextResponse.json({error:"Platform administrator with MFA required."},{status:403});
+    const user=actor.user;
+    const adminClient=createAdminClient();
+    const supabase=adminClient;
 
     const { searchParams } = new URL(request.url);
     const adminId = searchParams.get("id");
@@ -232,7 +176,8 @@ export async function DELETE(request: NextRequest) {
     // Get the super admin to delete
     const { data: adminToDelete } = await supabase
       .from("super_admins")
-      .select("*")
+      .select("id,user_id")
+      .eq("role","super_admin")
       .eq("id", adminId)
       .single();
 
@@ -261,9 +206,10 @@ export async function DELETE(request: NextRequest) {
       return NextResponse.json({ error: deleteError.message }, { status: 500 });
     }
 
-    // Optionally delete the auth user as well
+    let cleanupPending = false;
     if (adminToDelete.user_id) {
-      await adminClient.auth.admin.deleteUser(adminToDelete.user_id);
+      try { await removeOrphanedAuthUser(adminToDelete.user_id); }
+      catch { cleanupPending = true; }
     }
 
     await recordAdminEvent(
@@ -276,14 +222,14 @@ export async function DELETE(request: NextRequest) {
       },
       "administrator.removed",
       "success",
-      { administratorId: adminId },
+      { administratorId: adminId, cleanupPending },
     );
     return NextResponse.json({
       success: true,
-      message: "Administrative account deleted.",
+      message: cleanupPending ? "Administrative access removed. Support must complete sign-in cleanup." : "Administrative access removed.",
     });
   } catch (error: any) {
     console.error("[v0] Error deleting administrative account:", error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ error: "Administrative accounts are unavailable. Please retry." }, { status: 500 });
   }
 }

@@ -42,6 +42,8 @@ export async function POST(
         { error: "Cooperative not found" },
         { status: 404 },
       );
+    if(!["configure","retry"].includes(body.action))
+      return NextResponse.json({error:"Choose a payment action."},{status:400});
     if (body.action !== "retry") {
       const { public_key, secret_key, is_enabled } = body;
       if (
@@ -73,7 +75,7 @@ export async function POST(
           .eq("organization_id", id)
           .maybeSingle();
         if (error) throw error;
-        if (account && (!account.mode || account.mode === secret.split("_")[1]))
+        if (account && (account.mode !== "test" || secret.split("_")[1] !== "live"))
           return NextResponse.json(
             {
               error:

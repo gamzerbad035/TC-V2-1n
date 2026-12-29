@@ -11,7 +11,6 @@ import {
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
@@ -24,30 +23,12 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import {
   Shield,
   UserPlus,
   Eye,
   EyeOff,
-  MoreHorizontal,
-  Trash2,
   CheckCircle,
   AlertCircle,
-  Mail,
-  Phone,
 } from "lucide-react";
 import useSWR, { mutate } from "swr";
 
@@ -88,6 +69,7 @@ export function SuperAdminManagement({
   const [showPassword, setShowPassword] = useState(false);
   const [success, setSuccess] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [removing,setRemoving]=useState(false);
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
 
   const [formData, setFormData] = useState({
@@ -167,6 +149,8 @@ export function SuperAdminManagement({
   };
 
   const handleDelete = async (adminId: string) => {
+    if(removing)return;
+    setRemoving(true);setError(null);setSuccess(null);
     try {
       const response = await fetch(`/api/admin/super-admins?id=${adminId}`, {
         method: "DELETE",
@@ -178,12 +162,12 @@ export function SuperAdminManagement({
         throw new Error(result.error || "Unable to delete the administrative account.");
       }
 
-      setSuccess("Administrative account deleted.");
+      setSuccess(result.message || "Administrative access removed.");
       setDeleteConfirmId(null);
       mutate("/api/admin/super-admins");
     } catch (err: any) {
       setError(err.message);
-    }
+    } finally {setRemoving(false);}
   };
 
   const generatePassword = () => {
@@ -208,22 +192,22 @@ export function SuperAdminManagement({
           <div>
             <CardTitle className="flex items-center gap-2">
               <Shield className="h-5 w-5" />
-              Administrative Accounts
+              Administrator access
             </CardTitle>
             <CardDescription>
-              Manage accounts with full access to the platform.
+              Full platform access · Authenticator MFA required
             </CardDescription>
           </div>
-          <Dialog open={showDialog} onOpenChange={setShowDialog}>
+          <Dialog open={showDialog} onOpenChange={v=>{if(!isCreating){setShowDialog(v);setError(null);setShowPassword(false);if(!v)setFormData(f=>({...f,password:""}));}}}>
             <DialogTrigger asChild>
               <Button>
                 <UserPlus className="mr-2 h-4 w-4" />
-                Create Account
+                Add administrator
               </Button>
             </DialogTrigger>
-            <DialogContent className="sm:max-w-[500px]">
+            <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-[500px]">
               <DialogHeader>
-                <DialogTitle>Create Administrative Account</DialogTitle>
+                <DialogTitle>Add an administrator</DialogTitle>
                 <DialogDescription>
                   This account will have full administrative access to CoovantaOS.
                 </DialogDescription>
@@ -317,11 +301,12 @@ export function SuperAdminManagement({
                   </p>
                 </div>
 
+                {error&&<p role="alert" className="text-sm text-red-700">{error}</p>}
                 <DialogFooter>
                   <Button
                     type="button"
                     variant="outline"
-                    onClick={() => setShowDialog(false)}
+                    disabled={isCreating} onClick={() => {setShowDialog(false);setShowPassword(false);setFormData(f=>({...f,password:""}));}}
                   >
                     Cancel
                   </Button>
@@ -353,106 +338,22 @@ export function SuperAdminManagement({
           </Alert>
         )}
 
-        <div className="rounded-md border">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Name</TableHead>
-                <TableHead>Email</TableHead>
-                <TableHead>Phone</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Created</TableHead>
-                <TableHead className="w-[80px]">Actions</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {isLoading ? (
-                <TableRow>
-                  <TableCell
-                    colSpan={6}
-                    className="text-center py-8 text-muted-foreground"
-                  >
-                    Loading administrative accounts…
-                  </TableCell>
-                </TableRow>
-              ) : superAdmins.length === 0 ? (
-                <TableRow>
-                  <TableCell
-                    colSpan={6}
-                    className="text-center py-8 text-muted-foreground"
-                  >
-                    No administrative accounts found.
-                  </TableCell>
-                </TableRow>
-              ) : (
-                superAdmins.map((admin) => (
-                  <TableRow key={admin.id}>
-                    <TableCell>
-                      <div className="flex items-center gap-2">
-                        <Shield className="h-4 w-4 text-primary" />
-                        <span className="font-medium">{admin.full_name}</span>
-                        {admin.user_id === currentUserId && (
-                          <Badge variant="secondary" className="text-xs">
-                            You
-                          </Badge>
-                        )}
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex items-center gap-1">
-                        <Mail className="h-3 w-3 text-muted-foreground" />
-                        {admin.email}
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      {admin.phone ? (
-                        <div className="flex items-center gap-1">
-                          <Phone className="h-3 w-3 text-muted-foreground" />
-                          {admin.phone}
-                        </div>
-                      ) : (
-                        <span className="text-muted-foreground">-</span>
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      <Badge
-                        variant={
-                          admin.status === "active" ? "default" : "secondary"
-                        }
-                      >
-                        {admin.status}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="text-muted-foreground">
-                      {new Date(admin.created_at).toLocaleDateString()}
-                    </TableCell>
-                    <TableCell>
-                      {admin.user_id !== currentUserId && (
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" size="icon">
-                              <MoreHorizontal className="h-4 w-4" />
-                            </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end">
-                            <DropdownMenuItem
-                              className="text-destructive"
-                              onClick={() => setDeleteConfirmId(admin.id)}
-                            >
-                              <Trash2 className="mr-2 h-4 w-4" />
-                              Delete
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      )}
-                    </TableCell>
-                  </TableRow>
-                ))
-              )}
-            </TableBody>
-          </Table>
-        </div>
-
+        {isLoading ? <p role="status">Loading administrators…</p> : !loadError && (
+          <ul className="divide-y">
+            {superAdmins.map(admin=><li key={admin.id} className="flex flex-wrap items-center gap-4 py-4">
+              <span className="grid size-10 shrink-0 place-items-center rounded-full bg-blue-50 text-sm font-semibold text-blue-800" aria-hidden>{admin.full_name.slice(0,1).toUpperCase()}</span>
+              <div className="min-w-0 flex-1 basis-48 text-sm [overflow-wrap:anywhere]">
+                <span className="font-semibold">{admin.full_name}</span>
+                {admin.user_id===currentUserId&&<Badge variant="secondary" className="ml-2">You</Badge>}
+                <p className="mt-1 text-slate-600">{admin.email}</p>
+                {admin.phone&&<p className="mt-1 text-xs text-slate-500">{admin.phone}</p>}
+              </div>
+              <p className="text-xs text-slate-600">Added {new Date(admin.created_at).toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"})}</p>
+              <Badge variant="secondary" className="capitalize">{admin.status}</Badge>
+              {admin.user_id!==currentUserId&&<Button variant="outline" size="sm" className="text-red-700" onClick={()=>{setError(null);setDeleteConfirmId(admin.id)}}>Remove access</Button>}
+            </li>)}
+          </ul>
+        )}
         {/* Delete Confirmation Dialog */}
         <Dialog
           open={!!deleteConfirmId}
@@ -460,12 +361,12 @@ export function SuperAdminManagement({
         >
           <DialogContent>
             <DialogHeader>
-              <DialogTitle>Confirm Deletion</DialogTitle>
+              <DialogTitle>Remove administrator access?</DialogTitle>
               <DialogDescription>
-                Permanently delete this administrative account? This action
-                cannot be undone.
+                This permanently removes platform access for {superAdmins.find(a=>a.id===deleteConfirmId)?.email}. Their sign-in is removed only if no other account uses it.
               </DialogDescription>
             </DialogHeader>
+            {error&&<p role="alert" className="text-sm text-red-700">{error}</p>}
             <DialogFooter>
               <Button
                 variant="outline"
@@ -474,10 +375,10 @@ export function SuperAdminManagement({
                 Cancel
               </Button>
               <Button
-                variant="destructive"
+                variant="destructive" disabled={removing}
                 onClick={() => deleteConfirmId && handleDelete(deleteConfirmId)}
               >
-                Delete Account
+                {removing?"Removing…":"Remove access"}
               </Button>
             </DialogFooter>
           </DialogContent>

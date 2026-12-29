@@ -46,6 +46,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Sign in required" }, { status: 401 });
   try {
     const body = await request.json();
+    if(!actor.isOwner) return NextResponse.json({error:"Only an owner can authorise receiving account setup."},{status:403});
     if (body.useRegisteredDetails === true) {
       if (body.consent !== true)
         return NextResponse.json(

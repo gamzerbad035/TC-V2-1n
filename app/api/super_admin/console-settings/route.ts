@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import {
   platformActor,
-  consoleSettings,
   recordAdminEvent,
 } from "@/lib/console/server";
 import { settingsInput } from "@/lib/console/policy";
@@ -13,13 +12,18 @@ export async function GET() {
       { status: 403 },
     );
   try {
+    const {data,error}=await createAdminClient().from("console_settings")
+      .select("platform_name,support_email,email_broadcasts_enabled,member_broadcasts_enabled,maintenance_notice,updated_at")
+      .eq("singleton",true).single();
+    if(error||!data)throw Error();
+    const {updated_at,...settings}=data;
     return NextResponse.json({
-      settings: await consoleSettings(),
+      settings, revision: updated_at,
       integrations: {
         email: !!process.env.RESEND_API_KEY,
         payments: !!process.env.PAYSTACK_SECRET_KEY,
       },
-    });
+    }, {headers:{"Cache-Control":"private, no-store"}});
   } catch {
     return NextResponse.json(
       { error: "Settings unavailable" },
@@ -35,13 +39,16 @@ export async function PUT(request: Request) {
       { status: 403 },
     );
   try {
-    const parsed = settingsInput.safeParse(await request.json());
+    const revision = request.headers.get("x-settings-revision");
+    if (!revision || !Number.isFinite(Date.parse(revision)))
+      return NextResponse.json({error:"Reload platform settings before saving."},{status:409});
+    const parsed = settingsInput.safeParse(await request.json().catch(()=>null));
     if (!parsed.success)
       return NextResponse.json(
         { error: parsed.error.issues[0]?.message },
         { status: 400 },
       );
-    const { error } = await createAdminClient()
+    const { data, error } = await createAdminClient()
       .from("console_settings")
       .update({
         ...parsed.data,
@@ -49,13 +56,15 @@ export async function PUT(request: Request) {
         updated_at: new Date().toISOString(),
       })
       .eq("singleton", true)
-      .select("singleton")
-      .single();
+      .eq("updated_at",revision)
+      .select("updated_at")
+      .maybeSingle();
     if (error) throw error;
+    if (!data) return NextResponse.json({error:"Another administrator changed settings. Reload the latest version to review their changes."},{status:409});
     await recordAdminEvent(request, actor, "settings.updated", "success", {
       fields: Object.keys(parsed.data),
     });
-    return NextResponse.json({ success: true });
+    return NextResponse.json({ success: true, revision: data.updated_at, settings: parsed.data });
   } catch {
     return NextResponse.json(
       { error: "Unable to save settings" },

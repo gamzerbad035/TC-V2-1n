@@ -44,6 +44,7 @@ export async function verifiedPlatformActor(
       .select("id,full_name")
       .eq("user_id", user.id)
       .eq("status", "active")
+      .eq("role", "super_admin")
       .maybeSingle(),
     client.auth.mfa.getAuthenticatorAssuranceLevel(),
   ]);
