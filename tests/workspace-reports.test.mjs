@@ -196,6 +196,15 @@ test("test wallets use net deposits and both savings ledgers, excluding operatin
   const summary = r.summary(data, r.period("2026-12-01", "2026-12-01"));
   assert.equal(summary.stats.deposits, 98.87);
   assert.equal(summary.stats.completed, 4);
+  assert.equal(summary.savingsIn, 20);
+  assert.equal(summary.savingsOut, 1.01);
+  assert.equal(summary.trend[0].saved, 20);
+  assert.equal(summary.trend[0].released, 1.01);
+  assert.equal(summary.trend[0].applications, 1);
+  assert.equal(summary.weekdays.find(d=>d.name==="Tue").count,4);
+  const exported=r.exportRows(data, r.period("2026-12-01","2026-12-01"), "summary");
+  assert.deepEqual(exported.find(row=>row[0]==="2026-12-01"),["2026-12-01",98.87,0,20,1.01,1,1,1]);
+  assert.equal(exported.find(row=>row[0]==="Net savings movement (NGN)")[1],18.99);
   assert.equal(summary.stats.outstanding, 99);
   assert.equal(summary.trend[0].registrations, 1);
   assert.equal(r.summary(data, r.period("", "2026-11-30")).stats.deposits, 0);
@@ -213,6 +222,26 @@ test("live entries use actual wallet ownership, ignore pending/failed payments a
   assert.ok(s.access.every((t) => !t.startsWith("test_")));
   s.offline = true;
   await assert.rejects(() => r.loadRecords("ours"), /unavailable/);
+});
+test("only completed savings actions on the member wallet appear on the charts", async () => {
+  const s=setup();
+  s.mode="live";
+  const tx={...base,wallet_id:"w",transaction_type:"transfer",savings_action:"savings_deposit",amount:12.34};
+  s.tables.transactions.push(
+    {...tx,id:"5"},
+    {...tx,id:"6",savings_action:null},
+    {...tx,id:"7",transaction_type:"contribution",programme_action:"withdraw",amount:4.01},
+    {...tx,id:"8",wallet_id:"cw"},
+    {...tx,id:"9",status:"pending"},
+    {...tx,id:"a",status:"failed"},
+    {...tx,id:"b",transaction_type:"savings_deposit",amount:0.01},
+  );
+  const data=await r.loadRecords("ours");
+  const result=r.summary(data,r.period("2026-12-01","2026-12-01"));
+  assert.equal(result.savingsIn,12.35);
+  assert.equal(result.savingsOut,4.01);
+  assert.equal(result.stats.deposits,12);
+  assert.equal(result.stats.completed,5);
 });
 test("exports require an active owner and plan, validate dates and mode, and fail closed", async () => {
   const s = setup(),

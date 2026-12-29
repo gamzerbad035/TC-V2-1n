@@ -41,7 +41,8 @@ export function exportRows(source: Records, p: Period, type: string) {
   const directory = new Map(source.members.map((m) => [m.id, m]));
   const rows: Cell[][] = [];
   if (type === "summary" || type === "report") {
-    const s = summary(source, p).stats;
+    const report = summary(source, p);
+    const s = report.stats;
     rows.push(
       ["Metric", "Value"],
       ["Wallet mode", mode],
@@ -55,6 +56,19 @@ export function exportRows(source: Records, p: Period, type: string) {
       ["Outstanding now on these loans (NGN)", s.outstanding],
       ["Completed member wallet entries", s.completed],
       ["Pending member wallet entries", s.pending],
+      ["Savings added (NGN)", report.savingsIn],
+      ["Savings released (NGN)", report.savingsOut],
+      ["Net savings movement (NGN)", (Math.round(report.savingsIn*100)-Math.round(report.savingsOut*100))/100],
+      ["Loan applications", report.applications],
+      [],
+      ["Period (WAT)", "Deposits (NGN)", "Repayments (NGN)", "Savings added (NGN)", "Savings released (NGN)", "Registrations", "Cumulative registrations in range", "Loan applications"],
+      ...report.trend.map(r => [r.date, r.deposits, r.repayments, r.saved, r.released, r.registrations, r.registrationsToDate, r.applications]),
+      [],
+      ["Current open loan status", "Loan count", "Outstanding now (NGN)"],
+      ...report.exposure.map(r => [r.status, r.count, r.amount]),
+      [],
+      ["Weekday (WAT)", "Completed member entries"],
+      ...report.weekdays.map(r => [r.name, r.count]),
     );
   }
   if (type === "members" || type === "report") {
@@ -124,6 +138,7 @@ export function exportRows(source: Records, p: Period, type: string) {
       "Wallet",
       "Type",
       "Direction",
+      "Savings action",
       "Amount (NGN)",
       "Status",
       "Wallet mode",
@@ -139,6 +154,7 @@ export function exportRows(source: Records, p: Period, type: string) {
           e.scope,
           e.type,
           e.direction,
+          e.savings,
           e.amount,
           e.status,
           mode,

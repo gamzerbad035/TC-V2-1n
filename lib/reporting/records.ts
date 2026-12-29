@@ -7,6 +7,7 @@ export type Entry = {
   status: string;
   amount: number;
   direction: string;
+  savings?: "deposit" | "withdraw";
   scope: "member" | "operating" | "other";
   code: string;
   name: string;
@@ -93,7 +94,27 @@ export function filterRecords(source: Records, p: Period): Records {
     entries: source.entries.filter((r) => within(r.date, p)),
   };
 }
-export function summary(data: Records, p: Period) {
+const oneDay = 86400000;
+export function previousPeriod(p: Period, today: string): Period | null {
+  if (!p.from) return null;
+  const first = Date.parse(p.from);
+  const days = (Date.parse(p.to || today) - first) / oneDay + 1;
+  if (days <= 0 || first - days * oneDay < Date.parse("1900-01-01")) return null;
+  const iso = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+  return { from: iso(first - days * oneDay), to: iso(first - oneDay) };
+}
+
+export function presets(today: string) {
+  const from = (days: number) => new Date(Date.parse(today) - (days - 1) * oneDay).toISOString().slice(0, 10);
+  return [
+    { label: "30 days", from: from(30), to: today },
+    { label: "90 days", from: from(90), to: today },
+    { label: "This year", from: today.slice(0, 4) + "-01-01", to: today },
+    { label: "All time", from: "", to: "" },
+  ];
+}
+
+export function summary(data: Records, p: Period, today = day(Date.now())) {
   const { members, loans, entries } = filterRecords(data, p);
   const posted = entries.filter(
     (r) => r.scope === "member" && r.status === "completed",
@@ -113,14 +134,38 @@ export function summary(data: Records, p: Period) {
       (e) => e.scope === "member" && e.status === "pending",
     ).length,
   };
+  const earlier = previousPeriod(p, today);
+  let previous = null;
+  if (earlier) {
+    const prior = data.entries.filter(e =>
+      e.scope === "member" && e.status === "completed" && within(e.date, earlier));
+    previous = {
+      ...earlier,
+      deposits: total(prior.filter(e => e.type === "deposit"), e => e.amount),
+      repayments: total(prior.filter(e => e.type === "loan_repayment"), e => e.amount),
+      registrations: data.members.filter(m => within(m.created_at, earlier)).length,
+    };
+  }
+  const exposure = ["active", "disbursed", "overdue", "defaulted"].map(status => {
+    const rows = open.filter(l => l.status === status);
+    return { status, count: rows.length, amount: total(rows, l => l.balance) };
+  }).filter(r => r.count > 0).sort((a,b) => b.amount - a.amount);
+  const savingsIn = total(posted.filter(r => r.savings === "deposit"), r => r.amount);
+  const savingsOut = total(posted.filter(r => r.savings === "withdraw"), r => r.amount);
+  const weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map(name => ({ name, count: 0 }));
+  for (const entry of posted) {
+    const weekday = new Date(day(entry.date)).getUTCDay();
+    weekdays[(weekday + 6) % 7].count++;
+  }
   // Choose a readable interval even when one registration predates the current year.
   const dates = [
     ...members.map((m) => day(m.created_at)),
+    ...loans.map((l) => day(l.created_at)),
     ...posted.map((r) => day(r.date)),
   ];
   const start =
-    p.from || dates.reduce((x, y) => (x < y ? x : y), p.to || day(Date.now()));
-  const end = p.to || day(Date.now());
+    p.from || dates.reduce((x, y) => (x < y ? x : y), p.to || today);
+  const end = p.to || today;
   const span = (Date.parse(end) - Date.parse(start)) / 86400000;
   const length = span > 731 ? 4 : span > 31 ? 7 : 10;
   const buckets = new Map<
@@ -130,6 +175,9 @@ export function summary(data: Records, p: Period) {
       deposits: number;
       repayments: number;
       registrations: number;
+      applications: number;
+      saved: number;
+      released: number;
     }
   >();
   function bucket(date: string) {
@@ -140,6 +188,9 @@ export function summary(data: Records, p: Period) {
         deposits: 0,
         repayments: 0,
         registrations: 0,
+        applications: 0,
+        saved: 0,
+        released: 0,
       });
     return buckets.get(key)!;
   }
@@ -154,10 +205,19 @@ export function summary(data: Records, p: Period) {
   for (const r of deposits) bucket(day(r.date)).deposits += kobo(r.amount);
   for (const r of repayments) bucket(day(r.date)).repayments += kobo(r.amount);
   for (const m of members) bucket(day(m.created_at)).registrations++;
+  for (const loan of loans) bucket(day(loan.created_at)).applications++;
+  for (const entry of posted) {
+    if (entry.savings === "deposit") bucket(day(entry.date)).saved += kobo(entry.amount);
+    if (entry.savings === "withdraw") bucket(day(entry.date)).released += kobo(entry.amount);
+  }
+  let registrationsToDate = 0;
   const trend = Array.from(buckets.values())
     .sort((a, b) => a.date.localeCompare(b.date))
     .map((r) => ({
       ...r,
+      saved: r.saved / 100,
+      released: r.released / 100,
+      registrationsToDate: (registrationsToDate += r.registrations),
       deposits: r.deposits / 100,
       repayments: r.repayments / 100,
     }));
@@ -172,6 +232,12 @@ export function summary(data: Records, p: Period) {
   }
   return {
     stats,
+    previous,
+    exposure,
+    savingsIn,
+    savingsOut,
+    applications: loans.length,
+    weekdays,
     trend,
     memberStatus: breakdown(members),
     loanStatus: breakdown(loans),
