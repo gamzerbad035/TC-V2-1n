@@ -928,6 +928,15 @@ export function Operations({ role }: { role: Role }) {
                     {m.quorum} · {m.cast} votes · {m.threshold}% approval
                     required
                   </p>
+                  {m.phase==="Open" && <section className="space-y-2 rounded-xl border bg-slate-50 p-4 text-sm">
+                    <div className="flex flex-wrap items-center justify-between gap-2 font-medium">
+                      <span>{m.attended>=m.quorum?"Quorum reached":(m.quorum-m.attended)+" more needed for quorum"}</span>
+                      <span>{m.attended} of {m.eligible} checked in</span>
+                    </div>
+                    <progress aria-label="Attendance towards quorum" className="w-full accent-blue-700" value={Math.min(m.attended,m.quorum)} max={m.quorum}/>
+                    <p>{owner?"Close voting and record the minutes when voting is complete. Closing below quorum records no quorum.":m.myVote?"Your vote is recorded and cannot be changed.":m.checked?"Choose Yes, No or Abstain. You can vote only once.":"Check in first, then cast your vote."}</p>
+                    <p className="text-slate-600">Results appear after closing. Abstentions count towards attendance and are excluded from the approval percentage.</p>
+                  </section>}
                   {concluded && (
                     <p className="font-medium">
                       Yes {m.yes} · No {m.no} · Abstain {m.abstain}

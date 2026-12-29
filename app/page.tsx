@@ -1,4 +1,6 @@
-import { beforePublicLaunch } from "@/lib/public-launch";
+import { siteMode } from "@/lib/site-controls";
+import { cache } from "react";
+const mode = cache(() => siteMode());
 import { LaunchPage } from "@/components/landing/launch-page";
 import { Newsletter } from "@/components/landing/newsletter";
 import { Promotions } from "@/components/marketing/offers";
@@ -12,8 +14,10 @@ import { SiteFooter } from "@/components/landing/site-footer";
 import { SiteHeader } from "@/components/landing/site-header";
 import { getBrowserAccount } from "@/lib/browser-account";
 
-export function generateMetadata() {
-  if (beforePublicLaunch(process.env.VERCEL_ENV, Date.now())) {
+export async function generateMetadata() {
+  const state = await mode();
+  if (state === "maintenance") return {title:"CoovantaOS | Maintenance"};
+  if (state === "countdown") {
     return {
       title: "CoovantaOS | Launching 10 January 2027",
       description:
@@ -31,7 +35,20 @@ export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
   const now = Date.now();
-  if (beforePublicLaunch(process.env.VERCEL_ENV, now)) {
+  const state = await mode();
+  if (state === "maintenance") return (
+    <main className="grid min-h-dvh place-items-center bg-slate-50 px-5 text-[#092353]">
+      <section className="max-w-lg rounded-3xl border bg-white p-8 shadow-sm">
+        <p className="font-semibold text-blue-700">CoovantaOS</p>
+        <h1 className="my-4 text-3xl font-semibold">Registration is temporarily paused</h1>
+        <p className="leading-7">We’re maintaining the public website. You can still access your cooperative or check an existing application.</p>
+        <div className="mt-6 flex flex-wrap gap-5 font-medium text-blue-700">
+          <a href="/find-cooperative">Sign in</a><a href="/auth/track-application">Track application</a>
+        </div>
+      </section>
+    </main>
+  );
+  if (state === "countdown") {
     return <LaunchPage now={now} />;
   }
   // A verification outage must not crash the public home or invite a second sign-in.

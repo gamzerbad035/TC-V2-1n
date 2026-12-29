@@ -25,6 +25,8 @@ import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 type Settings = {
+  countdown_enabled:boolean;
+  maintenance_enabled:boolean;
   platform_name: string;
   support_email: string;
   email_broadcasts_enabled: boolean;
@@ -39,6 +41,7 @@ export function PlatformSettings({ administrators }: { administrators?: ReactNod
   const [tab,select] = useState("general");
   const labels:Record<keyof Settings,string> = {
     platform_name:"Platform name",support_email:"Support email",
+    countdown_enabled:"Launch countdown", maintenance_enabled:"Website maintenance",
     email_broadcasts_enabled:"Platform email broadcasts",
     member_broadcasts_enabled:"Member announcements", maintenance_notice:"Dashboard notice",
   };
@@ -159,6 +162,22 @@ export function PlatformSettings({ administrators }: { administrators?: ReactNod
             </div>
           </CardContent>
         </Card>
+        <section className="space-y-4 rounded-2xl border bg-white p-6">
+          <div>
+            <h2 className="font-semibold">Public website</h2>
+            <p className="mt-1 text-sm text-slate-600">Saving changes affects production. Sign-in, application tracking, existing accounts and payment confirmations stay available.</p>
+          </div>
+          {(["countdown_enabled","maintenance_enabled"] as const).map(key=>(
+            <label key={key} className="flex cursor-pointer items-center justify-between gap-5 border-t pt-4 text-sm">
+              <span><span className="block font-medium">{labels[key]}</span>
+                <span className="mt-1 block text-slate-600">{key==="countdown_enabled"
+                  ? "Show the countdown and pause new registrations until 10 January 2027 at 11 pm Lagos time. Turn off to open earlier."
+                  : "Show a maintenance message on the homepage and pause new registrations. This takes priority over the countdown."}</span>
+              </span>
+              <input type="checkbox" role="switch" aria-label={labels[key]} className="h-6 w-11 shrink-0 cursor-pointer appearance-none rounded-full bg-slate-300 p-1 before:block before:size-4 before:rounded-full before:bg-white checked:bg-blue-700 checked:before:translate-x-5" checked={settings[key]} disabled={busy||conflict} onChange={e=>change(key,e.target.checked)}/>
+            </label>
+          ))}
+        </section>
         <section className="rounded-2xl border bg-white p-6">
           <h2 className="font-semibold">Cooperative permissions</h2>
           <p className="mt-1 text-sm leading-6 text-slate-600">These safeguards apply to every cooperative.</p>

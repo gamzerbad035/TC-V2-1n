@@ -28,6 +28,7 @@ const publicCooperativeApis = new Set([
   "/api/cooperative/subdomain",
   "/api/cooperative/portal-lookup",
   "/api/cooperative/registration-email",
+  "/api/cooperative/registration-progress",
   "/api/cooperative/onboarding",
   "/api/cooperative/logout",
   "/api/cooperative/verify",

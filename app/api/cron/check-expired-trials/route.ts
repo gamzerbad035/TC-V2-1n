@@ -13,6 +13,10 @@ export async function GET(request: Request) {
   try {
     const db = createAdminClient(),
       now = new Date().toISOString();
+    try {
+      const expiredDrafts=await db.from("cooperative_registration_drafts").delete().lte("expires_at",now);
+      if(expiredDrafts.error)console.error("Registration draft cleanup failed");
+    } catch {console.error("Registration draft cleanup unavailable");}
     const { data, error } = await db
       .from("organizations")
       .select("id")

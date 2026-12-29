@@ -19,6 +19,8 @@ export const settingsInput = z
   .object({
     platform_name: z.string().trim().min(1).max(80),
     support_email: z.string().trim().email().max(254),
+    countdown_enabled: z.boolean().optional(),
+    maintenance_enabled: z.boolean().optional(),
     email_broadcasts_enabled: z.boolean(),
     member_broadcasts_enabled: z.boolean(),
     maintenance_notice: z.string().trim().max(1000),

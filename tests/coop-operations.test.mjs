@@ -190,6 +190,21 @@ test("AGM freezes a proposal, requires check-in and quorum, hides open choices a
     false,
   );
 });
+test("AGM abstentions count for quorum and never create a majority on their own",()=>{
+  for(const choice of ["Yes","Abstain"]){
+    const {add,view}=fixture();
+    const parent=add("meeting",{...meeting,threshold:"75"});
+    add("open",{parent});
+    for(const actor of [a,b]){
+      add("attend",{parent},actor);
+      add("vote",{parent,choice:actor===a?choice:"Abstain"},actor);
+    }
+    assert.equal(view().meetings[0].cast,2);
+    add("close",{parent,minutes:"Meeting minutes recorded."});
+    assert.equal(view().meetings[0].phase,choice==="Yes"?"Passed":"Failed");
+    assert.throws(()=>add("attend",{parent},c));
+  }
+});
 test("failed votes, cancellations and no quorum release the reservation. Corrections preserve history", () => {
   const { add, view } = fixture();
   add("price", { amount: "50" });

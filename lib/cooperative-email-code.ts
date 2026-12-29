@@ -87,6 +87,10 @@ export async function verifyRegistrationCode(email: string, code: string) {
   await write({ id: p.id, email, verified: true });
   return true;
 }
+export async function verifiedDraftEmail(){
+  const p=await read();
+  return p?.verified===true && typeof p.email==="string"?p.email:null;
+}
 export async function registrationEmailVerified(email: string) {
   const p = await read();
   return p?.verified === true && p.email === email;

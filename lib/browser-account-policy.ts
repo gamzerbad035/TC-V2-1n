@@ -19,6 +19,7 @@ export const loginPortals: Record<string, AccountPortal> = {
 export const registrationApis = new Set([
   "/api/cooperative/register",
   "/api/cooperative/registration-email",
+  "/api/cooperative/registration-progress",
   "/api/member/signup",
   "/api/member/auth/register",
 ]);

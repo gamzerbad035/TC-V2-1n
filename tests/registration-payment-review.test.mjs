@@ -306,6 +306,14 @@ test("checkout is bound to an opaque HttpOnly onboarding cookie, resumes one inv
       assert.equal(pending.paymentState, expected);
       assert.ok(pending.verificationError);
     }
+    const before=s.quotes.length;
+    s.invoice.expires_at="2001-01-01";
+    s.invoice.id="invoice-a";
+    s.invoice.amount_kobo=1999900;
+    await assert.rejects(continueCooperativeOnboarding(undefined,"",undefined,"other"),/Check payment status/);
+    assert.equal(s.quotes.length,before);
+    await continueCooperativeOnboarding(undefined,"",undefined,"TCPLAN-fixture");
+    assert.equal(s.quotes.length,before+1);
     delete s.failure;
     s.session.expires_at = "2000-01-01";
     assert.equal(await onboardingSession(), null);

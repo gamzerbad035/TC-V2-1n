@@ -61,9 +61,11 @@ export function LaunchPage({ now }: { now: number }) {
       </svg>
       <header className={styles.row}>
         <Logo />
+        <div className="flex flex-wrap items-center justify-end gap-3 text-sm">
+        <a href="/auth/track-application" className="hover:underline">Track application</a>
         <a href="/find-cooperative" className={styles.signin}>
           Sign in <ArrowUpRight size={17} aria-hidden />
-        </a>
+        </a></div>
       </header>
       <main className={styles.main}>
         <div className={styles.kicker}>Public launch</div>
