@@ -86,7 +86,7 @@ export default function MemberForgotPasswordPage() {
           </Label>
           <Input
             id="memberId"
-            placeholder="e.g., MEM001"
+            placeholder="e.g., KABYTE000001"
             value={formData.memberId}
             onChange={(e) => setFormData({ ...formData, memberId: e.target.value })}
             required

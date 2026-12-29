@@ -7,40 +7,6 @@ import { createAdminClient } from "@/lib/supabase/server";
 import bcrypt from "bcryptjs";
 import { sendActivitySMS } from "@/lib/activity-sms";
 
-// Generate a unique member ID with format: MEM + 6 alphanumeric characters
-async function generateUniqueMemberId(
-  supabase: ReturnType<typeof createAdminClient>,
-): Promise<string> {
-  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // Removed confusing chars: I, O, 0, 1
-  let attempts = 0;
-  const maxAttempts = 10;
-
-  while (attempts < maxAttempts) {
-    let memberId = "MEM";
-    for (let i = 0; i < 6; i++) {
-      memberId += chars.charAt(Math.floor(Math.random() * chars.length));
-    }
-
-    // Check if this member ID already exists
-    const { data: existing } = await supabase
-      .from("members")
-      .select("id")
-      .eq("member_id", memberId)
-      .maybeSingle();
-
-    if (!existing) {
-      return memberId;
-    }
-    attempts++;
-  }
-
-  // Fallback: use timestamp-based ID
-  const timestamp = Date.now().toString(36).toUpperCase();
-  return `MEM${timestamp}`.slice(0, 9);
-}
-
-// Generate a 10-digit numeric account number
-
 export async function POST(request: NextRequest) {
   try {
     const tenant = await requestTenant(request);
@@ -158,15 +124,11 @@ export async function POST(request: NextRequest) {
     // Hash password
     const passwordHash = await bcrypt.hash(password, 12);
 
-    // Generate unique member ID
-    const memberId = await generateUniqueMemberId(supabase);
-
-    // Create member with account number already assigned
+    // The database assigns the public member number on insert.
     const { data: member, error: memberError } = await supabase
       .from("members")
       .insert({
         organization_id: organizationId,
-        member_id: memberId,
         first_name: firstName.trim(),
         last_name: lastName.trim(),
         full_name: `${firstName.trim()} ${lastName.trim()}`,
@@ -217,7 +179,7 @@ export async function POST(request: NextRequest) {
       org: organizationId,
       member: member.id,
       event: "member.registration_review",
-      reference: memberId,
+      reference: member.member_id,
     });
     return NextResponse.json({
       success: true,

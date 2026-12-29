@@ -1,5 +1,4 @@
 import { sendActivitySMS } from "@/lib/activity-sms";
-import { randomInt } from "node:crypto";
 import { staffOwner } from "@/lib/staff-owner";
 import { recordAdminEvent } from "@/lib/console/server";
 import { sendMemberAction } from "@/lib/auth-actions";
@@ -8,39 +7,6 @@ import { normalizeEmail } from "@/lib/auth-input";
 import { type NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/server";
 import bcrypt from "bcryptjs";
-
-// Generate a unique member ID
-async function generateUniqueMemberId(
-  supabase: ReturnType<typeof createAdminClient>,
-): Promise<string> {
-  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // Removed confusing chars: I, O, 0, 1
-  let attempts = 0;
-  const maxAttempts = 10;
-
-  while (attempts < maxAttempts) {
-    let memberId = "MEM";
-    for (let i = 0; i < 6; i++) {
-      memberId += chars.charAt(randomInt(chars.length));
-    }
-
-    // Check if this member ID already exists
-    const { data: existing, error } = await supabase
-      .from("members")
-      .select("id")
-      .eq("member_id", memberId)
-      .maybeSingle();
-
-    if (error) throw Error("Member ID lookup unavailable");
-    if (!existing) {
-      return memberId;
-    }
-    attempts++;
-  }
-
-  throw Error("A unique member ID could not be allocated. Please retry.");
-}
-
-// Generate a 10-digit numeric account number
 
 export async function POST(request: NextRequest) {
   try {
@@ -145,12 +111,10 @@ export async function POST(request: NextRequest) {
     // Hash password
     const passwordHash = await bcrypt.hash(generateMemberPassword(), 12);
 
-    const memberId = await generateUniqueMemberId(adminClient);
     const { data: member, error: memberError } = await adminClient
       .from("members")
       .insert({
         organization_id: organizationId,
-        member_id: memberId,
         first_name: firstName.trim(),
         last_name: lastName.trim(),
         full_name: `${firstName.trim()} ${lastName.trim()}`,
