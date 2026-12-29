@@ -26,7 +26,7 @@ export function CooperativePaymentEditor({
 }) {
   const [publicKey, setPublic] = useState(settings?.public_key || ""),
     [secret, setSecret] = useState(""),
-    [enabled, setEnabled] = useState(settings?.is_enabled ?? true),
+    [enabled, setEnabled] = useState(settings?.is_enabled ?? false),
     [reason, setReason] = useState(""),
     [authorized, setAuthorized] = useState(false),
     [busy, setBusy] = useState(false),
@@ -35,6 +35,7 @@ export function CooperativePaymentEditor({
     [currentAccount, setAccount] = useState(account),
     [failed, setFailed] = useState(false);
   async function save(action: string) {
+    if(busy) return;
     setBusy(true);
     setMessage("");
     setFailed(false);
@@ -75,8 +76,7 @@ export function CooperativePaymentEditor({
       <div>
         <h2 className="text-xl font-semibold">Payment configuration</h2>
         <p className="text-sm text-muted-foreground">
-          Manage this cooperative’s dedicated Paystack connection. Credentials
-          are never shown to cooperative administrators.
+          Manage this cooperative’s dedicated Paystack connection. Secret keys stay on the server.
         </p>
       </div>
       <div className="rounded-lg bg-muted p-4 text-sm">
@@ -91,6 +91,10 @@ export function CooperativePaymentEditor({
           </p>
         )}
       </div>
+      <details className="rounded-xl border bg-white p-4" onToggle={e=>{if(!e.currentTarget.open){setSecret("");setAuthorized(false);setReason("")}}}>
+        <summary className="cursor-pointer font-medium">Manage Paystack connection</summary>
+        <p className="my-3 text-sm text-slate-600">Saving transfers payment configuration to CoovantaOS. The cooperative will need support for future changes.</p>
+        <fieldset disabled={busy} className="min-w-0 space-y-4">
       <div className="space-y-2">
         <Label htmlFor="managed-public">Paystack public key</Label>
         <Input
@@ -152,6 +156,8 @@ export function CooperativePaymentEditor({
           Retry account setup
         </Button>
       </div>
+        </fieldset>
+      </details>
       {message && (
         <p role={failed ? "alert" : "status"} className="text-sm">
           {message}

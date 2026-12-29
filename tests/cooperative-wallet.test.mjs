@@ -369,9 +369,9 @@ test("payment settings GET omits secrets and blank saves retain stored keys whil
   globalThis.__gatewayTest = state;
   const mocks = {
     "next/server": `export const NextResponse={json:(b,o)=>Response.json(b,o)}`,
-    "@/lib/admin-auth": `export const getAdminSession=async()=>({userId:'actor',organizationId:'own-org',email:'admin@example.invalid'})`,
+    "@/lib/staff-owner": `export const staffOwner=async()=>({userId:'actor',organizationId:'own-org',email:'admin@example.invalid'})`,
     "@/lib/console/server": `export const recordAdminEvent=async()=>{}`,
-    "@/lib/supabase/server": `export function createAdminClient(){const q={select(){return q},eq(){return q},maybeSingle:async()=>({data:{id:'config',public_key:'pk_test_existing',secret_key:'sk_test_private',is_enabled:true},error:null}),update(values){globalThis.__gatewayTest.writes.push(values);return q},then(resolve){resolve({error:null})}};return {from:()=>q}}`,
+    "@/lib/supabase/server": `export function createAdminClient(){const q={select(){return q},eq(){return q},maybeSingle:async()=>({data:{id:'config',updated_at:'2026-12-29T12:00:00Z',managed_by_platform:false,public_key:'pk_test_existing',secret_key:'sk_test_private',is_enabled:true},error:null}),update(values){globalThis.__gatewayTest.writes.push(values);return q},then(resolve){resolve({error:null})}};return {from:table=>table==='cooperative_receiving_accounts'?{...q,eq(){return this},select(){return this},maybeSingle:async()=>({data:null,error:null})}:q}}`,
   };
   const { GET, POST } = await source(
     `export {GET,POST} from './app/api/cooperative/settings/paystack/route'`,

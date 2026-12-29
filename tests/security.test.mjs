@@ -238,13 +238,16 @@ test("super-admin gate requires current database role AND native aal2", async ()
   reset();
   state.user = { id: "user-a", email_confirmed_at: "2026-10-18T00:00:00Z" };
   state.tables.super_admins = [
-    { id: "owner-a", user_id: "user-a", status: "active" },
+    { id: "owner-a", user_id: "user-a", status: "active", role: "super_admin" },
   ];
   assert.equal((await proxy(request("/api/admin/super-admins"))).status, 403);
   state.aal = "aal2";
   assert.equal((await proxy(request("/api/admin/super-admins"))).status, 403);
   await auth.createSuperAdminSession({superAdminId:"owner-a",userId:"user-a",email:"owner@example.invalid",fullName:"Owner",role:"super_admin"});
   assert.equal((await proxy(request("/api/admin/super-admins"))).status, 200);
+  state.tables.super_admins[0].role="support_handler";
+  assert.equal((await proxy(request("/api/admin/super-admins"))).status, 403);
+  state.tables.super_admins[0].role="super_admin";
   state.user.email_confirmed_at = null;
   assert.equal((await proxy(request("/api/admin/super-admins"))).status, 403);
   state.user.email_confirmed_at = "2026-10-18T00:00:00Z";

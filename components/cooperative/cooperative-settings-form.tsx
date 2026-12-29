@@ -35,6 +35,8 @@ import {
   AlertCircle,
   CreditCard,
 } from "lucide-react";
+import Link from "@/components/shared/navigation-link";
+import { LockKeyhole } from "lucide-react";
 import { useRouter } from "next/navigation";
 
 interface CooperativeSettingsFormProps {
@@ -57,9 +59,9 @@ export function CooperativeSettingsForm({
     primary_contact_person: organization.primary_contact_person || "",
     secondary_contact_person: organization.secondary_contact_person || "",
     notification_email:
-      organization.notification_email || organization.email || "",
+      organization.notification_email || "",
     notification_phone:
-      organization.notification_phone || organization.phone || "",
+      organization.notification_phone || "",
   });
   const previousPolicies = [
     ["Minimum savings (₦)", organization.min_savings_requirement],
@@ -74,7 +76,6 @@ export function CooperativeSettingsForm({
     setLoading(true);
 
     try {
-      console.log("[v0] Submitting settings update...");
       const response = await fetch("/api/cooperative/update-settings", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -87,18 +88,15 @@ export function CooperativeSettingsForm({
         }),
       });
 
-      console.log("[v0] Settings update response:", response.status);
 
       if (response.ok) {
         toast.success("Contact preferences saved.");
         router.refresh();
       } else {
         const data = await response.json();
-        console.error("[v0] Settings update failed:", data);
         toast.error(data.error || "Settings could not be saved. Please retry.");
       }
     } catch (error) {
-      console.error("[v0] Error updating settings:", error);
       toast.error("Settings could not be saved. Please retry.");
     } finally {
       setLoading(false);
@@ -129,7 +127,6 @@ export function CooperativeSettingsForm({
           </TabsTrigger>
         </TabsList>
 
-        {/* ... existing code for profile, contact, subscription, policies, branding tabs ... */}
 
         <TabsContent value="security" className="space-y-6">
           <CooperativeSecuritySettings />
@@ -137,12 +134,17 @@ export function CooperativeSettingsForm({
         <TabsContent value="profile">
           <Card>
             <CardHeader>
-              <CardTitle>Cooperative profile</CardTitle>
+              <CardTitle className="flex items-center gap-2"><LockKeyhole className="size-5 text-blue-700"/>Registered profile</CardTitle>
               <CardDescription>
-                These details were recorded during registration. Contact
-                CoovantaOS support if a correction is needed; only a platform
-                administrator can update them.
+                Your cooperative ID, address and registered details are protected. Corrections require administrative review.
               </CardDescription>
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-50 p-4 text-sm">
+                <div className="min-w-0">
+                  <p className="font-semibold">{organization.cooperative_id}</p>
+                  <p className="break-all text-slate-600">{organization.portal_subdomain}.coovantaos.com.ng</p>
+                </div>
+                <Button asChild variant="outline"><Link href="/auth/cooperative/support">Request a correction</Link></Button>
+              </div>
             </CardHeader>
             <CardContent>
               <dl className="grid gap-6 sm:grid-cols-2">
@@ -176,7 +178,7 @@ export function CooperativeSettingsForm({
             <CardHeader>
               <CardTitle>Contact & Communication</CardTitle>
               <CardDescription>
-                Manage contact persons and notification settings
+                These optional contacts do not change the registered owner or sign-in details.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -203,7 +205,7 @@ export function CooperativeSettingsForm({
                     Secondary Contact Person
                   </Label>
                   <Input
-                    id="secondary_contact_person"
+                    id="secondary_contact_person" maxLength={120}
                     value={formData.secondary_contact_person}
                     onChange={(e) =>
                       setFormData({
@@ -222,7 +224,7 @@ export function CooperativeSettingsForm({
                     General contact email
                   </Label>
                   <Input
-                    id="notification_email"
+                    id="notification_email" maxLength={254}
                     type="email"
                     value={formData.notification_email}
                     onChange={(e) =>
@@ -237,7 +239,7 @@ export function CooperativeSettingsForm({
                 <div className="space-y-2">
                   <Label htmlFor="notification_phone">Notification Phone</Label>
                   <Input
-                    id="notification_phone"
+                    id="notification_phone" maxLength={30}
                     type="tel"
                     value={formData.notification_phone}
                     onChange={(e) =>
@@ -319,12 +321,9 @@ export function CooperativeSettingsForm({
                 </div>
               </div>
 
-              <div className="flex gap-4 border-t pt-6">
-                <Button type="button" variant="outline">
-                  <Download className="mr-2 h-4 w-4" />
-                  Download Invoice
-                </Button>
-                <Button type="button">Upgrade / Renew</Button>
+              <div className="flex flex-wrap gap-4 border-t pt-6">
+                <Button asChild variant="outline"><Link href="/auth/cooperative/subscription#invoices">View invoices</Link></Button>
+                <Button asChild><Link href="/auth/cooperative/subscription">Manage subscription</Link></Button>
               </div>
             </CardContent>
           </Card>

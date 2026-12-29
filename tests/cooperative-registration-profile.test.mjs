@@ -296,7 +296,7 @@ test("cooperative settings reject profile fields even with valid sessions; only 
   globalThis.__profileEdit = state;
   const mocks = {
     "next/server": `export const after=()=>{};export const NextResponse={json:(data,init)=>Response.json(data,init)}`,
-    "@/lib/console/server": `export const cooperativeActor=async()=>({organizationId:'org-a'});export const platformActor=async()=>globalThis.__profileEdit.platform;export async function recordAdminEvent(){return true}`,
+    "@/lib/console/server": `export const cooperativeActor=async()=>({organizationId:'org-a',isOwner:true});export const platformActor=async()=>globalThis.__profileEdit.platform;export async function recordAdminEvent(){return true}`,
     "@/lib/supabase/server": `export function createAdminClient(){return {from(){const q={select:()=>q,eq:()=>q,maybeSingle:async()=>({data:{name:'Old name',registration_type:'coop_state'},error:null}),update:data=>{globalThis.__profileEdit.writes.push(data);return q},then:resolve=>resolve({error:null})};return q}}}`,
     "@/lib/supabase/admin": `export function createAdminClient(){throw Error('Profile writes must be rejected before database access')}`,
   };

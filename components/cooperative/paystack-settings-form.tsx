@@ -109,7 +109,7 @@ export function PaystackSettingsForm({
         </CardTitle>
         <CardDescription>
           Paystack handles checkout, bank payouts and eligible receiving
-          accounts. Test keys switch the wallet to simulated balances.
+          accounts. Test keys switch the wallet to simulated balances. Once a live receiving account is linked, contact support before changing the keys or payment mode.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">

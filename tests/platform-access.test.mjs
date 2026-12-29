@@ -70,6 +70,7 @@ test("platform access retains native MFA, confirmed identity and active role; ou
   assert.equal((await verify(client, admin, user)).user, user);
   assert.ok(filters.some(([k, v]) => k === "user_id" && v === "owner"));
   assert.ok(filters.some(([k, v]) => k === "status" && v === "active"));
+  assert.ok(filters.some(([k,v])=>k==="role" && v==="super_admin"));
   assert.equal(await verify(client, admin, null), null);
   assert.equal(
     await verify(client, admin, { ...user, email_confirmed_at: null }),

@@ -318,7 +318,7 @@ export function PlanUpgradeManager({
           );
         })}
       </div>
-      <Card>
+      <Card id="invoices" className="scroll-mt-24">
         <CardHeader>
           <CardTitle>Subscription payments</CardTitle>
           <CardDescription>

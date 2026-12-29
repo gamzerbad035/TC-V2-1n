@@ -3,9 +3,10 @@ import { ensureCooperativeAccount } from "@/lib/cooperative-account-setup";
 import { recordAdminEvent } from "@/lib/console/server";
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/server";
-import { getAdminSession } from "@/lib/admin-auth";
+import { staffOwner } from "@/lib/staff-owner";
 export async function GET() {
-  const session = await getAdminSession();
+  const session = await staffOwner();
+  if(!session) return NextResponse.json({error:"Only a cooperative owner can manage payment settings."},{status:403});
   const { data, error } = await createAdminClient()
     .from("paystack_settings")
     .select("public_key, secret_key, is_enabled, managed_by_platform")
@@ -28,9 +29,12 @@ export async function GET() {
   });
 }
 export async function POST(request: Request) {
-  const session = await getAdminSession();
+  const session = await staffOwner();
+  if(!session) return NextResponse.json({error:"Only a cooperative owner can manage payment settings."},{status:403});
   const { public_key, secret_key, is_enabled, managed_by_platform } =
     await request.json();
+  if(managed_by_platform!==undefined)
+    return NextResponse.json({error:"Payment management is assigned by CoovantaOS."},{status:403});
   if (
     typeof public_key !== "string" ||
     !/^pk_(test|live)_[a-zA-Z0-9]+$/.test(public_key) ||
@@ -64,11 +68,12 @@ export async function POST(request: Request) {
         { status: 403 },
       );
   }
-  const { data: existing } = await admin
+  const { data: existing, error: lookupError } = await admin
     .from("paystack_settings")
-    .select("id, secret_key, managed_by_platform")
+    .select("id, public_key, secret_key, managed_by_platform, updated_at")
     .eq("organization_id", session.organizationId)
     .maybeSingle();
+  if(lookupError) return NextResponse.json({error:"Payment settings could not be verified."},{status:503});
   if (existing?.managed_by_platform)
     return NextResponse.json(
       {
@@ -98,11 +103,7 @@ export async function POST(request: Request) {
       },
       { status: 400 },
     );
-  if (
-    secret_key &&
-    existing?.secret_key &&
-    secret_key !== existing.secret_key
-  ) {
+  if (existing && (public_key !== existing.public_key || (secret_key && secret_key !== existing.secret_key))) {
     const { data: account, error } = await admin
       .from("cooperative_receiving_accounts")
       .select("id,mode")
@@ -115,7 +116,7 @@ export async function POST(request: Request) {
       );
     if (
       account &&
-      (!account.mode || account.mode === effectiveSecret?.split("_")[1])
+      (account.mode !== "test" || effectiveSecret?.split("_")[1] !== "live")
     )
       return NextResponse.json(
         {
@@ -132,16 +133,19 @@ export async function POST(request: Request) {
     is_active: is_enabled,
     updated_at: new Date().toISOString(),
   };
-  const result = existing
-    ? await admin.from("paystack_settings").update(values).eq("id", existing.id)
-    : await admin
-        .from("paystack_settings")
-        .insert({ ...values, organization_id: session.organizationId });
+  const update = existing ? admin.from("paystack_settings").update(values)
+    .eq("id",existing.id).eq("organization_id",session.organizationId).eq("managed_by_platform",false) : null;
+  const result = update && existing
+    ? await (existing.updated_at ? update.eq("updated_at",existing.updated_at) : update.is("updated_at",null))
+      .select("id").maybeSingle()
+    : await admin.from("paystack_settings").insert({...values,organization_id:session.organizationId});
   if (result.error)
     return NextResponse.json(
       { error: "Unable to save payment settings" },
       { status: 503 },
     );
+  if(existing&&!result.data)
+    return NextResponse.json({error:"Payment settings changed. Reload before saving again."},{status:409});
   await recordAdminEvent(
     request,
     {

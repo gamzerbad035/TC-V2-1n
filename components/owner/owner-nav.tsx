@@ -206,6 +206,8 @@ export function OwnerNav({
           >
             {items.map((item, index) => {
               const Icon = item.icon;
+              const current = pathname === item.href ||
+                (item.href !== "/auth/super_admin" && pathname.startsWith(item.href + "/"));
               return (
                 <div key={item.href}>
                   {(index === 0 || items[index - 1].group !== item.group) && (
@@ -216,8 +218,8 @@ export function OwnerNav({
                   <Link
                     href={item.href}
                     onClick={() => setOpen(false)}
-                    aria-current={pathname === item.href ? "page" : undefined}
-                    className={`relative flex min-h-10 items-center gap-3 px-6 py-2 text-[13px] transition-colors ${pathname === item.href ? "bg-blue-50 font-semibold text-[#0055e7] before:absolute before:left-0 before:h-8 before:w-1 before:rounded-r-full before:bg-blue-600" : "text-slate-600 hover:bg-slate-50 hover:text-blue-700"}`}
+                    aria-current={current ? "page" : undefined}
+                    className={`relative flex min-h-10 items-center gap-3 px-6 py-2 text-[13px] transition-colors ${current ? "bg-blue-50 font-semibold text-[#0055e7] before:absolute before:left-0 before:h-8 before:w-1 before:rounded-r-full before:bg-blue-600" : "text-slate-600 hover:bg-slate-50 hover:text-blue-700"}`}
                   >
                     <Icon className="h-4 w-4" />
                     {item.label}

@@ -263,7 +263,7 @@ export function OrganizationsList({
                   className="flex-1 bg-indigo-700 text-white hover:bg-indigo-800"
                 >
                   <Link href={"/auth/super_admin/organizations/" + o.id}>
-                    Manage
+                    View cooperative
                   </Link>
                 </Button>
                 <DropdownMenu>

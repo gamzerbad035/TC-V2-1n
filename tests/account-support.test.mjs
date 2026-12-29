@@ -108,7 +108,7 @@ test("cooperative payment endpoints redact managed credentials and refuse owner 
     'export {GET,POST} from "./app/api/cooperative/paystack-settings/route";',
     {
       "next/server": `export const NextResponse={json:(data,init)=>Response.json(data,init)}`,
-      "@/lib/admin-auth": `export async function getAdminSession(){return {organizationId:'org',userId:'owner'}}`,
+      "@/lib/staff-owner": `export async function staffOwner(){return {organizationId:'org',userId:'owner'}}`,
       "@/lib/console/server": `export async function recordAdminEvent(){return true}`,
       "@/lib/cooperative-account-setup": `export async function ensureCooperativeAccount(){throw Error('must not run')}`,
       "@/lib/supabase/server": `export function createAdminClient(){return {from(){const q={select:()=>q,eq:()=>q,maybeSingle:async()=>({data:{id:'settings',public_key:'pk_test_hidden',secret_key:'sk_test_hidden',is_enabled:true,managed_by_platform:true}}),update(){globalThis.__managed.changed=true;return q}};return q}}}`,

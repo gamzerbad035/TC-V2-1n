@@ -13,6 +13,7 @@ export async function POST(request: Request) {
         { error: "Sign in with your Cooperative ID" },
         { status: 401 },
       );
+    if(!actor.isOwner) return NextResponse.json({error:"Only a cooperative owner can change the subscription."},{status:403});
     const body = await request.json();
     if (body.organizationId && body.organizationId !== actor.organizationId)
       return NextResponse.json(

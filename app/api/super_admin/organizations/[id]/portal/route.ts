@@ -14,10 +14,11 @@ export async function PATCH(
         { status: 403 },
       );
     const { id } = await context.params;
-    const body = await request.json();
+    const body = await request.json().catch(()=>null);
     if (
       !/^[a-f0-9-]{36}$/i.test(id) ||
-      !validCooperativeSubdomain(body.subdomain) ||
+      !validCooperativeSubdomain(body?.subdomain) ||
+      typeof body.previous !== "string" || body.previous === body.subdomain ||
       typeof body.reason !== "string" ||
       body.reason.trim().length < 10 ||
       body.reason.length > 1000
@@ -25,11 +26,16 @@ export async function PATCH(
       return NextResponse.json(
         {
           error:
-            "Enter a valid address and a correction reason of 10–1000 characters.",
+            "Confirm the current subdomain, enter a new address and provide a reason of 10–1000 characters.",
         },
         { status: 400 },
       );
-    const { data, error } = await createAdminClient().rpc(
+    const db = createAdminClient();
+    const current = await db.from("organizations").select("portal_subdomain").eq("id",id).maybeSingle();
+    if(current.error) throw current.error;
+    if(!current.data?.portal_subdomain || current.data.portal_subdomain !== body.previous)
+      return NextResponse.json({error:"The current address does not match. Refresh and review the latest details."},{status:409});
+    const { data, error } = await db.rpc(
       "update_cooperative_subdomain",
       {
         p_org: id,

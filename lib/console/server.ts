@@ -78,6 +78,7 @@ export async function cooperativeActor() {
         name: user.email || "",
         kind: "cooperative" as const,
         organizationId: org.id,
+        isOwner: Boolean(owner),
         organization: org,
       }
     : null;

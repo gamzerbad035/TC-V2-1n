@@ -372,12 +372,13 @@ test("scheduled jobs fail closed when CRON_SECRET is missing, including Bearer u
   }
 });
 
-test("cooperative settings keep the session tenant, allow optional fields to clear, preserve zero/false, and ignore subscription escalation", async () => {
+test("cooperative settings only accept owner notification contacts and reject mixed or protected changes", async () => {
   const state = { writes: [] };
   globalThis.__coopSettings = state;
+  state.owner=true;
   const mocks = {
     "next/server": `export const NextResponse={json:(body,options)=>Response.json(body,options)}`,
-    "@/lib/console/server": `export const cooperativeActor=async()=>({userId:'actor',organizationId:'own-org',kind:'cooperative'});export const recordAdminEvent=async()=>{}`,
+    "@/lib/console/server": `export const cooperativeActor=async()=>({userId:'actor',organizationId:'own-org',kind:'cooperative',isOwner:globalThis.__coopSettings.owner});export const recordAdminEvent=async()=>{}`,
     "@/lib/supabase/admin": `export function createAdminClient(){const state=globalThis.__coopSettings;const q={update(v){state.writes.push(v);return q},eq(k,v){state.tenant=v;return q},select(){return q},single:async()=>({data:{id:state.tenant},error:null})};return {from:()=>q}}`,
   };
   const { POST } = await bundle(
@@ -395,20 +396,25 @@ test("cooperative settings keep the session tenant, allow optional fields to cle
     403,
   );
   assert.equal(state.writes.length, 0);
-  const response = await POST(
-    req({
-      organizationId: "own-org",
-      notification_phone: "",
-      min_savings_requirement: 0,
-      email_alerts_enabled: false,
-      subscription_plan: "premium_annual",
-    }),
-  );
-  assert.equal(response.status, 200);
-  assert.equal(state.tenant, "own-org");
-  assert.equal(state.writes[0].notification_phone, null);
-  assert.equal(state.writes[0].min_savings_requirement, 0);
-  assert.equal(state.writes[0].email_alerts_enabled, false);
-  assert.equal(state.writes[0].subscription_plan, undefined);
+  const valid = {organizationId:"own-org",notification_phone:"",notification_email:"owner@example.test",secondary_contact_person:" Jane "};
+  state.owner=false;
+  assert.equal((await POST(req(valid))).status,403);
+  state.owner=true;
+  for(const key of ["portal_subdomain","member_id_prefix","approval_workflow","is_admin",
+    "name","cooperative_id","status","registered_email","subscription_plan","max_members",
+    "loan_disbursement_logic","allowed_loan_types","min_savings_requirement","receiving_account_consent",
+    "email_alerts_enabled","sms_alerts_enabled","late_payment_penalty_rate","notification_preferences"]){
+    assert.equal((await POST(req({...valid,[key]:0}))).status,403,key);
+  }
+  assert.equal((await POST(req({...valid,notification_email:"wrong"}))).status,400);
+  assert.equal((await POST(req({...valid,notification_phone:"bad"}))).status,400);
+  assert.equal(state.writes.length,0);
+  const response=await POST(req(valid));
+  assert.equal(response.status,200);
+  assert.deepEqual(await response.json(),{success:true});
+  assert.equal(state.tenant,"own-org");
+  assert.equal(state.writes[0].notification_phone,null);
+  assert.equal(state.writes[0].secondary_contact_person,"Jane");
+  assert.equal(state.writes[0].subscription_plan,undefined);
   delete globalThis.__coopSettings;
 });
