@@ -243,8 +243,12 @@ export async function verifySubscriptionPayment(
     .select("*")
     .eq("reference", reference);
   if (org) q = q.eq("organization_id", org);
-  const { data: i, error } = await q.maybeSingle();
-  if (error || !i) throw Error("Subscription payment not found");
+  const { data: current, error } = await q.maybeSingle();
+  if (error || (!current && org)) throw Error("Subscription payment not found");
+  // Signed webhooks may arrive after an expired registration was removed.
+  const i = current ?? (await db.from("retired_cooperative_checkouts")
+    .select("*").eq("reference", reference).maybeSingle()).data;
+  if (!i) throw Error("Subscription payment not found");
   const key = platformBillingKey();
   let d: any;
   try {
@@ -298,6 +302,13 @@ export async function verifySubscriptionPayment(
       ),
       { code: "PAYMENT_REVIEW_REQUIRED" },
     );
+  if (!current) {
+    const receipt = await db.from("retired_cooperative_checkouts")
+      .update({ provider_id: String(d.id), paid_at: d.paid_at || d.paidAt || new Date().toISOString(), review_required: true })
+      .eq("id", i.id).is("provider_id", null);
+    if (receipt.error) throw Error("Payment review could not be saved");
+    return { success: true, reviewRequired: true };
+  }
   const result = await db.rpc("settle_cooperative_subscription", {
     p_reference: i.reference,
     p_provider: String(d.id),

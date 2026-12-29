@@ -1,6 +1,5 @@
 "use client";
 import {
-  lockedCooperativeFields,
   cooperativeProfileFields,
   profileLabels,
 } from "@/lib/cooperative-profile";
@@ -21,16 +20,9 @@ import {
 } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
+import { LendingRules } from "@/components/loans/lending-rules";
+import { staffSubscriptionActive } from "@/lib/staff-permissions";
 import { Button } from "@/components/ui/button";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -56,27 +48,11 @@ export function CooperativeSettingsForm({
 }: CooperativeSettingsFormProps) {
   const router = useRouter();
   const [tab, setTab] = useState(
-    initialTab === "payment" ? "payment" : "profile",
+    initialTab && ["contact", "policies", "payment", "subscription", "security"].includes(initialTab)
+      ? initialTab : "profile",
   );
   const [loading, setLoading] = useState(false);
   const [formData, setFormData] = useState({
-    // Organization Profile
-    name: organization.name || "",
-    organization_type: organization.organization_type || "",
-    year_established: organization.year_established || "",
-    primary_sector: organization.primary_sector || "",
-    registration_type: organization.registration_type || "",
-    registration_number: organization.registration_number || "",
-    issuing_authority: organization.issuing_authority || "",
-    date_of_registration: organization.date_of_registration || "",
-    official_phone: organization.official_phone || "",
-    official_email: organization.official_email || "",
-    office_street: organization.office_street || "",
-    office_city: organization.office_city || "",
-    office_lga: organization.office_lga || "",
-    office_state: organization.office_state || "",
-    office_country: organization.office_country || "Nigeria",
-
     // Contact & Communication
     primary_contact_person: organization.primary_contact_person || "",
     secondary_contact_person: organization.secondary_contact_person || "",
@@ -84,23 +60,14 @@ export function CooperativeSettingsForm({
       organization.notification_email || organization.email || "",
     notification_phone:
       organization.notification_phone || organization.phone || "",
-    email_alerts_enabled: organization.email_alerts_enabled ?? true,
-    sms_alerts_enabled: organization.sms_alerts_enabled ?? true,
-
-    // Policy & Rules
-    min_savings_requirement: organization.min_savings_requirement || "",
-    loan_eligibility_criteria: organization.loan_eligibility_criteria || "",
-    default_repayment_terms: organization.default_repayment_terms || "",
-    late_payment_penalty_rate: organization.late_payment_penalty_rate || "",
-    approval_workflow: organization.approval_workflow || "single-stage",
-
-    // Workflow Settings
-    member_onboarding_rules: organization.member_onboarding_rules || "",
-    contribution_validation_rules:
-      organization.contribution_validation_rules || "",
-    loan_disbursement_logic: organization.loan_disbursement_logic || "",
-    allowed_loan_types: organization.allowed_loan_types?.join(", ") || "",
   });
+  const previousPolicies = [
+    ["Minimum savings (₦)", organization.min_savings_requirement],
+    ["Late payment rate (%)", organization.late_payment_penalty_rate],
+    ["Eligibility notes", organization.loan_eligibility_criteria],
+    ["Repayment notes", organization.default_repayment_terms],
+    ["Approval workflow", organization.approval_workflow === "single-stage" ? null : organization.approval_workflow],
+  ].filter(([, value]) => value != null && String(value).trim() !== "");
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -114,24 +81,17 @@ export function CooperativeSettingsForm({
         credentials: "include",
         body: JSON.stringify({
           organizationId: organization.id,
-          ...Object.fromEntries(
-            Object.entries(formData).filter(
-              ([key]) => !lockedCooperativeFields.includes(key),
-            ),
-          ),
-          allowed_loan_types: formData.allowed_loan_types
-            .split(",")
-            .map((t: string) => t.trim())
-            .filter(Boolean),
+          secondary_contact_person: formData.secondary_contact_person,
+          notification_email: formData.notification_email,
+          notification_phone: formData.notification_phone,
         }),
       });
 
       console.log("[v0] Settings update response:", response.status);
 
       if (response.ok) {
-        console.log("[v0] Settings updated successfully");
-        // Use window.location.reload() instead of router.refresh() to prevent auth issues
-        window.location.reload();
+        toast.success("Contact preferences saved.");
+        router.refresh();
       } else {
         const data = await response.json();
         console.error("[v0] Settings update failed:", data);
@@ -370,113 +330,42 @@ export function CooperativeSettingsForm({
           </Card>
         </TabsContent>
 
-        <TabsContent value="policies" className="space-y-6">
+        <TabsContent value="policies" className="space-y-5">
           <Card>
             <CardHeader>
-              <CardTitle>Policy & Rules</CardTitle>
+              <CardTitle>How lending rules apply</CardTitle>
               <CardDescription>
-                Configure operational policies and requirements
+                Settings and Loan management share the same lending rules. Each active rule
+                sets the terms for new applications. Existing loan agreements keep their terms.
               </CardDescription>
             </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="grid gap-4 md:grid-cols-2">
-                <div className="space-y-2">
-                  <Label htmlFor="min_savings_requirement">
-                    Minimum Savings Requirement (₦)
-                  </Label>
-                  <Input
-                    id="min_savings_requirement"
-                    type="number"
-                    value={formData.min_savings_requirement}
-                    onChange={(e) =>
-                      setFormData({
-                        ...formData,
-                        min_savings_requirement: e.target.value,
-                      })
-                    }
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="late_payment_penalty_rate">
-                    Late Payment Penalty Rate (%)
-                  </Label>
-                  <Input
-                    id="late_payment_penalty_rate"
-                    type="number"
-                    step="0.01"
-                    value={formData.late_payment_penalty_rate}
-                    onChange={(e) =>
-                      setFormData({
-                        ...formData,
-                        late_payment_penalty_rate: e.target.value,
-                      })
-                    }
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="loan_eligibility_criteria">
-                  Loan Eligibility Criteria
-                </Label>
-                <Textarea
-                  id="loan_eligibility_criteria"
-                  value={formData.loan_eligibility_criteria}
-                  onChange={(e) =>
-                    setFormData({
-                      ...formData,
-                      loan_eligibility_criteria: e.target.value,
-                    })
-                  }
-                  placeholder="Describe the requirements for members to be eligible for loans..."
-                  rows={3}
-                />
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="default_repayment_terms">
-                  Default Repayment Terms
-                </Label>
-                <Textarea
-                  id="default_repayment_terms"
-                  value={formData.default_repayment_terms}
-                  onChange={(e) =>
-                    setFormData({
-                      ...formData,
-                      default_repayment_terms: e.target.value,
-                    })
-                  }
-                  placeholder="Describe your standard loan repayment terms..."
-                  rows={3}
-                />
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="approval_workflow">Approval Workflow</Label>
-                <Select
-                  value={formData.approval_workflow}
-                  onValueChange={(value) =>
-                    setFormData({ ...formData, approval_workflow: value })
-                  }
-                >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="single-stage">
-                      Single Stage (Admin Only)
-                    </SelectItem>
-                    <SelectItem value="two-stage">
-                      Two Stage (Loan Officer → Admin)
-                    </SelectItem>
-                    <SelectItem value="committee">
-                      Committee Approval
-                    </SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
+            <CardContent className="space-y-3 text-sm">
+              <p>Set the minimum savings, membership period and loan limits for each rule.
+                Require independent review when a second person must check an application.
+                Grace days do not add a late fee.</p>
+              {previousPolicies.length > 0 && (
+                <details className="rounded-lg border p-3">
+                  <summary className="cursor-pointer font-medium">Previous preferences · for reference only</summary>
+                  <p className="mt-2 text-muted-foreground">
+                    These entries never controlled loan decisions or charges. Review them before creating a rule.
+                  </p>
+                  <dl className="mt-3 space-y-2">
+                    {previousPolicies.map(([label, value]) => (
+                      <div key={label}>
+                        <dt className="font-medium">{label}</dt>
+                        <dd className="whitespace-pre-wrap break-words">{String(value)}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                </details>
+              )}
             </CardContent>
           </Card>
+          {staffSubscriptionActive(organization) ? <LendingRules /> : (
+            <Button variant="outline" onClick={() => setTab("subscription")}>
+              View plans for online lending
+            </Button>
+          )}
         </TabsContent>
 
         <TabsContent value="payment" className="space-y-6">
@@ -484,7 +373,7 @@ export function CooperativeSettingsForm({
           <CooperativeReceivingAccount organizationId={organization.id} />
         </TabsContent>
 
-        {["contact", "policies"].includes(tab) && (
+        {tab === "contact" && (
           <div className="flex justify-end">
             <Button
               type="button"
@@ -493,7 +382,7 @@ export function CooperativeSettingsForm({
               size="lg"
             >
               <Save className="mr-2 h-4 w-4" />
-              {loading ? "Saving..." : "Save preferences & policies"}
+              {loading ? "Saving..." : "Save contact preferences"}
             </Button>
           </div>
         )}

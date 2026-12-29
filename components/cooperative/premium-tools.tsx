@@ -17,6 +17,7 @@ async function read(){
   return data as Workspace;
 }
 export function PremiumTools({name}:{name:string}){
+  const [reportBranch,setReportBranch]=useState("");
   const [tab,select]=useState(0),[data,set]=useState<Workspace>(),[busy,setBusy]=useState(false),
     [error,fail]=useState(""),[notice,say]=useState(""),[secret,reveal]=useState("");
   useEffect(()=>{let live=true;read().then(d=>{if(live)set(d)}).catch(()=>{if(live)fail("Could not load your settings. Refresh to retry.")});return()=>{live=false}},[]);
@@ -29,7 +30,9 @@ export function PremiumTools({name}:{name:string}){
       if(!r.ok){fail(value.error||"Could not save changes.");return false}
       if(value.secret)reveal(value.secret);
       if(body.action==="brand"||body.action==="resetBrand")window.dispatchEvent(new Event("cooperative-brand"));
-      say("Changes saved.");
+      say(body.action==="branch"&&!body.id
+        ? "Branch created. Choose Assign members, then select the people who belong here."
+        : "Changes saved.");
       set(await read());
       return true;
     }catch{fail("Connection interrupted. Refresh to check the saved settings before retrying.");return false}
@@ -37,7 +40,7 @@ export function PremiumTools({name}:{name:string}){
   }
   return <div className="mt-6 space-y-5">
     <div className="flex flex-wrap gap-2 print:hidden">
-      {tabs.map(([title,Icon],i)=><button key={title} aria-pressed={tab===i} disabled={busy} onClick={()=>{select(i);fail("");say("");reveal("")}}
+      {tabs.map(([title,Icon],i)=><button key={title} aria-pressed={tab===i} disabled={busy} onClick={()=>{setReportBranch("");select(i);fail("");say("");reveal("")}}
         className={"flex items-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-medium "+(tab===i?"border-blue-700 bg-blue-700 text-white":"bg-white text-slate-700 hover:bg-blue-50")}>
         <Icon size={16}/>{title}</button>)}
     </div>
@@ -45,9 +48,9 @@ export function PremiumTools({name}:{name:string}){
     {notice&&<p role="status" className="text-sm text-emerald-800">{notice}</p>}
     {!data&&!error&&<p role="status">Loading your settings…</p>}
     {data&&<fieldset className="min-w-0" disabled={busy}>
-      {tab===0&&<Branches data={data} save={save}/>}
+      {tab===0&&<Branches data={data} save={save} report={id=>{setReportBranch(id);select(2);fail("");say("")}}/>}
       {tab===1&&<Branding key={JSON.stringify(data.brand)} name={name} saved={data.brand} save={save}/>}
-      {tab===2&&<Reports data={data}/>}
+      {tab===2&&<Reports data={data} initialBranch={reportBranch}/>}
       {tab===3&&<section className={box}>
         <h2 className="text-xl font-semibold">Membership summary API</h2>
         <p className={muted}>Read total members, active members, active branches and the time of the summary. This integration cannot read individual profiles or move funds.</p>
@@ -71,11 +74,17 @@ export function PremiumTools({name}:{name:string}){
   </div>
 }
 type Save=(input:Record<string,unknown>)=>Promise<boolean>;
-function Branches({data,save}:{data:Workspace;save:Save}){
+function Branches({data,save,report}:{data:Workspace;save:Save;report:(id:string)=>void}){
+  const [target,setTarget]=useState("");
+  function assignTo(id:string){
+    setTarget(id);choose("none");search("");show(25);
+    document.getElementById("branch-members")?.focus();
+  }
   const [query,search]=useState(""),[filter,choose]=useState(""),[limit,show]=useState(25);
   const matched=data.people.filter(p=>(!filter||(p.branch||"none")===filter)&&
     (p.full_name+" "+p.member_id).toLowerCase().includes(query.trim().toLowerCase()));
   const active=data.branches.filter(b=>b.active);
+  const destination=active.find(b=>b.id===target);
   const counts=new Map<string,number>();
   for(const person of data.people)counts.set(person.branch,1+(counts.get(person.branch)||0));
   return <div className="grid gap-5 xl:grid-cols-[minmax(310px,2fr)_3fr]">
@@ -83,7 +92,9 @@ function Branches({data,save}:{data:Workspace;save:Save}){
       <h2 className="text-lg font-semibold">Branches and chapters</h2>
       <form className="flex gap-2" onSubmit={async e=>{
         e.preventDefault();const form=e.currentTarget;
-        if(await save({action:"branch",name:new FormData(form).get("name")}))form.reset()
+        if(await save({action:"branch",name:new FormData(form).get("name")})) {
+          form.reset();search("");choose("none");show(25);setTarget("");
+        }
       }}>
         <input className={styles} aria-label="Branch name" placeholder="Branch name" name="name" minLength={2} maxLength={80} required/>
         <Button>Add branch</Button>
@@ -91,27 +102,39 @@ function Branches({data,save}:{data:Workspace;save:Save}){
       {!data.branches.length&&<p className={muted}>Add your first branch, then assign members from the directory.</p>}
       {data.branches.map(b=><div key={b.id} className="flex flex-wrap items-center justify-between gap-2 border-t pt-3">
         <div><b className="break-all text-sm">{b.name}</b><p className={muted}>{b.active?(counts.get(b.id)||0)+" members":"Archived"}</p></div>
-        <div className="flex gap-3 text-sm font-medium text-blue-700">
+        <div className="flex flex-wrap gap-3 text-sm font-medium text-blue-700">
+          {b.active&&<>
+            <button onClick={()=>assignTo(b.id)}>Assign members</button>
+            <button onClick={()=>report(b.id)}>Activity report</button>
+          </>}
           <button onClick={()=>{const name=prompt("Branch name",b.name);if(name&&name!==b.name)void save({action:"branch",id:b.id,name})}}>Rename</button>
           <button onClick={()=>void save({action:"status",id:b.id,active:!b.active})}>{b.active?"Archive":"Restore"}</button>
         </div></div>)}
       <p className={muted}>A member belongs to one branch at a time. Move all members before archiving a branch. Branches group records for reporting and do not change staff access.</p>
     </section>
     <section className={box}>
-      <h2 className="text-lg font-semibold">Member assignments · {matched.length}</h2>
+      <h2 id="branch-members" tabIndex={-1} className="scroll-mt-24 text-lg font-semibold">Member assignments · {matched.length}</h2>
+      {destination
+        ? <div className="flex items-center justify-between gap-3 rounded-lg bg-blue-50 p-3 text-sm">
+            <p>Assign unassigned members to <strong>{destination.name}</strong>. Each assignment saves immediately.</p>
+            <Button variant="outline" onClick={()=>{setTarget("");choose("");search("");show(25)}}>Done</Button>
+          </div>
+        : <p className={muted}>Choose a branch next to a member to assign or move them. Changes save immediately.</p>}
       <div className="flex flex-wrap gap-2 sm:flex-nowrap">
         <input className={styles} aria-label="Search members" placeholder="Search name or ID" value={query} onChange={e=>{search(e.target.value);show(25)}}/>
-        <select aria-label="Filter by branch" className={styles} value={filter} onChange={e=>{choose(e.target.value);show(25)}}>
+        <select disabled={!!destination} aria-label="Filter by branch" className={styles} value={filter} onChange={e=>{choose(e.target.value);show(25)}}>
           <option value="">All branches</option><option value="none">Unassigned</option>
           {active.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}
         </select>
       </div>
-      {!matched.length&&<p className={muted}>No matching members.</p>}
+      {!matched.length&&<p className={muted}>{!data.people.length?"Add or import members from Membership first.":filter==="none"&&!query?"All members have a branch.":"No matching members."}</p>}
       {matched.slice(0,limit).map(person=><div key={person.id} className="grid gap-2 border-t pt-3 sm:grid-cols-2">
         <div className="break-words text-sm">{person.full_name}<p className="text-xs text-slate-500">{person.member_id}</p></div>
-        <select className={styles} aria-label={"Branch for "+person.member_id} value={person.branch} onChange={e=>void save({action:"assign",member:person.id,branch:e.target.value||null})}>
+        {destination&&!person.branch
+          ? <Button aria-label={"Assign "+person.member_id+" to "+destination.name} onClick={()=>void save({action:"assign",member:person.id,branch:destination.id})}>Assign</Button>
+          : <select className={styles} aria-label={"Branch for "+person.member_id} value={person.branch} onChange={e=>void save({action:"assign",member:person.id,branch:e.target.value||null})}>
           <option value="">Unassigned</option>{active.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}
-        </select>
+        </select>}
       </div>)}
       {limit<matched.length&&<Button variant="outline" onClick={()=>show(limit+25)}>Show more</Button>}
     </section>
@@ -145,7 +168,7 @@ function Branding({saved,name,save}:{saved:Brand|null;name:string;save:Save}){
 }
 
 type Report={rows:(string|number)[][];meta:string[][];query:string};
-function Reports({data}:{data:Workspace}){
+function Reports({data,initialBranch}:{data:Workspace;initialBranch:string}){
   const [kind,change]=useState("activity"),[result,set]=useState<Report>(),[error,fail]=useState(""),[pending,wait]=useState(false);
   async function run(event:FormEvent<HTMLFormElement>){
     event.preventDefault();wait(true);fail("");set(undefined);
@@ -166,7 +189,7 @@ function Reports({data}:{data:Workspace}){
           <option value="activity">Member activity</option>
           <option value="schedule">Regulatory review</option>
         </select></label>
-        {kind==="activity"&&<label>Current branch<select className={styles} name="branch">
+        {kind==="activity"&&<label>Current branch<select className={styles} name="branch" defaultValue={initialBranch}>
           <option value="">All branches</option><option value="unassigned">Unassigned</option>
           {data.branches.filter(b=>b.active).map(b=><option key={b.id} value={b.id}>{b.name}</option>)}
         </select></label>}

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { staffSubscriptionActive } from "@/lib/staff-permissions";
 import { staffOwner } from "@/lib/staff-owner";
 import { recordAdminEvent } from "@/lib/console/server";
 import { createAdminClient } from "@/lib/supabase/server";
@@ -8,9 +9,9 @@ export async function PUT(
   { params }: { params: Promise<{ id: string }> },
 ) {
   const actor = await staffOwner();
-  if (!actor)
+  if (!actor || !staffSubscriptionActive(actor.organization))
     return NextResponse.json(
-      { error: "Cooperative owner required" },
+      { error: "An owner with an active Standard or Premium plan is required" },
       { status: 403 },
     );
   const { id } = await params;
@@ -54,9 +55,9 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> },
 ) {
   const actor = await staffOwner();
-  if (!actor)
+  if (!actor || !staffSubscriptionActive(actor.organization))
     return NextResponse.json(
-      { error: "Cooperative owner required" },
+      { error: "An owner with an active Standard or Premium plan is required" },
       { status: 403 },
     );
   const { id } = await params;
