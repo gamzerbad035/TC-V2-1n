@@ -204,6 +204,7 @@ export default function RegistrationStatus() {
         </div>
       </header>
       <main className="mx-auto w-full max-w-[610px] px-3 pt-7 sm:pt-12">
+        <a className="mb-4 block text-sm font-medium text-blue-700" href="/auth/track-application">Recover or track an application</a>
         <section className="rounded-2xl border border-[#dfe7f3] bg-white p-5 shadow-[0_10px_36px_-16px_#113d7826] sm:p-8">
           <div className="text-center" role="status">
             <div

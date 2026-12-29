@@ -15,7 +15,7 @@ export const dynamic = "force-dynamic";
 export default async function Page() {
   const { user } = await requirePlatformActor();
   try {
-    const [orgs, invoices] = await Promise.all([
+    const [orgs, invoices,changes] = await Promise.all([
       createAdminClient()
         .from("organizations")
         .select(
@@ -23,6 +23,7 @@ export default async function Page() {
         )
         .order("name"),
       platformInvoices(false),
+      createAdminClient().from("cooperative_plan_adjustments").select("id,organization_id,old_plan,new_plan,created_at,notified_at,reason").order("created_at",{ascending:false}),
     ]);
     if (orgs.error) throw Error("Subscription data unavailable. Please retry.");
     const receipt = registrationReceipts(invoices, billingMode),
@@ -50,6 +51,7 @@ export default async function Page() {
             </Button>
           </PageHeading>
           <SubscriptionManagement
+            adjustments={changes.data||[]}
             accounts={accounts}
             invoices={invoices}
             mode={billingMode}

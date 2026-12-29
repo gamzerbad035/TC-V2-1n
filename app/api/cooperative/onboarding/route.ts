@@ -17,7 +17,7 @@ export async function GET(request: Request) {
       : NextResponse.json(
           {
             error:
-              "Registration session expired. Contact support with your Cooperative ID.",
+              "Registration session expired. Use Track application to verify your email and continue.",
           },
           { status: 401 },
         );

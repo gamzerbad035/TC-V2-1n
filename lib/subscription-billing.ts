@@ -168,9 +168,8 @@ export async function startSubscriptionCheckout(
       .eq("created_by", actor.userId)
       .maybeSingle();
   if (error || !i) throw Error("Payment quote not found");
-  if (i.authorization_url)
-    return { authorization_url: i.authorization_url, reference: i.reference };
-  if (i.status !== "draft" || Date.parse(i.expires_at) < Date.now())
+  const resume = i.status === "pending" && !!i.authorization_url;
+  if ((!resume && i.status !== "draft") || !(Date.parse(i.expires_at) > Date.now()))
     throw Error(
       "This quote expired or was already submitted. Refresh its payment status before starting another payment.",
     );
@@ -191,6 +190,11 @@ export async function startSubscriptionCheckout(
     org.scheduled_subscription_plan
   )
     throw Error("Your subscription changed. Request a fresh quote.");
+  if (resume) {
+    const url = new URL(i.authorization_url);
+    if(url.protocol!=="https:"||url.hostname!=="checkout.paystack.com") throw Error("Invalid checkout destination");
+    return {authorization_url:url.href,reference:i.reference};
+  }
   const claimed = await db
     .from("cooperative_subscription_invoices")
     .update({ status: "pending" })

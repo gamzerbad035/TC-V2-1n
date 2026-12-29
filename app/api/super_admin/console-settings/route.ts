@@ -13,7 +13,7 @@ export async function GET() {
     );
   try {
     const {data,error}=await createAdminClient().from("console_settings")
-      .select("platform_name,support_email,email_broadcasts_enabled,member_broadcasts_enabled,maintenance_notice,updated_at")
+      .select("platform_name,support_email,email_broadcasts_enabled,member_broadcasts_enabled,maintenance_notice,countdown_enabled,maintenance_enabled,updated_at")
       .eq("singleton",true).single();
     if(error||!data)throw Error();
     const {updated_at,...settings}=data;

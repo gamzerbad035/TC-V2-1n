@@ -33,6 +33,10 @@ import {
 } from "@/lib/utils/subscription-validation";
 
 export async function POST(request: Request) {
+  if (process.env.VERCEL_ENV === "production") {
+    const {siteMode} = await import("@/lib/site-controls");
+    if (await siteMode() !== "open") return NextResponse.json({error:"New registrations are paused. Your saved application is available under Track application."},{status:503});
+  }
   let staged: ReturnType<typeof stageDocuments> | undefined;
   try {
     if (Number(request.headers.get("content-length")) > 4_300_000)
@@ -474,6 +478,9 @@ export async function POST(request: Request) {
     }
 
     // Receiving-account provisioning is deferred until approval.
+    try {
+      await supabase.from("cooperative_registration_drafts").delete().eq("email",adminEmail);
+    } catch { /* A registered owner always takes precedence over a draft. */ }
     await clearRegistrationEmail();
     let confirmationEmailSent = false;
     if (isTrial) {

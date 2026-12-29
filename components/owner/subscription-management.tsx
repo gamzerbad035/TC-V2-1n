@@ -1,4 +1,5 @@
 "use client";
+import {PlanAdjustment,type Adjustment} from "@/components/owner/plan-adjustment";
 import { useState } from "react";
 import { Search, ChevronDown, ArrowUpRight } from "lucide-react";
 import Link from "@/components/shared/navigation-link";
@@ -19,12 +20,13 @@ type Account = {
   scheduled_subscription_start?: string | null;
 };
 export function SubscriptionManagement({
-  accounts,
+  accounts,adjustments,
   invoices,
   mode,
   now,
 }: {
   accounts: Account[];
+  adjustments:Adjustment[];
   invoices: Invoice[];
   mode: string;
   now: number;
@@ -149,11 +151,12 @@ export function SubscriptionManagement({
                     {o.billing}
                   </span>
                   <span className="flex items-center gap-1 text-xs font-medium text-indigo-700">
-                    History{" "}
+                    Manage{" "}
                     <ChevronDown className="size-4 group-open:rotate-180" />
                   </span>
                 </summary>
                 <div className="space-y-3 bg-slate-50 p-5 text-sm">
+                  <PlanAdjustment key={o.id+o.subscription_plan} account={o} history={adjustments.filter(row=>row.organization_id===o.id)}/>
                   {o.scheduled_subscription_plan && (
                     <p>
                       Next plan · {planName(o.scheduled_subscription_plan)} from{" "}

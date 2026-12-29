@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
 export default async function OrganizationsPage() {
   const { user } = await requirePlatformActor();
   const db = createAdminClient();
-  const [orgs, usage, payments] = await Promise.all([
+  const [orgs, usage, payments,drafts] = await Promise.all([
     db
       .from("organizations")
       .select(
@@ -22,6 +22,8 @@ export default async function OrganizationsPage() {
       .order("created_at", { ascending: false }),
     db.rpc("cooperative_member_usage", { p_org: null }),
     platformInvoices(),
+    db.from("cooperative_registration_drafts").select("email,stage,snapshot,updated_at,expires_at",{count:"exact"})
+      .gt("expires_at",new Date().toISOString()).order("updated_at",{ascending:false}).limit(100),
   ]);
   if (orgs.error) throw Error("Unable to load cooperatives. Please retry.");
   const receipt = registrationReceipts(payments, billingMode);
@@ -44,6 +46,15 @@ export default async function OrganizationsPage() {
             Member usage could not be loaded. Refresh to retry.
           </p>
         )}
+        <details className="rounded-2xl border bg-white p-5 text-sm">
+          <summary className="cursor-pointer font-semibold">Unfinished applications · {drafts.count??"Unavailable"}</summary>
+          <p className="my-3 text-slate-600">Latest 100 verified drafts. Each expires 14 days after its last save. Submitted applications appear below.</p>
+          {drafts.data?.map(row=><div className="grid gap-2 border-t py-3 md:grid-cols-3" key={row.email}>
+            <div className="break-words"><strong>{row.snapshot.orgName||"New cooperative"}</strong><p>{row.email}</p></div>
+            <span>Step {row.stage} of 5 · {row.snapshot.selectedPlan?.replace("_"," ")}</span>
+            <span>Saved {new Date(row.updated_at).toLocaleDateString("en-GB",{timeZone:"Africa/Lagos"})}</span>
+          </div>)}
+        </details>
         <OrganizationsList
           organizations={rows}
           memberUsage={Object.fromEntries(

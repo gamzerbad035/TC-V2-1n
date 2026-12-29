@@ -14,6 +14,7 @@ import {
 import { RegistrationLocation } from "@/components/auth/registration-location";
 import { isNigeria } from "@/lib/nigeria-locations";
 import { CacDocuments } from "@/components/auth/cac-documents";
+import {ApplicationTracker,progress} from "@/components/auth/application-tracker";
 import { useTurnstile } from "@/components/auth/turnstile";
 import { BusinessFields } from "@/components/auth/business-fields";
 import {
@@ -108,6 +109,8 @@ export default function RegisterOrgPage() {
   const [verifiedEmail, setVerifiedEmail] = useState("");
   const [documents, setDocuments] = useState<CacFiles>({});
   const [currentStep, setCurrentStep] = useState(1);
+  const [savingDraft,toggleDraft]=useState(false);
+  const [draftMessage,setDraftMessage]=useState("");
   const previousStep = useRef(1);
   useEffect(() => {
     if (previousStep.current === currentStep) return;
@@ -170,6 +173,25 @@ export default function RegisterOrgPage() {
 
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  useEffect(()=>{
+    if (preview || new URL(location.href).searchParams.get("resume")!=="1") return;
+    let active=true;
+    setIsLoading(true);
+    progress("").then(result=>{
+      if(!active)return;
+      if(result.registered){location.assign("/auth/registration-status");return;}
+      if(!result.snapshot||!Object.hasOwn(SUBSCRIPTION_PLANS,result.snapshot.selectedPlan))throw Error();
+      setFormData(prev=>({...prev,...result.snapshot,adminEmail:result.email}));
+      setDraftMessage("Draft restored. Review the saved details and re-enter private details and documents.");
+      history.replaceState(history.state,"","/auth/register-org");
+    }).catch(()=>{if(active)setDraftMessage("Use Track application to verify your email and reopen your draft.")})
+      .finally(()=>{if(active)setIsLoading(false)});
+    return ()=>{active=false};
+  },[preview]);
+  useEffect(()=>{
+    if(smsSent&&!phoneDone)document.getElementById("sms-code")?.focus();
+    else if(verifiedEmail) document.getElementById("phone-step")?.scrollIntoView({block:"center"});
+  },[smsSent,phoneDone,verifiedEmail]);
   useEffect(() => {
     if (error)
       document
@@ -474,7 +496,7 @@ export default function RegisterOrgPage() {
       setSmsSent(true);
       setResendAt(Date.now() + 60000);
       setSecondsLeft(60);
-    } else setPhoneDone(true);
+    } else {setPhoneDone(true);bot.reset();}
   }
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -515,6 +537,14 @@ export default function RegisterOrgPage() {
         const value = await response.json();
         if (!response.ok)
           throw Error(value.error || "The code could not be verified.");
+        if (!preview) {
+          try {
+            await progress(email,formData,5);
+            setDraftMessage("Draft saved. Return through Track application within 14 days.");
+          } catch(err) {
+            setDraftMessage(err instanceof Error ? err.message : "Draft unavailable. You can still finish now.");
+          }
+        }
         setVerifiedEmail(email);
         setEmailCode("");
         return;
@@ -682,7 +712,15 @@ export default function RegisterOrgPage() {
             creation, document storage or payment.
           </p>
         )}
-        <section
+        {!preview&&<div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-white px-5 py-4 text-sm">
+          <a className="font-medium text-blue-700" href="/auth/track-application">Track application</a>
+          {currentStep<5 && <button disabled={isLoading} type="button" className="font-medium text-blue-700" onClick={()=>toggleDraft(v=>!v)}>{savingDraft?"Back to registration":"Save for later"}</button>}
+          {savingDraft&&currentStep<5&&<div className="w-full border-t pt-4">
+            <ApplicationTracker draft={formData} stage={currentStep} initial={formData.adminEmail} onSent={()=>{setCodeSentTo("");setVerifiedEmail("");resetPhone()}}/>
+          </div>}
+          {draftMessage&&<p role="status" className="w-full text-slate-600">{draftMessage}</p>}
+        </div>}
+        <section hidden={savingDraft&&currentStep<5} style={savingDraft&&currentStep<5?{display:"none"}:undefined}
           id="registration-steps"
           tabIndex={-1}
           className="grid scroll-mt-4 rounded-2xl border border-[#d9e4f3] bg-white shadow-[0_12px_48px_-20px_#0b367832] outline-none lg:grid-cols-[276px_minmax(0,1fr)] lg:rounded-3xl xl:grid-cols-[300px_minmax(0,1fr)]"
@@ -751,7 +789,7 @@ export default function RegisterOrgPage() {
                         ? process.env.NEXT_PUBLIC_VERCEL_ENV === "preview"
                           ? "Review your sample application. Validation won’t start a trial or collect payment."
                           : !phoneDone
-                            ? "Confirm the mobile number of your appointed administrator."
+                            ? smsSent ? "Enter your SMS code and choose Verify mobile." : "Choose Send SMS code below to verify your mobile. Your registration is still in progress."
                             : formData.selectedPlan === "trial"
                               ? "Review your information before starting your trial."
                               : "Check your details before continuing to secure checkout."
@@ -761,10 +799,11 @@ export default function RegisterOrgPage() {
                           : bot.field
                             ? `Complete the security check, then request a verification code for ${formData.adminEmail}.`
                             : `Request a verification code for ${formData.adminEmail}.`}
+                      {!preview && !verified && <span className="mt-1 block">Verifying saves your plan and basic cooperative details for 14 days. Private documents and passwords are excluded from drafts.</span>}
                     </p>
                   </div>
                   {verified && (
-                    <section className="mx-auto max-w-xl space-y-3 rounded-xl border border-blue-100 bg-blue-50/50 p-4 text-sm">
+                    <section id="phone-step" className="mx-auto max-w-xl space-y-3 rounded-xl border border-blue-100 bg-blue-50/50 p-4 text-sm">
                       <h3 className="font-semibold text-[#08275e]">
                         {phoneDone ? "Mobile verified" : "Administrator mobile"}
                       </h3>
@@ -1459,7 +1498,7 @@ export default function RegisterOrgPage() {
                   </label>
                 </section>
               )}
-              {currentStep === 5 && bot.field}
+              {currentStep === 5 && <div hidden={verified&&!preview&&!phoneDone}>{bot.field}</div>}
               {/* Navigation Buttons */}
               <div className="mt-7 flex flex-wrap items-center justify-between gap-3 border-t pt-5 [&_button]:h-11 [&_button]:px-5 max-sm:[&:has(button[type=submit])]:flex-col-reverse max-sm:[&:has(button[type=submit])_button]:w-full">
                 {currentStep > 1 ? (
@@ -1511,8 +1550,7 @@ export default function RegisterOrgPage() {
                         !validOffer) ||
                       ((codeSentTo !==
                         formData.adminEmail.trim().toLowerCase() ||
-                        verifiedEmail ===
-                          formData.adminEmail.trim().toLowerCase()) &&
+                        (verified && (preview || phoneDone))) &&
                         !bot.ready)
                     }
                   >
