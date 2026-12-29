@@ -44,7 +44,7 @@ test("WhatsApp inbox isolates chats, locks handoff, expires replies and handles 
         readFileSync(
           "supabase/migrations/20261218090500_whatsapp_reply_routing.sql",
           "utf8",
-        ),
+        ) + readFileSync("supabase/migrations/20261229120100_whatsapp_customer_restart.sql", "utf8"),
     );
     for (const role of ["anon", "authenticated"]) {
       await db.exec("set role " + role);
@@ -97,6 +97,11 @@ test("WhatsApp inbox isolates chats, locks handoff, expires replies and handles 
     assert.equal(await reserve(null, "bot", "first"), null);
     assert.equal((await recv("two", "human")).state, "waiting");
     assert.equal(await recv("three"), null);
+    assert.equal(await recv("disabled","start",false),null);
+    assert.equal((await recv("restart","start")).state,"bot");
+    assert.equal((await recv("human2","human")).state,"waiting");
+    assert.equal((await query("select public.wa_receive('line','customer','Name',clock_timestamp(),'explicit','MENU','menu',true,null) as v")).state,"bot");
+    assert.equal((await recv("human3","human")).state,"waiting");
     const take = async () =>
       db.query(
         "update public.wa_threads set state='active',owner_id=$1 where id=$2 and state='waiting' and owner_id is null returning id",
@@ -105,6 +110,7 @@ test("WhatsApp inbox isolates chats, locks handoff, expires replies and handles 
     assert.equal((await take()).rows.length, 1);
     assert.equal((await take()).rows.length, 0);
     assert.equal(await recv("four"), null);
+    assert.equal(await recv("assigned-start","start"),null);
     assert.equal(await reserve(null, "waiting", "handoff"), null);
     assert.equal(await reserve(null, "bot", "auto-menu:one"), null);
     assert.equal(

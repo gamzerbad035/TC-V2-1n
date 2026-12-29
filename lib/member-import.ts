@@ -10,6 +10,8 @@ export const columns = [
   "contributions_ngn",
   "outstanding_loan_ngn",
 ] as const;
+// Retain the internal nine-cell layout for old files, history and the RPC.
+export const templateColumns = columns.slice(2);
 export const maxRows = 250;
 export const maxBytes = 512 * 1024;
 export type ImportRow = {
@@ -78,34 +80,38 @@ export function parseImport(csv: string): ImportRow[] {
   const header = fields(lines[0]);
   if (
     !header ||
-    header.length !== columns.length ||
-    columns.some((v, i) => v !== header[i])
+    new Set(header).size !== header.length ||
+    header.some((name) => !(columns as readonly string[]).includes(name)) ||
+    columns.slice(2, 6).some((name) => !header.includes(name))
   )
     throw new ImportError(
-      "The column headings or order do not match. Download the template and keep its first row unchanged.",
+      "Use first_name, last_name, email and phone. Remove duplicate or unknown headings, or download the template.",
     );
   const rows: ImportRow[] = [];
   const seen = new Map<string, ImportRow>();
   for (let i = 1; i < lines.length; i++) {
     if (!lines[i].trim()) continue;
-    const cells = fields(lines[i]);
+    const source = fields(lines[i]);
+    const cells = source && source.length === header.length
+      ? columns.map(name => source[header.indexOf(name)] ?? "")
+      : null;
     if (cells?.every((v) => !v)) continue;
     if (rows.length >= maxRows)
       throw new ImportError(
         "Split your file into batches of up to 250 members.",
       );
-    const row: ImportRow = { line: i + 1, cells: cells || [], error: "" };
+    const row: ImportRow = { line: i + 1, cells: cells || source || [], error: "" };
     rows.push(row);
     if (!cells || cells.length !== columns.length) {
       row.error =
-        "Expected nine columns. Check commas, quotation marks and line breaks.";
+        "Expected " + header.length + " columns. Check commas, quotation marks and line breaks.";
       continue;
     }
     const errors: string[] = [];
     cells[1] = cells[1].toUpperCase();
     cells[4] = cells[4].toLowerCase();
     const [legacy, member, first, last, email, phone] = cells;
-    if (!/^[a-z0-9][a-z0-9._/-]{0,59}$/i.test(legacy))
+    if (legacy && !/^[a-z0-9][a-z0-9._/-]{0,59}$/i.test(legacy))
       errors.push("Enter a valid legacy ID");
     if (member && !/^[A-Z0-9][A-Z0-9_-]{1,49}$/.test(member))
       errors.push("Check the CoovantaOS Member ID");

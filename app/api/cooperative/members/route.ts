@@ -69,6 +69,8 @@ export async function POST(request: NextRequest) {
       .select()
       .single()
 
+    if (insertError?.code === "P0001" && /free trial includes|Member limit reached/.test(insertError.message))
+      return NextResponse.json({ error: insertError.message, upgradeRequired: true }, { status: 403 })
     if (insertError) {
       console.error("Error creating member:", insertError)
       return NextResponse.json({ error: insertError.message || "Failed to add member" }, { status: 500 })

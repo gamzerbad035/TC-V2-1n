@@ -1,3 +1,4 @@
+import { workbook,excelType } from "./workbook";
 import { staffOwner } from "@/lib/staff-owner";
 import { staffSubscriptionActive } from "@/lib/staff-permissions";
 import { recordAdminEvent } from "@/lib/console/server";
@@ -178,7 +179,9 @@ export async function downloadRecords(request: Request, type: string) {
     });
     if (query.has("mode") && query.get("mode") !== data.mode)
       return fail(409, "Wallet mode changed. Refresh before exporting.");
-    const body = csv(exportRows(data, p, type));
+    const excel=query.get("format")==="xlsx";
+    const rows=exportRows(data,p,type);
+    const body=excel?workbook(rows):csv(rows);
     await recordAdminEvent(request, actor, "reports.export", "success", {
       type,
       mode: data.mode,
@@ -187,7 +190,7 @@ export async function downloadRecords(request: Request, type: string) {
     return new Response(body, {
       headers: {
         ...headers,
-        "Content-Type": "text/csv; charset=utf-8",
+        "Content-Type": excel?excelType:"text/csv; charset=utf-8",
         "Content-Disposition":
           'attachment; filename="CoovantaOS-' +
           type +
@@ -195,7 +198,7 @@ export async function downloadRecords(request: Request, type: string) {
           data.mode +
           "-" +
           day(Date.now()) +
-          '.csv"',
+          (excel?'.xlsx"':'.csv"'),
       },
     });
   } catch {

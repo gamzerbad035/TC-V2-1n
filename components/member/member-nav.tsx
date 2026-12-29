@@ -1,4 +1,5 @@
 "use client";
+import {PortalMark} from "@/components/shared/portal-mark";
 import { WorkspaceGuide } from "@/components/shared/workspace-guide";
 import { useApplicationPathname } from "@/components/auth/portal-host";
 import { queueAuthNotice } from "@/lib/auth-feedback";
@@ -50,26 +51,14 @@ export const memberNavigation = [
   { href: "/member/profile", label: "My profile", icon: UserRound },
   { href: "/member/live-support", label: "Live help", icon: MessageCircle },
 ];
-function MemberBrand() {
+function MemberBrand({name}:{name:string}) {
   return (
     <Link
       href="/member/dashboard"
       aria-label="CoovantaOS member overview"
       className="inline-flex items-center gap-2 text-base font-semibold tracking-tight text-[#062363] sm:text-lg"
     >
-      <img
-        src="/coovantaos-mark.png"
-        width="38"
-        height="38"
-        alt=""
-        className="size-9 object-contain sm:size-10"
-      />
-      <span>
-        Coovanta<span className="text-[#0055e7]">OS</span>
-        <span className="block text-[10px] font-medium uppercase tracking-[.18em] text-slate-500">
-          Member
-        </span>
-      </span>
+      <PortalMark area="Member" name={name} />
     </Link>
   );
 }
@@ -145,7 +134,7 @@ export function MemberNav({
       {signOutDialog}
       <aside className="member-sidebar fixed inset-y-0 left-0 z-40 hidden w-64 flex-col border-r border-slate-100 bg-white xl:flex">
         <div className="flex h-[78px] shrink-0 items-center px-6">
-          <MemberBrand />
+          <MemberBrand name={cooperative} />
         </div>
         <nav
           aria-label="Member navigation"
@@ -182,7 +171,7 @@ export function MemberNav({
             >
               <Menu size={20} />
             </Button>
-            <MemberBrand />
+            <MemberBrand name={cooperative} />
           </div>
           <div className="hidden min-w-0 items-center gap-2 text-sm font-medium text-slate-600 xl:flex">
             <Link href="/member/dashboard" className="hover:text-[#0055e7]">
@@ -248,7 +237,7 @@ export function MemberNav({
         >
           <SheetHeader className="text-left">
             <SheetTitle className="sr-only">Member workspace</SheetTitle>
-            <MemberBrand />
+            <MemberBrand name={cooperative} />
             <SheetDescription className="mt-3 flex items-center gap-2 [overflow-wrap:anywhere]">
               <Building2 className="h-4 w-4 shrink-0" />
               {cooperative}

@@ -1,4 +1,5 @@
 "use client";
+import {PortalMark} from "@/components/shared/portal-mark";
 import { InboxButton, InboxPreview } from "./inbox-preview";
 import { WorkspaceGuide } from "@/components/shared/workspace-guide";
 import { useApplicationPathname } from "@/components/auth/portal-host";
@@ -152,6 +153,13 @@ const links = [
     group: "Management",
   },
   {
+    path: "/premium",
+    label: "Premium tools",
+    icon: Landmark,
+    group: "Administration",
+    paid: true,
+  },
+  {
     path: "/subscription",
     label: "Subscription",
     icon: CreditCard,
@@ -235,7 +243,7 @@ export function CooperativeNav({
     (
       l.label +
       " " +
-      (l.folder || "") +
+      (l.folder || "") + (l.path === "/premium" ? " branches custom reports logo branding API integrations" : "") +
       (l.path === "/operations"
         ? " share capital dividend payroll contributions welfare fund accounts journal AGM meetings surplus"
         : l.path === "/deposits"
@@ -253,8 +261,10 @@ export function CooperativeNav({
       .toLowerCase()
       .includes(filter.trim().toLowerCase()),
   );
-  const visible = links.filter((l) => !l.paid || paid),
-    locked = links.filter((l) => l.paid && !paid);
+  const permitted = (l: (typeof links)[number]) =>
+    !l.paid || (paid && (l.path !== "/premium" || plan?.tier === "premium"));
+  const visible = links.filter(permitted),
+    locked = links.filter((l) => !permitted(l));
   type Item = (typeof links)[number];
   const sections = Array.from(
     new Set(visible.map((l) => l.group)),
@@ -348,19 +358,7 @@ export function CooperativeNav({
               className="flex items-center gap-2 text-lg font-semibold tracking-tight text-[#062363]"
               onClick={() => setOpen(false)}
             >
-              <img
-                src="/coovantaos-mark.png"
-                width="37"
-                height="37"
-                alt=""
-                className="size-10 object-contain"
-              />
-              <span>
-                Coovanta<span className="text-[#0055e7]">OS</span>
-                <span className="block text-[10px] font-medium uppercase tracking-[.18em] text-slate-500">
-                  Cooperative
-                </span>
-              </span>
+              <PortalMark area="Cooperative" name={name} />
             </Link>
             <button
               className="ml-auto lg:hidden"
@@ -469,7 +467,7 @@ export function CooperativeNav({
             <DialogHeader>
               <DialogTitle>{preview}</DialogTitle>
               <DialogDescription>
-                Available on Standard and Premium. Compare plans to see pricing
+                {preview === "Premium tools" ? "Available on Premium." : "Available on Standard and Premium."} Compare plans to see pricing
                 and team limits.
               </DialogDescription>
             </DialogHeader>
@@ -529,7 +527,7 @@ export function CooperativeNav({
                     </p>
                   )}
                   {matches.map((item) =>
-                    item.paid && !paid ? (
+                    !permitted(item) ? (
                       <button
                         key={item.path}
                         className="flex w-full items-center gap-2 rounded-xl p-2.5 hover:bg-slate-50"

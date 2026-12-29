@@ -132,6 +132,8 @@ export async function POST(request: NextRequest) {
       })
       .select()
       .single();
+    if (memberError?.code === "P0001" && /free trial includes|Member limit reached/.test(memberError.message))
+      return NextResponse.json({ error: memberError.message, upgradeRequired: true }, { status: 403 });
     if (memberError || !member)
       return NextResponse.json(
         { error: "Unable to create member" },

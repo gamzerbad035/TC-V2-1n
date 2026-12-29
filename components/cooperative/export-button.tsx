@@ -10,11 +10,13 @@ export function ExportButton({
   period,
   mode,
   title = "Export CSV",
+  excel = false,
 }: {
   type: string;
   period?: Period;
   mode?: string;
   title?: string;
+  excel?: boolean;
 }) {
   const [busy, setBusy] = useState(false);
   async function download() {
@@ -22,6 +24,7 @@ export function ExportButton({
     try {
       const params = new URLSearchParams({
         ...period,
+        ...(excel ? {format:"xlsx"} : {}),
         ...(mode ? { mode } : {}),
       });
       const response = await fetch(
@@ -30,7 +33,7 @@ export function ExportButton({
       );
       if (
         !response.ok ||
-        !response.headers.get("content-type")?.startsWith("text/csv")
+        !response.headers.get("content-type")?.startsWith(excel?"application/vnd.openxmlformats-officedocument":"text/csv")
       ) {
         const error = await response.json().catch(() => null);
         throw Error(
@@ -43,7 +46,7 @@ export function ExportButton({
       a.download =
         response.headers
           .get("content-disposition")
-          ?.match(/filename="([^"]+)"/)?.[1] || "CoovantaOS-" + type + ".csv";
+          ?.match(/filename="([^"]+)"/)?.[1] || "CoovantaOS-" + type + (excel?".xlsx":".csv");
       a.href = file;
       document.body.append(a);
       a.click();
