@@ -1,13 +1,14 @@
 import { NextResponse } from "next/server";
+import { staffSubscriptionActive } from "@/lib/staff-permissions";
 import { staffOwner } from "@/lib/staff-owner";
 import { recordAdminEvent } from "@/lib/console/server";
 import { createAdminClient } from "@/lib/supabase/server";
 import { lendingRuleInput, ownerRuleFields } from "@/lib/lending-rules";
 export async function GET() {
   const actor = await staffOwner();
-  if (!actor)
+  if (!actor || !staffSubscriptionActive(actor.organization))
     return NextResponse.json(
-      { error: "Cooperative owner required" },
+      { error: "An owner with an active Standard or Premium plan is required" },
       { status: 403 },
     );
   const { data, error } = await createAdminClient()
@@ -27,9 +28,9 @@ export async function GET() {
 }
 export async function POST(request: Request) {
   const actor = await staffOwner();
-  if (!actor)
+  if (!actor || !staffSubscriptionActive(actor.organization))
     return NextResponse.json(
-      { error: "Cooperative owner required" },
+      { error: "An owner with an active Standard or Premium plan is required" },
       { status: 403 },
     );
   const p = lendingRuleInput.safeParse(await request.json().catch(() => null));

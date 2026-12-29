@@ -69,7 +69,7 @@ const actions = {
   ],
   delete: [
     "Delete cooperative",
-    "This permanently removes the cooperative and its associated data. You cannot undo this action. Accounts with live payment records are protected.",
+    "This permanently removes the cooperative and its linked accounts. You cannot undo this. Financial history and unresolved checkouts block deletion. Expired checkouts must be confirmed unpaid.",
   ],
 };
 type Change = keyof typeof actions;

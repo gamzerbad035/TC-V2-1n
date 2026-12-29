@@ -249,7 +249,10 @@ test("cooperative product edits persist annual rates and interest-free loans wit
   const state = {
     writes: [],
     filters: [],
-    actor: { userId: "owner-a", organizationId: "org-a" },
+    actor: { userId: "owner-a", organizationId: "org-a",
+      organization: {status:"active", subscription_status:"active",
+        subscription_plan:"basic_annual", subscription_end_date:"2099-01-01"}
+    },
   };
   globalThis.__loanProduct = state;
   const mocks = {
@@ -284,6 +287,9 @@ test("cooperative product edits persist annual rates and interest-free loans wit
       method: "POST",
       body: JSON.stringify(data),
     });
+  assert.equal((await POST(req(body))).status, 403);
+  assert.equal(state.writes.length, 0);
+  state.actor.organization.subscription_plan = "premium_annual";
   assert.equal((await POST(req(body))).status, 200);
   assert.equal(state.writes[0][1].organization_id, "org-a");
   assert.equal(state.writes[0][1].num_guarantors_required, 0);
