@@ -77,6 +77,14 @@ type Base = {
   amount: number;
   created_at: string;
 };
+// Match only explicit savings actions. Ordinary transfers and contributions
+// share the same transaction types as savings in the live wallet.
+function savingsAction(type: string, action?: string | null, programme?: string | null): Entry["savings"] {
+  if (type === "savings_deposit" || (type === "transfer" && action === "savings_deposit")) return "deposit";
+  if (type === "savings_withdrawal" || (type === "transfer" && action === "savings_withdrawal")) return "withdraw";
+  if (type === "contribution" && (programme === "deposit" || programme === "withdraw")) return programme;
+  return undefined;
+}
 type Movement = Base & { reference: string; action: string };
 export async function loadRecords(
   org: string,
@@ -109,6 +117,7 @@ export async function loadRecords(
     direction: string,
     status: string,
     scope: Entry["scope"],
+    savings?: Entry["savings"],
   ) {
     const person = row.member_id ? directory.get(row.member_id) : undefined;
     entries.push({
@@ -119,6 +128,7 @@ export async function loadRecords(
       status: status || "unknown",
       direction,
       scope,
+      savings,
       amount: kobo(row.amount) / 100,
       code: person?.member_id || "",
       name: person?.full_name || "",
@@ -150,10 +160,12 @@ export async function loadRecords(
           transaction_type: string;
           status: string;
           direction: string;
+          savings_action: string | null;
+          programme_action: string | null;
         }
       >(
         "transactions",
-        "id,member_id,wallet_id,reference_number,transaction_type,status,amount,created_at,direction:metadata->>direction",
+        "id,member_id,wallet_id,reference_number,transaction_type,status,amount,created_at,direction:metadata->>direction,savings_action:metadata->>savings_action,programme_action:metadata->>programme_action",
       ),
     ]);
     const owners = new Map(wallets.map((w) => [w.id, w.member_id]));
@@ -173,6 +185,7 @@ export async function loadRecords(
         t.direction || "",
         t.status,
         scope,
+        savingsAction(t.transaction_type, t.savings_action, t.programme_action),
       );
     }
   } else {
@@ -231,6 +244,7 @@ export async function loadRecords(
         t.action === "deposit" ? "debit" : "credit",
         "completed",
         "member",
+        t.action === "deposit" || t.action === "withdraw" ? t.action : undefined,
       );
     for (const t of programmes)
       add(
@@ -240,6 +254,7 @@ export async function loadRecords(
         t.action === "deposit" ? "debit" : "credit",
         "completed",
         "member",
+        t.action === "deposit" || t.action === "withdraw" ? t.action : undefined,
       );
   }
   entries.sort((a, b) => Date.parse(b.date) - Date.parse(a.date));

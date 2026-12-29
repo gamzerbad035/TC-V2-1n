@@ -47,7 +47,7 @@ export default async function ReportsPage({
           key={range.from + ":" + range.to}
           name={actor!.organization.name}
           period={range}
-          data={summary(source, range)}
+          data={summary(source, range, today)}
           today={today}
         />
       );
