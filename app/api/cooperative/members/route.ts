@@ -7,17 +7,6 @@ import { type NextRequest, NextResponse } from "next/server"
 import { createAdminClient } from "@/lib/supabase/admin"
 import bcrypt from "bcryptjs"
 
-function generateMemberId(organizationId: string): string {
-  const prefix = "MEM"
-  const orgPart = organizationId.substring(0, 4).toUpperCase().replace(/[^A-Z0-9]/g, "0")
-  const timestamp = Date.now().toString().slice(-6)
-  const random = Math.floor(Math.random() * 1000).toString().padStart(3, "0")
-  return `${prefix}${orgPart}${timestamp}${random}`.substring(0, 12)
-}
-
-
-// Generate a 10-digit numeric account number
-
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json()
@@ -50,8 +39,6 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    // Generate member ID, temporary password, and virtual account number
-    const memberId = generateMemberId(organization_id)
     const tempPassword = randomBytes(32).toString("hex")
     const passwordHash = await bcrypt.hash(tempPassword, 10)
 
@@ -61,12 +48,11 @@ export async function POST(request: NextRequest) {
     const lastName = nameParts.slice(1).join(" ") || ""
 
 
-    // Create the member with virtual account number
+    // The database assigns the public member number on insert.
     const { data: newMember, error: insertError } = await supabase
       .from("members")
       .insert({
         organization_id,
-        member_id: memberId,
         full_name: full_name.trim(),
         first_name: firstName,
         last_name: lastName,
@@ -111,7 +97,7 @@ export async function POST(request: NextRequest) {
         target_id: newMember.id,
         target_name: full_name,
         details: {
-          member_id: memberId,
+          member_id: newMember.member_id,
           email: email,
           added_at: new Date().toISOString(),
         },
@@ -124,7 +110,7 @@ export async function POST(request: NextRequest) {
       success: true,
       member: {
         id: newMember.id,
-        member_id: memberId,
+        member_id: newMember.member_id,
         email: email,
         invitationEmailSent,
       },

@@ -152,7 +152,9 @@ test("private preview, isolated historical records, no balance movement, safe re
     assert.equal(await count("cooperative_record_batches"), 0);
     await assert.rejects(run([one, two], [2]), /stale_import/);
     assert.equal(await count("members"), 1);
+    assert.equal(await count("cooperative_member_numbers"), 0);
     const saved = await run([one, two], [2, 3]);
+    assert.deepEqual(saved.rows.map(r => r.memberId), ["UNITY000001", "MEMABC123"]);
     assert.ok(saved.batch);
     assert.equal(
       (await q("select status from members where email='a@example.test'"))[0]
@@ -196,6 +198,21 @@ test("private preview, isolated historical records, no balance movement, safe re
       "match",
     );
     await db.exec("reset role");
+    const issue = async (org, email) => (await q(
+      "insert into members(organization_id,full_name,email,status) values($1,'Fixture Member',$2,'pending') returning member_id",
+      [org,email],
+    ))[0].member_id;
+    assert.equal((await q("select cooperative_member_prefix('The Kabyte Technologies') code"))[0].code,"KABYTE");
+    assert.equal((await q("select has_table_privilege('authenticated','public.cooperative_member_numbers','update') ok"))[0].ok,false);
+    await q("update organizations set name='Renamed Society' where id=$1",[id]);
+    await db.exec("begin");
+    assert.equal(await issue(id,"rollback@example.test"),"UNITY000002");
+    await db.exec("rollback");
+    assert.equal(await issue(id,"next@example.test"),"UNITY000002");
+    assert.equal(await issue(other,"other@example.test"),"UNITYA000001");
+    await q("update cooperative_member_numbers set last_number=999999 where organization_id=$1",[id]);
+    assert.equal(await issue(id,"large@example.test"),"UNITY1000000");
+    assert.equal((await q("select member_id from members where id=$1",[member]))[0].member_id,"MEMABC123");
     await q(
       "update organizations set subscription_status='expired' where id=$1",
       [id],
