@@ -1,4 +1,5 @@
 import { test } from "node:test";
+import adminWorker from "../cloudflare/admin-worker.mjs";
 import assert from "node:assert/strict";
 import { build } from "esbuild";
 const root = new URL("../", import.meta.url).pathname;
@@ -59,6 +60,74 @@ test("platform settings require MFA, exact fields and the revision currently sto
   assert.equal((await PUT(request(body,revision))).status,409);
   assert.equal(s.writes,1);
 });
+test("countdown and maintenance save through the Administrative proxy and reject stale tabs", async t => {
+  const originalFetch = globalThis.fetch;
+  const site = "https://coovantaos-access.coovantaos.workers.dev";
+  const url = site + "/api/super_admin/console-settings";
+  const state = globalThis.__proxiedSettings = {
+    row: {
+      platform_name: "Cooperative", support_email: "owner@example.test", maintenance_notice: "",
+      member_broadcasts_enabled: true, email_broadcasts_enabled: false,
+      countdown_enabled: true, maintenance_enabled: false,
+      updated_at: "2026-12-15T10:03:27.149123+00:00",
+    },
+    writes: 0,
+  };
+  t.after(() => {
+    globalThis.fetch = originalFetch;
+    delete globalThis.__proxiedSettings;
+  });
+  const { GET, PUT, settingsRequest } = await bundle(
+    'export {GET,PUT} from "./app/api/super_admin/console-settings/route"; export {settingsRequest} from "./lib/console/settings-request";',
+    {
+      "next/server": next,
+      "@/lib/console/server": "export const platformActor=async()=>({userId:'owner'}),recordAdminEvent=async()=>{}",
+      "@/lib/supabase/server": `export function createAdminClient(){
+        const s=globalThis.__proxiedSettings;
+        let revision,patch;
+        const q={
+          eq:(key,value)=>{if(key==='updated_at')revision=value;return q},
+          select:()=>q, single:async()=>({data:s.row}),
+          update:data=>{patch=data;return q},
+          maybeSingle:async()=>{
+            if(revision!==s.row.updated_at)return {data:null};
+            const {updated_by,...row}=patch;
+            s.writes++;
+            s.row={...s.row,...row};
+            return {data:{updated_at:row.updated_at}};
+          }
+        };
+        return {from:()=>q}
+      }`,
+    },
+  );
+  globalThis.fetch = async (target,init) => {
+    const req = new Request(target, {...init,duplex:"half"});
+    assert.equal(req.headers.get("x-settings-revision"),null);
+    return req.method==="GET" ? GET() : PUT(req);
+  };
+  const proxy = (init={}) => adminWorker.fetch(new Request(url, {
+    ...init,headers:{...init.headers,origin:site,"cf-access-jwt-assertion":"fixture"}
+  }),{ADMIN_PROXY_KEY:"a".repeat(64)});
+  const read = async () => (await proxy()).json();
+  const first = await read();
+  const off = settingsRequest({...first.settings,countdown_enabled:false}, first.revision);
+  assert.equal((await proxy(off)).status,200);
+  const after = await read();
+  assert.equal(after.settings.countdown_enabled,false);
+  assert.equal(after.settings.maintenance_enabled,false);
+  assert.notEqual(first.revision,after.revision);
+  assert.equal((await proxy(off)).status,409);
+  assert.equal((await proxy(settingsRequest({...after.settings,role:"admin"},after.revision))).status,400);
+  assert.equal((await proxy(settingsRequest(after.settings,"invalid"))).status,409);
+  assert.equal((await proxy(settingsRequest({...after.settings,countdown_enabled:true,maintenance_enabled:true},after.revision))).status,200);
+  const final = await read();
+  assert.equal(final.settings.countdown_enabled,true);
+  assert.equal(final.settings.maintenance_enabled,true);
+  assert.equal(Object.hasOwn(final.settings,"revision"),false);
+  assert.equal(state.writes,2);
+});
+
 test("portal changes require a verified actor, a new address, current address and reason",async t=>{
   const s=globalThis.__portalEdit={actor:null,calls:[]};
   t.after(()=>delete globalThis.__portalEdit);

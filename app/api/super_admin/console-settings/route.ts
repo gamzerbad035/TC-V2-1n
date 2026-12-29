@@ -39,10 +39,21 @@ export async function PUT(request: Request) {
       { status: 403 },
     );
   try {
-    const revision = request.headers.get("x-settings-revision");
-    if (!revision || !Number.isFinite(Date.parse(revision)))
-      return NextResponse.json({error:"Reload platform settings before saving."},{status:409});
-    const parsed = settingsInput.safeParse(await request.json().catch(()=>null));
+    const body = await request.json().catch(() => null);
+    if (!body || typeof body !== "object" || Array.isArray(body))
+      return NextResponse.json({ error: "Invalid settings." }, { status: 400 });
+
+    // Older clients may send the revision in a header. Keep the exact
+    // database timestamp, including any fractional seconds, for the update.
+    const header = request.headers.get("x-settings-revision");
+    const { revision = header, ...fields } = body;
+    if (
+      typeof revision !== "string" ||
+      !Number.isFinite(Date.parse(revision)) ||
+      (header !== null && header !== revision)
+    )
+      return NextResponse.json({ error: "Reload platform settings before saving." }, { status: 409 });
+    const parsed = settingsInput.safeParse(fields);
     if (!parsed.success)
       return NextResponse.json(
         { error: parsed.error.issues[0]?.message },

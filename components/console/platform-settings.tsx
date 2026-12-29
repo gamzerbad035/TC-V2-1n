@@ -1,4 +1,5 @@
 "use client";
+import { settingsRequest } from "@/lib/console/settings-request";
 import { SectionLoading } from "@/components/shared/page-loading";
 import { useEffect, useState, type ReactNode } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -85,11 +86,10 @@ export function PlatformSettings({ administrators }: { administrators?: ReactNod
     setProblem("");
     setBusy(true);
     try {
-      const r = await fetch("/api/super_admin/console-settings", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json", "x-settings-revision":revision },
-        body: JSON.stringify(settings),
-      });
+      const r = await fetch(
+        "/api/super_admin/console-settings",
+        settingsRequest(settings, revision),
+      );
       const data = await r.json();
       if (!r.ok) { setConflict(r.status===409);throw Error(data.error); }
       setOriginal(data.settings);setSettings(data.settings);setRevision(data.revision);
