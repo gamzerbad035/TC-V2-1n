@@ -145,7 +145,7 @@ export async function POST(request: NextRequest) {
 
     if (
       memberError?.code === "P0001" &&
-      memberError.message?.includes("free trial includes")
+      /free trial includes|Member limit reached/.test(memberError.message)
     )
       return NextResponse.json(
         { error: memberError.message, upgradeRequired: true },

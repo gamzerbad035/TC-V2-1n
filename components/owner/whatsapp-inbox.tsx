@@ -230,8 +230,9 @@ function Setup({ config }: { config: Config }) {
         </div>
         <p className="mb-4 text-sm leading-6 text-emerald-950">
           Common questions get a prepared answer. AGENT, sensitive requests and
-          unclear questions go to your team. Replies pause until you resolve the
-          conversation.
+          unclear questions go to your team. While waiting, the customer can
+          send MENU or START to resume automated help. Once you take a conversation,
+          automated replies stay paused until you resolve it.
         </p>
         <form
           className="mb-4 space-y-2"

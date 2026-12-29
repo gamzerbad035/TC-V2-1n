@@ -39,11 +39,10 @@ export default async function RecordImportPage() {
             Members / Import records
           </p>
           <h1 className="mt-2 text-3xl font-semibold tracking-tight">
-            Import existing records
+            Import members and records
           </h1>
           <p className="mt-2 text-sm text-muted-foreground">
-            Bring your records into {organization.name}. Review each member
-            before saving.
+            Upload your list for {organization.name}. Review the rows and confirm to assign new member IDs automatically.
           </p>
         </header>
         <RecordImport key={organization.id} />

@@ -42,6 +42,15 @@ const two = [
   "",
   "500.90",
 ];
+test("ID-free enrolment accepts only the four contact fields and optional history", () => {
+  const [a] = parseImport("first_name,last_name,email,phone\nAmina,Usman,A@EXAMPLE.TEST,08012345678");
+  assert.equal(a.error,"");
+  assert.deepEqual(a.cells,["","",...one.slice(2,6),"","",""]);
+  assert.deepEqual(parseImport(csvText([columns.slice(2),one.slice(2)]))[0].cells,["","",...one.slice(2)]);
+  assert.equal(parseImport("phone,first_name,last_name,email\n08012345678,Amina,Usman,a@example.test")[0].error,"");
+  assert.throws(()=>parseImport("first_name,phone,email,phone,last_name\nA,B,C,D,E"));
+  assert.throws(()=>parseImport("first_name,last_name,phone\nA,B,C"));
+});
 test("strict template, exact money, dates, duplicates and safe CSV reports", () => {
   const read = (rows) => parseImport(csvText([columns, ...rows]));
   assert.deepEqual(
@@ -197,6 +206,21 @@ test("private preview, isolated historical records, no balance movement, safe re
       (await run([two], null, id, "2025-02-01")).rows[0].action,
       "match",
     );
+    const noId = ["","","Ada","Bello","ada@example.test","08012345670","","",""];
+    assert.equal((await run([noId])).rows[0].memberId,null);
+    assert.equal((await run([noId], [2])).rows[0].memberId,"UNITY000002");
+    assert.ok((await run([noId])).rows[0].error);
+    assert.equal((await run([["","UNITY000002",...noId.slice(2)]], [2],id,"2025-02-01")).rows[0].memberId,"UNITY000002");
+    assert.deepEqual(await balances(),before);
+    const branch=crypto.randomUUID();
+    await q("insert into cooperative_branches(id,organization_id,name) values($1,$2,'Kaduna')",[branch,id]);
+    await assert.rejects(q("insert into cooperative_branch_members values ($1,$2,$3)",[member,other,branch]),/invalid_branch_member/);
+    await q("insert into cooperative_branch_members values ($1,$2,$3)",[member,id,branch]);
+    await assert.rejects(q("update cooperative_branches set active=false where id=$1",[branch]),/branch_not_empty/);
+    await q("delete from cooperative_branch_members where member_id=$1",[member]);
+    await q("update cooperative_branches set active=false where id=$1",[branch]);
+    await assert.rejects(q("insert into cooperative_branch_members values ($1,$2,$3)",[member,id,branch]),/invalid_branch/);
+    assert.equal((await q("select has_table_privilege('authenticated','public.cooperative_summary_keys','select') ok"))[0].ok,false);
     await db.exec("reset role");
     const issue = async (org, email) => (await q(
       "insert into members(organization_id,full_name,email,status) values($1,'Fixture Member',$2,'pending') returning member_id",
@@ -206,9 +230,9 @@ test("private preview, isolated historical records, no balance movement, safe re
     assert.equal((await q("select has_table_privilege('authenticated','public.cooperative_member_numbers','update') ok"))[0].ok,false);
     await q("update organizations set name='Renamed Society' where id=$1",[id]);
     await db.exec("begin");
-    assert.equal(await issue(id,"rollback@example.test"),"UNITY000002");
+    assert.equal(await issue(id,"rollback@example.test"),"UNITY000003");
     await db.exec("rollback");
-    assert.equal(await issue(id,"next@example.test"),"UNITY000002");
+    assert.equal(await issue(id,"next@example.test"),"UNITY000003");
     assert.equal(await issue(other,"other@example.test"),"UNITYA000001");
     await q("update cooperative_member_numbers set last_number=999999 where organization_id=$1",[id]);
     assert.equal(await issue(id,"large@example.test"),"UNITY1000000");
@@ -218,6 +242,13 @@ test("private preview, isolated historical records, no balance movement, safe re
       [id],
     );
     await assert.rejects(run([two]), /import_denied/);
+    for (const [plan,cap] of [["basic_monthly",100],["standard_annual",500]]) {
+      await q("update organizations set subscription_plan=$1 where id=$2",[plan,other]);
+      await q("insert into members(organization_id,full_name,email,status) select $1,'Test Member',i||'@limit.example','pending' from generate_series((select count(*)::int+1 from members where organization_id=$1),$2::int)i",[other,cap]);
+      await assert.rejects(issue(other,"extra@example.test"),/Member limit reached/);
+    }
+    await q("update organizations set subscription_plan='premium_monthly' where id=$1",[other]);
+    assert.equal(await issue(other,"extra@example.test"),"UNITYA000501");
   } finally {
     await db.close();
   }

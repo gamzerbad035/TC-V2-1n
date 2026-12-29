@@ -76,7 +76,7 @@ export async function GET(request: Request) {
         return {
           line: record.line,
           cells: [
-            record.legacy_id,
+            record.legacy_id.startsWith("@") ? "" : record.legacy_id,
             m.member_id,
             m.full_name,
             "",

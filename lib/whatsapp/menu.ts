@@ -77,6 +77,7 @@ function handoff(input: string) {
   return [
     "Thank you for contacting CoovantaOS. Your message is in our support queue.",
     next,
+    "While you’re waiting, reply MENU to return to automated help.",
     caution,
     "Our team is available " +
       hours +

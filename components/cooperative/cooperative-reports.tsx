@@ -105,6 +105,7 @@ export function CooperativeReports({
             <option value="report">Full report</option>
           </select>
           <ExportButton type={type} period={period} mode={data.mode} />
+          <ExportButton type={type} period={period} mode={data.mode} excel title="Excel" />
           <Button
             type="button"
             variant="outline"

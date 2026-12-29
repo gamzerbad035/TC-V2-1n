@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   columns,
+  templateColumns,
   csvText,
   maxBytes,
   nigeriaToday,
@@ -94,6 +95,12 @@ function Grid({
             setPage(0);
           }}
         />
+        {saved && rows.some(r => !r.error && r.memberId) && (
+          <Button type="button" variant="outline" onClick={() => download("CoovantaOS-member-IDs", [
+            ["source_row","member_id","full_name","result"],
+            ...rows.filter(r => !r.error && r.memberId).map(r => [String(r.line),r.memberId!,r.cells.slice(2,4).join(" ").trim(),r.action === "new" ? "Created" : "Matched"])
+          ])}><Download className="mr-2 size-4" />Download member IDs</Button>
+        )}
         {!!failed.length && (
           <>
             <Button
@@ -152,7 +159,7 @@ function Grid({
             <tr>
               {[
                 "Row",
-                "Member / legacy ID",
+                "Member and ID",
                 "Review",
                 "Savings",
                 "Contributions",
@@ -181,7 +188,8 @@ function Grid({
                     {r.cells.slice(2, 4).join(" ").trim() || "Check source row"}
                   </strong>
                   <div className="mt-1 text-xs text-slate-500">
-                    {r.cells[0]} {r.memberId || r.cells[1]}
+                    <span className="font-semibold text-blue-800">{r.memberId || r.cells[1] || (!r.error && "ID assigned on confirmation")}</span>
+                    {r.cells[0] && r.cells[0] !== r.memberId && <div>Previous reference · {r.cells[0]}</div>}
                   </div>
                   {!archive && (
                     <div className="mt-1 text-xs text-slate-500">
@@ -478,14 +486,14 @@ export function RecordImport() {
                 </h2>
                 <p className="text-sm leading-6 text-slate-600">
                   Use one row per member. Keep the original headings. Save as
-                  CSV UTF-8 with commas. Format phone numbers and IDs as text to
+                  CSV UTF-8 with commas. Format phone numbers as text to
                   preserve leading zeros.
                 </p>
                 <Button
                   variant="outline"
                   className="text-blue-800"
                   onClick={() =>
-                    download("CoovantaOS-member-template", [[...columns]])
+                    download("CoovantaOS-member-template", [[...templateColumns]])
                   }
                 >
                   <Download className="mr-2 size-4" />
@@ -493,13 +501,10 @@ export function RecordImport() {
                 </Button>
                 <div className="space-y-3 text-sm leading-6 text-slate-600">
                   <p>
-                    <b>New member</b> · Use your own unique legacy ID and leave
-                    member_id blank. Enter first name, last name, email and
-                    phone.
+                    <b>New members</b> · Enter first name, last name, email and phone. No IDs are required. Each new profile gets a unique cooperative ID when you confirm the import. Download the ID list from the results or import history.
                   </p>
                   <p>
-                    <b>Existing member</b> · Include their CoovantaOS Member ID.
-                    The email, name and phone must match their profile.
+                    <b>Existing profiles</b> · To attach historical records, add a member_id column with the current ID. Name, email and phone must match. You may include a legacy_id column for previous references.
                   </p>
                   <p>
                     <b>Amounts</b> · Use naira without currency signs or commas.
@@ -511,13 +516,13 @@ export function RecordImport() {
                     View an example row
                   </summary>
                   <dl className="mt-3 space-y-2 rounded-xl bg-slate-50 p-3 text-xs">
-                    {columns.map((c, i) => (
+                    {templateColumns.map((c, i) => (
                       <div
                         key={c}
                         className="flex flex-wrap justify-between gap-1"
                       >
                         <dt className="font-mono">{c}</dt>
-                        <dd>{examples[i]}</dd>
+                        <dd>{examples[i + 2]}</dd>
                       </div>
                     ))}
                   </dl>
