@@ -69,3 +69,35 @@ test("administrative plan changes enforce platform MFA, strict fields and a succ
   assert.deepEqual(await (await call(body)).json(),{saved:true,sent:true});
   assert.equal(s.sent,1);
 });
+test("application tracking requires email proof, isolates drafts and reattaches only the owner's registration invoice",async t=>{
+  const s=globalThis.__draftCase={verified:false,owner:null,session:null,saved:null,filters:{}};
+  t.after(()=>delete globalThis.__draftCase);
+  const {POST}=await bundle('export {POST} from "./app/api/cooperative/registration-progress/route"',{
+    "@/lib/auth-input":"export const normalizeEmail=s=>s?.trim().toLowerCase()",
+    "@/lib/request-origin":"export const hasSameRequestOrigin=()=>true",
+    "@/lib/site-controls":'export const siteMode=async()=>"open"',
+    "@/lib/cooperative-email-code":'export const verifiedDraftEmail=async()=>"owner@example.test", registrationEmailVerified=async email=>globalThis.__draftCase.verified && email==="owner@example.test"',
+    "@/lib/cooperative-onboarding":"export const restoreRegistrationSession=async(actor,id)=>{globalThis.__draftCase.session={actor,id}}",
+    "@/lib/supabase/server":`export function createAdminClient(){const state=globalThis.__draftCase;return {from(table){
+      const q={select:()=>q,eq:(key,v)=>{state.filters[table+"."+key]=v;return q},gt:()=>q,order:()=>q,limit:()=>q,
+        upsert:async data=>{state.saved=data;return {}},
+        maybeSingle:async()=>({data:table==="organization_admins"?state.owner:table==="cooperative_registration_drafts"?state.saved:{id:"registration-invoice"}})};
+      return q}}}`
+  });
+  const call=body=>POST(new Request("https://example.test/drafts",{method:"POST",headers:{origin:"https://example.test","content-type":"application/json"},body:JSON.stringify(body)}));
+  const email="owner@example.test", application={email,action:"save",stage:3,snapshot:{selectedPlan:"trial",orgName:"Example",password:"private"}};
+  assert.equal((await call(application)).status,403);
+  s.verified=true;
+  assert.equal((await call(application)).status,200);
+  assert.equal(s.saved.snapshot.password,undefined);
+  assert.equal((await call({action:"track",email:"other@example.test"})).status,403);
+  assert.equal((await (await call({action:"track"})).json()).stage,3);
+  assert.equal(s.filters["cooperative_registration_drafts.email"],email);
+  s.owner={user_id:"owner",organization_id:"tenant"};
+  assert.equal((await call(application)).status,409);
+  assert.deepEqual(await (await call({action:"track",email})).json(),{registered:true});
+  assert.deepEqual(s.session,{actor:{organizationId:"tenant",userId:"owner"},id:"registration-invoice"});
+  assert.equal(s.filters["cooperative_subscription_invoices.created_by"],"owner");
+  assert.equal(s.filters["cooperative_subscription_invoices.organization_id"],"tenant");
+  assert.equal(s.filters["cooperative_subscription_invoices.purpose"],"registration");
+});

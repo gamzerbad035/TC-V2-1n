@@ -42,6 +42,7 @@ export async function createSubscriptionQuote(
   purpose: "subscription" | "registration" = "subscription",
   promoCode = "",
   expected?: number,
+  replacesInvoiceId?:string,
 ) {
   if (!Object.hasOwn(SUBSCRIPTION_PLANS, target) || target === "trial")
     throw Error("Choose a paid subscription plan");
@@ -94,6 +95,7 @@ export async function createSubscriptionQuote(
       "The price has changed. Please review the current total before checkout.",
     );
   const invoice = {
+    ...(purpose==="registration"&&replacesInvoiceId?{replaces_invoice_id:replacesInvoiceId}:{}),
     id,
     purpose,
     organization_id: actor.organizationId,
@@ -113,6 +115,7 @@ export async function createSubscriptionQuote(
   const saved = await db
     .from("cooperative_subscription_invoices")
     .insert(invoice);
+  if(saved.error?.code==="23505"&&replacesInvoiceId) throw Error("Another checkout already replaced this quote. Use Track application to reopen the latest payment.");
   if (saved.error) throw Error("Payment quote could not be saved");
   const currentLimits = getSubscriptionLimits(
       org.subscription_plan as SubscriptionPlan,

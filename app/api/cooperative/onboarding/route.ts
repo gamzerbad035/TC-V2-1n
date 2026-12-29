@@ -45,10 +45,10 @@ export async function POST(request: Request) {
         { status: 429 },
       );
     const current = await readCooperativeOnboarding();
-    if (current && current.paymentState !== "unpaid")
+    if (!current || current.paymentState !== "unpaid")
       return NextResponse.json({ statusUrl: "/auth/registration-status" });
     return NextResponse.json(
-      await continueCooperativeOnboarding(new URL(request.url).origin),
+      await continueCooperativeOnboarding(new URL(request.url).origin,"",undefined,current.invoice?.status==="pending"?current.invoice.reference:undefined),
     );
   } catch (error) {
     return NextResponse.json(

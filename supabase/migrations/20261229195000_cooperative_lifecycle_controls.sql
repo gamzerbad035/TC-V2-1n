@@ -30,6 +30,11 @@ alter table public.console_settings
  add column if not exists countdown_enabled boolean not null default true,
  add column if not exists maintenance_enabled boolean not null default false;
 
+-- A stale checkout can be superseded only once, even across browser sessions.
+alter table public.cooperative_subscription_invoices add column replaces_invoice_id uuid;
+create unique index registration_invoice_replacement on public.cooperative_subscription_invoices(replaces_invoice_id)
+ where replaces_invoice_id is not null;
+
 create table public.cooperative_registration_drafts (
  email text primary key check(email=lower(email)),
  stage smallint not null check(stage between 1 and 5),

@@ -109,6 +109,7 @@ export default function RegisterOrgPage() {
   const [verifiedEmail, setVerifiedEmail] = useState("");
   const [documents, setDocuments] = useState<CacFiles>({});
   const [currentStep, setCurrentStep] = useState(1);
+  const [previewPassed,setPreviewPassed]=useState(false);
   const [savingDraft,toggleDraft]=useState(false);
   const [draftMessage,setDraftMessage]=useState("");
   const previousStep = useRef(1);
@@ -607,6 +608,7 @@ export default function RegisterOrgPage() {
       const data = await response.json();
 
       if (response.ok && data.preview === true) {
+        setPreviewPassed(true);
         toast.success(
           "Preview validation passed. No files were stored, account created or payment started.",
         );
@@ -1498,7 +1500,11 @@ export default function RegisterOrgPage() {
                   </label>
                 </section>
               )}
-              {currentStep === 5 && <div hidden={verified&&!preview&&!phoneDone}>{bot.field}</div>}
+              {currentStep === 5 && (!verified||preview||phoneDone) && bot.field}
+              {preview&&previewPassed&&<div role="status" className="mt-5 rounded-xl border border-blue-200 bg-blue-50 p-5 text-sm">
+                <strong>Preview validation complete</strong>
+                <p className="mt-2">Preview stops here. No account or trial has started. When registration is open, use the <a className="font-semibold underline" href="https://coovantaos.com.ng/auth/register-org">production registration page</a> to create the cooperative.</p>
+              </div>}
               {/* Navigation Buttons */}
               <div className="mt-7 flex flex-wrap items-center justify-between gap-3 border-t pt-5 [&_button]:h-11 [&_button]:px-5 max-sm:[&:has(button[type=submit])]:flex-col-reverse max-sm:[&:has(button[type=submit])_button]:w-full">
                 {currentStep > 1 ? (

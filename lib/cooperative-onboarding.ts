@@ -55,7 +55,7 @@ export async function onboardingSession() {
   if (!data || Date.parse(data.expires_at) <= Date.now()) return null;
   return data;
 }
-export async function continueCooperativeOnboarding(callbackOrigin?: string,promoCode="",expected?:number) {
+export async function continueCooperativeOnboarding(callbackOrigin?: string,promoCode="",expected?:number,unpaidReference?:string) {
   const session = await onboardingSession();
   if (!session)
     throw Error(
@@ -88,12 +88,20 @@ export async function continueCooperativeOnboarding(callbackOrigin?: string,prom
   let invoiceId = session.invoice_id;
   let expiredDraft:string|undefined;
   if(invoiceId){
-    const prior=await db.from("cooperative_subscription_invoices").select("id,status,expires_at")
+    const prior=await db.from("cooperative_subscription_invoices").select("id,status,expires_at,reference,paid_at,mode,amount_kobo")
       .eq("organization_id",session.organization_id).eq("created_by",session.user_id)
       .eq("purpose","registration").eq("id",invoiceId).single();
     if(prior.error||!prior.data) throw Error("Check the registration payment before continuing.");
-    if(prior.data.status==="draft"&&Date.parse(prior.data.expires_at)<=Date.now()){
-      expiredDraft=prior.data.id;
+    const original=prior.data;
+    if(original.status==="pending"&&Date.parse(original.expires_at)<=Date.now()&&(!unpaidReference||unpaidReference!==original.reference))
+      throw Error("Check payment status before starting another checkout.");
+    if(!original.paid_at && Date.parse(original.expires_at)<=Date.now() &&
+        (original.status==="draft" || (original.status==="pending" && unpaidReference && unpaidReference===original.reference))){
+      // A pending reference may only be replaced after provider verification returned PAYMENT_UNPAID.
+      if(original.mode!==(process.env.PAYSTACK_SECRET_KEY?.startsWith("sk_test_")?"test":"live"))
+        throw Error("Payment mode changed. Contact account support before continuing.");
+      expected=Number(original.amount_kobo);
+      expiredDraft=original.id;
       invoiceId=null;
     }
   }
@@ -101,7 +109,7 @@ export async function continueCooperativeOnboarding(callbackOrigin?: string,prom
     const quote = await createSubscriptionQuote(
       actor,
       org.subscription_plan,
-      "registration",promoCode,expected,
+      "registration",promoCode,expected,expiredDraft,
     );
     invoiceId = quote.id;
     const update = db
