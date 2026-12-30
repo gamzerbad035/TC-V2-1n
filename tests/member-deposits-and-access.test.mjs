@@ -137,8 +137,9 @@ test("manual verification accepts two distinct images only, strips metadata and 
  const s=globalThis.__photos={calls:[]};
  t.after(()=>{delete globalThis.__photos;if(old===undefined)delete process.env.VERCEL_ENV;else process.env.VERCEL_ENV=old;});
  const sharp=(await import("sharp")).default;
+ s.sharp=sharp;
  const {POST}=await bundle('export {POST} from "./app/api/member/identity-photos/route"',{
-   sharp:'export default require("sharp")',
+   sharp:"export default globalThis.__photos.sharp",
    "@/lib/member-auth":"export const getMemberSession=async()=>({status:'active',memberId:'me',organizationId:'org'})",
    "@/lib/auth-actions":"export const allowAuthRequest=async()=>true",
    "@/lib/supabase/server":"export const createAdminClient=()=>({rpc:async(n,a)=>{globalThis.__photos.calls.push(a);return {data:'ok'}}})"
