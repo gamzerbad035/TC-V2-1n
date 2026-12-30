@@ -16,6 +16,7 @@ type Status = {
   state?: string;
   preview?: boolean;
   checking?: boolean;
+  needsPhotos?: boolean;
   cooldown?: string;
   live?: boolean;
   expires?: string;
@@ -43,6 +44,47 @@ export function Identity({
     [url, link] = useState(""),
     [selected, pick] = useState(""),
     [consent, agree] = useState(false);
+  const [photos, setPhotos] = useState(false);
+  const [view, setView] = useState<{review:string;selfie:string;document:string;birth_date:string;registered?:string}>();
+  async function reviewPhotos(review:string) {
+    if (busy) return;
+    working(true); warn(""); setView(undefined); agree(false);
+    try {
+      const res=await fetch("/api/cooperative/identity-photos",{method:"POST",cache:"no-store",headers:{"Content-Type":"application/json"},body:JSON.stringify({review})});
+      if(!res.ok) throw Error();
+      setView({...await res.json(),review});
+    } catch {warn("Photos unavailable. A different owner should check this request or ask for fresh photos.");}
+    finally {working(false);}
+  }
+  async function submitPhotos(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if(!consent || busy) return;
+    const form = new FormData(event.currentTarget);
+    form.set("consent","yes");
+    working(true); warn(""); say("");
+    try {
+      for (const key of ["selfie","document"]) {
+        const file=form.get(key);
+        if (!(file instanceof File) || !file.size) throw Error("Select a selfie and a photo of your ID.");
+        if(file.size>2_000_000) {
+          const bitmap=await createImageBitmap(file);
+          const scale=Math.min(1,1500/Math.max(bitmap.width,bitmap.height));
+          const canvas=document.createElement("canvas");
+          canvas.width=Math.round(bitmap.width*scale); canvas.height=Math.round(bitmap.height*scale);
+          canvas.getContext("2d")!.drawImage(bitmap,0,0,canvas.width,canvas.height);
+          bitmap.close();
+          const blob=await new Promise<Blob|null>(resolve=>canvas.toBlob(resolve,"image/jpeg",0.86));
+          if(!blob || blob.size>2_000_000) throw Error("Choose a smaller image.");
+          form.set(key,blob,key+".jpg");
+        }
+      }
+      const res=await fetch("/api/member/identity-photos",{method:"POST",body:form});
+      const out=await res.json().catch(()=>null);
+      if(!res.ok || !out?.saved) throw Error(out?.error || "Refresh to check submission status before retrying.");
+      setPhotos(false); agree(false); link(""); say("Your photos were sent for cooperative review."); await load();
+    }catch(e){warn(e instanceof Error?e.message:"Photo submission failed.");}
+    finally{working(false);}
+  }
   const opened = useRef(false);
   const endpoint = owner
     ? "/api/cooperative/loan-identity"
@@ -108,9 +150,9 @@ export function Identity({
         agree(false);
         say(
           r.outcome === "failed"
-            ? "Ninja could not confirm your identity. Contact your cooperative or request in-person review."
+            ? "Ninja could not confirm your identity. Contact your cooperative or submit photos."
             : r.outcome === "review"
-              ? "More evidence is needed. Take your original photo ID to your cooperative."
+              ? "More evidence is needed. Please submit a selfie and ID photo below."
               : "Ninja confirmed the match. Your cooperative will review it.",
         );
         await load();
@@ -118,12 +160,12 @@ export function Identity({
       }
       say(
         action === "retry"
-          ? "Member asked to return for another check."
+          ? "The member can now submit a fresh check."
           : owner
             ? "Identity review recorded."
             : "Review requested.",
       );
-      pick("");
+      pick(""); setView(undefined);
       agree(false);
       link("");
       await load();
@@ -216,9 +258,7 @@ export function Identity({
                     {date(r.requested)} ·{" "}
                     {r.method === "ninja"
                       ? "Ninja · matched"
-                      : r.method === "ninja_review"
-                        ? "Ninja · original ID required"
-                        : "In-person check"}
+                      : r.method === "documents" ? "Selfie and photo ID" : "New photos required"}
                   </p>
                 </div>
                 <Button
@@ -226,6 +266,7 @@ export function Identity({
                   variant="outline"
                   disabled={busy}
                   onClick={() => {
+                    setView(undefined);
                     pick(r.id === selected ? "" : r.id);
                     agree(false);
                   }}
@@ -239,12 +280,19 @@ export function Identity({
                     {r.method === "ninja"
                       ? "Ninja matched the member’s registered names, birth date, NIN record, face and liveness. Check this member against your register before confirming. Reference " +
                         r.reference
-                      : "Meet the member in person. Compare their face and original government-issued photo ID with the name and date of birth in your register."}
+                      : r.method === "documents"
+                        ? "Compare the selfie, photo ID, registered name and birth date. Request another check if anything is unclear."
+                        : "This request needs photos. Ask the member to submit them from My profile."}
                   </p>
-                  <p>
-                    Do not copy an ID number or upload a photograph. This check
-                    does not approve a loan or mandate.
-                  </p>
+                  {r.method === "documents" && (view?.review === r.id ? (
+                    <div className="space-y-3">
+                      <p>Submitted date of birth · {view.birth_date}<br/>Register · {view.registered || "Missing"}</p>
+                      {(["selfie","document"] as const).map(key=>
+                        <img key={key} src={"data:image/jpeg;base64,"+view[key]} alt={key==="selfie"?"Member selfie":"Submitted photo ID"} className="max-h-[60vh] w-full rounded-xl bg-white object-contain"/>)}
+                      <p>Keep these photos private. Do not download or share them.</p>
+                    </div>
+                  ) : <Button type="button" disabled={busy || data.preview} onClick={()=>reviewPhotos(r.id)}>View private photos</Button>)}
+                  <p>Confirming identity leaves loan and payment approvals separate.</p>
                   <label className="flex items-start gap-2">
                     <input
                       type="checkbox"
@@ -258,7 +306,7 @@ export function Identity({
                   <div className="flex flex-wrap gap-2">
                     <Button
                       type="button"
-                      disabled={!consent || busy || data.preview}
+                      disabled={!consent || busy || data.preview || !(r.method==="ninja" || (r.method==="documents" && view?.review===r.id))}
                       onClick={() => act("verify", r.id)}
                     >
                       Confirm identity
@@ -285,12 +333,12 @@ export function Identity({
             Valid {data.expires ? "until " + date(data.expires) : ""}. Your
             cooperative assesses the loan separately.
           </p>
-        ) : data.state === "pending" ? (
+        ) : data.state === "pending" && !data.needsPhotos ? (
           <p className="mt-2">
             Awaiting cooperative review.{" "}
             {data.method === "ninja"
               ? "Your cooperative will confirm the Ninja result."
-              : "Bring your original government-issued photo ID to your cooperative."}{" "}
+              : "Your cooperative will review your photos. Check here for the decision."}{" "}
             Return here and refresh after confirmation.
           </p>
         ) : (
@@ -304,29 +352,14 @@ export function Identity({
             {["expired", "invalidated"].includes(data.state || "") && (
               <p>Your previous check is no longer valid.</p>
             )}
-            <p>
-              Before borrowing, guaranteeing a loan or replacing bank details,
-              confirm your identity once. Checks are valid for up to one year.
-              Changes to your details may require another check.
-            </p>
-            <p>
-              For in-person review, request a check and take your original photo
-              ID to the cooperative. CoovantaOS records the decision and review
-              dates.
-            </p>
-            {data.live && (
-              <p>
-                For online verification, we send Ninja your first name, last
-                name and date of birth from the membership register. Enter your
-                NIN and complete a live camera check on Ninja’s page. CoovantaOS
-                stores the reference and result. Your cooperative reviews the
-                result separately.
-              </p>
-            )}
+            <p>Verify once for loans, guarantees, member deposit accounts and bank changes. Checks last up to a year unless your details change.</p>
+            {data.needsPhotos && <p className="rounded-lg bg-amber-50 p-3">Submit photos to complete your review remotely.</p>}
+            {online && !data.needsPhotos && <p>Ninja checks your registered names and birth date against your NIN and a live camera check. Enter your NIN only on Ninja. Your cooperative reviews the result.</p>}
+            <p>For manual review, send a selfie, government-issued photo ID and date of birth to your cooperative’s authorised owner. Photos are removed on decision or invalidation. Pending photos expire after seven days and are cleared in the daily cleanup.</p>
             {data.checking && (
               <p role="status">
                 An online check is open. Finish it in the Ninja tab and check
-                the result here within one hour. Requesting in-person review
+                the result here within one hour. Submitting photos
                 replaces this check.
               </p>
             )}
@@ -334,7 +367,7 @@ export function Identity({
               <p>
                 Another online check is available after{" "}
                 {new Date(data.cooldown).toLocaleString("en-NG")}. You can still
-                request an in-person check.
+                submit photos for review.
               </p>
             )}
             <label className="flex items-start gap-2">
@@ -344,20 +377,15 @@ export function Identity({
                 checked={consent}
                 onChange={(e) => agree(e.target.checked)}
               />
-              I agree to this identity check for loan, guarantee or bank account
-              requests.
+              I consent to sharing the details above for my chosen identity check.
             </label>
             <div className="flex flex-wrap gap-2">
               {!data.preview && (
-                <Button
-                  type="button"
-                  disabled={busy || !consent}
-                  onClick={() => act("request")}
-                >
-                  Request in-person review
+                <Button type="button" variant="outline" disabled={busy} onClick={()=>setPhotos(!photos)}>
+                  {photos ? "Close photo form" : "Submit photos for review"}
                 </Button>
               )}
-              {online && !data.checking && !data.cooldown && !url && (
+              {online && !photos && !data.needsPhotos && !data.checking && !data.cooldown && !url && (
                 <Button
                   type="button"
                   variant="outline"
@@ -393,6 +421,21 @@ export function Identity({
                 </>
               )}
             </div>
+            {photos && !data.preview && (
+              <form onSubmit={submitPhotos} className="grid min-w-0 gap-4 rounded-xl border bg-slate-50 p-4">
+                <label>Take a clear selfie
+                  <input type="file" accept="image/jpeg,image/png,image/webp" capture="user" required name="selfie" className="mt-1 block w-full min-w-0"/>
+                </label>
+                <label>Photo of your government-issued ID
+                  <input type="file" accept="image/jpeg,image/png,image/webp" required name="document" className="mt-1 block w-full min-w-0"/>
+                </label>
+                <label>Date of birth
+                  <input type="date" name="birth" min="1900-01-01" max={new Date().toISOString().slice(0,10)} required className="mt-1 block w-full rounded-lg border bg-white p-2"/>
+                </label>
+                <p className="text-xs">Use a readable JPEG, PNG or WebP. Keep your face, name and date of birth visible. Cover unrelated numbers.</p>
+                <Button disabled={!consent || busy} type="submit">{busy?"Sending…":"Send for review"}</Button>
+              </form>
+            )}
           </div>
         ))}
     </section>

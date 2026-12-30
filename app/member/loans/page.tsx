@@ -26,6 +26,7 @@ export default function MemberLoansPage() {
   const [member, setMember] = useState<any>(null);
   const [organization, setOrganization] = useState<any>(null);
   const [refresh, setRefresh] = useState(0);
+  const [limited, setLimited] = useState(false);
   const [loanTypes, setLoanTypes] = useState<any[]>([]);
   const [applyDialogOpen, setApplyDialogOpen] = useState(false);
   const [initialLoanTypeId, setInitialLoanTypeId] = useState("");
@@ -66,6 +67,7 @@ export default function MemberLoansPage() {
       setOrganization(loansData.organization);
       setRefresh((n) => n + 1);
       const availableTypes = typesRes.ok ? typesData.loanTypes || [] : [];
+      setLimited(!!typesData.planLimited);
       setLoanTypes(availableTypes);
       if (!handledOffer.current && typesRes.ok && !typesData.error) {
         handledOffer.current = true;
@@ -203,10 +205,9 @@ export default function MemberLoansPage() {
         {canApplyForLoan && loanTypes.length === 0 && !loading && !error && (
           <Alert className="mb-6">
             <AlertTriangle className="h-4 w-4" />
-            <AlertTitle>New loan applications are closed</AlertTitle>
+            <AlertTitle>{limited ? "Applications unavailable on the current plan" : "No open loan offers"}</AlertTitle>
             <AlertDescription>
-              Your cooperative is not accepting new applications right now. You
-              can still manage existing loans and repayments below.
+              {limited ? "Contact your cooperative about plan access." : "Your cooperative has no active lending rules. Completing identity verification alone cannot open applications."} You can still manage existing loans and repayments below.
             </AlertDescription>
           </Alert>
         )}

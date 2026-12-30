@@ -155,6 +155,8 @@ export async function POST(request: Request) {
     ? await (existing.updated_at ? update.eq("updated_at",existing.updated_at) : update.is("updated_at",null))
       .select("id,updated_at").maybeSingle()
     : await admin.from("paystack_settings").insert({...values,organization_id:session.organizationId}).select("id,updated_at").single();
+  if (result.error?.message === "Reconcile dedicated member accounts before changing keys.")
+    return NextResponse.json({error:"Member account numbers use this Paystack connection. Contact Account support to reconcile them before changing keys."},{status:409});
   if (result.error?.code === "P0001")
     return NextResponse.json({error:"The payment connection is reserved. Reload and check the shared account before changing keys."},{status:409});
   if (result.error)

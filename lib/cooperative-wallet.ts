@@ -27,7 +27,7 @@ export const operationInput = z.object({
 export async function paymentSettings(org: string) {
   const { data, error } = await createAdminClient()
     .from("paystack_settings")
-    .select("public_key,secret_key,is_enabled")
+    .select("public_key,secret_key,is_enabled,managed_by_platform")
     .eq("organization_id", org)
     .maybeSingle();
   if (error || !data?.secret_key || !data.is_enabled)
@@ -78,7 +78,13 @@ export async function provider(
       r.status === 401 || r.status === 403
         ? "The payment connection needs administrator review. Contact CoovantaOS support."
         : path.startsWith("dedicated_account")
-          ? "The payment provider could not issue a receiving account. Platform support must check account eligibility and identity requirements."
+          ? path.includes("?")
+            ? "Paystack could not list existing bank accounts. Check access to Dedicated Virtual Accounts for this merchant and mode."
+            : /validat|identity|bvn|kyc/i.test(String(data.message))
+              ? "Paystack requires customer validation. Complete the provider’s checks before retrying. Do not send ID details through support chat."
+              : key.startsWith("sk_test_")
+                ? "Paystack declined test account creation. Check Dedicated Virtual Accounts access and the test customer’s name and phone in Paystack. Simulated checkout is separate."
+                : "Paystack could not issue a bank number. Check merchant eligibility and the registered customer’s details before retrying."
           : "The payment provider could not complete this request. Retry or contact platform support.",
     );
   return data.data;

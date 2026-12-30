@@ -38,6 +38,7 @@ test("loan life cycle, agreement, collection safety, recovery and clearance", as
   }
   await db.exec(read("scripts/member_lending_identity.sql"));
   await db.exec(read("scripts/ninja_member_identity.sql"));
+  await db.exec(read("scripts/remote_identity_and_member_accounts.sql"));
   const ids = Array.from({ length: 12 }, () => crypto.randomUUID());
   const [
     org,
@@ -252,14 +253,35 @@ test("loan life cycle, agreement, collection safety, recovery and clearance", as
     identity(owner, "owner", "verify", request),
     /Request changed/,
   );
-  const verify = async (who) =>
-    identity(
-      owner,
-      "owner",
-      "verify",
-      await identity(who, "member", "request"),
-    );
+  const photos = (who,birth="1975-01-01",tenant=org) =>
+    rpc("submit_remote_identity",tenant,who,birth,"a".repeat(150),"b".repeat(150));
+  await assert.rejects(photos(member,"1970-01-01"),/date of birth/);
+  await assert.rejects(photos(member,"1975-01-01",other),/Active membership|active membership/);
+  const verify = async who=>{
+    const rid=await photos(who);
+    await assert.rejects(photos(who),/already with/);
+    await assert.rejects(identity(owner,"owner","verify",rid),/Open the current/);
+    await query("update identity_evidence set viewed_by=$1 where review_id=$2",owner,rid);
+    await identity(owner,"owner","verify",rid);
+    assert.equal((await query("select 1 from identity_evidence where review_id=$1",rid)).length,0);
+  };
   await verify(member);
+  await db.exec("reset role");
+  await query("insert into paystack_settings(organization_id,public_key,secret_key,is_enabled) values($1,'pk_live_fixture','sk_live_fixture',true)",org);
+  const hash=(await one("select encode(sha256(convert_to('sk_live_fixture','UTF8')),'hex') as k")).k;
+  const reserve=(who)=>rpc("reserve_member_deposit",org,who,hash,crypto.randomUUID());
+  await assert.rejects(reserve(member),/unavailable/);
+  await query("update paystack_settings set member_accounts_enabled=true where organization_id=$1",org);
+  await db.exec("set role service_role");
+  await assert.rejects(reserve(g1),/identity/);
+  const issued=await reserve(member);
+  await assert.rejects(reserve(member),/Already requested/);
+  await query("update member_deposit_accounts set customer_code='CUS_person',lease_until=null where id=$1",issued.id);
+  await assert.rejects(query("update paystack_settings set secret_key='sk_test_other' where organization_id=$1",org),/Reconcile/);
+  await db.exec("reset role;set role authenticated");
+  await assert.rejects(query("select * from identity_evidence"),/permission denied/);
+  await assert.rejects(query("select * from member_deposit_accounts"),/permission denied/);
+  await db.exec("reset role;set role service_role");
   assert.equal(await rpc("member_identity_current", other, member), false);
   await db.exec("reset role");
   await query("update members set phone='08010001212' where id=$1", member);

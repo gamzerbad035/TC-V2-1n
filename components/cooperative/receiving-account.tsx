@@ -122,7 +122,7 @@ export function CooperativeReceivingAccount({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <CardTitle className="flex items-center gap-2">
             <Building2 className="h-5 w-5" />
-            Shared transfers · Optional
+            One account for the cooperative
           </CardTitle>
           {account && (
             <Badge variant={account.mode === "live" ? "default" : "secondary"}>
@@ -135,7 +135,7 @@ export function CooperativeReceivingAccount({
         <CardDescription>
           {compact
             ? "Match the member’s payment reference to a verified receipt below. Only the amount after fees is credited."
-            : "Only request a shared Paystack account if your team will match incoming transfers manually. Fund Wallet works without one."}
+            : "Optional. Everyone transfers to the same bank number. Your finance team must match each verified receipt to a member or to operating funds. Skip this if you use personal numbers or checkout."}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-5">
@@ -168,7 +168,7 @@ export function CooperativeReceivingAccount({
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-50 p-4 text-sm">
             <span>
               {setup === "needs_review"
-                ? "Account setup needs review."
+                ? "Shared bank transfers are unavailable. Other checkout options are separate."
                 : setup === "pending"
                   ? "Account setup is in progress."
                   : "Shared transfers are off. Members can use any enabled checkout."}
@@ -187,7 +187,7 @@ export function CooperativeReceivingAccount({
         ) : (
           <details className="rounded-xl border p-4">
             <summary className="cursor-pointer text-sm font-semibold">
-              {setup === "needs_review" ? "Review unfinished" : "Set up"} {mode} shared account
+              {mode === "test" ? "Test a shared account · Simulation only" : setup === "needs_review" ? "Review shared bank setup" : "Request a shared bank number"}
             </summary>
             <div className="mt-4 space-y-4">
             <p className="text-sm text-slate-600">
@@ -238,7 +238,7 @@ export function CooperativeReceivingAccount({
             </details>
             <details className="rounded-lg border p-3 text-sm">
               <summary className="cursor-pointer font-medium">
-                Paystack webhook for checkout and shared transfers
+                Paystack webhook for all deposits
               </summary>
               <p className="mt-3 text-slate-600">
                 Set this as the webhook URL in this cooperative’s Paystack
@@ -261,7 +261,7 @@ export function CooperativeReceivingAccount({
           </>
         )}
         {message && (
-          <p role="status" className="text-sm">
+          <p role="status" className="rounded-lg bg-slate-50 p-3 text-sm leading-6">
             {message}
           </p>
         )}

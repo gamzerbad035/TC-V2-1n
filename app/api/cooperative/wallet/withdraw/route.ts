@@ -1,3 +1,4 @@
+import {hasSameRequestOrigin} from "@/lib/request-origin";
 import { sendActivitySMS } from "@/lib/activity-sms";
 import { NextResponse } from "next/server";
 import { cooperativeActor, recordAdminEvent } from "@/lib/console/server";
@@ -8,6 +9,8 @@ import {
   provider,
 } from "@/lib/cooperative-wallet";
 export async function POST(request: Request) {
+  if (!request.headers.get("origin") || !hasSameRequestOrigin(request))
+    return NextResponse.json({error:"Use the cooperative wallet."},{status:403});
   const actor = await cooperativeActor();
   if (!actor)
     return NextResponse.json(
@@ -20,7 +23,8 @@ export async function POST(request: Request) {
     transferStarted = false,
     id = "";
   try {
-    const parsed = operationInput.safeParse(await request.json());
+    const body = await request.json();
+    const parsed = operationInput.safeParse(body);
     if (!parsed.success || !parsed.data.bankCode || !parsed.data.accountNumber)
       return NextResponse.json(
         { error: "Valid amount, request ID and bank account required" },
@@ -30,6 +34,8 @@ export async function POST(request: Request) {
     id = b.requestId;
     const settings = await paymentSettings(actor.organizationId);
     mode = settings.secret_key.startsWith("sk_test_") ? "test" : "live";
+    if(body.mode!==mode || body.managed!==!!settings.managed_by_platform || (mode==="live" && process.env.VERCEL_ENV!=="production"))
+      return NextResponse.json({error:"Payout connection or mode changed. Refresh the wallet before submitting."},{status:409});
     // Verify the account server-side rather than trusting a client-supplied account name.
     const account = await provider(
       `bank/resolve?account_number=${b.accountNumber}&bank_code=${b.bankCode}`,
@@ -77,6 +83,9 @@ export async function POST(request: Request) {
       reference: "TCOUT-" + id,
       reason: b.description,
     });
+    if (payout.reference !== "TCOUT-"+id || payout.amount !== Math.round(b.amount*100) ||
+        payout.currency!=="NGN" || (payout.domain && payout.domain!==mode))
+      throw Error("Confirm the payout status before retrying.");
     if (["success", "failed", "reversed"].includes(payout.status)) {
       const { error: settleError } = await db.rpc(
         mode === "test"
@@ -123,7 +132,7 @@ export async function POST(request: Request) {
       status: payout.status === "success" ? "completed" : "pending",
       id,
       message:
-        payout.status === "otp"
+        payout.status === "success" ? "Bank payout confirmed." : payout.status === "otp"
           ? "Authorize this transfer in your Paystack dashboard, then check its status."
           : "Payout submitted. Funds remain reserved until its outcome is confirmed.",
     });

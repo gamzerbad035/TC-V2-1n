@@ -119,6 +119,8 @@ export async function identityRoute(req: Request, role: "member" | "owner") {
           : undefined,
         state,
         method: data?.method,
+        needsPhotos: state === "pending" && (data.method !== "ninja" &&
+          (data.method !== "documents" || Date.parse(data.requested_at) + 604800000 <= Date.now())),
         expires: data?.expires_at,
         preview,
         live: !!online,
@@ -157,9 +159,8 @@ export async function identityRoute(req: Request, role: "member" | "owner") {
         ))
       )
         return fail("Please wait before trying again.", 429);
-      if (action === "request" && preview)
-        return fail("Live requests are disabled in preview.", 403);
-      if (action !== "request") {
+      if (action === "request") return fail("Send a selfie and photo ID from My profile.",preview ? 403 : 410);
+      {
         if (!live || preview || b.sandbox || !(await onlineAllowed()))
           return fail("Online verification is unavailable.", 409);
         if (action === "start") {
@@ -171,7 +172,7 @@ export async function identityRoute(req: Request, role: "member" | "owner") {
           if (error || !reservation)
             return fail(
               error?.code === "P0001"
-                ? error.message
+                ? error.message.replace(/an in-person review|in-person review/gi,"photo review")
                 : "Online verification is unavailable.",
               409,
             );
@@ -202,7 +203,7 @@ export async function identityRoute(req: Request, role: "member" | "owner") {
             // A link that wasn't handed out can't be used to submit a check.
             await persist({ state: "unavailable" });
             return fail(
-              "Could not start Ninja. Please try later or use in-person review.",
+              "Could not start Ninja. Please try later or submit photos.",
               503,
             );
           }

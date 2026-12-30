@@ -26,6 +26,9 @@ export async function GET(req: Request) {
     now = new Date().toISOString();
   let failed = 0;
   try {
+    const expiry = await db.from("member_identity_reviews").update({state:"invalidated",invalidated_at:now})
+      .eq("method","documents").eq("state","pending").lte("requested_at",new Date(Date.now()-7*86400000).toISOString());
+    if (expiry.error) console.error("Identity evidence cleanup needs review");
     const deadline = Date.now() + 270000;
     await db.from("newsletter_requests").delete().lte("expires_at", now);
     const settings = await db

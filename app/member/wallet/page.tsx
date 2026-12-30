@@ -35,6 +35,7 @@ import {
   AlertCircle,
   CreditCard,
 } from "lucide-react";
+import { MemberAccounts } from "@/components/collections/member-accounts";
 import { CooperativeBankTransfer } from "@/components/member/cooperative-bank-transfer";
 
 import { toast } from "sonner";
@@ -260,6 +261,7 @@ export default function MemberWalletPage() {
             Choose Fund Wallet to make a deposit linked to your member ID. Your wallet updates after verification. Processing fees depend on the provider.
           </p>
         )}
+        {!testMode && member?.status === "active" && <MemberAccounts key={member.id} />}
         {/* Balance Cards */}
         <div className="fy-root grid grid-cols-1 gap-4 mb-6 sm:grid-cols-2 lg:grid-cols-4 md:mb-8 [&>[data-slot=card]]:rounded-[20px] [&_[data-slot=card-title]]:min-w-0 [&_[data-slot=card-title]]:text-[clamp(1rem,11cqi,1.7rem)] [&_[data-slot=card-title]]:tracking-tight [&_[data-slot=card-title]]:tabular-nums [&_[data-slot=card-title]]:[overflow-wrap:anywhere]">
           <Card className="fy-hero relative border-0 text-white">

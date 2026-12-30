@@ -93,7 +93,7 @@ export default async function CooperativeWalletPage() {
   const testWallet = mode === "test" ? snapshot.wallet : null;
   const { data: gateway } = await adminClient
     .from("paystack_settings")
-    .select("public_key,is_enabled")
+    .select("public_key,is_enabled,managed_by_platform")
     .eq("organization_id", organization.id)
     .maybeSingle();
   const unverifiedTestReferences =
@@ -184,7 +184,8 @@ export default async function CooperativeWalletPage() {
         )}
         <section className="fy-hero relative overflow-hidden rounded-[22px] bg-[#062363] px-5 py-6 text-white sm:px-7">
           <div className="flex items-center justify-between text-sm text-blue-100">
-            Available operating balance <Building2 size={22} />
+            {mode==="test" ? "Simulated operating balance" : "Available operating balance"}
+            <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-semibold">{mode==="test"?"TEST · No real funds":"LIVE · NGN"}</span>
           </div>
           <p className="mt-1 text-3xl font-semibold tracking-tight tabular-nums [overflow-wrap:anywhere] sm:text-4xl">
             {formatCurrency(wallet.balance)}
@@ -218,6 +219,8 @@ export default async function CooperativeWalletPage() {
           <CooperativeWalletActions
             organizationId={organization.id}
             walletBalance={Number(wallet?.balance || 0)}
+            mode={mode}
+            managed={!!gateway?.managed_by_platform}
             unverifiedTestReferences={unverifiedTestReferences}
             operations={operations || []}
             intents={(intents || [])

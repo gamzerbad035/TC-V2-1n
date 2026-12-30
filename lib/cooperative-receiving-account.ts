@@ -212,6 +212,9 @@ export async function generateReceivingAccount(
       matched[0] ||
       (await provider("dedicated_account", key, {
         customer: customer.customer_code,
+        first_name: input.first_name,
+        last_name: input.last_name,
+        phone: input.phone,
         ...(mode === "test" ? { preferred_bank: "test-bank" } : {}),
       }));
     if (
