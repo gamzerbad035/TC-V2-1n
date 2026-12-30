@@ -34,8 +34,7 @@ export async function POST(req:Request) {
     selfie=await photo(form.get("selfie"));
     document=await photo(form.get("document"));
     if(selfie===document) return fail("Use a separate selfie and photo ID.");
-  } catch (err) {
-    if (process.env.NODE_TEST_CONTEXT) console.warn("Fixture image failed", String(err).slice(0,160));
+  } catch {
     return fail("Use a clear JPEG, PNG or WebP for each photo, up to 2 MB each and at least 240 pixels on each side.");}
   const {error}=await createAdminClient().rpc("submit_remote_identity",{p_org:m.organizationId,p_member:m.memberId,p_birth:birth,p_selfie:selfie,p_document:document});
   if (error) return fail(error.code==="P0001"?error.message:"Submission could not be confirmed. Refresh before retrying.",409);

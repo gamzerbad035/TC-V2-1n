@@ -119,7 +119,7 @@ export async function identityRoute(req: Request, role: "member" | "owner") {
           : undefined,
         state,
         method: data?.method,
-        needsPhotos: state === "pending" && (data.method !== "ninja" &&
+        needsPhotos: !!data && state === "pending" && (data.method !== "ninja" &&
           (data.method !== "documents" || Date.parse(data.requested_at) + 604800000 <= Date.now())),
         expires: data?.expires_at,
         preview,
