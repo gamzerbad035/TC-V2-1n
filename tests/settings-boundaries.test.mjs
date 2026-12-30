@@ -223,13 +223,39 @@ test("staff cannot initiate subscription checkout or authorise account generatio
     "@/lib/auth-actions":"export const allowAuthRequest=async()=>true",
     "@/lib/cooperative-wallet":"export const walletMode=async()=>{}",
     "@/lib/cooperative-account-setup":"export const ensureCooperativeAccount=async()=>{}",
-    "@/lib/cooperative-receiving-account":"export const publicAccount=()=>{},accountProfile={},generateReceivingAccount=()=>{}",
+    "@/lib/cooperative-receiving-account":"export const currentReceivingAccount=()=>{},accountProfile={},generateReceivingAccount=()=>{}",
     "@/lib/supabase/server":"export const createAdminClient=()=>{throw Error('unexpected access')}"
   };
   const billing=await bundle('export {POST} from "./app/api/cooperative/change-subscription/route"',mocks);
   const banking=await bundle('export {POST} from "./app/api/cooperative/wallet/receiving-account/route"',mocks);
   assert.equal((await billing.POST(request({action:"checkout",invoiceId:"1"}))).status,403);
   assert.equal((await banking.POST(request({consent:true,useRegisteredDetails:true}))).status,403);
+});
+
+test("Quick Guide links stay in the correct workspace and follow plan access",async()=>{
+  const {render}=await bundle(`
+    import {WorkspaceGuide} from "./components/shared/workspace-guide";
+    import {createElement} from "react";
+    import {renderToStaticMarkup} from "react-dom/server";
+    export const render=(props)=>renderToStaticMarkup(createElement(WorkspaceGuide,{home:true,path:"",...props}));
+  `,{
+    "@/components/shared/navigation-link":"export default 'a'",
+    "@/components/ui/button":"export const Button='button'",
+    "@/components/ui/dialog":"export const Dialog='div', DialogContent='div', DialogTitle='h2', DialogDescription='p'"
+  });
+  const basic=render({role:"cooperative"});
+  assert.match(basic,/Jump to a topic/);
+  assert.match(basic,/Connect a payment provider/);
+  assert.match(basic,/href="\/auth\/cooperative\/settings"/);
+  assert.doesNotMatch(basic,/Reconcile your reports|Organise branches/);
+  const paid=render({role:"cooperative",paid:true});
+  assert.match(paid,/Reconcile your reports/);
+  assert.doesNotMatch(paid,/Organise branches/);
+  assert.match(render({role:"cooperative",paid:true,premium:true}),/Organise branches/);
+  const member=render({role:"member"});
+  assert.match(member,/Find a missing payment/);
+  assert.match(member,/href="\/member\/profile"/);
+  assert.doesNotMatch(member,/Connect a payment provider/);
 });
 
 test("administrative overview opens read-only and signals a missing administrator", async()=>{
