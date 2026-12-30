@@ -18,6 +18,7 @@ export async function POST(request: Request) {
       db = createAdminClient(),
       id = randomUUID(),
       reference = "TCM-" + id;
+    if (amount < 100) return NextResponse.json({error:"Minimum deposit is ₦100."},{status:400});
     const { data: member } = await db
       .from("members")
       .select("email,status")

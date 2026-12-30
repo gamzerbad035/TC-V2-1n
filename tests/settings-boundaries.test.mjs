@@ -171,6 +171,31 @@ test("cooperative owners cannot take over managed payments or replace a linked l
   assert.equal(await save({managed_by_platform:false}),403);
   assert.equal(await save({}),409);
 });
+test("an unfinished test claim never triggers generation or prevents live checkout",async t=>{
+  const s=globalThis.__modeOwner={writes:0,allow:true};
+  t.after(()=>delete globalThis.__modeOwner);
+  const {POST}=await bundle('export {POST} from "./app/api/cooperative/paystack-settings/route"',{
+    "next/server":next,
+    "@/lib/staff-owner":"export const staffOwner=async()=>({userId:'owner',organizationId:'org'})",
+    "@/lib/console/server":"export const recordAdminEvent=async()=>true",
+    "@/lib/cooperative-wallet":"export const provider=async()=>{if(!globalThis.__modeOwner.allow) throw Error('invalid')}",
+    "@/lib/supabase/server":`export function createAdminClient(){return {from:table=>{
+      const s=globalThis.__modeOwner;let mode,writing=false;
+      const q={select:()=>q,eq:(k,v)=>{if(k==="mode")mode=v;return q},update:()=>{writing=true;s.writes++;return q},
+        maybeSingle:async()=>({data:writing?{id:"ps",updated_at:"now"}:table==="organizations"?{status:"active"}:table==="paystack_settings"?
+          {id:"ps",secret_key:"sk_test_fixture",public_key:"pk_test_fixture",updated_at:"before"}:
+          mode==="test"?{mode,status:"pending"}:null})};return q}}}`
+  });
+  const save=extra=>POST(request({public_key:"pk_live_fixture",secret_key:"sk_live_fixture",is_enabled:true,revision:"before",...extra}));
+  assert.equal((await save({})).status,409);
+  assert.equal((await save({confirm_mode:"live",revision:"stale"})).status,409);
+  s.allow=false;
+  assert.equal((await save({confirm_mode:"live"})).status,400);
+  assert.equal(s.writes,0);
+  s.allow=true;
+  assert.equal((await save({confirm_mode:"live"})).status,200);
+  assert.equal(s.writes,1);
+});
 test("staff cannot initiate subscription checkout or authorise account generation",async()=>{
   const mocks={
     "next/server":next,

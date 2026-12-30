@@ -36,6 +36,8 @@ export function CooperativeReceivingAccount({
     phone: "",
     consent: false,
   });
+  const [mode, setMode] = useState("");
+  const [revision, reload] = useState(0);
   const [setup, setSetup] = useState("");
   const [webhook, setWebhook] = useState("");
   useEffect(() => {
@@ -43,13 +45,16 @@ export function CooperativeReceivingAccount({
       setWebhook(
         `${window.location.origin}/api/webhooks/paystack/cooperative/${organizationId}`,
       );
+    setLoaded(false);
+    setMessage("");
     let live = true;
-    fetch("/api/cooperative/wallet/receiving-account")
+    fetch("/api/cooperative/wallet/receiving-account", { cache: "no-store" })
       .then(async (r) => {
         const d = await r.json();
         if (!r.ok) throw Error(d.error);
         if (live) {
           setAccount(d.account);
+          setMode(d.mode || "");
           setSetup(d.setup || "");
           setLoaded(true);
         }
@@ -63,7 +68,7 @@ export function CooperativeReceivingAccount({
     return () => {
       live = false;
     };
-  }, [organizationId, compact]);
+  }, [organizationId, compact, revision]);
   async function generate() {
     setBusy(true);
     setMessage("");
@@ -74,6 +79,7 @@ export function CooperativeReceivingAccount({
         body: JSON.stringify({
           useRegisteredDetails: true,
           consent: profile.consent,
+          mode,
         }),
       });
       const d = await r.json();
@@ -116,7 +122,7 @@ export function CooperativeReceivingAccount({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <CardTitle className="flex items-center gap-2">
             <Building2 className="h-5 w-5" />
-            Cooperative receiving account
+            Shared transfers · Optional
           </CardTitle>
           {account && (
             <Badge variant={account.mode === "live" ? "default" : "secondary"}>
@@ -129,7 +135,7 @@ export function CooperativeReceivingAccount({
         <CardDescription>
           {compact
             ? "Match the member’s payment reference to a verified receipt below. Only the amount after fees is credited."
-            : "Set up your Paystack account for incoming NGN bank transfers."}
+            : "Only request a shared Paystack account if your team will match incoming transfers manually. Fund Wallet works without one."}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-5">
@@ -165,7 +171,7 @@ export function CooperativeReceivingAccount({
                 ? "Account setup needs review."
                 : setup === "pending"
                   ? "Account setup is in progress."
-                  : "No receiving account connected."}
+                  : "Shared transfers are off. Members can use any enabled checkout."}
             </span>
             <Link
               className="font-semibold text-blue-700"
@@ -174,16 +180,19 @@ export function CooperativeReceivingAccount({
               Manage in Settings →
             </Link>
           </div>
+        ) : setup === "waiting_gateway" ? (
+          <p className="text-sm">Enable Paystack first if you need a shared account.</p>
+        ) : setup === "merchant_review" || setup === "pending" ? (
+          <p className="text-sm">{setup === "pending" ? "Setup is in progress. Check again in three minutes." : "Account support needs to confirm ownership before shared transfers can resume."}</p>
         ) : (
-          <div className="space-y-4 rounded-xl border p-4">
+          <details className="rounded-xl border p-4">
+            <summary className="cursor-pointer text-sm font-semibold">
+              {setup === "needs_review" ? "Review unfinished" : "Set up"} {mode} shared account
+            </summary>
+            <div className="mt-4 space-y-4">
             <p className="text-sm text-slate-600">
-              {setup === "waiting_gateway"
-                ? "Your receiving account is waiting for payment configuration. Contact CoovantaOS support to complete setup."
-                : setup === "needs_review"
-                  ? "Receiving-account setup needs a review. Retry to check the latest status, or contact support."
-                  : setup === "pending"
-                    ? "Receiving-account setup is in progress. Refresh to check its status."
-                    : "Your registered details are used for receiving-account setup. You can also generate or recover an account below using the authorized contact details."}
+              {mode === "test" ? "Test only. Never transfer real funds." : "Live setup requires Paystack approval and may require identity checks."}
+              {" "}Connect the webhook below before accepting bank transfers.
             </p>
             <label className="flex items-start gap-2 text-sm">
               <input
@@ -205,14 +214,18 @@ export function CooperativeReceivingAccount({
               onClick={generate}
               disabled={!loaded || busy || !profile.consent}
             >
-              {busy ? "Generating account…" : "Generate receiving account"}
+              {busy ? "Checking…" : setup === "needs_review" ? "Retry " + mode + " setup" : "Request " + mode + " account"}
             </Button>
-          </div>
+            </div>
+          </details>
+        )}
+        {(!loaded && message || setup === "pending" || setup === "merchant_review") && (
+          <Button type="button" variant="outline" onClick={() => reload(n => n + 1)}>Refresh status</Button>
         )}
         {!compact && (
           <>
-            <div className="space-y-2 text-sm">
-              <p className="font-medium">Incoming payments stay traceable</p>
+            <details className="space-y-2 text-sm">
+              <summary className="cursor-pointer font-medium">How to assign a shared transfer</summary>
               <p className="leading-6 text-slate-600">
                 Members transfer to this account, then share their payment
                 reference with your finance administrator. Verified
@@ -222,14 +235,14 @@ export function CooperativeReceivingAccount({
                 credited amount is the transfer amount less Paystack’s reported
                 processing fee.
               </p>
-            </div>
+            </details>
             <details className="rounded-lg border p-3 text-sm">
               <summary className="cursor-pointer font-medium">
-                Connect Paystack bank-transfer notifications
+                Paystack webhook for checkout and shared transfers
               </summary>
               <p className="mt-3 text-slate-600">
                 Set this as the webhook URL in this cooperative’s Paystack
-                dashboard. Use your deployed HTTPS address; localhost cannot
+                dashboard for verified payment notifications. Use your deployed HTTPS address. Localhost cannot
                 receive provider notifications. Keep test and live configuration
                 separate.
               </p>

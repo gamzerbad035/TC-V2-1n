@@ -70,6 +70,7 @@ export function useCheckout(
   paystack: boolean,
   refresh: () => void,
 ) {
+  const [loading, setLoading] = useState(true);
   const [connections, setConnections] = useState<Connection[]>([]);
   const [selected, select] = useState("");
   const [pending, setPending] = useState<Pending[]>([]);
@@ -126,12 +127,14 @@ export function useCheckout(
     send(endpoint + "?scope=" + scope + "&page=" + page)
       .then((d) => {
         if (active) {
+          setLoading(false);
           setConnections(d.options);
           setPending(d.pending);
           setMore(d.more);
         }
       })
       .catch(() => {
+        if (active) setLoading(false);
         if (active)
           warn(
             "Additional payment methods could not be loaded. Refresh before retrying a payment.",
@@ -234,6 +237,7 @@ export function useCheckout(
     feedback,
     picker,
     current,
+    loading,
     available: paystack || connections.length > 0,
     async start(amount: number) {
       if (current) {

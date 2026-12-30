@@ -21,64 +21,99 @@ import Link from "@/components/shared/navigation-link";
 
 type Step = [string, string, string, typeof Compass];
 const cooperative: Step[] = [
-  [
-    "Start with your members",
-    "Share your registration link, then open Members to review profiles and approve eligible applicants.",
-    "/members",
-    Users,
-  ],
-  [
-    "Match a bank transfer",
-    "Open the cooperative wallet. Match a verified receipt to the member’s reference before assigning it. Check Member transactions for the credit.",
-    "/wallet",
-    Wallet,
-  ],
-  [
-    "Set up savings",
-    "Publish a savings programme. Members can enrol and contribute from their wallets. Under Member savings, check Enrolments to see who has joined.",
-    "/savings-programs",
-    PiggyBank,
-  ],
-  [
-    "Manage lending",
-    "Set lending rules, review applications and guarantors, then track funding and repayment in Loan management.",
-    "/loans",
-    Landmark,
-  ],
-  [
-    "Review your records",
-    "Choose a reporting period, compare deposits with repayments and export records for reconciliation.",
-    "/reports",
-    ChartColumn,
-  ],
+  ["Set up your cooperative",
+    "Check the registered name and portal address. Update notification contacts under Contact. Ask Account support for corrections to protected details. Review Security before inviting anyone.",
+    "/settings", Compass],
+  ["Connect a payment provider",
+    "Open Payment as the owner. Choose Paystack, Flutterwave, Monnify or Interswitch. Use the cooperative’s merchant credentials. Without keys, finish setup later or contact Account support. Your subscription is billed separately.",
+    "/settings?tab=payment", Wallet],
+  ["Test and enable deposits",
+    "For a new Paystack connection, use matching keys and enable checkout. Copy the webhook URL into the same merchant’s dashboard. Test keys switch all wallets to simulation. For the other providers, test in Sandbox, then save and enable Live separately.",
+    "/settings?tab=payment", Wallet],
+  ["Register or import members",
+    "Share your registration link or add members directly. For a batch, use the import template. Leave member IDs out so the system generates them. Check the preview for duplicates and review membership status before sharing access.",
+    "/members", Users],
+  ["Check a member deposit",
+    "Ask the member to use My Wallet → Fund Wallet. Find the verified deposit by reference or member ID. Check fees and the amount credited before recording any further action. Never add a second credit for the same payment.",
+    "/deposits", Wallet],
+  ["Match a shared bank transfer",
+    "Only use this route if you have a shared Paystack account. Match the verified receipt, payer, amount and reference. Assign it once to the correct member or operating funds. Leave uncertain receipts unassigned. A screenshot alone is insufficient.",
+    "/wallet#receipts", Wallet],
+  ["Set up savings",
+    "Open Programmes, define contribution amounts, dates and release rules, then publish. Check Enrolments for contributions. For a personal withdrawal, review the request and release approved funds from Ready for release. Programme approval credits the wallet immediately.",
+    "/member-savings", PiggyBank],
+  ["Set loan rules and review applications",
+    "Review Policies under Settings, then open Lending rules. Set the eligible amount, term and cost. Review savings, identity requirements and guarantors before following the approval stages. Confirm funding separately and track the agreed schedule.",
+    "/loans", Landmark],
+  ["Track repayments",
+    "Open the loan to review balances, instalments and arrears. Match repayments to the correct loan. Use automatic deductions only with recorded authorisation and an agreed schedule. Investigate a missing entry before repeating it.",
+    "/loans", Landmark],
+  ["Manage shares and contributions",
+    "Record paid shares against the right member. Review compulsory contributions by period. Check consent and reconcile payroll receipts before posting deductions. Review welfare claims against available funds.",
+    "/operations", Landmark],
+  ["Prepare dividends and an AGM",
+    "Reconcile the accounts and review the proposed surplus allocation. Confirm eligible members and the voting window before opening the meeting. Check attendance, close voting and review the result before acting on a resolution.",
+    "/operations", Landmark],
+  ["Handle requests and messages",
+    "Use Member services for requests. Review the member’s details before recording a decision. Check Inbox for notices, Member conversations for direct enquiries and Account support for platform issues.",
+    "/applications", Users],
+  ["Review your plan",
+    "Check your term, limits and renewal date. Review the total and billing period before checkout. Confirm the new status after payment. If it stays pending, retain the reference and contact support before paying again.",
+    "/subscription", Compass],
+  ["Delegate staff access",
+    "Assign only the duties each colleague needs. Ask them to use their own staff sign-in. Review Staff monitoring and Activity history after changes. Suspend access when a colleague leaves.",
+    "/staff", Users],
+  ["Send notices",
+    "Use Announcements for a general update. For SMS, review recipients, units and message length first. Keep passwords, identity documents and account secrets out of messages.",
+    "/broadcasts", Compass],
+  ["Reconcile your reports",
+    "Choose a period and compare deposits, member activity and loans. Check whether a figure is a current balance or activity during the period. Compare exports with transaction references and your provider’s settlements.",
+    "/reports", ChartColumn],
+  ["Organise branches",
+    "Create a branch and assign the relevant members. Check the branch roster before using it for reporting. Review branding and integration settings with the owner before making changes.",
+    "/premium", Landmark],
 ];
 const member: Step[] = [
-  [
-    "Check your membership",
-    "Review your contact details and membership status. Your cooperative uses this profile to assess requests.",
-    "/profile",
-    Users,
-  ],
-  [
-    "Fund your wallet",
-    "Choose Fund wallet for checkout. For a transfer to the cooperative’s receiving account, share the payment reference with your cooperative so it can match the receipt.",
-    "/wallet",
-    Wallet,
-  ],
-  [
-    "Save towards a goal",
-    "Create a personal savings goal or join a programme offered by your cooperative. Check the withdrawal terms before contributing.",
-    "/savings",
-    PiggyBank,
-  ],
-  [
-    "Apply and track progress",
-    "Open My loans to check the terms and repayment estimate, apply and follow the decision.",
-    "/loans",
-    Landmark,
-  ],
+  ["Check your membership",
+    "Confirm the cooperative name, member ID, email and phone. Complete any requested verification inside your portal. Contact the cooperative if your profile or membership status is incorrect.",
+    "/member/profile", Users],
+  ["Fund your wallet",
+    "Choose Fund Wallet, select an available provider and enter at least ₦100. Complete checkout once and return to your wallet. Your deposit is linked to your membership. Check the verified credit and any fees before spending.",
+    "/member/wallet?fund=1", Wallet],
+  ["Pay by bank transfer",
+    "If checkout offers transfer, use its exact amount and temporary details before expiry. Never reuse them. A shared cooperative account, if shown separately, needs manual matching. Send the bank reference to your finance administrator.",
+    "/member/wallet", Wallet],
+  ["Find a missing payment",
+    "If debited, avoid paying again. Check wallet history and use Check payment where available. If still missing, send Live help the date, amount, provider and reference. Never share a password, PIN or one-time code.",
+    "/member/wallet", Compass],
+  ["Start saving",
+    "Choose a personal goal or join a cooperative programme. Read the minimum, schedule and withdrawal conditions. Fund your wallet first, then contribute to the selected goal. Check that the savings balance changed.",
+    "/member/savings", PiggyBank],
+  ["Request a withdrawal",
+    "Open the savings record, check the amount available and submit a request if eligible. Follow its status. Some approvals require a separate release to your wallet. Confirm the wallet credit before using the funds.",
+    "/member/savings", PiggyBank],
+  ["Apply for a loan",
+    "Review eligibility, interest, fees, total repayment and instalment dates. Complete any identity and guarantor steps. Submit once and follow the decision. Check your wallet after disbursement.",
+    "/member/loans", Landmark],
+  ["Repay a loan",
+    "Open the active loan and check the next amount due. Review scheduled deductions before paying manually. Funding your wallet alone is a deposit. Confirm the repayment against your loan balance.",
+    "/member/loans", Landmark],
+  ["Review shares, payroll and welfare",
+    "Check shares and contributions by period. Review the amount and month before authorising payroll. Follow welfare requests here and report discrepancies to your cooperative.",
+    "/member/operations", Users],
+  ["Participate in an AGM",
+    "Open the meeting, check in if eligible and read the motion. Review your choice before submitting a vote during the voting window. Check the published decision when available.",
+    "/member/operations", Users],
+  ["Use cooperative services",
+    "Review an offer and its terms before applying. Follow your request in Applications. Check My loans for loan decisions and repayment schedules.",
+    "/member/services", Compass],
+  ["Contact your cooperative",
+    "Describe what happened and when. Include a transaction reference where relevant. Keep login and banking details private. Reopen this guide anytime from the question mark.",
+    "/member/live-support", Compass],
 ];
+const plus = new Set(["/reports", "/staff", "/staff-monitoring", "/broadcasts", "/sms"]);
 const tips: Record<string, [string, string, string]> = {
+  "/premium": ["Premium tools", "Review branches and membership assignments before running a branch report.", "/members"],
   "/members": [
     "Members",
     "Review applications for membership here. Check an active member’s wallet credits in Member transactions.",
@@ -196,7 +231,7 @@ const tips: Record<string, [string, string, string]> = {
   ],
   "/settings": [
     "Settings",
-    "Manage your profile, policies and security. Open Payment to configure checkout and the receiving account.",
+    "Manage your profile, policies and security. Open Payment to connect checkout. Shared bank transfers are optional.",
     "/wallet",
   ],
   "/member/profile": [
@@ -242,12 +277,14 @@ export function WorkspaceGuide({
   home,
   path,
   paid,
+  premium,
 }: {
   role: "member" | "cooperative";
   account?: string;
   home: boolean;
   path: string;
   paid?: boolean;
+  premium?: boolean;
 }) {
   const [open, show] = useState(false),
     [step, go] = useState(0);
@@ -273,10 +310,12 @@ export function WorkspaceGuide({
         .slice(0, role === "member" ? 3 : 2)
         .join("/")
     ];
-  const steps: Step[] =
-    role === "member" ? member : paid ? cooperative : cooperative.slice(0, -1);
-  const pages: Step[] = !home && tip ? [[...tip, Compass], ...steps] : steps;
-  const [title, body, target, Icon] = pages[step] || pages[0];
+  const allowed = (url: string) => (!plus.has(url) || paid) && (url !== "/premium" || premium);
+  const steps = role === "member" ? member : cooperative.filter(([, , url]) => allowed(url));
+  const pages: Step[] = !home && tip && allowed(tip[2]) ? [[...tip, Compass], ...steps] : steps;
+  const index = step < pages.length ? step : 0;
+  const [title, body, target, Icon] = pages[index];
+  const topic = target.split(/[?#]/)[0];
   function close() {
     show(false);
     delete document.documentElement.dataset.workspaceTour;
@@ -291,8 +330,8 @@ export function WorkspaceGuide({
     <>
       <button
         type="button"
-        title="Workspace guide"
-        aria-label="Workspace guide"
+        title="Quick Guide"
+        aria-label="Quick Guide"
         onClick={() => {
           go(0);
           show(true);
@@ -306,29 +345,36 @@ export function WorkspaceGuide({
           <div className="bg-blue-50 px-6 pt-6 pb-5 sm:px-8">
             <div className="mb-6 flex items-center gap-2 text-xs font-semibold">
               <img src="/coovantaos-mark.png" width={28} height={28} alt="" />
-              CoovantaOS · {role === "member" ? "Member" : "Cooperative"} guide
+              CoovantaOS · Quick Guide · {role === "member" ? "Member" : "Cooperative"}
             </div>
             <div className="flex items-center justify-between">
               <span className="rounded-2xl bg-white p-3 text-blue-700 shadow-sm">
                 <Icon size={27} />
               </span>
               <span className="text-xs font-medium text-slate-600">
-                Step {step + 1} of {pages.length}
+                Step {index + 1} of {pages.length}
               </span>
             </div>
             <div className="mt-5 flex gap-1">
               {pages.map(([name], i) => (
                 <div
-                  key={name}
+                  key={i + name}
                   className={
                     "h-1 flex-1 rounded " +
-                    (i <= step ? "bg-blue-600" : "bg-blue-200")
+                    (i <= index ? "bg-blue-600" : "bg-blue-200")
                   }
                 />
               ))}
             </div>
           </div>
-          <div aria-live="polite" className="p-6 sm:p-8">
+          <div aria-live="polite" className="min-w-0 p-6 sm:p-8">
+            <label className="mb-5 block text-xs font-medium text-slate-600">
+              Jump to a topic
+              <select className="mt-2 block w-full min-w-0 max-w-full rounded-lg border bg-white px-3 py-2 text-sm text-[#062363]"
+                value={index} onChange={e => go(Number(e.target.value))}>
+                {pages.map(([name], i) => <option key={i} value={i}>{i + 1}. {name}</option>)}
+              </select>
+            </label>
             <DialogTitle className="text-2xl font-semibold tracking-tight">
               {title}
             </DialogTitle>
@@ -341,7 +387,7 @@ export function WorkspaceGuide({
                 onClick={close}
                 className="mt-3 inline-flex items-center gap-2 text-sm font-semibold text-blue-700"
               >
-                Go to {tips[target]?.[0] || "overview"} <ArrowRight size={15} />
+                Go to {target.includes("tab=payment") ? "Payment settings" : target.includes("fund=1") ? "Fund Wallet" : tips[topic]?.[0] || "overview"} <ArrowRight size={15} />
               </Link>
             )}
           </div>
@@ -353,18 +399,18 @@ export function WorkspaceGuide({
             >
               Skip guide
             </Button>
-            {step > 0 && (
-              <Button variant="outline" onClick={() => go(step - 1)}>
+            {index > 0 && (
+              <Button variant="outline" onClick={() => go(index - 1)}>
                 Back
               </Button>
             )}
             <Button
               className="bg-[#0055e7] text-white"
               onClick={() =>
-                step + 1 === pages.length ? close() : go(step + 1)
+                index + 1 === pages.length ? close() : go(index + 1)
               }
             >
-              {step + 1 === pages.length ? "Finish" : "Next"}
+              {index + 1 === pages.length ? "Finish" : "Next"}
             </Button>
           </div>
         </DialogContent>

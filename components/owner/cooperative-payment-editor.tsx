@@ -55,7 +55,9 @@ export function CooperativePaymentEditor({
       const d = await r.json();
       if (!r.ok) throw Error(d.error);
       setSecret("");
-      setStatus(d.setup.status);
+      if (d.setup.status !== "unchanged") setStatus(d.setup.status);
+      else { setAccount(null); setStatus("refresh_to_check"); }
+      setAuthorized(false);
       setFailed(d.setup.status === "needs_review");
       if (d.setup.account) setAccount(d.setup.account);
       setMessage(

@@ -21,7 +21,7 @@ export default async function CooperativeAdministration({
   const { id } = await params;
   if (!/^[a-f0-9-]{36}$/i.test(id)) notFound();
   const db = createAdminClient();
-  const [org, settings, setup, account, members, branches, owners] = await Promise.all([
+  const [org, settings, setup, accounts, members, branches, owners] = await Promise.all([
     db.from("organizations").select(["id","cooperative_id","status","subscription_plan","subscription_status","subscription_end_date","portal_subdomain",...cooperativeProfileFields].join(",")).eq("id", id).maybeSingle(),
     db
       .from("paystack_settings")
@@ -36,12 +36,16 @@ export default async function CooperativeAdministration({
     db
       .from("cooperative_receiving_accounts")
       .select("status,account_number,account_name,bank_name,mode")
-      .eq("organization_id", id)
-      .maybeSingle(),
+      .eq("organization_id", id),
     db.from("members").select("id",{count:"exact",head:true}).eq("organization_id",id),
     db.from("cooperative_branches").select("id",{count:"exact",head:true}).eq("organization_id",id).eq("active",true),
     db.from("organization_admins").select("id",{count:"exact",head:true}).eq("organization_id",id).eq("status","active"),
   ]);
+  const mode = settings.data?.public_key?.split("_")[1];
+  const account = { data: accounts.data?.find(a => a.mode === mode), error: accounts.error };
+  const receivingStatus = account.data?.status === "active" ? "active"
+    : account.data && setup.data?.status === "needs_review" ? "needs_review"
+    : account.data?.status || "not_started";
   if (org.error || settings.error || setup.error || account.error)
     throw Error("Cooperative configuration could not be loaded. Please retry.");
   if (!org.data) notFound();
@@ -114,7 +118,7 @@ export default async function CooperativeAdministration({
                 <h2 className="text-lg font-semibold">Account status</h2>
                 <p className="flex justify-between gap-3">Administrators <strong>{owners.count ?? "Unavailable"}</strong></p>
                 <p className="flex justify-between gap-3">Subscription <strong className="capitalize">{record.subscription_status || "Unknown"}</strong></p>
-                <p className="flex justify-between gap-3">Receiving account <strong className="capitalize">{(account.data?.status || setup.data?.status || "Not set up").replaceAll("_"," ")}</strong></p>
+                <p className="flex justify-between gap-3">Receiving account <strong className="capitalize">{receivingStatus.replaceAll("_"," ")}</strong></p>
                 <p className="border-t pt-4 text-xs leading-5 text-slate-600">Portal and registration changes require an administrative review. Use Account support for member records and recovery.</p>
               </section>
               <BusinessSummary organization={record} />
@@ -134,7 +138,7 @@ export default async function CooperativeAdministration({
             </TabsContent>
             <TabsContent value="payments">
               <CooperativePaymentEditor id={id} settings={settings.data}
-                setup={setup.data?.status || (account.data?.status==="active"?"active":"not_started")}
+                setup={receivingStatus}
                 account={account.data?.status==="active"?account.data:null} />
             </TabsContent>
           </Tabs>

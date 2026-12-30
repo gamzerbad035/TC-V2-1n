@@ -1482,22 +1482,7 @@ export default function RegisterOrgPage() {
                     No keys yet? Finish registration now and follow the setup
                     guide later. Subscription fees are separate.
                   </p>
-                  <label className="mt-4 flex border-t pt-3 items-start gap-3 text-sm leading-relaxed text-slate-700">
-                    <input
-                      type="checkbox"
-                      className="mt-1 size-4 shrink-0 accent-primary"
-                      checked={formData.receivingAccountConsent}
-                      onChange={(e) =>
-                        setFormData((prev) => ({
-                          ...prev,
-                          receivingAccountConsent: e.target.checked,
-                        }))
-                      }
-                    />
-                    Optional · I authorise CoovantaOS to use the registered
-                    cooperative and contact details to set up its Paystack
-                    receiving account after approval.
-                  </label>
+                  <p className="mt-2">Members can deposit through checkout. A shared bank account is optional and can be requested separately under Payment.</p>
                 </section>
               )}
               {currentStep === 5 && (!verified||preview||phoneDone) && bot.field}

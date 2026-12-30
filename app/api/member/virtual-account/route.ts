@@ -12,7 +12,7 @@ export async function POST() {
     return NextResponse.json(
       {
         error:
-          "Use your cooperative receiving account from the Wallet page to deposit funds.",
+          "Open My Wallet and choose Fund Wallet to start a deposit linked to your membership.",
         redirectTo: "/member/wallet",
       },
       { status: 409 },
