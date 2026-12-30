@@ -390,7 +390,7 @@ test("payment settings GET omits secrets and blank saves retain stored keys whil
     (
       await POST(
         request({
-          publicKey: "pk_test_updated",
+          publicKey: "pk_test_existing",
           secretKey: "",
           isEnabled: true,
         }),
@@ -400,6 +400,12 @@ test("payment settings GET omits secrets and blank saves retain stored keys whil
   );
   assert.equal(state.writes.length, 1);
   assert.equal(state.writes[0].secret_key, undefined);
+  assert.equal((await POST(request({
+    publicKey: "pk_test_updated",
+    secretKey: "",
+    isEnabled: true,
+  }))).status, 400, "a different public key requires the matching secret");
+  assert.equal(state.writes.length, 1);
   assert.equal(
     (
       await POST(

@@ -33,23 +33,54 @@ export const publicAccount = (a: any) =>
         mode: a.mode,
       }
     : null;
+/** Only expose bank details bound to this tenant's enabled merchant and mode. */
+export async function currentReceivingAccount(org: string) {
+  const db = createAdminClient();
+  const { data: settings, error } = await db.from("paystack_settings")
+    .select("is_enabled,secret_key").eq("organization_id", org).maybeSingle();
+  if (error) throw Error("Payment status unavailable");
+  if (!settings?.is_enabled || !settings.secret_key)
+    return { account: null, setup: "waiting_gateway", mode: null };
+  const mode = settings.secret_key.startsWith("sk_test_") ? "test" : "live";
+  const row = await db.from("cooperative_receiving_accounts")
+    .select("status,account_number,account_name,bank_name,mode,key_fingerprint,lease_until")
+    .eq("organization_id", org).eq("mode", mode).maybeSingle();
+  if (row.error) throw Error("Account status unavailable");
+  const a = row.data;
+  if (!a) return { account: null, setup: "not_started", mode };
+  if (a.mode !== mode || a.key_fingerprint !== keyFingerprint(settings.secret_key))
+    return { account: null, setup: "merchant_review", mode };
+  const account = publicAccount(a);
+  const setup = account ? "active" : Date.parse(a.lease_until || "") > Date.now() ? "pending" : "needs_review";
+  return { account, setup, mode };
+}
+
 export async function generateReceivingAccount(
   org: string,
   input: z.infer<typeof accountProfile>,
+  expectedMode?: string,
 ) {
   const db = createAdminClient(),
     settings = await paymentSettings(org),
     key = settings.secret_key;
   const mode = key.startsWith("sk_test_") ? "test" : "live",
     lease = randomUUID();
+  if (expectedMode && mode !== expectedMode)
+    throw new ReceivingAccountError("Paystack mode changed. Reload before authorising setup.");
   const { data: a, error } = await db.rpc(
     "claim_cooperative_receiving_account",
     { p_org: org, p_key: keyFingerprint(key), p_mode: mode, p_lease: lease },
   );
-  if (error)
+  if (error) {
+    const reason = error.message;
     throw new ReceivingAccountError(
-      "Account setup is in progress or this Paystack integration is already assigned. Contact support if this continues.",
+      reason === "Setup in progress" ? "Setup is already running. Wait three minutes and refresh before retrying."
+      : reason === "Connection changed" ? "Paystack settings changed. Reload the Payment tab before trying again."
+      : reason === "Merchant mismatch" || error.code === "23505"
+        ? "Paystack ownership needs review. Contact Account support with your cooperative ID and payment mode. Never send keys."
+        : "Could not check account availability. Refresh Payment settings and try again.",
     );
+  }
   if (a.status === "active") return publicAccount(a);
   try {
     let customer = a.customer_code

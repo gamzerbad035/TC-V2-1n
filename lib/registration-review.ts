@@ -5,7 +5,6 @@ import {
 } from "@/lib/cac-registration";
 import { evidenceSummary, SOCIETY_BUCKET } from "@/lib/cac-storage";
 import { recordAdminEvent } from "@/lib/console/server";
-import { ensureCooperativeAccount } from "@/lib/cooperative-account-setup";
 import { sendRegistrationDecision } from "@/lib/cooperative-registration-notifications";
 import { NextResponse } from "next/server";
 import { platformActor, requestMetadata } from "@/lib/console/server";
@@ -160,8 +159,6 @@ export async function reviewRegistration(request: Request, approve: boolean) {
         { status: 503 },
       );
     const org = data.organization;
-    if (approve && society)
-      await ensureCooperativeAccount(org.id).catch(() => null);
     const emailSent = await sendRegistrationDecision(
       org,
       approve,

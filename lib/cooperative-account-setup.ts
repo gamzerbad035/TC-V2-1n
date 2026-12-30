@@ -4,7 +4,7 @@ import {
   accountProfile,
   generateReceivingAccount,
 } from "@/lib/cooperative-receiving-account";
-export async function ensureCooperativeAccount(orgId: string) {
+export async function ensureCooperativeAccount(orgId: string, expectedMode?: string) {
   const db = createAdminClient();
   const { data: org, error } = await db
     .from("organizations")
@@ -55,7 +55,7 @@ export async function ensureCooperativeAccount(orgId: string) {
   if (!profile.success) return save("profile_required");
   await save("pending");
   try {
-    const account = await generateReceivingAccount(orgId, profile.data);
+    const account = await generateReceivingAccount(orgId, profile.data, expectedMode);
     await save("active");
     return { status: "active", account };
   } catch (error) {

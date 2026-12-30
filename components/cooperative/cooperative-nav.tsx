@@ -562,6 +562,7 @@ export function CooperativeNav({
               account={user?.id}
               home={dashboard}
               paid={paid}
+              premium={paid && plan?.tier === "premium"}
             />
             <InboxButton
               className="relative grid size-10 place-items-center rounded-full bg-white text-[#062363] shadow-sm"

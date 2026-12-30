@@ -375,7 +375,7 @@ export async function POST(request: Request) {
       .insert({
         ...(staged && { id: staged.id }),
         cooperative_id: coopId,
-        receiving_account_consent: body.receivingAccountConsent === true,
+        receiving_account_consent: false,
         slug: orgSlug,
         portal_subdomain: body.portalSubdomain,
         ...profileAliases(profile.data),
@@ -477,7 +477,7 @@ export async function POST(request: Request) {
       }
     }
 
-    // Receiving-account provisioning is deferred until approval.
+    // Shared transfers are optional. Owners request an account under Payment.
     try {
       await supabase.from("cooperative_registration_drafts").delete().eq("email",adminEmail);
     } catch { /* A registered owner always takes precedence over a draft. */ }

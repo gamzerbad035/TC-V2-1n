@@ -28,13 +28,13 @@ export function CooperativeBankTransfer({
   );
   const [message, setMessage] = useState("");
   const a = data?.account;
+  if (!error && !a) return null;
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Pay by bank transfer</CardTitle>
+        <CardTitle>Shared bank transfer · Manual matching</CardTitle>
         <CardDescription>
-          Send funds to your cooperative, then have the verified transfer
-          assigned to your member wallet.
+          This number belongs to the cooperative. Use Fund Wallet above for checkout linked directly to your membership.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -99,12 +99,7 @@ export function CooperativeBankTransfer({
               </li>
             </ol>
           </>
-        ) : (
-          <p className="text-sm text-slate-600">
-            Your cooperative has not generated its receiving account yet. Ask
-            your administrator to set it up in Wallet or Payment settings.
-          </p>
-        )}
+        ) : null}
         {message && (
           <p role="status" className="text-sm">
             {message}

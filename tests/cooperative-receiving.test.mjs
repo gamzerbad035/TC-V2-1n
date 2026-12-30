@@ -187,6 +187,66 @@ test("bank receipts hold unallocated funds, credit net once, isolate tenants and
     await db.close();
   }
 });
+test("separate test and live claims preserve history, reject stale keys and lock a live merchant", async () => {
+  const db = new PGlite();
+  try {
+    for (const path of ["tests/fixtures/schema.sql",
+      "supabase/migrations/20261019085016_cooperative_receiving_accounts.sql",
+      "supabase/migrations/20261230062000_separate_receiving_modes.sql"])
+      await db.exec(readFileSync(root + path, "utf8"));
+    const org = crypto.randomUUID();
+    await db.query("insert into organizations(id,name,email,cooperative_id,slug)values($1::uuid,'Test','test@example.invalid',$1::uuid::text,$1::uuid::text)",[org]);
+    await db.query("insert into paystack_settings(organization_id,public_key,secret_key,is_enabled) values($1,'pk_test_x','sk_test_x',true)",[org]);
+    const claim = async mode => (await db.query(
+      "select claim_cooperative_receiving_account($1,encode(sha256(convert_to($2,'UTF8')),'hex'),$3,$4) a",
+      [org,"sk_"+mode+"_x",mode,crypto.randomUUID()])).rows[0].a;
+    const change = mode => db.query("update paystack_settings set public_key=$1, secret_key=$2 where organization_id=$3",
+      ["pk_"+mode+"_x","sk_"+mode+"_x",org]);
+    const first = await claim("test");
+    await assert.rejects(change("live"),/reserved/);
+    await db.query("update cooperative_receiving_accounts set lease_id=null,lease_until=null,customer_code='existing' where id=$1",[first.id]);
+    await change("live");
+    await assert.rejects(claim("test"),/Connection changed/);
+    await change("test");
+    await change("live");
+    const live = await claim("live");
+    assert.notEqual(live.id,first.id);
+    assert.equal(live.customer_code,null);
+    await assert.rejects(claim("live"),/in progress/);
+    await db.query("update cooperative_receiving_accounts set lease_id=null,lease_until=null,status='active' where id=$1",[live.id]);
+    assert.equal((await claim("live")).id,live.id);
+    await assert.rejects(change("test"),/reserved/);
+    assert.equal((await db.query("select customer_code from cooperative_receiving_accounts where id=$1",[first.id])).rows[0].customer_code,"existing");
+  } finally { await db.close(); }
+});
+
+test("member bank details fail closed on missing, disabled or mismatched Paystack accounts",async t=>{
+  const state = globalThis.__bankState = { enabled:true };
+  t.after(()=>delete globalThis.__bankState);
+  const { currentReceivingAccount, keyFingerprint } = await source(
+    'export { currentReceivingAccount, keyFingerprint } from "./lib/cooperative-receiving-account"',{
+    "@/lib/cooperative-wallet": "export const provider=()=>{},paymentSettings=()=>{},findPaystackCustomer=()=>{}",
+    "@/lib/supabase/server": `export function createAdminClient(){return {from(table){
+      const s=globalThis.__bankState,filters={};
+      const q={select:()=>q,eq:(k,v)=>{filters[k]=v;return q},maybeSingle:async()=>{
+        if(filters.organization_id!=="org")throw Error("Missing tenant");
+        if(table==="paystack_settings")return {data:{is_enabled:s.enabled,secret_key:"sk_live_fixture"}};
+        if(filters.mode!=="live")throw Error("Missing mode");
+        return {data:s.row};
+      }};return q;
+    }}}`
+  });
+  const read=()=>currentReceivingAccount("org");
+  assert.equal((await read()).setup,"not_started");
+  state.row={mode:"live",status:"active",account_number:"0123456789",key_fingerprint:"wrong"};
+  assert.equal((await read()).account,null);
+  state.row.key_fingerprint=keyFingerprint("sk_live_fixture");
+  assert.equal((await read()).account.account_number,"0123456789");
+  assert.equal((await read()).account.key_fingerprint,undefined);
+  state.enabled=false;
+  assert.equal((await read()).account,null);
+});
+
 test("generation claims prevent concurrent duplicate requests and merchant sharing", async () => {
   const db = new PGlite();
   try {

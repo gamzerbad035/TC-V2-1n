@@ -6,12 +6,14 @@ import {
   type Gateway,
 } from "@/lib/collections/options";
 import { useCheckout, begin, send } from "./checkout";
+import { CooperativeReceivingAccount } from "@/components/cooperative/receiving-account";
 import { PaystackSettingsForm } from "@/components/cooperative/paystack-settings-form";
 import { Button } from "@/components/ui/button";
 import Link from "@/components/shared/navigation-link";
 import { CreditCard, ChevronRight, ShieldCheck } from "lucide-react";
 const endpoint = "/api/collections/connections";
 export function CollectionSettings({ org }: { org: string }) {
+  const [bankRevision, refreshBank] = useState(0);
   const [rows, setRows] = useState<Connection[]>([]),
     [live, allow] = useState(false);
   const [chosen, choose] = useState<Gateway | "paystack">("paystack");
@@ -91,8 +93,9 @@ export function CollectionSettings({ org }: { org: string }) {
           Connect a payment provider
         </h2>
         <p className="mt-2 max-w-2xl text-sm leading-6 text-blue-100">
-          Choose a provider to accept deposits into cooperative and member
-          wallets. Members can choose from your enabled providers at checkout.
+          Enable a provider for your cooperative. Members choose My Wallet → Fund Wallet,
+          enter an amount and pay. Each checkout identifies the member automatically.
+          No shared bank account is required.
         </p>
         <details className="mt-4 rounded-xl bg-white/10 p-4 text-sm">
           <summary className="cursor-pointer font-medium">
@@ -108,8 +111,7 @@ export function CollectionSettings({ org }: { org: string }) {
               provider’s verification.
             </li>
             <li>
-              Use your own credentials in Settings → Payment. Start with test
-              credentials and follow the provider’s instructions. Never share a
+              Use your own credentials in Settings → Payment. Test before going live. If payments are already live, avoid replacing live keys to run a test. Never share a
               secret in chat.
             </li>
           </ol>
@@ -177,7 +179,13 @@ export function CollectionSettings({ org }: { org: string }) {
         </p>
       )}
       {!info ? (
-        <PaystackSettingsForm organizationId={org} />
+        <>
+          <PaystackSettingsForm organizationId={org} onSaved={() => {
+            refreshBank(n => n + 1);
+            reset(n => n + 1);
+          }} />
+          <CooperativeReceivingAccount key={bankRevision} organizationId={org} />
+        </>
       ) : (
         <section className="space-y-4 rounded-2xl border bg-white p-5 text-sm">
           <h2 className="text-lg font-semibold">{info.name} checkout</h2>
@@ -322,7 +330,7 @@ export function CollectionSettings({ org }: { org: string }) {
         </section>
       )}
       <p className="text-xs leading-5 text-slate-600">
-        Bank payouts and receiving accounts still use Paystack. Wallet deposits
+        Bank payouts and optional shared transfers use Paystack. Wallet deposits
         do not change how CoovantaOS subscriptions are billed.
       </p>
     </div>

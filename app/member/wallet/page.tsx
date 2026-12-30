@@ -104,7 +104,11 @@ export default function MemberWalletPage() {
     paymentsEnabled,
     () => void fetchWalletData(),
   );
+  const [retryReference, setRetryReference] = useState("");
+  const [verifying, setVerifying] = useState(false);
   const handlePaystackSuccess = useCallback(async (reference: string) => {
+    setVerifying(true);
+    setRetryReference(reference);
     try {
       const verifyRes = await fetch("/api/member/wallet/verify-deposit", {
         method: "POST",
@@ -115,6 +119,11 @@ export default function MemberWalletPage() {
 
       if (verifyRes.ok) {
         const verified = await verifyRes.json();
+        setRetryReference("");
+        const url = new URL(location.href);
+        url.searchParams.delete("reference");
+        url.searchParams.delete("trxref");
+        history.replaceState(history.state, "", url.href);
         toast.success(verified.message || "Deposit verified");
         fetchWalletData();
         setDepositDialogOpen(false);
@@ -126,14 +135,14 @@ export default function MemberWalletPage() {
       }
     } catch (error) {
       setDepositError("Payment verification failed. Please contact support.");
-    }
+    } finally { setVerifying(false); }
   }, []);
 
   useEffect(() => {
     const reference = new URLSearchParams(window.location.search).get(
       "reference",
     );
-    if (reference?.startsWith("TCM-")) handlePaystackSuccess(reference);
+    if (reference && /^TCM-[a-f0-9-]{36}$/i.test(reference)) handlePaystackSuccess(reference);
   }, [handlePaystackSuccess]);
   async function startPayment() {
     setStartingPayment(true);
@@ -186,7 +195,7 @@ export default function MemberWalletPage() {
           tx.transaction_type,
         );
   const depositAmountValue = Number.parseFloat(depositAmount) || 0;
-  const isValidDeposit = depositAmountValue >= 100;
+  const isValidDeposit = depositAmountValue >= 100 && depositAmountValue <= 100000000 && /^\d+(\.\d{1,2})?$/.test(depositAmount);
 
   if (loading) {
     return (
@@ -236,11 +245,19 @@ export default function MemberWalletPage() {
             </AlertDescription>
           </Alert>
         )}
+        {retryReference && (
+          <Alert className="mb-4 border-amber-200 bg-amber-50">
+            <AlertDescription className="space-y-2">
+              <p>{verifying ? "Checking your Paystack payment…" : "Payment unconfirmed. If you were debited, do not pay again. Check the status or send this reference to your cooperative."}</p>
+              <p className="break-all font-mono">{retryReference}</p>
+              <Button variant="outline" disabled={verifying} onClick={() => handlePaystackSuccess(retryReference)}>Check payment</Button>
+            </AlertDescription>
+          </Alert>
+        )}
         {checkout.feedback}
         {checkout.available && (
           <p className="mb-5 text-sm text-slate-600">
-            Choose Fund wallet for secure checkout. Your balance updates after
-            verification. Processing fees depend on the provider.
+            Choose Fund Wallet to make a deposit linked to your member ID. Your wallet updates after verification. Processing fees depend on the provider.
           </p>
         )}
         {/* Balance Cards */}
@@ -273,12 +290,13 @@ export default function MemberWalletPage() {
                   <DialogHeader>
                     <DialogTitle>Fund Your Wallet</DialogTitle>
                     <DialogDescription>
-                      Enter the amount for secure checkout
+                      Enter the amount and continue to your provider. If you choose bank transfer at checkout, use only the details for this payment before they expire.
                     </DialogDescription>
                   </DialogHeader>
                   <div className="space-y-4 pt-4">
                     {checkout.picker}
-                    {!checkout.available && (
+                    {checkout.loading && !checkout.available && <p role="status">Checking payment methods…</p>}
+                    {!checkout.loading && !checkout.available && (
                       <Alert variant="destructive">
                         <AlertCircle className="h-4 w-4" />
                         <AlertDescription>
@@ -295,9 +313,10 @@ export default function MemberWalletPage() {
                         value={depositAmount}
                         onChange={(e) => setDepositAmount(e.target.value)}
                         min={100}
+                        step="0.01"
                       />
                       <p className="text-xs text-muted-foreground">
-                        Minimum deposit: ₦100
+                        ₦100 minimum · Up to two decimal places
                       </p>
                     </div>
                     {depositError && (
@@ -323,7 +342,7 @@ export default function MemberWalletPage() {
                         className="w-full bg-[#0055E7] hover:bg-[#0044B8]"
                       >
                         {!checkout.available
-                          ? "Payment not configured"
+                          ? checkout.loading ? "Checking…" : "Payment not configured"
                           : !isValidDeposit
                             ? "Enter amount (min ₦100)"
                             : "Loading..."}

@@ -6,39 +6,18 @@ import { createAdminClient } from "@/lib/supabase/server";
 import {
   accountProfile,
   generateReceivingAccount,
-  publicAccount,
+  currentReceivingAccount,
 } from "@/lib/cooperative-receiving-account";
 export async function GET() {
   const actor = await cooperativeActor();
   if (!actor)
     return NextResponse.json({ error: "Sign in required" }, { status: 401 });
-  const { data, error } = await createAdminClient()
-    .from("cooperative_receiving_accounts")
-    .select("status,account_number,account_name,bank_name,mode")
-    .eq("organization_id", actor.organizationId)
-    .maybeSingle();
-  if (error)
-    return NextResponse.json(
-      { error: "Receiving account could not be loaded" },
-      { status: 503 },
-    );
-  const { data: setup, error: setupError } = await createAdminClient()
-    .from("cooperative_receiving_setup")
-    .select("status")
-    .eq("organization_id", actor.organizationId)
-    .maybeSingle();
-  if (setupError)
-    return NextResponse.json(
-      { error: "Account setup status unavailable" },
-      { status: 503 },
-    );
-  return NextResponse.json({
-    account:
-      data?.mode === (await walletMode(actor.organizationId))
-        ? publicAccount(data)
-        : null,
-    setup: setup?.status || "not_started",
-  });
+  try {
+    return NextResponse.json(await currentReceivingAccount(actor.organizationId),
+      { headers: { "Cache-Control": "private, no-store" } });
+  } catch {
+    return NextResponse.json({ error: "Receiving account status unavailable" }, { status: 503 });
+  }
 }
 export async function POST(request: Request) {
   const actor = await cooperativeActor();
@@ -53,12 +32,14 @@ export async function POST(request: Request) {
           { error: "Authorize receiving-account setup to continue." },
           { status: 400 },
         );
+      if (!["test","live"].includes(body.mode) || body.mode !== await walletMode(actor.organizationId))
+        return NextResponse.json({error:"Payment mode changed. Reload and review the account request."},{status:409});
       const saved = await createAdminClient()
         .from("organizations")
         .update({ receiving_account_consent: true })
         .eq("id", actor.organizationId);
       if (saved.error) throw Error("Authorization could not be saved");
-      const setup = await ensureCooperativeAccount(actor.organizationId);
+      const setup = await ensureCooperativeAccount(actor.organizationId, body.mode);
       await recordAdminEvent(
         request,
         actor,

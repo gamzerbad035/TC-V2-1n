@@ -10,6 +10,8 @@ export async function POST(request: Request) {
         public_key: b.publicKey ?? b.public_key,
         secret_key: (b.secretKey ?? b.secret_key) || undefined,
         is_enabled: b.isEnabled ?? b.is_enabled,
+        revision: b.revision,
+        confirm_mode: b.confirm_mode,
       }),
     }),
   );

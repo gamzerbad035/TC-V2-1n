@@ -6,7 +6,6 @@ import {
 import { toast } from "sonner";
 
 import { CooperativeSecuritySettings } from "@/components/cooperative/security-settings";
-import { CooperativeReceivingAccount } from "@/components/cooperative/receiving-account";
 import { CollectionSettings } from "@/components/collections/settings";
 import type React from "react";
 
@@ -369,7 +368,6 @@ export function CooperativeSettingsForm({
 
         <TabsContent value="payment" className="space-y-6">
           <CollectionSettings org={organization.id} />
-          <CooperativeReceivingAccount organizationId={organization.id} />
         </TabsContent>
 
         {tab === "contact" && (

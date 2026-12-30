@@ -171,6 +171,50 @@ test("cooperative owners cannot take over managed payments or replace a linked l
   assert.equal(await save({managed_by_platform:false}),403);
   assert.equal(await save({}),409);
 });
+test("an unfinished test claim never triggers generation or prevents live checkout",async t=>{
+  const s=globalThis.__modeOwner={writes:0,allow:true};
+  t.after(()=>delete globalThis.__modeOwner);
+  const {POST}=await bundle('export {POST} from "./app/api/cooperative/paystack-settings/route"',{
+    "next/server":next,
+    "@/lib/staff-owner":"export const staffOwner=async()=>({userId:'owner',organizationId:'org'})",
+    "@/lib/console/server":"export const recordAdminEvent=async()=>true",
+    "@/lib/cooperative-wallet":"export const provider=async()=>{if(!globalThis.__modeOwner.allow) throw Error('invalid')}",
+    "@/lib/supabase/server":`export function createAdminClient(){return {from:table=>{
+      const s=globalThis.__modeOwner;let mode,writing=false;
+      const q={select:()=>q,eq:(k,v)=>{if(k==="mode")mode=v;return q},update:()=>{writing=true;s.writes++;return q},
+        maybeSingle:async()=>({data:writing?{id:"ps",updated_at:"now"}:table==="organizations"?{status:"active"}:table==="paystack_settings"?
+          {id:"ps",secret_key:"sk_test_fixture",public_key:"pk_test_fixture",updated_at:"before"}:
+          mode==="test"?{mode,status:"pending"}:null})};return q}}}`
+  });
+  const save=extra=>POST(request({public_key:"pk_live_fixture",secret_key:"sk_live_fixture",is_enabled:true,revision:"before",...extra}));
+  assert.equal((await save({})).status,409);
+  assert.equal((await save({confirm_mode:"live",revision:"stale"})).status,409);
+  s.allow=false;
+  assert.equal((await save({confirm_mode:"live"})).status,400);
+  assert.equal(s.writes,0);
+  s.allow=true;
+  assert.equal((await save({confirm_mode:"live"})).status,200);
+  assert.equal(s.writes,1);
+});
+test("shared transfers require current mode consent and never run for a stale wallet",async t=>{
+  const s=globalThis.__modeConsent={count:0};
+  t.after(()=>delete globalThis.__modeConsent);
+  const {POST}=await bundle('export {POST} from "./app/api/cooperative/wallet/receiving-account/route"',{
+    "next/server":next,
+    "@/lib/console/server":"export const cooperativeActor=async()=>({isOwner:true,organizationId:'org'}), recordAdminEvent=async()=>true",
+    "@/lib/cooperative-wallet":"export const walletMode=async()=> 'live'",
+    "@/lib/cooperative-receiving-account":"export const currentReceivingAccount=()=>{},accountProfile={},generateReceivingAccount=()=>{}",
+    "@/lib/cooperative-account-setup":"export const ensureCooperativeAccount=async(org,mode)=>{globalThis.__modeConsent.count++;return {org,mode}}",
+    "@/lib/supabase/server":"export const createAdminClient=()=>({from:()=>({update:()=>({eq:()=>({})})})})"
+  });
+  const save=mode=>POST(request({useRegisteredDetails:true,consent:true,mode}));
+  assert.equal((await save("test")).status,409);
+  assert.equal((await save(undefined)).status,409);
+  assert.equal(s.count,0);
+  assert.deepEqual(await (await save("live")).json(),{org:"org",mode:"live"});
+  assert.equal(s.count,1);
+});
+
 test("staff cannot initiate subscription checkout or authorise account generation",async()=>{
   const mocks={
     "next/server":next,
@@ -179,13 +223,39 @@ test("staff cannot initiate subscription checkout or authorise account generatio
     "@/lib/auth-actions":"export const allowAuthRequest=async()=>true",
     "@/lib/cooperative-wallet":"export const walletMode=async()=>{}",
     "@/lib/cooperative-account-setup":"export const ensureCooperativeAccount=async()=>{}",
-    "@/lib/cooperative-receiving-account":"export const publicAccount=()=>{},accountProfile={},generateReceivingAccount=()=>{}",
+    "@/lib/cooperative-receiving-account":"export const currentReceivingAccount=()=>{},accountProfile={},generateReceivingAccount=()=>{}",
     "@/lib/supabase/server":"export const createAdminClient=()=>{throw Error('unexpected access')}"
   };
   const billing=await bundle('export {POST} from "./app/api/cooperative/change-subscription/route"',mocks);
   const banking=await bundle('export {POST} from "./app/api/cooperative/wallet/receiving-account/route"',mocks);
   assert.equal((await billing.POST(request({action:"checkout",invoiceId:"1"}))).status,403);
   assert.equal((await banking.POST(request({consent:true,useRegisteredDetails:true}))).status,403);
+});
+
+test("Quick Guide links stay in the correct workspace and follow plan access",async()=>{
+  const {render}=await bundle(`
+    import {WorkspaceGuide} from "./components/shared/workspace-guide";
+    import {createElement} from "react";
+    import {renderToStaticMarkup} from "react-dom/server";
+    export const render=(props)=>renderToStaticMarkup(createElement(WorkspaceGuide,{home:true,path:"",...props}));
+  `,{
+    "@/components/shared/navigation-link":"export default 'a'",
+    "@/components/ui/button":"export const Button='button'",
+    "@/components/ui/dialog":"export const Dialog='div', DialogContent='div', DialogTitle='h2', DialogDescription='p'"
+  });
+  const basic=render({role:"cooperative"});
+  assert.match(basic,/Jump to a topic/);
+  assert.match(basic,/Connect a payment provider/);
+  assert.match(basic,/href="\/auth\/cooperative\/settings"/);
+  assert.doesNotMatch(basic,/Reconcile your reports|Organise branches/);
+  const paid=render({role:"cooperative",paid:true});
+  assert.match(paid,/Reconcile your reports/);
+  assert.doesNotMatch(paid,/Organise branches/);
+  assert.match(render({role:"cooperative",paid:true,premium:true}),/Organise branches/);
+  const member=render({role:"member"});
+  assert.match(member,/Find a missing payment/);
+  assert.match(member,/href="\/member\/profile"/);
+  assert.doesNotMatch(member,/Connect a payment provider/);
 });
 
 test("administrative overview opens read-only and signals a missing administrator", async()=>{

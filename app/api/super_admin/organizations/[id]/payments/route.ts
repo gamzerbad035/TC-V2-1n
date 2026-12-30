@@ -72,10 +72,11 @@ export async function POST(
         const { data: account, error } = await db
           .from("cooperative_receiving_accounts")
           .select("id,mode")
+          .eq("mode", "live")
           .eq("organization_id", id)
           .maybeSingle();
         if (error) throw error;
-        if (account && (account.mode !== "test" || secret.split("_")[1] !== "live"))
+        if (account)
           return NextResponse.json(
             {
               error:
@@ -134,7 +135,9 @@ export async function POST(
         },
         { status: 503 },
       );
-    const setup = await ensureCooperativeAccount(id);
+    const setup = body.action === "retry" || body.authorized === true
+      ? await ensureCooperativeAccount(id)
+      : { status: "unchanged" };
     return NextResponse.json({ success: true, setup });
   } catch {
     return NextResponse.json(
