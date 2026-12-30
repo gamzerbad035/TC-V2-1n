@@ -341,7 +341,7 @@ export function WorkspaceGuide({
         <CircleHelp size={19} />
       </button>
       <Dialog open={open} onOpenChange={(v) => !v && close()}>
-        <DialogContent className="max-h-[90dvh] gap-0 overflow-y-auto rounded-3xl border-0 p-0 text-[#062363]">
+        <DialogContent className="max-h-[90dvh] grid-cols-[minmax(0,1fr)] gap-0 overflow-y-auto rounded-3xl border-0 p-0 text-[#062363]">
           <div className="bg-blue-50 px-6 pt-6 pb-5 sm:px-8">
             <div className="mb-6 flex items-center gap-2 text-xs font-semibold">
               <img src="/coovantaos-mark.png" width={28} height={28} alt="" />

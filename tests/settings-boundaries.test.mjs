@@ -196,6 +196,25 @@ test("an unfinished test claim never triggers generation or prevents live checko
   assert.equal((await save({confirm_mode:"live"})).status,200);
   assert.equal(s.writes,1);
 });
+test("shared transfers require current mode consent and never run for a stale wallet",async t=>{
+  const s=globalThis.__modeConsent={count:0};
+  t.after(()=>delete globalThis.__modeConsent);
+  const {POST}=await bundle('export {POST} from "./app/api/cooperative/wallet/receiving-account/route"',{
+    "next/server":next,
+    "@/lib/console/server":"export const cooperativeActor=async()=>({isOwner:true,organizationId:'org'}), recordAdminEvent=async()=>true",
+    "@/lib/cooperative-wallet":"export const walletMode=async()=> 'live'",
+    "@/lib/cooperative-receiving-account":"export const currentReceivingAccount=()=>{},accountProfile={},generateReceivingAccount=()=>{}",
+    "@/lib/cooperative-account-setup":"export const ensureCooperativeAccount=async(org,mode)=>{globalThis.__modeConsent.count++;return {org,mode}}",
+    "@/lib/supabase/server":"export const createAdminClient=()=>({from:()=>({update:()=>({eq:()=>({})})})})"
+  });
+  const save=mode=>POST(request({useRegisteredDetails:true,consent:true,mode}));
+  assert.equal((await save("test")).status,409);
+  assert.equal((await save(undefined)).status,409);
+  assert.equal(s.count,0);
+  assert.deepEqual(await (await save("live")).json(),{org:"org",mode:"live"});
+  assert.equal(s.count,1);
+});
+
 test("staff cannot initiate subscription checkout or authorise account generation",async()=>{
   const mocks={
     "next/server":next,

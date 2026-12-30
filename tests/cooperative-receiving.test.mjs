@@ -195,16 +195,16 @@ test("separate test and live claims preserve history, reject stale keys and lock
       "supabase/migrations/20261230062000_separate_receiving_modes.sql"])
       await db.exec(readFileSync(root + path, "utf8"));
     const org = crypto.randomUUID();
-    await db.query("insert into organizations(id,name,email,cooperative_id,slug)values(test("generation claims::uuid,'Test','test@example.invalid',test("generation claims::uuid::text,test("generation claims::uuid::text)",[org]);
-    await db.query("insert into paystack_settings(organization_id,public_key,secret_key,is_enabled) values(test("generation claims,'pk_test_x','sk_test_x',true)",[org]);
+    await db.query("insert into organizations(id,name,email,cooperative_id,slug)values($1::uuid,'Test','test@example.invalid',$1::uuid::text,$1::uuid::text)",[org]);
+    await db.query("insert into paystack_settings(organization_id,public_key,secret_key,is_enabled) values($1,'pk_test_x','sk_test_x',true)",[org]);
     const claim = async mode => (await db.query(
-      "select claim_cooperative_receiving_account(test("generation claims,encode(sha256(convert_to($2,'UTF8')),'hex'),$3,$4) a",
+      "select claim_cooperative_receiving_account($1,encode(sha256(convert_to($2,'UTF8')),'hex'),$3,$4) a",
       [org,"sk_"+mode+"_x",mode,crypto.randomUUID()])).rows[0].a;
-    const change = mode => db.query("update paystack_settings set public_key=test("generation claims, secret_key=$2 where organization_id=$3",
+    const change = mode => db.query("update paystack_settings set public_key=$1, secret_key=$2 where organization_id=$3",
       ["pk_"+mode+"_x","sk_"+mode+"_x",org]);
     const first = await claim("test");
     await assert.rejects(change("live"),/reserved/);
-    await db.query("update cooperative_receiving_accounts set lease_id=null,lease_until=null,customer_code='existing' where id=test("generation claims",[first.id]);
+    await db.query("update cooperative_receiving_accounts set lease_id=null,lease_until=null,customer_code='existing' where id=$1",[first.id]);
     await change("live");
     await assert.rejects(claim("test"),/Connection changed/);
     await change("test");
@@ -213,10 +213,10 @@ test("separate test and live claims preserve history, reject stale keys and lock
     assert.notEqual(live.id,first.id);
     assert.equal(live.customer_code,null);
     await assert.rejects(claim("live"),/in progress/);
-    await db.query("update cooperative_receiving_accounts set lease_id=null,lease_until=null,status='active' where id=test("generation claims",[live.id]);
+    await db.query("update cooperative_receiving_accounts set lease_id=null,lease_until=null,status='active' where id=$1",[live.id]);
     assert.equal((await claim("live")).id,live.id);
     await assert.rejects(change("test"),/reserved/);
-    assert.equal((await db.query("select customer_code from cooperative_receiving_accounts where id=test("generation claims",[first.id])).rows[0].customer_code,"existing");
+    assert.equal((await db.query("select customer_code from cooperative_receiving_accounts where id=$1",[first.id])).rows[0].customer_code,"existing");
   } finally { await db.close(); }
 });
 

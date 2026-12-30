@@ -1,3 +1,4 @@
+import { walletMode } from "@/lib/cooperative-wallet";
 import { ensureCooperativeAccount } from "@/lib/cooperative-account-setup";
 import { NextResponse } from "next/server";
 import { cooperativeActor, recordAdminEvent } from "@/lib/console/server";
