@@ -6,6 +6,7 @@ async function bundle(entry, mocks = {}) {
   const result = await build({
     stdin: { contents: entry, resolveDir: root, loader: "ts" },
     bundle: true,
+    external: ["sharp"],
     write: false,
     platform: "node",
     format: "esm",
@@ -138,7 +139,6 @@ test("manual verification accepts two distinct images only, strips metadata and 
  t.after(()=>{delete globalThis.__photos;if(old===undefined)delete process.env.VERCEL_ENV;else process.env.VERCEL_ENV=old;});
  const sharp=(await import("sharp")).default;
  const {POST}=await bundle('export {POST} from "./app/api/member/identity-photos/route"',{
-   "sharp":"export default require('sharp')",
    "@/lib/member-auth":"export const getMemberSession=async()=>({status:'active',memberId:'me',organizationId:'org'})",
    "@/lib/auth-actions":"export const allowAuthRequest=async()=>true",
    "@/lib/supabase/server":"export const createAdminClient=()=>({rpc:async(n,a)=>{globalThis.__photos.calls.push(a);return {data:'ok'}}})"
