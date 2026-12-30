@@ -1,0 +1,63 @@
+"use client";
+import {useState,useEffect} from "react";
+import {Landmark} from "lucide-react";
+import {Button} from "@/components/ui/button";
+import Link from "@/components/shared/navigation-link";
+
+type Status = {available?:boolean;enabled?:boolean;revision?:string;verified?:boolean;managed?:boolean;
+  account?:{bank_name:string;account_name:string;account_number:string}};
+export function MemberAccounts({owner=false,onSaved}:{owner?:boolean;onSaved?:()=>void}){
+  const endpoint=owner?"/api/cooperative/member-accounts":"/api/member/virtual-account";
+  const [data,set]=useState<Status>(),[confirmed,check]=useState(false),[busy,wait]=useState(false),[message,say]=useState("");
+  useEffect(()=>{
+    const ctrl=new AbortController();
+    fetch(endpoint,{cache:"no-store",signal:ctrl.signal}).then(async r=>{
+      if(!r.ok)throw Error();
+      const d=await r.json(); if(!ctrl.signal.aborted)set(d);
+    }).catch(()=>{if(!ctrl.signal.aborted)say("Could not check member deposit accounts. Refresh before trying again.")});
+    return ()=>ctrl.abort();
+  },[endpoint]);
+  async function save(){
+    if(!data || busy)return;
+    wait(true); say("");
+    try{
+      const r=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify(owner?{revision:data.revision,enabled:!data.enabled,confirmed}:{consent:confirmed})});
+      const d=await r.json();
+      if(!r.ok)throw Error(d.error || "Refresh to check account status.");
+      set({...data,...d}); check(false); onSaved?.();
+      if(owner)say(d.enabled?"Members can now request numbers.":"New requests are paused.");
+    }catch(e){say(e instanceof Error?e.message:"Check the wallet before trying again.");}
+    finally{wait(false);}
+  }
+  if(!message && (!data || (!owner && !data.account && !data.available)))return null;
+  const account=data?.account;
+  return <section className="my-5 space-y-3 rounded-2xl border border-slate-200 bg-white p-5 text-sm leading-6 text-slate-700">
+    <h2 className="flex items-center gap-2 text-base font-semibold text-[#062363]">
+      <Landmark size={19}/>{owner?"Individual member accounts":"Your personal deposit number"}
+    </h2>
+    {data && (account ? <>
+      <div className="rounded-xl bg-blue-50 p-4">
+        <p>{account.bank_name}</p><p className="text-2xl font-semibold tracking-wider">{account.account_number}</p>
+        <p>{account.account_name}</p>
+        <Button type="button" className="mt-3" variant="outline" onClick={async()=>{try{await navigator.clipboard.writeText(account.account_number);say("Copied.")}catch{say("Select the number above to copy it.")}}}>Copy number</Button>
+      </div>
+      <p>Check the name before sending. Verified transfers credit your member wallet after fees. Use Savings or My loans separately to apply the funds.</p>
+    </> : owner ? <>
+      <p>Members can request a unique Paystack account number after verification. Verified transfers credit their own wallet automatically. Checkout remains available separately.</p>
+      {!data.available ? <p className="rounded-lg bg-slate-50 p-3">Requires enabled live Paystack on the production portal. Test wallets cannot receive real bank transfers.</p>
+        : !data.enabled && <label className="flex items-start gap-2">
+          <input type="checkbox" checked={confirmed} disabled={busy} className="mt-1.5" onChange={e=>check(e.target.checked)}/>
+          I confirmed Paystack approval for dedicated accounts and configured this cooperative’s webhook below. Each member must consent separately.
+        </label>}
+      {data.enabled && <p>Pausing new requests leaves issued numbers and verified payments in place.</p>}
+      {(data.available||data.enabled) && <Button type="button" disabled={busy||(!data.enabled&&!confirmed)} onClick={save}>{busy?"Saving…":data.enabled?"Pause new requests":"Enable member requests"}</Button>}
+    </> : !data.verified ? <p>Complete <Link className="text-blue-700 underline" href="/member/profile">identity verification</Link> to request your own deposit number.</p> : <>
+      <p>Use this optional number for repeated transfers to your wallet. Paystack may require additional customer validation.</p>
+      <label className="flex items-start gap-2"><input type="checkbox" className="mt-1.5" disabled={busy} checked={confirmed} onChange={e=>check(e.target.checked)}/>
+        I authorise my cooperative to share my name, email, phone and membership reference with Paystack to create a dedicated deposit account.</label>
+      <Button type="button" disabled={busy||!confirmed} onClick={save}>{busy?"Checking Paystack…":"Request deposit number"}</Button>
+    </>)}
+    {message && <p className="rounded-lg bg-slate-50 p-3" role="status">{message}</p>}
+  </section>;
+}

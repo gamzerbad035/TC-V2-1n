@@ -230,7 +230,7 @@ test("a disabled scheduler or unauthorised request sends no mail, active schedul
         "@/lib/supabase/server": `export function createAdminClient(){return {rpc:async()=>({data:globalThis.__engage.consent?[{organization_id:'org',user_id:'user',email:'optin@example.invalid',token:'token',event_key:'campaign:issue:1'}]:[]}),from(table){
  const s=globalThis.__engage
  const org={id:'org',user_id:'user',email:'optin@example.invalid',name:'Example',status:'active',subscription_status:'active',subscription_plan:'basic_monthly',subscription_end_date:s.termEnd}
- const q={delete:()=>q,select:()=>q,order:()=>q,in:()=>q,eq:()=>q,lte:()=>q,gte:()=>q,gt:()=>q,is:()=>q,range:()=>q,
+ const q={update:()=>q,delete:()=>q,select:()=>q,order:()=>q,in:()=>q,eq:()=>q,lte:()=>q,gte:()=>q,gt:()=>q,is:()=>q,range:()=>q,
  single:async()=>({data:{reminders:s.enabled}}),
  maybeSingle:async()=>({data:table==='notification_email_deliveries'||table==='engagement_preferences'&&!s.consent?null:org}),
  then:resolve=>resolve({data:table==='organizations'?[org]:table==='engagement_preferences'?[{organization_id:'org',token:'token',organizations:org,email:'optin@example.invalid'}]:[{kind:'newsletter',id:'issue',audience:'basic',title:'Hello',body:'World'}]})}

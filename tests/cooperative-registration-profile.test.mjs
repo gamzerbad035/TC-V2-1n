@@ -1092,17 +1092,8 @@ test("member identity review uses trusted session scope and sandbox outcomes nev
     403,
   );
   assert.equal(state.calls.length, 0);
-  assert.equal((await call(request)).status, 200);
-  assert.deepEqual(state.calls, [
-    {
-      p_actor: "id-a",
-      p_org: "one",
-      p_kind: "member",
-      p_action: "request",
-      p_review: null,
-      p_session: null,
-    },
-  ]);
+  assert.equal((await call(request)).status, 410);
+  assert.deepEqual(state.calls, []);
 });
 
 test("Ninja member route uses only the saved membership and provider outcome, including after a reload", async (t) => {

@@ -6,6 +6,7 @@ import {
   type Gateway,
 } from "@/lib/collections/options";
 import { useCheckout, begin, send } from "./checkout";
+import { MemberAccounts } from "./member-accounts";
 import { CooperativeReceivingAccount } from "@/components/cooperative/receiving-account";
 import { PaystackSettingsForm } from "@/components/cooperative/paystack-settings-form";
 import { Button } from "@/components/ui/button";
@@ -13,6 +14,7 @@ import Link from "@/components/shared/navigation-link";
 import { CreditCard, ChevronRight, ShieldCheck } from "lucide-react";
 const endpoint = "/api/collections/connections";
 export function CollectionSettings({ org }: { org: string }) {
+  const [keyRevision, refreshKeys] = useState(0);
   const [bankRevision, refreshBank] = useState(0);
   const [rows, setRows] = useState<Connection[]>([]),
     [live, allow] = useState(false);
@@ -180,10 +182,11 @@ export function CollectionSettings({ org }: { org: string }) {
       )}
       {!info ? (
         <>
-          <PaystackSettingsForm organizationId={org} onSaved={() => {
+          <PaystackSettingsForm key={keyRevision} organizationId={org} onSaved={() => {
             refreshBank(n => n + 1);
             reset(n => n + 1);
           }} />
+          <MemberAccounts owner key={"accounts"+bankRevision} onSaved={()=>refreshKeys(n=>n+1)}/>
           <CooperativeReceivingAccount key={bankRevision} organizationId={org} />
         </>
       ) : (
@@ -330,8 +333,7 @@ export function CollectionSettings({ org }: { org: string }) {
         </section>
       )}
       <p className="text-xs leading-5 text-slate-600">
-        Bank payouts and optional shared transfers use Paystack. Wallet deposits
-        do not change how CoovantaOS subscriptions are billed.
+        Bank withdrawals use only the Paystack connection assigned to this cooperative. Flutterwave, Monnify and Interswitch settle deposits with their own merchants. Check settlement and available payout funds separately. Subscription billing is independent.
       </p>
     </div>
   );

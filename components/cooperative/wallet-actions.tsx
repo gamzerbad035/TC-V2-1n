@@ -24,6 +24,8 @@ type Op = {
 export function CooperativeWalletActions({
   organizationId,
   walletBalance,
+  mode,
+  managed,
   operations = [],
   intents = [],
   unverifiedTestReferences = [],
@@ -31,6 +33,8 @@ export function CooperativeWalletActions({
   unverifiedTestReferences?: string[];
   organizationId: string;
   walletBalance: number;
+  mode: string;
+  managed: boolean;
   operations?: Op[];
   intents?: { id: string; reference: string; amount: number }[];
 }) {
@@ -48,6 +52,7 @@ export function CooperativeWalletActions({
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [ready, setReady] = useState<boolean | null>(null);
+  const payoutSource = managed ? "Paystack managed by CoovantaOS for this cooperative" : "Your cooperative’s Paystack account";
   const checkout = useCheckout("owner", ready === true, () => router.refresh());
   const requestId = useRef("");
   const recoveredReferences = useRef(new Set<string>());
@@ -196,6 +201,7 @@ export function CooperativeWalletActions({
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             requestId: requestId.current,
+            mode, managed,
             amount: Number(amount),
             description,
             memberId: action === "transfer" ? member : undefined,
@@ -282,8 +288,8 @@ export function CooperativeWalletActions({
           },
           {
             key: "withdraw",
-            title: "Withdraw",
-            hint: "Request a bank payout and track its status",
+            title: mode==="test" ? "Simulate withdrawal" : "Withdraw to bank",
+            hint: mode==="test" ? "Test only · No money leaves the account" : ready === false ? "Paystack setup required" : payoutSource,
             icon: ArrowUpRight,
           },
           {
@@ -312,13 +318,21 @@ export function CooperativeWalletActions({
           </button>
         ))}
       </div>
+      <details className="rounded-xl border bg-white px-4 py-3 text-sm leading-6 text-slate-600">
+        <summary className="cursor-pointer font-medium text-slate-900">How bank withdrawals work</summary>
+        <p className="mt-2">{mode==="test" ? "This is a simulation. No real withdrawal is possible." : ready ? payoutSource+" must have transfers enabled and enough funds. The wallet reserves the operating amount until Paystack confirms the result." : "You need a Paystack connection with transfers enabled for bank payouts here."}</p>
+        <p>Flutterwave, Monnify and Interswitch settle separately. Their deposits do not fund Paystack. Member savings requests return approved funds to the member wallet.</p>
+      </details>
+      {intents.length>0 && <details className="rounded-xl border bg-white p-4 text-sm">
+        <summary className="cursor-pointer font-medium">Check previous deposits ({intents.length})</summary>
+        <p className="my-3 text-slate-600">These checkout attempts may have been abandoned or made in another mode. Only verify payments you made. If debited, do not pay again.</p>
       {intents.map((intent) => (
         <div
           key={intent.id}
           className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-slate-50 p-4 text-xs"
         >
           <span>
-            Operating deposit · Awaiting verification · NGN{" "}
+            Checkout attempt · NGN{" "}
             {Number(intent.amount).toLocaleString()}
             <span className="mt-1 block break-all font-mono text-slate-500">
               {intent.reference}
@@ -334,6 +348,7 @@ export function CooperativeWalletActions({
           </Button>
         </div>
       ))}
+      </details>}
       {operations
         .filter((o) => o.kind === "payout" && o.status === "pending")
         .map((op) => (
@@ -368,7 +383,7 @@ export function CooperativeWalletActions({
                 ? "Deposit to cooperative wallet"
                 : action === "transfer"
                   ? "Transfer to member wallet"
-                  : "Withdraw to bank account"}
+                  : mode==="test" ? "Simulate a bank payout" : "Withdraw to bank account"}
             </DialogTitle>
             <DialogDescription>
               {action === "deposit"
@@ -380,7 +395,7 @@ export function CooperativeWalletActions({
             (action === "deposit" && !checkout.available)) &&
           ready === false ? (
             <div className="space-y-4 rounded-xl border bg-slate-50 p-5 text-sm">
-              <p>Online payments are disabled or no secret key is stored.</p>
+              <p>{action==="withdraw" ? "Bank payouts here require an enabled Paystack connection. Other gateways settle separately." : "No checkout provider is currently enabled."}</p>
               <Button asChild>
                 <a href="/settings?tab=payment">Open payment settings</a>
               </Button>
@@ -409,6 +424,10 @@ export function CooperativeWalletActions({
               )}
               {action === "withdraw" && (
                 <>
+                  <div className="rounded-xl bg-blue-50 p-4 text-sm">
+                    <strong>{mode==="test"?"Test only · No real money":payoutSource}</strong>
+                    <p>{mode==="test"?"Use test bank details only.":"Paystack will receive this transfer request directly. Confirm the bank and number before submitting. A separate Paystack authorisation may be required."}</p>
+                  </div>
                   <div className="space-y-2">
                     <Label htmlFor="wallet-bank">Bank</Label>
                     <select
@@ -489,7 +508,7 @@ export function CooperativeWalletActions({
                     ? "Continue to checkout"
                     : action === "transfer"
                       ? "Confirm member transfer"
-                      : "Submit bank payout"}
+                      : mode==="test" ? "Run simulation" : "Submit Paystack payout"}
               </Button>
             </form>
           )}

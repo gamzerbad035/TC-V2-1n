@@ -45,9 +45,10 @@ export default function MemberServicesPage() {
   const fetchData = async () => {
     setError(null);
     try {
-      const res = await fetch("/api/member/services", {
-        credentials: "include",
-      });
+      const [res, catalogue] = await Promise.all([
+        fetch("/api/member/services",{credentials:"include",cache:"no-store"}),
+        fetch("/api/member/savings-programs/available",{credentials:"include",cache:"no-store"}).catch(()=>null)
+      ]);
       if (res.status === 401) {
         router.push("/member/login");
         return;
@@ -59,7 +60,9 @@ export default function MemberServicesPage() {
       setOrganization(data.organization);
       setServices(data.services || []);
 
-      setSavingsPrograms(data.savingsPrograms || []);
+      const programmes=catalogue?.ok ? await catalogue.json().catch(()=>null):null;
+      if (!Array.isArray(programmes)) setError("Savings offers are temporarily unavailable. Refresh to check current availability.");
+      setSavingsPrograms(Array.isArray(programmes)?programmes:[]);
     } catch (error: any) {
       setError(error?.message || "Failed to load services");
     } finally {
@@ -115,7 +118,7 @@ export default function MemberServicesPage() {
             Cooperative offers
           </h1>
           <p className="text-sm text-muted-foreground">
-            Compare available services and savings programmes.
+            Review membership services and savings terms. Find borrowing options under My loans.
           </p>
           <WorkspaceLink
             className="mt-2 inline-flex text-sm font-medium text-blue-700"
@@ -123,12 +126,13 @@ export default function MemberServicesPage() {
           >
             Track applications →
           </WorkspaceLink>
+          <WorkspaceLink className="ml-4 text-sm font-medium text-blue-700" href="/member/loans">My loans →</WorkspaceLink>
         </div>
 
         {error && (
           <Alert variant="destructive" className="mb-6">
             <AlertTriangle className="h-4 w-4" />
-            <AlertTitle>Error Loading Services</AlertTitle>
+            <AlertTitle>Some offers could not be loaded</AlertTitle>
             <AlertDescription className="flex items-center justify-between">
               <span>{error}</span>
               <Button
@@ -261,7 +265,7 @@ export default function MemberServicesPage() {
                   </CardContent>
                 </Card>
               ) : (
-                <div className="grid gap-5 md:grid-cols-2 2xl:grid-cols-3">
+                <div className={savingsPrograms.length===1?"grid gap-5":"grid gap-5 md:grid-cols-2 2xl:grid-cols-3"}>
                   {savingsPrograms.map((program) => (
                     <Card
                       key={program.id}
@@ -273,7 +277,7 @@ export default function MemberServicesPage() {
                             {program.program_name}
                           </CardTitle>
                           <Badge variant="outline" className="capitalize">
-                            {program.program_type || "Savings"}
+                            {program.program_type || "Savings"} · {program.isEnrolled?"Joined":program.status}
                           </Badge>
                         </div>
                         {program.description && (
@@ -287,7 +291,7 @@ export default function MemberServicesPage() {
                           {program.interest_rate ? (
                             <div className="flex items-center gap-1 text-muted-foreground">
                               <Percent className="h-3.5 w-3.5" />
-                              <span>{program.interest_rate}% p.a.</span>
+                              <span>{program.interest_rate}% {program.interest_calculation_method} · {program.interest_period}</span>
                             </div>
                           ) : null}
                           {program.duration_months ? (
@@ -313,47 +317,47 @@ export default function MemberServicesPage() {
                           {program.max_participants ? (
                             <div className="flex items-center gap-1 text-muted-foreground">
                               <Users className="h-3.5 w-3.5" />
-                              <span>{program.max_participants} slots</span>
+                              <span>{program.spotsRemaining} of {program.max_participants} places left</span>
                             </div>
                           ) : null}
                         </div>
                         <div className="bg-muted rounded-lg p-3 text-sm space-y-1">
-                          {program.min_contribution ? (
+                          {program.minimum_contribution ? (
                             <div className="flex justify-between">
                               <span className="text-muted-foreground">
                                 Min contribution
                               </span>
                               <span className="font-medium">
-                                {formatCurrency(program.min_contribution)}
+                                {formatCurrency(program.minimum_contribution)}
                               </span>
                             </div>
                           ) : null}
-                          {program.max_contribution ? (
+                          {program.maximum_contribution ? (
                             <div className="flex justify-between">
                               <span className="text-muted-foreground">
                                 Max contribution
                               </span>
                               <span className="font-medium">
-                                {formatCurrency(program.max_contribution)}
+                                {formatCurrency(program.maximum_contribution)}
                               </span>
                             </div>
                           ) : null}
-                          {program.target_amount ? (
+                          {program.total_contributions_target ? (
                             <div className="flex justify-between">
                               <span className="text-muted-foreground">
                                 Target amount
                               </span>
                               <span className="font-medium">
-                                {formatCurrency(program.target_amount)}
+                                {formatCurrency(program.total_contributions_target)}
                               </span>
                             </div>
                           ) : null}
                         </div>
                         <Button asChild className="w-full">
                           <Link
-                            href={`/member/savings?tab=programmes&programme=${encodeURIComponent(program.id)}`}
+                            href={program.isEnrolled ? "/member/savings?tab=programmes" : `/member/savings?tab=explore&programme=${encodeURIComponent(program.id)}`}
                           >
-                            View programme
+                            {program.isEnrolled?"My programmes":program.canJoin?"Review and join":"View terms"}
                             <ArrowRight className="ml-2 h-4 w-4" />
                           </Link>
                         </Button>

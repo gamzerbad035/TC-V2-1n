@@ -111,15 +111,21 @@ export async function processBankWebhook(request: Request, orgId?: string) {
         throw Error("Account ownership mismatch");
       organizationId = account.organization_id;
     } else {
+      const linked = orgId && mode==="live" ? await db.from("member_deposit_accounts")
+        .select("member_id,provider_account_id").eq("organization_id",orgId)
+        .eq("key_fingerprint",keyFingerprint(key)).eq("account_number",p.receiver)
+        .eq("customer_code",p.customer).maybeSingle() : null;
+      if(linked?.error) throw Error("Account lookup unavailable");
+      const binding=linked?.data;
       // Legacy member DVAs remain supported only with an exact account AND customer
       // match under the merchant whose key verified this payment; never email/name.
       let q = db
         .from("members")
         .select(
           "id,organization_id,paystack_customer_code,virtual_account_number,status",
-        )
-        .eq("virtual_account_number", p.receiver)
-        .eq("paystack_customer_code", p.customer);
+        );
+      q=binding ? q.eq("id",binding.member_id)
+        : q.eq("virtual_account_number", p.receiver).eq("paystack_customer_code", p.customer);
       if (orgId) q = q.eq("organization_id", orgId);
       const { data: member, error } = await q.maybeSingle();
       if (error || !member || member.status !== "active")
@@ -158,6 +164,7 @@ export async function processBankWebhook(request: Request, orgId?: string) {
         dva = matches[0];
       }
       if (
+        (binding && (String(dva.id)!==binding.provider_account_id || dva.currency!=="NGN")) ||
         !dva.active ||
         !dva.assigned ||
         dva.account_number !== p.receiver ||

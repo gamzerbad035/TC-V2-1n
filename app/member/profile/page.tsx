@@ -248,9 +248,9 @@ export default function MemberProfilePage() {
         {!hasBankDetails && (
           <Alert variant="destructive" className="mb-6">
             <AlertTriangle className="h-4 w-4" />
-            <AlertTitle>Bank Details Required</AlertTitle>
+            <AlertTitle>Personal bank details</AlertTitle>
             <AlertDescription>
-              Please add your bank account details in the "Bank Account" tab to apply for loans or services.
+              Use the Bank Account tab for your own bank details when required. For a member deposit number, open Wallet.
             </AlertDescription>
           </Alert>
         )}
@@ -406,7 +406,7 @@ export default function MemberProfilePage() {
                   <AlertTriangle className="h-4 w-4" />
                   <AlertTitle>Important</AlertTitle>
                   <AlertDescription>
-                    Bank account details are required for loan disbursements and withdrawals. Please ensure the account
+                    These are your personal bank details. Check that the account
                     name matches your registered name.
                   </AlertDescription>
                 </Alert>

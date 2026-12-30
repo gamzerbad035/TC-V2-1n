@@ -433,7 +433,7 @@ export function LoanDesk({
           </Link>
         </div>
       )}
-      {owner ? <Identity owner /> : <Identity onReady={setIdentityReady} />}
+      {owner ? <Identity owner /> : <details className="rounded-2xl border bg-white p-4" open={intake==="open" || data.guarantees.length>0}><summary className="cursor-pointer text-sm font-semibold">Member verification · {identityReady?"Verified":"Check status or verify"}</summary><div className="mt-3"><Identity onReady={setIdentityReady} /></div></details>}
       {data.guarantees.length > 0 && (
         <section className="space-y-3 rounded-2xl border border-blue-200 bg-blue-50 p-4">
           <h2 className="flex items-center gap-2 font-semibold">
