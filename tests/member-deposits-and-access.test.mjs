@@ -93,3 +93,70 @@ test("a test screen or stale managed connection can never submit a live payout",
   assert.equal((await POST(post({...values,mode:"test",managed:true}))).status,409);
   assert.equal((await POST(post({...values,mode:"live",managed:false}))).status,409);
 });
+
+test("verified dedicated deposits credit only the provider-confirmed member and reject reassignment",async t=>{
+ const s=globalThis.__deposit={ledger:[],dva:"provider-1"};
+ t.after(()=>delete globalThis.__deposit);
+ const {processBankWebhook}=await bundle('export {processBankWebhook} from "./lib/paystack-bank-webhook"',{
+   "next/server":"export const NextResponse=Response",
+   "@/lib/activity-sms":"export const sendActivitySMS=async()=>{}",
+   "@/lib/paystack-checkout-settlement":"export const settleVerifiedCheckout=()=>{throw Error()}",
+   "@/lib/paystack-signature":"export const validPaystackSignature=()=>true",
+   "@/lib/cooperative-receiving-account":"export const keyFingerprint=()=> 'merchant'",
+   "@/lib/cooperative-wallet":`export async function provider(path){
+     if(path.startsWith("transaction")) return {channel:"dedicated_nuban",status:"success",domain:"live",currency:"NGN",amount:500000,fees:2500,id:45,reference:"reference",authorization:{receiver_bank_account_number:"0123456789"},customer:{customer_code:"CUS_one"}};
+     if(path.startsWith("customer")) return {id:1};
+     return [{id:globalThis.__deposit.dva,currency:"NGN",assigned:true,active:true,account_number:"0123456789",customer:{customer_code:"CUS_one"}}];
+   }`,
+   "@/lib/supabase/server":`export function createAdminClient(){return {
+      rpc:async(name,args)=>{globalThis.__deposit.ledger.push(args);return {data:"receipt"}},
+      from(table){
+       const filters={};
+       const q={select:()=>q,eq(k,v){filters[k]=v;return q},maybeSingle:async()=>{
+        if(filters.organization_id!=="org")throw Error();
+        if(table==="paystack_settings")return {data:{secret_key:"sk_live_fixture"}};
+        if(table==="cooperative_receiving_accounts")return {data:null};
+        if(table==="member_deposit_accounts"&&filters.customer_code==="CUS_one"&&filters.account_number==="0123456789"&&filters.key_fingerprint==="merchant")return {data:{member_id:"member",provider_account_id:"provider-1"}};
+        if(table==="members"&&filters.id==="member")return {data:{id:"member",organization_id:"org",status:"active"}};
+        throw Error();
+       }};return q;
+      }
+   }}`
+ });
+ const send=()=>processBankWebhook(post({event:"charge.success",data:{id:45,reference:"reference",member_id:"forged"}}),"org");
+ assert.equal((await send()).status,200);
+ assert.equal(s.ledger[0].p_member,"member");
+ assert.equal(s.ledger[0].p_amount-s.ledger[0].p_fee,4975);
+ s.dva="provider-2";
+ assert.equal((await send()).status,503);
+ assert.equal(s.ledger.length,1);
+});
+
+test("manual verification accepts two distinct images only, strips metadata and binds the member session",async t=>{
+ const old=process.env.VERCEL_ENV;process.env.VERCEL_ENV="production";
+ const s=globalThis.__photos={calls:[]};
+ t.after(()=>{delete globalThis.__photos;if(old===undefined)delete process.env.VERCEL_ENV;else process.env.VERCEL_ENV=old;});
+ const sharp=(await import("sharp")).default;
+ const {POST}=await bundle('export {POST} from "./app/api/member/identity-photos/route"',{
+   "sharp":"export default require('sharp')",
+   "@/lib/member-auth":"export const getMemberSession=async()=>({status:'active',memberId:'me',organizationId:'org'})",
+   "@/lib/auth-actions":"export const allowAuthRequest=async()=>true",
+   "@/lib/supabase/server":"export const createAdminClient=()=>({rpc:async(n,a)=>{globalThis.__photos.calls.push(a);return {data:'ok'}}})"
+ });
+ const image=async background=>new Blob([await sharp({create:{width:360,height:360,channels:3,background}}).withMetadata().jpeg().toBuffer()],{type:"image/jpeg"});
+ const selfie=await image("blue"), doc=await image("green");
+ const send=(file,consent="yes")=>{
+   const form=new FormData();
+   form.set("consent",consent);form.set("birth","1989-04-01");form.set("member","forged");
+   form.set("selfie",selfie,"selfie.jpg");form.set("document",file,"id.jpg");
+   return POST(new Request("https://example.test/api",{method:"POST",headers:{origin:"https://example.test"},body:form}));
+ };
+ assert.equal((await send(doc,"no")).status,400);
+ assert.equal((await send(new Blob(["invalid"]))).status,400);
+ assert.equal((await send(selfie)).status,400);
+ assert.equal(s.calls.length,0);
+ assert.equal((await send(doc)).status,200);
+ assert.equal(s.calls[0].p_member,"me");
+ assert.equal(s.calls[0].p_org,"org");
+ assert.equal((await sharp(Buffer.from(s.calls[0].p_document,"base64")).metadata()).exif,undefined);
+});
