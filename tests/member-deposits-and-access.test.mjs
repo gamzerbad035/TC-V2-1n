@@ -6,7 +6,6 @@ async function bundle(entry, mocks = {}) {
   const result = await build({
     stdin: { contents: entry, resolveDir: root, loader: "ts" },
     bundle: true,
-    external: ["sharp"],
     write: false,
     platform: "node",
     format: "esm",
@@ -139,6 +138,7 @@ test("manual verification accepts two distinct images only, strips metadata and 
  t.after(()=>{delete globalThis.__photos;if(old===undefined)delete process.env.VERCEL_ENV;else process.env.VERCEL_ENV=old;});
  const sharp=(await import("sharp")).default;
  const {POST}=await bundle('export {POST} from "./app/api/member/identity-photos/route"',{
+   sharp:'export default require("sharp")',
    "@/lib/member-auth":"export const getMemberSession=async()=>({status:'active',memberId:'me',organizationId:'org'})",
    "@/lib/auth-actions":"export const allowAuthRequest=async()=>true",
    "@/lib/supabase/server":"export const createAdminClient=()=>({rpc:async(n,a)=>{globalThis.__photos.calls.push(a);return {data:'ok'}}})"
@@ -155,7 +155,7 @@ test("manual verification accepts two distinct images only, strips metadata and 
  assert.equal((await send(new Blob(["invalid"]))).status,400);
  assert.equal((await send(selfie)).status,400);
  assert.equal(s.calls.length,0);
- assert.equal((await send(doc)).status,200);
+ const success=await send(doc);assert.equal(success.status,200,await success.text());
  assert.equal(s.calls[0].p_member,"me");
  assert.equal(s.calls[0].p_org,"org");
  assert.equal((await sharp(Buffer.from(s.calls[0].p_document,"base64")).metadata()).exif,undefined);
