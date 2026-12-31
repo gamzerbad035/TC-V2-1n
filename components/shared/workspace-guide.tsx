@@ -81,7 +81,7 @@ const cooperative: Step[] = [
 ];
 const member: Step[] = [
   ["Check your membership",
-    "Confirm the cooperative name, member ID, email and phone. Use Ninja when available or submit a selfie, photo ID and date of birth for your cooperative to review. Contact the cooperative if your profile or membership status is incorrect.",
+    "Confirm the cooperative name, member ID, email and phone. Use Ninja when available or submit a selfie, photo ID and date of birth for your cooperative to review. Saved details are read-only. Check your verification status in Overview or My profile.",
     "/member/profile", Users],
   ["Fund your wallet",
     "Choose Fund Wallet, select an available provider and enter at least ₦100. Complete checkout once and return to your wallet. Your deposit is linked to your membership. Check the verified credit and any fees before spending.",
@@ -90,7 +90,7 @@ const member: Step[] = [
     "If your cooperative enables it, complete identity verification in My profile, then consent in Wallet. Paystack decides eligibility. Confirm the name before transferring. This number is for repeated wallet deposits.",
     "/member/wallet", Wallet],
   ["Pay by bank transfer",
-    "If checkout offers transfer, use its exact amount and temporary details before expiry. Never reuse them. A shared cooperative account, if shown separately, needs manual matching. Send the bank reference to your finance administrator.",
+    "If checkout offers transfer, use its exact amount and temporary details before expiry. Never reuse them. For repeat transfers, use only the personal number displayed in your own wallet.",
     "/member/wallet", Wallet],
   ["Find a missing payment",
     "If debited, avoid paying again. Check wallet history and use Check payment where available. If still missing, send Live help the date, amount, provider and reference. Never share a password, PIN or one-time code.",
@@ -245,7 +245,7 @@ const tips: Record<string, [string, string, string]> = {
   ],
   "/member/profile": [
     "My profile",
-    "Keep your contact details current and complete any requested verification.",
+    "Fill each missing field once. Check all details before saving, then follow the identity check here.",
     "/member/dashboard",
   ],
   "/member/wallet": [

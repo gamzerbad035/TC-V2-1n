@@ -1,7 +1,8 @@
 "use client";
 import {PortalMark} from "@/components/shared/portal-mark";
 import { WorkspaceGuide } from "@/components/shared/workspace-guide";
-import { useApplicationPathname } from "@/components/auth/portal-host";
+import { PageLoading } from '@/components/shared/page-loading';
+import { useCooperativePortal, useApplicationPathname } from "@/components/auth/portal-host";
 import { queueAuthNotice } from "@/lib/auth-feedback";
 
 import Link from "@/components/shared/navigation-link";
@@ -255,5 +256,17 @@ export function MemberNav({
         </SheetContent>
       </Sheet>
     </>
+  );
+}
+
+export function MemberPageLoading({label}:{label:string}) {
+  const cooperative = useCooperativePortal();
+  return (
+    <div className="min-h-screen bg-[#f4f6fa]">
+      <MemberNav member={null} organization={cooperative} />
+      <main className="grid min-h-[55vh] place-items-center" aria-busy="true">
+        <PageLoading label={label} />
+      </main>
+    </div>
   );
 }

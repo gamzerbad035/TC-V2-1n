@@ -6,11 +6,11 @@ import {
   size,
   type RecordTab,
 } from "@/components/org/member-records";
+import {memberIdentityState} from "@/lib/member-identity-state";
 import { Suspense } from "react";
 import { notFound, redirect } from "next/navigation";
 import {
   ArrowLeft,
-  PencilLine,
   UserRound,
   ContactRound,
   Landmark,
@@ -231,6 +231,12 @@ export default async function MemberProfile({
   const name = memberName(m),
     status = membership(m);
   const canEdit = owner?.organizationId === org;
+  const identity=canEdit ? await memberIdentityState(createAdminClient(),org,id).catch(()=>null) : null;
+  const verdict= !identity ? "Could not refresh identity. Reload to retry." :
+    identity.state==="verified" ? "Identity verified until "+memberDate(identity.expires) :
+    identity.needsPhotos ? "Waiting for member photos" :
+    identity.state==="pending" ? "Awaiting identity review" :
+    identity.state==="new" ? "Identity check not started" : "New identity check required";
   return (
     <div className="min-h-screen">
       <CooperativeNav
@@ -267,21 +273,15 @@ export default async function MemberProfile({
             </div>
           </div>
           {canEdit && (
-            <Link
-              className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2.5 text-sm font-medium text-blue-800"
-              href={`/auth/cooperative/members/${id}`}
-            >
-              <PencilLine size={15} />
-              Edit profile
-            </Link>
+            <span className="rounded-xl bg-white/10 px-4 py-2.5 text-sm font-medium">{verdict}</span>
           )}
         </header>
-        <MemberActions
+        {canEdit && <MemberActions
           key={id + status}
           member={{ id, full_name: name, email: m.email || "" }}
           status={status}
           organizationId={org}
-        />
+        />}
         {canEdit && (
           <Suspense
             fallback={

@@ -5,9 +5,8 @@ import { memberMoney } from "@/lib/member-dashboard";
 
 import { useEffect, useState, useRef } from "react";
 import { useRouter } from "next/navigation";
-import { MemberNav } from "@/components/member/member-nav";
+import { MemberNav, MemberPageLoading } from "@/components/member/member-nav";
 import { MemberSavingsDashboard } from "@/components/member/member-savings-dashboard";
-import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
 
 export default function MemberSavingsPage() {
@@ -103,16 +102,7 @@ export default function MemberSavingsPage() {
     }
   };
 
-  if (loading) {
-    return (
-      <div className="min-h-screen bg-background">
-        <div className="container mx-auto px-4 py-8">
-          <Skeleton className="h-8 w-48 mb-8" />
-          <Skeleton className="h-64" />
-        </div>
-      </div>
-    );
-  }
+  if (loading) return <MemberPageLoading label="Loading savings" />;
 
   if (!member)
     return (

@@ -2,15 +2,15 @@
 
 import {PhoneCheck} from "@/components/member/phone-check"
 import {Identity} from "@/components/loans/identity"
+import {filled, profileSections, additions} from "@/lib/member-profile-fields"
 import {useActionPassword} from "@/components/member/use-action-password"
 import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
-import { MemberNav } from "@/components/member/member-nav"
+import { MemberNav, MemberPageLoading } from "@/components/member/member-nav"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Skeleton } from "@/components/ui/skeleton"
 import { Badge } from "@/components/ui/badge"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -82,82 +82,16 @@ export default function MemberProfilePage() {
     }
   }
 
-  const validateForm = (): boolean => {
-    const errors: string[] = []
-    setValidationErrors([])
-    setError(null)
-
-    // Validate required name fields
-    if (!formData.first_name?.trim() && !formData.last_name?.trim()) {
-      errors.push("At least first name or last name is required")
-    }
-
-    // Validate phone format
-    if (formData.phone && formData.phone.trim()) {
-      const phoneRegex = /^[0-9+\-\s()]{10,15}$/
-      if (!phoneRegex.test(formData.phone.trim())) {
-        errors.push("Phone number must be 10-15 digits")
-      }
-    }
-
-    // Validate date of birth
-    if (formData.date_of_birth) {
-      const dob = new Date(formData.date_of_birth)
-      const today = new Date()
-      const age = today.getFullYear() - dob.getFullYear()
-      
-      if (isNaN(dob.getTime())) {
-        errors.push("Invalid date of birth")
-      } else if (age < 18) {
-        errors.push("You must be at least 18 years old")
-      } else if (age > 120) {
-        errors.push("Please enter a valid date of birth")
-      }
-    }
-
-    // Validate bank account number
-    if (formData.bank_account_number && formData.bank_account_number.trim()) {
-      const accountNum = formData.bank_account_number.trim()
-      if (!/^\d{10}$/.test(accountNum)) {
-        errors.push("Bank account number must be exactly 10 digits")
-      }
-    }
-
-    // Validate bank details completeness
-    const hasBankNumber = formData.bank_account_number && formData.bank_account_number.trim()
-    const hasBankName = formData.bank_account_name && formData.bank_account_name.trim()
-    const hasBankCode = formData.bank_code && formData.bank_code.trim()
-
-    if ((hasBankNumber || hasBankName || hasBankCode) && !(hasBankNumber && hasBankName && hasBankCode)) {
-      errors.push("All bank details (account number, account name, and bank) must be provided together")
-    }
-
-    // Validate monthly income
-    if (formData.monthly_income !== undefined && formData.monthly_income !== null && formData.monthly_income !== "") {
-      const income = parseFloat(formData.monthly_income)
-      if (isNaN(income) || income < 0) {
-        errors.push("Monthly income must be a positive number")
-      }
-    }
-
-    if (errors.length > 0) {
-      setValidationErrors(errors)
-      toast.error("Please fix the validation errors")
-      return false
-    }
-
-    return true
-  }
-
-  const handleSave = async () => {
-    // Validate before submitting
-    if (!validateForm()) {
-      return
-    }
-
-    const bankChanged=["bank_account_number","bank_account_name","bank_code","bank_name"].some(k=>String(formData[k]??"").trim()!==String(member[k]??""))
-    const confirmPassword=bankChanged?await requestPassword("Change your bank details? Your identity will need to be confirmed again."):undefined
-    if(bankChanged&&!confirmPassword)return
+  type Section = keyof typeof profileSections
+  const changes = (section:Section) => additions(member,formData,profileSections[section])
+  const handleSave = async (section:Section) => {
+    const fields=changes(section)
+    if (saving || !Object.keys(fields).length) return
+    const affectsIdentity=Object.keys(fields).some(k=>["phone","date_of_birth","first_name","last_name",...profileSections.bank].includes(k))
+    if(!window.confirm("Save these details permanently? You cannot edit saved fields."+
+      (affectsIdentity?" You may need to verify your identity again.":"")))return
+    const confirmPassword=section==="bank"?await requestPassword("Confirm your password to save your bank details."):undefined
+    if(section==="bank"&&!confirmPassword)return
     setSaving(true)
     setError(null)
     setValidationErrors([])
@@ -167,7 +101,7 @@ export default function MemberProfilePage() {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({...formData,confirmPassword}),
+        body: JSON.stringify({...fields,confirmPassword}),
       })
 
       const data = await res.json()
@@ -176,7 +110,8 @@ export default function MemberProfilePage() {
         setSaved(true)
         toast.success("Profile updated successfully")
         setTimeout(() => setSaved(false), 3000)
-        await fetchProfile()
+        setMember(data.member)
+        setFormData((previous:any)=>({...previous,...Object.fromEntries(Object.keys(fields).map(k=>[k,data.member[k]]))}))
       } else {
         // Handle validation errors from server
         if (data.validationErrors && Array.isArray(data.validationErrors)) {
@@ -198,18 +133,9 @@ export default function MemberProfilePage() {
     }
   }
 
-  const hasBankDetails = formData.bank_account_number && formData.bank_account_name && formData.bank_code
+  const hasBankDetails = member?.bank_account_number && member?.bank_account_name && member?.bank_code
 
-  if (loading) {
-    return (
-      <div className="min-h-screen bg-background">
-        <div className="container mx-auto px-4 py-8">
-          <Skeleton className="h-8 w-48 mb-8" />
-          <Skeleton className="h-96" />
-        </div>
-      </div>
-    )
-  }
+  if (loading) return <MemberPageLoading label="Loading profile" />;
 
   if (!member) return <main role="alert" className="mx-auto max-w-md p-8"><h1 className="text-xl font-semibold">Profile could not be loaded</h1><p className="mt-3">{error}</p><Button className="mt-4" onClick={fetchProfile}>Try again</Button></main>
 
@@ -220,7 +146,7 @@ export default function MemberProfilePage() {
       <main className="container mx-auto px-4 py-6 md:py-8">
         <div className="mb-6">
           <h1 className="text-2xl font-bold text-foreground md:text-3xl">My Profile</h1>
-          <p className="text-sm text-muted-foreground">View and update your personal information</p>
+          <p className="text-sm text-muted-foreground">Fill in missing personal and bank details before verification. Once saved, each field is locked for you and your cooperative.</p>
         </div>
 
         {validationErrors.length > 0 && (
@@ -256,7 +182,7 @@ export default function MemberProfilePage() {
         )}
 
         {passwordDialog}
-        <div className="mb-5"><Identity key={JSON.stringify([member.full_name,member.phone,member.date_of_birth,member.bank_code,member.bank_account_number])}/></div>
+        <div className="mb-5"><Identity key={member.updated_at}/></div>
         {/* Profile Header */}
         <Card className="mb-6">
           <CardContent className="p-6">
@@ -288,7 +214,7 @@ export default function MemberProfilePage() {
         </Card>
 
         <Tabs defaultValue="personal">
-          <TabsList className="mb-4">
+          <TabsList className="mb-4 h-auto max-w-full flex-wrap justify-start gap-1">
             <TabsTrigger value="personal">Personal Info</TabsTrigger>
             <TabsTrigger value="bank">Bank Account</TabsTrigger>
             <TabsTrigger value="employment">Employment</TabsTrigger>
@@ -309,6 +235,7 @@ export default function MemberProfilePage() {
                   <div className="space-y-2">
                     <Label>First Name *</Label>
                     <Input
+                      disabled={saving || filled(member.first_name)}
                       value={formData.first_name || ""}
                       onChange={(e) => {
                         setFormData({ ...formData, first_name: e.target.value })
@@ -321,6 +248,7 @@ export default function MemberProfilePage() {
                   <div className="space-y-2">
                     <Label>Last Name *</Label>
                     <Input
+                      disabled={saving || filled(member.last_name)}
                       value={formData.last_name || ""}
                       onChange={(e) => {
                         setFormData({ ...formData, last_name: e.target.value })
@@ -337,6 +265,7 @@ export default function MemberProfilePage() {
                   <div className="space-y-2">
                     <Label>Phone</Label>
                     <Input
+                      disabled={saving || filled(member.phone)}
                       value={formData.phone || ""}
                       onChange={(e) => {
                         setFormData({ ...formData, phone: e.target.value })
@@ -355,6 +284,7 @@ export default function MemberProfilePage() {
                     <Label>Date of Birth</Label>
                     <Input
                       type="date"
+                      disabled={saving || filled(member.date_of_birth)}
                       value={formData.date_of_birth || ""}
                       onChange={(e) => {
                         setFormData({ ...formData, date_of_birth: e.target.value })
@@ -369,12 +299,13 @@ export default function MemberProfilePage() {
                   <div className="space-y-2">
                     <Label>Address</Label>
                     <Input
+                      disabled={saving || filled(member.address)}
                       value={formData.address || ""}
                       onChange={(e) => setFormData({ ...formData, address: e.target.value })}
                     />
                   </div>
                 </div>
-                <Button onClick={handleSave} disabled={saving}>
+                <Button onClick={()=>handleSave("personal")} disabled={saving || !Object.keys(changes("personal")).length}>
                   {saving ? (
                     <>
                       <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -386,7 +317,7 @@ export default function MemberProfilePage() {
                       Saved!
                     </>
                   ) : (
-                    "Save Changes"
+                    "Save new details"
                   )}
                 </Button>
               </CardContent>
@@ -415,13 +346,14 @@ export default function MemberProfilePage() {
                   <div className="space-y-2">
                     <Label>Bank Name *</Label>
                     <Select
+                      disabled={saving || filled(member.bank_code)}
                       value={formData.bank_code || ""}
                       onValueChange={(value) => {
                         const bank = NIGERIAN_BANKS.find((b) => b.code === value)
                         setFormData({
                           ...formData,
                           bank_code: value,
-                          bank_name: bank?.name || "",
+                          bank_name: member.bank_name || bank?.name || "",
                         })
                       }}
                     >
@@ -442,6 +374,7 @@ export default function MemberProfilePage() {
                     <Input
                       placeholder="Enter 10-digit account number"
                       maxLength={10}
+                      disabled={saving || filled(member.bank_account_number)}
                       value={formData.bank_account_number || ""}
                       onChange={(e) => {
                         setFormData({ ...formData, bank_account_number: e.target.value.replace(/\D/g, "") })
@@ -458,6 +391,7 @@ export default function MemberProfilePage() {
                     <Label>Account Name *</Label>
                     <Input
                       placeholder="Enter account holder name"
+                      disabled={saving || filled(member.bank_account_name)}
                       value={formData.bank_account_name || ""}
                       onChange={(e) => setFormData({ ...formData, bank_account_name: e.target.value.toUpperCase() })}
                     />
@@ -478,7 +412,7 @@ export default function MemberProfilePage() {
                   </div>
                 )}
 
-                <Button onClick={handleSave} disabled={saving}>
+                <Button onClick={()=>handleSave("bank")} disabled={saving || !Object.keys(changes("bank")).length}>
                   {saving ? (
                     <>
                       <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -505,6 +439,7 @@ export default function MemberProfilePage() {
                   <div className="space-y-2">
                     <Label>Occupation</Label>
                     <Input
+                      disabled={saving || filled(member.occupation)}
                       value={formData.occupation || ""}
                       onChange={(e) => setFormData({ ...formData, occupation: e.target.value })}
                     />
@@ -512,6 +447,7 @@ export default function MemberProfilePage() {
                   <div className="space-y-2">
                     <Label>Employer</Label>
                     <Input
+                      disabled={saving || filled(member.employer)}
                       value={formData.employer || ""}
                       onChange={(e) => setFormData({ ...formData, employer: e.target.value })}
                     />
@@ -520,14 +456,15 @@ export default function MemberProfilePage() {
                     <Label>Monthly Income (NGN)</Label>
                     <Input
                       type="number"
-                      value={formData.monthly_income || ""}
+                      disabled={saving || filled(member.monthly_income)}
+                      value={formData.monthly_income ?? ""}
                       onChange={(e) => setFormData({ ...formData, monthly_income: e.target.value })}
                     />
                   </div>
                 </div>
-                <Button onClick={handleSave} disabled={saving}>
+                <Button onClick={()=>handleSave("employment")} disabled={saving || !Object.keys(changes("employment")).length}>
                   {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                  Save Changes
+                  Save new details
                 </Button>
               </CardContent>
             </Card>
@@ -546,6 +483,7 @@ export default function MemberProfilePage() {
                   <div className="space-y-2">
                     <Label>Full Name</Label>
                     <Input
+                      disabled={saving || filled(member.next_of_kin_name)}
                       value={formData.next_of_kin_name || ""}
                       onChange={(e) => setFormData({ ...formData, next_of_kin_name: e.target.value })}
                     />
@@ -553,6 +491,7 @@ export default function MemberProfilePage() {
                   <div className="space-y-2">
                     <Label>Phone</Label>
                     <Input
+                      disabled={saving || filled(member.next_of_kin_phone)}
                       value={formData.next_of_kin_phone || ""}
                       onChange={(e) => setFormData({ ...formData, next_of_kin_phone: e.target.value })}
                     />
@@ -560,14 +499,15 @@ export default function MemberProfilePage() {
                   <div className="space-y-2">
                     <Label>Relationship</Label>
                     <Input
+                      disabled={saving || filled(member.next_of_kin_relationship)}
                       value={formData.next_of_kin_relationship || ""}
                       onChange={(e) => setFormData({ ...formData, next_of_kin_relationship: e.target.value })}
                     />
                   </div>
                 </div>
-                <Button onClick={handleSave} disabled={saving}>
+                <Button onClick={()=>handleSave("kin")} disabled={saving || !Object.keys(changes("kin")).length}>
                   {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                  Save Changes
+                  Save new details
                 </Button>
               </CardContent>
             </Card>

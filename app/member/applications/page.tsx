@@ -4,7 +4,7 @@ import WorkspaceLink from "@/components/shared/navigation-link";
 import { ServiceApplicationDetails } from "@/components/member/service-application-details";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { MemberNav } from "@/components/member/member-nav";
+import { MemberNav, MemberPageLoading } from "@/components/member/member-nav";
 import {
   Card,
   CardContent,
@@ -13,7 +13,6 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { FileText, Clock, CheckCircle2, XCircle } from "lucide-react";
 
@@ -78,16 +77,7 @@ export default function MemberApplicationsPage() {
     }
   };
 
-  if (loading) {
-    return (
-      <div className="min-h-screen bg-background">
-        <div className="container mx-auto px-4 py-8">
-          <Skeleton className="h-8 w-48 mb-8" />
-          <Skeleton className="h-64" />
-        </div>
-      </div>
-    );
-  }
+  if (loading) return <MemberPageLoading label="Loading applications" />;
 
   if (!member)
     return (
