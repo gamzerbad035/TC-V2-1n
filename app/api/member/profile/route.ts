@@ -152,7 +152,7 @@ export async function PUT(request: NextRequest) {
     // Validate phone number format
     if (data.phone && data.phone.trim()) {
       const phoneRegex = /^[0-9+\-\s()]{10,15}$/;
-      if (!phoneRegex.test(data.phone.trim())) {
+      if (!phoneRegex.test(data.phone.trim()) || data.phone.replace(/\D/g,"").length < 10) {
         validationErrors.push("Phone number must be 10-15 digits");
       }
     }
@@ -161,9 +161,10 @@ export async function PUT(request: NextRequest) {
     if (data.date_of_birth) {
       const dob = new Date(data.date_of_birth);
       const today = new Date();
-      const age = today.getFullYear() - dob.getFullYear();
+      const age = today.getUTCFullYear() - dob.getUTCFullYear() -
+        Number(today.toISOString().slice(5,10) < data.date_of_birth.slice(5));
 
-      if (isNaN(dob.getTime())) {
+      if (isNaN(dob.getTime()) || dob.toISOString().slice(0,10)!==data.date_of_birth) {
         validationErrors.push("Invalid date of birth");
       } else if (age < 18) {
         validationErrors.push("Member must be at least 18 years old");

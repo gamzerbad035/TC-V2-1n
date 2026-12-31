@@ -146,7 +146,7 @@ export default function MemberProfilePage() {
       <main className="container mx-auto px-4 py-6 md:py-8">
         <div className="mb-6">
           <h1 className="text-2xl font-bold text-foreground md:text-3xl">My Profile</h1>
-          <p className="text-sm text-muted-foreground">Fill in missing details. Once saved, each field is locked for you and your cooperative. Complete personal and bank details before identity verification.</p>
+          <p className="text-sm text-muted-foreground">Fill in missing personal and bank details before verification. Once saved, each field is locked for you and your cooperative.</p>
         </div>
 
         {validationErrors.length > 0 && (
@@ -214,7 +214,7 @@ export default function MemberProfilePage() {
         </Card>
 
         <Tabs defaultValue="personal">
-          <TabsList className="mb-4">
+          <TabsList className="mb-4 h-auto max-w-full flex-wrap justify-start gap-1">
             <TabsTrigger value="personal">Personal Info</TabsTrigger>
             <TabsTrigger value="bank">Bank Account</TabsTrigger>
             <TabsTrigger value="employment">Employment</TabsTrigger>

@@ -55,7 +55,7 @@ async function handle(req: Request) {
       p_org: org,
       p_member: id,
     });
-    if (identity.error)
+    if (identity.error || typeof identity.data !== "boolean")
       return reject(
         "Could not refresh identity status. Retry in a moment.",
         503,

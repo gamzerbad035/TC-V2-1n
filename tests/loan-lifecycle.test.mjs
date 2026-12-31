@@ -94,6 +94,14 @@ test("loan life cycle, agreement, collection safety, recovery and clearance", as
       set role service_role;`);
     assert.equal(await remove(unused,false,member),"denied");
     assert.equal(await remove(member),"open");
+    await db.exec("reset role");
+    await query("insert into member_identity_reviews(member_id,organization_id,method) values($1,$2,'in_person')",unused,org);
+    await db.exec("set role service_role");
+    assert.equal(await remove(unused),"history");
+    assert.equal((await one("select count(*)::int n from member_identity_reviews where member_id=$1",unused)).n,1);
+    await db.exec("reset role");
+    await query("delete from member_identity_reviews where member_id=$1",unused);
+    await db.exec("set role service_role");
     assert.equal(await remove(unused),"deleted");
     assert.equal(await remove(unused),"missing");
     assert.equal(await remove(linked),"checkout");

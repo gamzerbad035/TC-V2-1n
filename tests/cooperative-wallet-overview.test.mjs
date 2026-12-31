@@ -256,7 +256,7 @@ test("member overview keeps CoovantaOS and cooperative identity, personal saving
     'export {default as Page} from "./app/member/dashboard/page"',
     {
       "@/components/auth/portal-host":
-        'export const useApplicationPathname=()=>"/member/dashboard"',
+        'export const useApplicationPathname=()=>"/member/dashboard",useCooperativePortal=()=>({name:"Sample Cooperative"})',
       "@/components/shared/navigation-link": 'export default "a"',
       "@/components/shared/page-loading": "export const PageLoading=()=>null",
       "@/lib/auth-feedback": "export const queueAuthNotice=()=>{}",
@@ -284,6 +284,7 @@ test("member overview keeps CoovantaOS and cooperative identity, personal saving
   try {
     const html = renderToStaticMarkup(React.createElement(Page));
     assert.match(html, /CoovantaOS member overview/);
+    assert.match(html, /Member identity/);
     assert.match(html, /coovantaos-mark\.png/);
     assert.doesNotMatch(html, /trustcoop/i);
     assert.match(html, /Sample Cooperative/);

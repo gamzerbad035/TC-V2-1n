@@ -233,6 +233,7 @@ test("profile writes fill only missing values and reject concurrent or alternate
     for(const change of [{first_name:"Ben"},{phone:null},{monthly_income:10},{email:"x"},{status:"active"}])
       assert.equal((await fn(post(change))).status,409);
   }
+  assert.equal((await api.PUT(post({date_of_birth:"1990-02-30"}))).status,400);
   assert.equal(st.writes,0);
   assert.equal((await api.PUT(post({bank_code:"058",bank_account_number:"0123456789",bank_account_name:"Ann"}))).status,403);
   st.race=true;

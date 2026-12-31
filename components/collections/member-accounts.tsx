@@ -39,14 +39,14 @@ export function MemberAccounts({
           const d = await r.json();
           if (!signal.aborted) {
             set(d);
-            if (d.account || !data) say("");
+            if (d.account || !d.available || !data) say("");
           }
         })
         .catch(() => {
-          if (!signal.aborted)
-            say(
-              "Could not check member deposit accounts. Refresh before trying again.",
-            );
+          if (!signal.aborted) {
+            if (!owner) set({available:false});
+            say("Could not check deposit numbers. Refresh the wallet before making a bank transfer.");
+          }
         });
     };
     if (!data) refresh();
