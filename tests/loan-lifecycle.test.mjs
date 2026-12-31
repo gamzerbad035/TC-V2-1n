@@ -39,6 +39,7 @@ test("loan life cycle, agreement, collection safety, recovery and clearance", as
   await db.exec(read("scripts/member_lending_identity.sql"));
   await db.exec(read("scripts/ninja_member_identity.sql"));
   await db.exec(read("scripts/remote_identity_and_member_accounts.sql"));
+  await db.exec(read("scripts/member_removal.sql"));
   const ids = Array.from({ length: 12 }, () => crypto.randomUUID());
   const [
     org,
@@ -80,6 +81,27 @@ test("loan life cycle, agreement, collection safety, recovery and clearance", as
  insert into loan_types(id,organization_id,name,interest_rate,min_amount,max_amount,min_duration_months,max_duration_months,requires_guarantor,num_guarantors_required,independent_review)
  values('${product}','${org}','Education',12,100,5000,1,12,true,2,true);`);
   await db.exec("set role service_role");
+  {
+    const unused=crypto.randomUUID(), linked=crypto.randomUUID();
+    const remove=(id,archive=false,admin=owner)=>rpc("remove_unused_member",org,id,admin,archive);
+    await db.exec("reset role");
+    await db.exec(`insert into members(id,organization_id,member_id,full_name,email,status)
+      values('${unused}','${org}','MEM04','Unused','unused@example.invalid','active'),
+      ('${linked}','${org}','MEM05','Linked','linked@example.invalid','active');
+      insert into member_wallets(member_id,organization_id,balance) values('${unused}','${org}',0);
+      insert into member_payment_intents(id,organization_id,member_id,amount,reference)
+      values(gen_random_uuid(),'${org}','${linked}',100,'retained');
+      set role service_role;`);
+    assert.equal(await remove(unused,false,member),"denied");
+    assert.equal(await remove(member),"open");
+    assert.equal(await remove(unused),"deleted");
+    assert.equal(await remove(unused),"missing");
+    assert.equal(await remove(linked),"checkout");
+    assert.equal((await one("select status from members where id=$1",linked)).status,"active");
+    assert.equal(await remove(linked,true),"archived");
+    assert.equal((await one("select status from members where id=$1",linked)).status,"inactive");
+    assert.equal((await one("select reference from member_payment_intents where member_id=$1",linked)).reference,"retained");
+  }
   const quote = productQuote(1200, { interest_rate: 12 }, 3);
   const submit = async (id, numbers = ["MEM02", "MEM03"]) =>
     query(

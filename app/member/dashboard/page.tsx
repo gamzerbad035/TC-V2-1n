@@ -1,5 +1,5 @@
 "use client";
-import { PageLoading } from "@/components/shared/page-loading";
+import { Identity } from "@/components/loans/identity";
 import { useEffect, useState } from "react";
 import useSWR from "swr";
 import Link from "@/components/shared/navigation-link";
@@ -21,7 +21,7 @@ import {
   ClipboardList,
   UserRound,
 } from "lucide-react";
-import { MemberNav } from "@/components/member/member-nav";
+import { MemberNav, MemberPageLoading } from "@/components/member/member-nav";
 import {
   AnnouncementsFeed,
   type AnnouncementNotice,
@@ -105,7 +105,7 @@ export default function MemberDashboardPage() {
     if (error?.status === 401) router.replace("/member/login");
   }, [error, router]);
   if (!data && isLoading)
-    return <PageLoading label="Opening member dashboard" />;
+    return <MemberPageLoading label="Opening member dashboard" />;
   if (!data)
     return (
       <main className="flex min-h-screen items-center justify-center bg-[#f4f6fa] p-6">
@@ -239,6 +239,7 @@ export default function MemberDashboardPage() {
             </button>
           </div>
         </header>
+        <div className="mb-5"><Identity summary /></div>
         {(error || data.partialError) && (
           <div
             role="alert"

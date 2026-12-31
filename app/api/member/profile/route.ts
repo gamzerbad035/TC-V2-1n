@@ -1,241 +1,319 @@
-import {confirmMemberActionPassword} from "@/lib/member-action-password"
-import {staffSubscriptionActive} from "@/lib/staff-permissions"
-import { publicMember } from "@/lib/public-member"
-import { type NextRequest, NextResponse } from "next/server"
-import { createAdminClient } from "@/lib/supabase/server"
-import { getMemberSession } from "@/lib/member-auth"
+import {
+  profileFields,
+  profileSections,
+  filled,
+  additions,
+} from "@/lib/member-profile-fields";
+import { hasSameRequestOrigin } from "@/lib/request-origin";
+import { confirmMemberActionPassword } from "@/lib/member-action-password";
+import { staffSubscriptionActive } from "@/lib/staff-permissions";
+import { publicMember } from "@/lib/public-member";
+import { type NextRequest, NextResponse } from "next/server";
+import { createAdminClient } from "@/lib/supabase/server";
+import { getMemberSession } from "@/lib/member-auth";
 
 export async function GET() {
   try {
-    const session = await getMemberSession()
+    const session = await getMemberSession();
 
     if (!session) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const supabase = createAdminClient()
+    const supabase = createAdminClient();
 
-    const { data: member, error } = await supabase.from("members").select("*").eq("id", session.memberId).eq("organization_id", session.organizationId).single()
+    const { data: member, error } = await supabase
+      .from("members")
+      .select("*")
+      .eq("id", session.memberId)
+      .eq("organization_id", session.organizationId)
+      .single();
 
     if (error || !member) {
-      return NextResponse.json({ error: "Member not found" }, { status: 404 })
+      return NextResponse.json({ error: "Member not found" }, { status: 404 });
     }
 
     const { data: organization } = await supabase
       .from("organizations")
-      .select("id,name,cooperative_id,status,subscription_plan,subscription_status,subscription_end_date")
+      .select(
+        "id,name,cooperative_id,status,subscription_plan,subscription_status,subscription_end_date",
+      )
       .eq("id", session.organizationId)
-      .single()
+      .single();
 
-    if (!organization) return NextResponse.json({ error: "Your cooperative information could not be loaded." }, { status: 503 })
-    return NextResponse.json({ member: member ? publicMember(member) : null, organization:{id:organization.id,name:organization.name,cooperative_id:organization.cooperative_id,memberSms:staffSubscriptionActive(organization)} })
+    if (!organization)
+      return NextResponse.json(
+        { error: "Your cooperative information could not be loaded." },
+        { status: 503 },
+      );
+    return NextResponse.json({
+      member: member ? publicMember(member) : null,
+      organization: {
+        id: organization.id,
+        name: organization.name,
+        cooperative_id: organization.cooperative_id,
+        memberSms: staffSubscriptionActive(organization),
+      },
+    });
   } catch (error) {
-    console.error("Profile GET error:", error)
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
+    console.error("Profile GET error:", error);
+    return NextResponse.json(
+      { error: "Internal server error" },
+      { status: 500 },
+    );
   }
 }
 
 export async function PUT(request: NextRequest) {
   try {
-    const session = await getMemberSession()
+    const session = await getMemberSession();
 
     if (!session) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const data = await request.json()
-    if (!data || typeof data !== "object" || Array.isArray(data))
-      return NextResponse.json({ error: "Enter valid profile details" }, { status: 400 })
-    const textFields = ["first_name","last_name","phone","date_of_birth","address","occupation","employer","next_of_kin_name","next_of_kin_phone","next_of_kin_relationship","bank_account_number","bank_account_name","bank_code","bank_name"]
-    if (textFields.some(field => data[field] !== undefined && data[field] !== null && (typeof data[field] !== "string" || data[field].length > 2000)))
-      return NextResponse.json({ error: "Enter valid text values for your profile" }, { status: 400 })
-    const supabase = createAdminClient()
+    if (
+      session.requirePasswordChange ||
+      !request.headers.get("origin") ||
+      !hasSameRequestOrigin(request)
+    )
+      return NextResponse.json(
+        { error: "Sign in again and complete your password setup." },
+        { status: 403 },
+      );
+    const body = await request.json();
+    if (
+      !body ||
+      typeof body !== "object" ||
+      Array.isArray(body) ||
+      profileFields.some(
+        (k) =>
+          body[k] != null &&
+          !(k === "monthly_income" && typeof body[k] === "number") &&
+          (typeof body[k] !== "string" || body[k].length > 2000),
+      )
+    )
+      return NextResponse.json(
+        { error: "Enter valid profile details." },
+        { status: 400 },
+      );
+    const supabase = createAdminClient();
 
     // Get current member data first
     const { data: currentMember, error: fetchError } = await supabase
       .from("members")
-      .select("first_name, last_name, full_name, phone, bank_account_name, bank_account_number, bank_code, bank_name")
-      .eq("id", session.memberId).eq("organization_id", session.organizationId)
-      .single()
+      .select("*")
+      .eq("id", session.memberId)
+      .eq("organization_id", session.organizationId)
+      .single();
 
     if (fetchError || !currentMember) {
-      console.error("Failed to fetch current member:", fetchError)
-      return NextResponse.json({
-        error: "Member not found",
-        details: "Please sign in again."
-      }, { status: 404 })
+      console.error("Failed to fetch current member:", fetchError);
+      return NextResponse.json(
+        {
+          error: "Member not found",
+          details: "Please sign in again.",
+        },
+        { status: 404 },
+      );
     }
 
+    const current = currentMember as Record<string, unknown>;
+    if (
+      Object.keys(body).some(
+        (k) => k !== "confirmPassword" && !profileFields.includes(k),
+      ) ||
+      profileFields.some(
+        (k) =>
+          Object.hasOwn(body, k) &&
+          filled(current[k]) &&
+          String(body[k] ?? "").trim() !== String(current[k]).trim(),
+      )
+    ) {
+      return NextResponse.json(
+        {
+          error:
+            "Saved member details are locked. Refresh your profile before continuing.",
+        },
+        { status: 409 },
+      );
+    }
+    const data = additions(current, body, profileFields);
+    if (!Object.keys(data).length)
+      return NextResponse.json(
+        { error: "Fill an empty field first." },
+        { status: 400 },
+      );
+    const bankChanged = profileSections.bank.some((k) => k in data);
+    const bank = { ...current, ...data };
     // Validation errors array
-    const validationErrors: string[] = []
+    const validationErrors: string[] = [];
 
     // Validate phone number format
     if (data.phone && data.phone.trim()) {
-      const phoneRegex = /^[0-9+\-\s()]{10,15}$/
+      const phoneRegex = /^[0-9+\-\s()]{10,15}$/;
       if (!phoneRegex.test(data.phone.trim())) {
-        validationErrors.push("Phone number must be 10-15 digits")
+        validationErrors.push("Phone number must be 10-15 digits");
       }
     }
 
     // Validate date of birth
     if (data.date_of_birth) {
-      const dob = new Date(data.date_of_birth)
-      const today = new Date()
-      const age = today.getFullYear() - dob.getFullYear()
+      const dob = new Date(data.date_of_birth);
+      const today = new Date();
+      const age = today.getFullYear() - dob.getFullYear();
 
       if (isNaN(dob.getTime())) {
-        validationErrors.push("Invalid date of birth")
+        validationErrors.push("Invalid date of birth");
       } else if (age < 18) {
-        validationErrors.push("Member must be at least 18 years old")
+        validationErrors.push("Member must be at least 18 years old");
       } else if (age > 120) {
-        validationErrors.push("Invalid date of birth")
+        validationErrors.push("Invalid date of birth");
       }
     }
 
     // Validate bank account number
     if (data.bank_account_number && data.bank_account_number.trim()) {
-      const accountNum = data.bank_account_number.trim()
+      const accountNum = data.bank_account_number.trim();
       if (!/^\d{10}$/.test(accountNum)) {
-        validationErrors.push("Bank account number must be exactly 10 digits")
+        validationErrors.push("Bank account number must be exactly 10 digits");
       }
     }
 
     // Validate bank details completeness
-    const hasBankNumber = data.bank_account_number && data.bank_account_number.trim()
-    const hasBankName = data.bank_account_name && data.bank_account_name.trim()
-    const hasBankCode = data.bank_code && data.bank_code.trim()
-
-    if ((hasBankNumber || hasBankName || hasBankCode) && !(hasBankNumber && hasBankName && hasBankCode)) {
-      validationErrors.push("All bank details (account number, account name, and bank) must be provided together")
+    if (
+      bankChanged &&
+      !["bank_account_number", "bank_account_name", "bank_code"].every((k) =>
+        filled(bank[k]),
+      )
+    ) {
+      validationErrors.push(
+        "All bank details (account number, account name, and bank) must be provided together",
+      );
     }
 
     // Validate monthly income
-    if (data.monthly_income !== undefined && data.monthly_income !== null && data.monthly_income !== "") {
-      const income = parseFloat(data.monthly_income)
+    if (
+      data.monthly_income !== undefined &&
+      data.monthly_income !== null &&
+      data.monthly_income !== ""
+    ) {
+      const income = Number(data.monthly_income);
       if (!Number.isFinite(income) || income < 0) {
-        validationErrors.push("Monthly income must be a positive number")
+        validationErrors.push("Monthly income must be a positive number");
       }
     }
 
     // Return validation errors if any
     if (validationErrors.length > 0) {
-      return NextResponse.json({
-        error: "Validation failed",
-        details: validationErrors.join(", "),
-        validationErrors
-      }, { status: 400 })
+      return NextResponse.json(
+        {
+          error: "Validation failed",
+          details: validationErrors.join(", "),
+          validationErrors,
+        },
+        { status: 400 },
+      );
     }
 
-    // Update allowed fields only
-    const allowedFields = [
-      "first_name",
-      "last_name",
-      "phone",
-      "date_of_birth",
-      "address",
-      "occupation",
-      "employer",
-      "monthly_income",
-      "next_of_kin_name",
-      "next_of_kin_phone",
-      "next_of_kin_relationship",
-      "bank_account_number",
-      "bank_account_name",
-      "bank_code",
-      "bank_name",
-    ]
-
-    const updateData: any = {}
-    for (const field of allowedFields) {
-      if (data[field] !== undefined) {
-        // Trim string values
-        if (typeof data[field] === "string") {
-          updateData[field] = data[field].trim() === "" ? null : data[field].trim()
-        } else if (field === "monthly_income" && data[field] !== null && data[field] !== "") {
-          // Convert monthly_income to number
-          updateData[field] = parseFloat(data[field])
-        } else {
-          updateData[field] = data[field]
-        }
-      }
+    const updateData: Record<string, unknown> = {
+      ...data,
+      updated_at: new Date().toISOString(),
+    };
+    if ("monthly_income" in data)
+      updateData.monthly_income = Number(data.monthly_income);
+    if ("phone" in data)
+      Object.assign(updateData, {
+        phone_verified: false,
+        phone_verified_at: null,
+      });
+    if (data.first_name || data.last_name) {
+      const name = [
+        data.first_name || current.first_name,
+        data.last_name || current.last_name,
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .trim();
+      if (!filled(current.full_name)) updateData.full_name = name;
+      else if (
+        name.toLowerCase().replace(/\s+/g, " ") !==
+        String(current.full_name).trim().toLowerCase().replace(/\s+/g, " ")
+      )
+        return NextResponse.json(
+          { error: "Use the name on your membership record." },
+          { status: 409 },
+        );
     }
-
-    if (updateData.phone !== undefined && updateData.phone !== currentMember.phone) { updateData.phone_verified = false; updateData.phone_verified_at = null }
-
-    // CRITICAL: Always ensure full_name is set (NOT NULL constraint)
-    if (data.first_name !== undefined || data.last_name !== undefined) {
-      const firstName = (data.first_name?.trim() || currentMember.first_name || "").trim()
-      const lastName = (data.last_name?.trim() || currentMember.last_name || "").trim()
-
-      if (!firstName && !lastName) {
-        return NextResponse.json({
-          error: "At least first name or last name is required",
-          details: "Name cannot be empty"
-        }, { status: 400 })
-      }
-
-      updateData.full_name = `${firstName} ${lastName}`.trim()
+    if (bankChanged) {
+      const denied = await confirmMemberActionPassword(
+        session,
+        body.confirmPassword,
+      );
+      if (denied) return denied;
     }
-
-    const changedBank=["bank_account_number","bank_account_name","bank_code","bank_name"].some(k=> k in updateData && String(updateData[k]??"")!==String((currentMember as Record<string,unknown>)[k]??""))
-    if(changedBank){
-      const denied=await confirmMemberActionPassword(session,data.confirmPassword)
-      if(denied)return denied
-      if(currentMember.bank_account_number){
-        const status=await supabase.rpc("member_identity_current",{p_org:session.organizationId,p_member:session.memberId})
-        if(status.error||status.data!==true)return NextResponse.json({error:"Complete your identity check before replacing an existing bank account."},{status:403})
-      }
-    }
-    // Verify we have at least one field to update
-    if (Object.keys(updateData).length === 0) {
-      return NextResponse.json({
-        error: "No fields to update",
-        details: "Please provide at least one field to update"
-      }, { status: 400 })
-    }
-
-    const { data: updatedMember, error } = await supabase
+    // Compare the original values in the write itself. A second tab cannot overwrite a first save.
+    let write = supabase
       .from("members")
       .update(updateData)
-      .eq("id", session.memberId).eq("organization_id", session.organizationId)
-      .select()
-      .single()
+      .eq("id", session.memberId)
+      .eq("organization_id", session.organizationId);
+    for (const field of Object.keys(data)) {
+      write =
+        current[field] == null
+          ? write.is(field, null)
+          : write.eq(field, current[field]);
+    }
+    const { data: updatedMember, error } = await write.select().maybeSingle();
+    if (!error && !updatedMember)
+      return NextResponse.json(
+        {
+          error:
+            "Profile details changed. Refresh and review the saved information.",
+        },
+        { status: 409 },
+      );
 
     if (error) {
-      console.error("Database update error:", error)
+      console.error("Database update error:", error);
 
       // Provide specific error messages
-      let errorMessage = "Failed to update profile"
-      let details = "Your changes could not be saved. Please retry."
+      let errorMessage = "Failed to update profile";
+      let details = "Your changes could not be saved. Please retry.";
 
       if (error.code === "23502") {
-        errorMessage = "Required field missing"
-        details = "A required field was not provided"
+        errorMessage = "Required field missing";
+        details = "A required field was not provided";
       } else if (error.code === "23505") {
-        errorMessage = "Duplicate value"
-        details = "This value already exists in the system"
+        errorMessage = "Duplicate value";
+        details = "This value already exists in the system";
       } else if (error.message?.includes("full_name")) {
-        errorMessage = "Name is required"
-        details = "Please provide your full name"
+        errorMessage = "Name is required";
+        details = "Please provide your full name";
       }
 
-      return NextResponse.json({
-        error: errorMessage,
-        details,
-        code: error.code
-      }, { status: 500 })
+      return NextResponse.json(
+        {
+          error: errorMessage,
+          details,
+          code: error.code,
+        },
+        { status: 500 },
+      );
     }
 
     return NextResponse.json({
       success: true,
-      member: publicMember(updatedMember)
-    })
+      member: publicMember(updatedMember),
+    });
   } catch (error: any) {
-    console.error("Profile PUT error:", error)
-    return NextResponse.json({
-      error: "Internal server error",
-      details: "Your profile changes could not be saved. Please retry."
-    }, { status: 500 })
+    console.error("Profile PUT error:", error);
+    return NextResponse.json(
+      {
+        error: "Internal server error",
+        details: "Your profile changes could not be saved. Please retry.",
+      },
+      { status: 500 },
+    );
   }
 }
-

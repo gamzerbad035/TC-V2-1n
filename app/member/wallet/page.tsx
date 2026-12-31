@@ -3,7 +3,7 @@
 import { useEffect, useState, useCallback } from "react";
 import { useCheckout } from "@/components/collections/checkout";
 import { useRouter } from "next/navigation";
-import { MemberNav } from "@/components/member/member-nav";
+import { MemberNav, MemberPageLoading } from "@/components/member/member-nav";
 import {
   Card,
   CardContent,
@@ -13,7 +13,6 @@ import {
 } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
   Dialog,
@@ -36,7 +35,6 @@ import {
   CreditCard,
 } from "lucide-react";
 import { MemberAccounts } from "@/components/collections/member-accounts";
-import { CooperativeBankTransfer } from "@/components/member/cooperative-bank-transfer";
 
 import { toast } from "sonner";
 
@@ -198,20 +196,7 @@ export default function MemberWalletPage() {
   const depositAmountValue = Number.parseFloat(depositAmount) || 0;
   const isValidDeposit = depositAmountValue >= 100 && depositAmountValue <= 100000000 && /^\d+(\.\d{1,2})?$/.test(depositAmount);
 
-  if (loading) {
-    return (
-      <div className="min-h-screen bg-background">
-        <div className="container mx-auto px-4 py-8">
-          <Skeleton className="h-8 w-48 mb-8" />
-          <div className="grid gap-6 md:grid-cols-3 mb-8">
-            {[1, 2, 3].map((i) => (
-              <Skeleton key={i} className="h-40" />
-            ))}
-          </div>
-        </div>
-      </div>
-    );
-  }
+  if (loading) return <MemberPageLoading label="Loading wallet" />;
 
   if (!member || loadError)
     return (
@@ -261,7 +246,6 @@ export default function MemberWalletPage() {
             Choose Fund Wallet to make a deposit linked to your member ID. Your wallet updates after verification. Processing fees depend on the provider.
           </p>
         )}
-        {!testMode && member?.status === "active" && <MemberAccounts key={member.id} />}
         {/* Balance Cards */}
         <div className="fy-root grid grid-cols-1 gap-4 mb-6 sm:grid-cols-2 lg:grid-cols-4 md:mb-8 [&>[data-slot=card]]:rounded-[20px] [&_[data-slot=card-title]]:min-w-0 [&_[data-slot=card-title]]:text-[clamp(1rem,11cqi,1.7rem)] [&_[data-slot=card-title]]:tracking-tight [&_[data-slot=card-title]]:tabular-nums [&_[data-slot=card-title]]:[overflow-wrap:anywhere]">
           <Card className="fy-hero relative border-0 text-white">
@@ -407,6 +391,7 @@ export default function MemberWalletPage() {
           </Card>
         </div>
 
+        {!testMode && member?.status === "active" && <MemberAccounts key={member.id} />}
         <Card>
           <CardHeader>
             <div className="flex items-center justify-between">
@@ -500,11 +485,6 @@ export default function MemberWalletPage() {
             )}
           </CardContent>
         </Card>
-        <div className="mt-6">
-          <CooperativeBankTransfer
-            memberCode={member?.member_id || "your member ID"}
-          />
-        </div>
       </main>
     </div>
   );

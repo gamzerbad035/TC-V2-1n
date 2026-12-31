@@ -5,7 +5,7 @@ import { ProductGallery } from "@/components/shared/product-gallery";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { MemberNav } from "@/components/member/member-nav";
+import { MemberNav, MemberPageLoading } from "@/components/member/member-nav";
 import {
   Card,
   CardContent,
@@ -15,7 +15,6 @@ import {
 } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
@@ -76,20 +75,7 @@ export default function MemberServicesPage() {
       currency: "NGN",
     }).format(amount || 0);
 
-  if (loading) {
-    return (
-      <div className="min-h-screen bg-background">
-        <div className="container mx-auto px-4 py-8">
-          <Skeleton className="h-8 w-48 mb-8" />
-          <div className="grid gap-6 md:grid-cols-3">
-            {[1, 2, 3].map((i) => (
-              <Skeleton key={i} className="h-48" />
-            ))}
-          </div>
-        </div>
-      </div>
-    );
-  }
+  if (loading) return <MemberPageLoading label="Loading offers" />;
 
   if (!member)
     return (

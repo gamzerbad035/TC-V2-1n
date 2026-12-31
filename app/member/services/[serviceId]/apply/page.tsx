@@ -3,7 +3,7 @@ import { ProductGallery } from "@/components/shared/product-gallery";
 
 import { useEffect, useState, useRef } from "react";
 import { useRouter, useParams } from "next/navigation";
-import { MemberNav } from "@/components/member/member-nav";
+import { MemberNav, MemberPageLoading } from "@/components/member/member-nav";
 import {
   Card,
   CardContent,
@@ -14,7 +14,6 @@ import {
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { ArrowLeft, Loader2, CheckCircle2 } from "lucide-react";
 import Link from "next/link";
@@ -168,16 +167,7 @@ export default function ApplyServicePage() {
     }).format(amount || 0);
   };
 
-  if (loading) {
-    return (
-      <div className="min-h-screen bg-background">
-        <div className="container mx-auto px-4 py-8">
-          <Skeleton className="h-8 w-48 mb-8" />
-          <Skeleton className="h-96" />
-        </div>
-      </div>
-    );
-  }
+  if (loading) return <MemberPageLoading label="Loading application" />;
 
   if (!member || !service)
     return (

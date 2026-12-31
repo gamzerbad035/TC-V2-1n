@@ -135,14 +135,13 @@ export function CooperativeSettingsForm({
             <CardHeader>
               <CardTitle className="flex items-center gap-2"><LockKeyhole className="size-5 text-blue-700"/>Registered profile</CardTitle>
               <CardDescription>
-                Your cooperative ID, address and registered details are protected. Corrections require administrative review.
+                Your cooperative ID, portal address and registration details are read-only.
               </CardDescription>
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-50 p-4 text-sm">
                 <div className="min-w-0">
                   <p className="font-semibold">{organization.cooperative_id}</p>
                   <p className="break-all text-slate-600">{organization.portal_subdomain}.coovantaos.com.ng</p>
                 </div>
-                <Button asChild variant="outline"><Link href="/auth/cooperative/support">Request a correction</Link></Button>
               </div>
             </CardHeader>
             <CardContent>

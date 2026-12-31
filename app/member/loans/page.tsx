@@ -5,9 +5,8 @@ import { MultiStepLoanApplication } from "@/components/member/multi-step-loan-ap
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { MemberNav } from "@/components/member/member-nav";
+import { MemberNav, MemberPageLoading } from "@/components/member/member-nav";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
   Dialog,
@@ -97,16 +96,7 @@ export default function MemberLoansPage() {
   const canApplyForLoan =
     member?.status === "approved" || member?.status === "active";
 
-  if (loading) {
-    return (
-      <div className="min-h-screen bg-background">
-        <div className="container mx-auto px-4 py-8">
-          <Skeleton className="h-8 w-48 mb-8" />
-          <Skeleton className="h-64" />
-        </div>
-      </div>
-    );
-  }
+  if (loading) return <MemberPageLoading label="Loading loans" />;
 
   if (!member)
     return (

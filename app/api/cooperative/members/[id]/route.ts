@@ -1,3 +1,4 @@
+import { hasSameRequestOrigin } from "@/lib/request-origin";
 import { cooperativeActor } from "@/lib/console/server";
 import { staffOwner } from "@/lib/staff-owner";
 import { publicMember } from "@/lib/public-member";
@@ -124,129 +125,66 @@ export async function GET(
   }
 }
 
-export async function PUT(
-  request: Request,
-  { params }: { params: Promise<{ id: string }> },
-) {
-  try {
-    const { id } = await params;
-    const body = await request.json();
-    const owner = await staffOwner();
-    if (!owner || owner.organizationId !== body.organizationId)
-      return NextResponse.json(
-        { error: "Member access denied" },
-        { status: 403 },
-      );
-    const organizationId = owner.organizationId;
-    const fields = [
-      "first_name",
-      "last_name",
-      "full_name",
-      "email",
-      "phone",
-      "address",
-      "occupation",
-      "employer",
-      "monthly_income",
-      "date_of_birth",
-      "status",
-      "next_of_kin_name",
-      "next_of_kin_phone",
-      "next_of_kin_relationship",
-      "bank_account_number",
-      "bank_account_name",
-      "bank_code",
-    ];
-    const updateData = Object.fromEntries(
-      fields
-        .filter((field) => Object.hasOwn(body, field))
-        .map((field) => [field, body[field]]),
-    );
-    if (updateData.date_of_birth === "") updateData.date_of_birth = null;
-    const supabase = createAdminClient();
-
-    // Update member
-    const { data, error } = await supabase
-      .from("members")
-      .update({
-        ...updateData,
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", id)
-      .eq("organization_id", organizationId)
-      .select()
-      .single();
-
-    if (error) {
-      console.error("[v0] Database error updating member:", error);
-      return NextResponse.json(
-        { error: `Failed to update member: ${error.message}` },
-        { status: 500 },
-      );
-    }
-
-    console.log("[v0] Member updated successfully");
-    return NextResponse.json({ success: true, member: publicMember(data) });
-  } catch (error: any) {
-    console.error("[v0] Member update exception:", error);
-    return NextResponse.json(
-      { error: `Internal server error: ${error.message}` },
-      { status: 500 },
-    );
-  }
+export async function PUT() {
+  return NextResponse.json(
+    { error: "Saved member details are read-only." },
+    { status: 403 },
+  );
 }
 
 export async function DELETE(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
+  const fail = (error: string, status: number, canArchive = false) =>
+    NextResponse.json({ error, canArchive }, { status });
   try {
     const { id } = await params;
-    const { organizationId } = await request.json();
-
-    if (!organizationId) {
-      return NextResponse.json(
-        { error: "Organization ID required" },
-        { status: 400 },
+    const body = await request.json();
+    const actor = await staffOwner();
+    if (
+      !actor ||
+      actor.organizationId !== body?.organizationId ||
+      !request.headers.get("origin") ||
+      !hasSameRequestOrigin(request)
+    )
+      return fail("Only the cooperative owner can remove a member.", 403);
+    if (body.archive !== undefined && typeof body.archive !== "boolean")
+      return fail("Invalid action.", 400);
+    const archive = body.archive === true;
+    const { data, error } = await createAdminClient().rpc(
+      "remove_unused_member",
+      {
+        p_org: actor.organizationId,
+        p_member: id,
+        p_owner: actor.userId,
+        p_archive: archive,
+      },
+    );
+    if (error) throw error;
+    if (data === "denied") return fail("Owner access required.", 403);
+    if (data === "missing")
+      return fail("Member not found. Refresh the directory.", 404);
+    if (data === "open")
+      return fail(
+        "Resolve any wallet balance, outstanding loan or linked deposit account before removing this member.",
+        409,
       );
-    }
-
-    const supabase = createAdminClient();
-
-    const actor = await cooperativeActor();
-    if (!actor || actor.organizationId !== organizationId)
-      return NextResponse.json(
-        { error: "Member access denied" },
-        { status: 403 },
+    if (data === "history" || data === "checkout")
+      return fail(
+        data === "checkout"
+          ? "This member has a checkout record. It must be retained even if payment was never completed."
+          : "This member has linked records that must be retained.",
+        409,
+        true,
       );
-    // Member wallets and PINs already cascade. Keep the deletion atomic.
-    const { data: removed, error } = await supabase
-      .from("members")
-      .delete()
-      .eq("id", id)
-      .eq("organization_id", actor.organizationId)
-      .select("id")
-      .maybeSingle();
-
-    if (error) {
-      console.error("[Member Delete] Error:", error);
-      return NextResponse.json(
-        { error: "Failed to delete member" },
-        { status: 500 },
-      );
-    }
-
-    if (!removed)
-      return NextResponse.json(
-        { error: "Member unavailable" },
-        { status: 404 },
-      );
-    return NextResponse.json({ success: true });
-  } catch (error) {
-    console.error("[Member Delete] Error:", error);
-    return NextResponse.json(
-      { error: "Internal server error" },
-      { status: 500 },
+    if (data !== (archive ? "archived" : "deleted"))
+      throw Error("Unconfirmed removal");
+    return NextResponse.json({ success: true, result: data });
+  } catch {
+    return fail(
+      "Could not confirm removal. Refresh the member directory before trying again.",
+      503,
     );
   }
 }

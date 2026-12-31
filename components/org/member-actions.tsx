@@ -30,9 +30,13 @@ const decisions = {
   ],
   reject: ["Reject", "This will mark the application as rejected."],
   suspend: ["Suspend", "This will block account access until reactivation."],
+  archive: [
+    "Archive",
+    "This stops sign-in, closes the current identity check and moves this membership to Inactive. Financial records and history are retained.",
+  ],
   delete: [
     "Delete",
-    "This permanently removes the member and can remove associated wallet records. This cannot be undone.",
+    "Only unused profiles can be permanently deleted. Payment and identity records are protected. Deletion cannot be undone.",
   ],
 };
 type Decision = keyof typeof decisions;
@@ -64,20 +68,25 @@ export function MemberActions({
     setBusy(true);
     setError("");
     try {
-      const remove = action === "delete";
+      const remove = action === "delete" || action === "archive";
       const response = await fetch(
         `/api/cooperative/members/${member.id}${remove ? "" : "/" + action}`,
         {
           method: remove ? "DELETE" : "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ organizationId }),
+          body: JSON.stringify({ organizationId, ...(remove ? {archive:action==="archive"} : {}) }),
         },
       );
       const data = await response.json();
+      if (response.status===409 && data.canArchive && action==="delete" && status!=="inactive") {
+        select("archive");
+        setError(data.error+" No changes were made. You can archive this membership instead.");
+        return;
+      }
       if (!response.ok || !data.success)
         throw Error(data.error || "The request could not be completed.");
       ask(null);
-      toast.success(remove ? "Member deleted" : "Membership updated");
+      toast.success(action==="archive" ? "Member archived" : remove ? "Member deleted" : "Membership updated");
       transition(() => {
         if (remove) router.replace(href("/auth/cooperative/members"));
         router.refresh();
@@ -126,7 +135,7 @@ export function MemberActions({
             Send password reset
           </DropdownMenuItem>
           <DropdownMenuSeparator />
-          {status !== "suspended" && (
+          {status !== "suspended" && status !== "inactive" && (
             <DropdownMenuItem onSelect={() => ask("suspend")}>
               <UserX size={16} />
               Suspend member

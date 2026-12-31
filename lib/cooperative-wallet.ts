@@ -106,7 +106,7 @@ export async function findPaystackCustomer(email: string, key: string) {
   const missing =
     result.status === false &&
     (result.code === "not_found" ||
-      /^(?:customer(?: specified)? (?:was )?not found|no customer found)[.!]?$/i.test(
+      /^(?:customer(?: specified)? (?:was )?not found|customer does not exist|no customer found)[.!]?$/i.test(
         String(result.message || "").trim(),
       ));
   if ([400, 404].includes(r.status) && missing) return null;

@@ -1197,6 +1197,7 @@ test("Ninja member route uses only the saved membership and provider outcome, in
       rpc: async (name, args) => {
         assert.equal(args.p_org, "tenant");
         assert.equal(args.p_member, "member");
+        if (name === "member_identity_current") return {data:false};
         if (name === "ninja_member_start")
           return { data: { id: "internal", values } };
         assert.equal(name, "ninja_member_finish");

@@ -56,7 +56,7 @@ test("member numbers require consent, current mode and exact provider ownership,
     "@/lib/cooperative-receiving-account":"export const keyFingerprint=()=> 'fingerprint'",
     "@/lib/cooperative-wallet":`export const paymentSettings=async()=>({secret_key:'sk_live_fixture'}),findPaystackCustomer=async()=>null;
       export async function provider(path){
-        if(path==='customer')return {id:1,customer_code:'CUS_one',email:'fixture@example.invalid'};
+        if(path==='customer')return {id:1,customer_code:'CUS_one',email:'fixture@example.invalid',metadata:globalThis.__number.metadata};
         if(path.includes('?'))return [];
         return {id:2,active:true,assigned:true,currency:'NGN',account_number:'0123456789',account_name:'Test',bank:{name:'Fixture'},customer:{customer_code:globalThis.__number.code}}
       }`,
@@ -76,6 +76,11 @@ test("member numbers require consent, current mode and exact provider ownership,
   assert.equal((await POST(post({consent:true}))).status,409);
   assert.equal(state.patches.some(p=>p.account_number),false);
   state.code="CUS_one";
+  state.metadata=JSON.stringify({trustcoop_cooperative_id:"other"});
+  const mismatch=await POST(post({consent:true}));
+  assert.equal((await mismatch.json()).code,"personal_account_ownership");
+  assert.equal(state.patches.some(p=>p.account_number),false);
+  state.metadata=JSON.stringify({trustcoop_cooperative_id:"org",trustcoop_member_id:"member"});
   const res=await POST(post({consent:true,memberId:"forged",org:"wrong"}));
   assert.equal((await res.json()).account.account_number,"0123456789");
   assert.equal(state.args.p_member,"member");
@@ -160,4 +165,82 @@ test("manual verification accepts two distinct images only, strips metadata and 
  assert.equal(s.calls[0].p_member,"me");
  assert.equal(s.calls[0].p_org,"org");
  assert.equal((await sharp(Buffer.from(s.calls[0].p_document,"base64")).metadata()).exif,undefined);
+});
+
+test("member pages keep navigation while loading and never publish the cooperative account",async()=>{
+  const {GET}=await bundle('export {GET} from "./app/api/member/cooperative-account/route"');
+  const response=await GET();
+  assert.match(response.headers.get("cache-control"),/no-store/);
+  assert.deepEqual(await response.json(),{account:null});
+  for(const name of ["applications","wallet","dashboard","loans","profile","savings","services","services/[serviceId]/apply"]){
+    const page=readFileSync(root+"app/member/"+name+"/page.tsx","utf8");
+    assert.match(page,/<MemberPageLoading /);
+    assert.doesNotMatch(page,/CooperativeBankTransfer|<Skeleton|api\/member\/cooperative-account/);
+  }
+  assert.match(readFileSync(root+"app/member/dashboard/page.tsx","utf8"),/<Identity summary/);
+});
+
+test("approved, pending and expired identities remain separate from payment or provider availability",async()=>{
+  const {memberIdentityState}=await bundle('export {memberIdentityState} from "./lib/member-identity-state"');
+  let current=true, row={state:"verified",expires_at:"2099-01-01",method:"documents"};
+  const db={
+    rpc:async(name,args)=>{
+      assert.equal(name,"member_identity_current");
+      assert.deepEqual(args,{p_org:"ours",p_member:"mine"});
+      return {data:current};
+    },
+    from(table){
+      assert.equal(table,"member_identity_reviews");
+      const filters={};
+      const q={select:()=>q,eq:(k,v)=>{filters[k]=v;return q},gt:()=>q,limit:()=>q,order:()=>q,
+        maybeSingle:async()=>{
+          assert.equal(filters.organization_id,"ours");assert.equal(filters.member_id,"mine");
+          if(current)assert.equal(filters.state,"verified");
+          return {data:row};
+        }};
+      return q;
+    }
+  };
+  const status=()=>memberIdentityState(db,"ours","mine");
+  assert.equal((await status()).state,"verified");
+  current=false;row.expires_at="2020-01-01";
+  assert.equal((await status()).state,"expired");
+  row={state:"pending",method:"documents",requested_at:new Date().toISOString()};
+  assert.equal((await status()).state,"pending"); assert.equal((await status()).needsPhotos,false);
+  row.requested_at="2020-01-01";assert.equal((await status()).needsPhotos,true);
+  current=null;await assert.rejects(status);
+});
+
+test("profile writes fill only missing values and reject concurrent or alternate overwrite attempts",async t=>{
+  const st=globalThis.__lockedProfile={member:{id:"me",organization_id:"ours",first_name:"Ann",monthly_income:0,phone:"08000000001",address:null},writes:0};
+  t.after(()=>delete globalThis.__lockedProfile);
+  const api=await bundle(`export {PUT} from "./app/api/member/profile/route";
+    export {POST as first} from "./app/api/member/complete-profile/route";
+    export {POST as second} from "./app/api/member/auth/complete-profile/route";`,{
+    "next/server":"export const NextResponse=Response",
+    "@/lib/member-auth":"export const getMemberSession=async()=>({memberId:'me',organizationId:'ours'})",
+    "@/lib/staff-permissions":"export const staffSubscriptionActive=()=>true",
+    "@/lib/member-action-password":"export const confirmMemberActionPassword=async()=>Response.json({},{status:403})",
+    "@/lib/supabase/server":`export function createAdminClient(){const s=globalThis.__lockedProfile;
+      return {from(){let patch;const where={};const q={select:()=>q,eq:(k,v)=>{where[k]=v;return q},is:(k,v)=>q.eq(k,v),
+        single:async()=>({data:{...s.member}}),update:p=>{patch=p;return q},maybeSingle:async()=>{
+          if(s.race)s.member.address="Other tab";
+          if(where.id!=="me" || where.organization_id!=="ours" || Object.entries(where).some(([k,v])=>s.member[k]!==v))return {data:null};
+          s.writes++; Object.assign(s.member,patch);return {data:s.member};
+        }};return q}}}`
+  });
+  for(const fn of Object.values(api)){
+    for(const change of [{first_name:"Ben"},{phone:null},{monthly_income:10},{email:"x"},{status:"active"}])
+      assert.equal((await fn(post(change))).status,409);
+  }
+  assert.equal(st.writes,0);
+  assert.equal((await api.PUT(post({bank_code:"058",bank_account_number:"0123456789",bank_account_name:"Ann"}))).status,403);
+  st.race=true;
+  assert.equal((await api.PUT(post({address:"Overwrite"}))).status,409);
+  assert.equal(st.member.address,"Other tab");
+  st.member.address=null;st.race=false;
+  assert.equal((await api.PUT(post({address:"  Kaduna  "}))).status,200);
+  assert.equal(st.member.address,"Kaduna");
+  assert.equal((await api.PUT(post({address:"Replace"}))).status,409);
+  assert.equal(st.writes,1);
 });

@@ -1,4 +1,5 @@
 import "server-only";
+import {memberIdentityState} from "@/lib/member-identity-state";
 
 import { hasSameRequestOrigin } from "@/lib/request-origin";
 import { staffOwner } from "@/lib/staff-owner";
@@ -59,11 +60,6 @@ export async function identityRoute(req: Request, role: "member" | "owner") {
       );
     }
     const preview = process.env.VERCEL_ENV === "preview";
-    const queue = () =>
-      db
-        .from("member_identity_reviews")
-        .select("id,state,requested_at,expires_at,method")
-        .eq("organization_id", org);
     if (req.method === "GET") {
       if (owner) {
         const { data, error } = await db
@@ -89,18 +85,9 @@ export async function identityRoute(req: Request, role: "member" | "owner") {
           preview,
         });
       }
-      const { data, error } = await queue()
-        .eq("member_id", actor)
-        .order("requested_at", { ascending: false })
-        .limit(1)
-        .maybeSingle();
-      if (error) throw Error();
-      const state =
-        data?.state === "verified" &&
-        !(Date.parse(data.expires_at) > Date.now())
-          ? "expired"
-          : data?.state || "new";
-      const online = await onlineAllowed();
+      const decision=await memberIdentityState(db,org,actor);
+      const {state}=decision;
+      const online = state==="verified" || (state==="pending" && !decision.needsPhotos) ? false : await onlineAllowed();
       const recent =
         online && !["pending", "verified"].includes(state)
           ? (await attempts()).data
@@ -117,11 +104,7 @@ export async function identityRoute(req: Request, role: "member" | "owner") {
         cooldown: cooldown
           ? new Date(Date.parse(recent.started_at) + 86400000).toISOString()
           : undefined,
-        state,
-        method: data?.method,
-        needsPhotos: !!data && state === "pending" && (data.method !== "ninja" &&
-          (data.method !== "documents" || Date.parse(data.requested_at) + 604800000 <= Date.now())),
-        expires: data?.expires_at,
+        ...decision,
         preview,
         live: !!online,
       });
