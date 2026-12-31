@@ -125,7 +125,7 @@ test("owner member creation preserves the verified cooperative, reports email/wa
       "@/lib/auth-actions": `export async function sendMemberAction(member,purpose,setup){globalThis.__onboarding.invitation={purpose,setup};if(globalThis.__onboarding.emailFailure)throw Error('fixture email outage')}`,
       "@/lib/console/server": `export async function recordAdminEvent(request,actor,event,outcome,details){globalThis.__onboarding.events.push({actor,event,outcome,details});return true}`,
       bcryptjs: `export default {hash:async()=>"fixture-hash"}`,
-      "@/lib/supabase/server": `export function createAdminClient(){return {from(table){let row;const filters=[];const q={select:()=>q,eq:(k,v)=>{filters.push([k,v]);return q},insert:value=>{row=value;globalThis.__onboarding.writes.push({table,row});return q},maybeSingle:async()=>({data:table==='organizations'?{id:'org-a',status:'active'}:globalThis.__onboarding.duplicate&&filters.some(([k])=>k==='email')?{id:'existing'}:null,error:null}),single:async()=>({data:{id:'member-a',member_id:'KABYTE000001',...row},error:null}),then:resolve=>resolve({error:table==='member_wallets'&&globalThis.__onboarding.walletFailure?{code:'fixture_failure'}:null})};return q}}}`,
+      "@/lib/supabase/server": `export function createAdminClient(){return {from(table){let row;const filters=[];const q={select:()=>q,eq:(k,v)=>{filters.push([k,v]);return q},insert:value=>{row=value;globalThis.__onboarding.writes.push({table,row});return q},maybeSingle:async()=>({data:table==='organizations'?{id:'org-a',status:'active'}:globalThis.__onboarding.duplicate&&filters.some(([k])=>k==='email')?{id:'existing'}:null,error:null}),single:async()=>({data:{id:'member-a',member_id:'KABYTE583204',...row},error:null}),then:resolve=>resolve({error:table==='member_wallets'&&globalThis.__onboarding.walletFailure?{code:'fixture_failure'}:null})};return q}}}`,
     },
   );
   const body = {
@@ -156,7 +156,7 @@ test("owner member creation preserves the verified cooperative, reports email/wa
     assert.equal(s.writes[0].row.approved_by, "owner");
     assert.equal(s.invitation.purpose, "reset");
     assert.equal(s.writes[0].row.member_id, undefined);
-    assert.equal(data.memberId, "KABYTE000001");
+    assert.equal(data.memberId, "KABYTE583204");
     assert.equal(s.invitation.setup.memberId, data.memberId);
     assert.equal(s.writes[0].row.email_verified, false);
     assert.equal(s.writes[1].row.balance, 0);

@@ -163,7 +163,9 @@ test("private preview, isolated historical records, no balance movement, safe re
     assert.equal(await count("members"), 1);
     assert.equal(await count("cooperative_member_numbers"), 0);
     const saved = await run([one, two], [2, 3]);
-    assert.deepEqual(saved.rows.map(r => r.memberId), ["UNITY000001", "MEMABC123"]);
+    const imported=saved.rows[0].memberId;
+    assert.match(imported,/^UNITY[1-9][0-9]{5}$/);
+    assert.equal(saved.rows[1].memberId,"MEMABC123");
     assert.ok(saved.batch);
     assert.equal(
       (await q("select status from members where email='a@example.test'"))[0]
@@ -208,9 +210,11 @@ test("private preview, isolated historical records, no balance movement, safe re
     );
     const noId = ["","","Ada","Bello","ada@example.test","08012345670","","",""];
     assert.equal((await run([noId])).rows[0].memberId,null);
-    assert.equal((await run([noId], [2])).rows[0].memberId,"UNITY000002");
+    const assigned=(await run([noId], [2])).rows[0].memberId;
+    assert.match(assigned,/^UNITY[1-9][0-9]{5}$/);
+    assert.notEqual(assigned,imported);
     assert.ok((await run([noId])).rows[0].error);
-    assert.equal((await run([["","UNITY000002",...noId.slice(2)]], [2],id,"2025-02-01")).rows[0].memberId,"UNITY000002");
+    assert.equal((await run([["",assigned,...noId.slice(2)]], [2],id,"2025-02-01")).rows[0].memberId,assigned);
     assert.deepEqual(await balances(),before);
     const branch=crypto.randomUUID();
     await q("insert into cooperative_branches(id,organization_id,name) values($1,$2,'Kaduna')",[branch,id]);
@@ -229,13 +233,29 @@ test("private preview, isolated historical records, no balance movement, safe re
     assert.equal((await q("select cooperative_member_prefix('The Kabyte Technologies') code"))[0].code,"KABYTE");
     assert.equal((await q("select has_table_privilege('authenticated','public.cooperative_member_numbers','update') ok"))[0].ok,false);
     await q("update organizations set name='Renamed Society' where id=$1",[id]);
+    assert.equal((await q("select has_table_privilege('authenticated','public.cooperative_number_reservations','insert') ok"))[0].ok,false);
+    assert.equal((await q("select has_table_privilege('anon','public.cooperative_number_reservations','select') ok"))[0].ok,false);
+    // Repeat the random stream to force both a rollback and a real collision.
+    const seed=()=>q("select setseed(0.258)");
     await db.exec("begin");
-    assert.equal(await issue(id,"rollback@example.test"),"UNITY000003");
+    await seed();
+    const rolledBack=await issue(id,"rollback@example.test");
+    assert.match(rolledBack,/^UNITY[1-9][0-9]{5}$/);
     await db.exec("rollback");
-    assert.equal(await issue(id,"next@example.test"),"UNITY000003");
-    assert.equal(await issue(other,"other@example.test"),"UNITYA000001");
+    assert.equal(await count("cooperative_number_reservations"),2);
+    await seed();
+    assert.equal(await issue(id,"next@example.test"),rolledBack);
+    await seed();
+    const afterCollision=await issue(id,"another@example.test");
+    assert.notEqual(afterCollision,rolledBack);
+    await q("delete from members where organization_id=$1 and member_id=$2",[id,rolledBack]);
+    await seed();
+    const afterDeletion=await issue(id,"new@example.test");
+    assert.ok(![rolledBack,afterCollision].includes(afterDeletion));
+    assert.match(afterDeletion,/^UNITY[1-9][0-9]{5}$/);
+    assert.match(await issue(other,"other@example.test"),/^UNITYA[1-9][0-9]{5}$/);
     await q("update cooperative_member_numbers set last_number=999999 where organization_id=$1",[id]);
-    assert.equal(await issue(id,"large@example.test"),"UNITY1000000");
+    assert.match(await issue(id,"large@example.test"),/^UNITY[1-9][0-9]{6}$/);
     assert.equal((await q("select member_id from members where id=$1",[member]))[0].member_id,"MEMABC123");
     await q(
       "update organizations set subscription_status='expired' where id=$1",
@@ -248,7 +268,14 @@ test("private preview, isolated historical records, no balance movement, safe re
       await assert.rejects(issue(other,"extra@example.test"),/Member limit reached/);
     }
     await q("update organizations set subscription_plan='premium_monthly' where id=$1",[other]);
-    assert.equal(await issue(other,"extra@example.test"),"UNITYA000501");
+    assert.match(await issue(other,"extra@example.test"),/^UNITYA[1-9][0-9]{5}$/);
+    const batch=await q("select member_id from members where organization_id=$1",[other]);
+    assert.equal(batch.length,501);
+    assert.equal(new Set(batch.map(m=>m.member_id)).size,501);
+    for(const m of batch){
+      assert.match(m.member_id,/^UNITYA[1-9][0-9]{5}$/);
+      assert.ok(new Set(m.member_id.slice(-6)).size>1);
+    }
   } finally {
     await db.close();
   }
@@ -347,5 +374,36 @@ test("only the current owner can save the reviewed file and date, excluding fail
     delete globalThis.__importTest;
     if (previous === undefined) delete process.env.JWT_SECRET;
     else process.env.JWT_SECRET = previous;
+  }
+});
+
+test("upgrading the allocator leaves existing member IDs, account access and balances unchanged", async () => {
+  const db = new PGlite();
+  const org = crypto.randomUUID();
+  const row = async (sql, args = []) => (await db.query(sql, args)).rows[0];
+  try {
+    for (const file of ["schema.sql", "triggers.sql"])
+      await db.exec(readFileSync(root + "tests/fixtures/" + file, "utf8"));
+    const scripts = readdirSync(root + "supabase/migrations").sort();
+    const upgrade = scripts.find(name => name.endsWith("_random_cooperative_member_numbers.sql"));
+    assert.ok(upgrade);
+    for (const script of scripts) {
+      if (script === upgrade) break;
+      await db.exec(readFileSync(root + "supabase/migrations/" + script, "utf8"));
+    }
+    await row("insert into organizations(id,name,email,cooperative_id,slug,status,subscription_plan,subscription_status,subscription_end_date) values($1,'Cedar Society','org@example.test','COOPCEDAR','cedar','active','trial','trial',now()+interval '2 days')",[org]);
+    const issue = email => row("insert into members(organization_id,full_name,email,status) values ($1,'Sample Member',$2,'active') returning id,member_id,auth_version",[org,email]);
+    const existing = await issue("original@example.test");
+    assert.equal(existing.member_id, "CEDAR000001");
+    await row("insert into member_wallets(member_id,organization_id,balance) values ($1,$2,100)", [existing.id,org]);
+    await db.exec(readFileSync(root + "supabase/migrations/" + upgrade, "utf8"));
+    await db.exec("set role service_role");
+    const next = await issue("next@example.test");
+    assert.match(next.member_id,/^CEDAR[1-9][0-9]{5}$/);
+    assert.deepEqual(await row("select id,member_id,auth_version from members where organization_id=$1 and member_id=$2",[org,existing.member_id]), existing);
+    assert.equal(Number((await row("select balance from member_wallets where member_id=$1",[existing.id])).balance),100);
+    assert.equal((await row("select count(*)::int n from cooperative_number_reservations")).n,1);
+  } finally {
+    await db.close();
   }
 });
