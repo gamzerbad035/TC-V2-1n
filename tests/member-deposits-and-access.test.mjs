@@ -89,6 +89,12 @@ test("member numbers require consent, current mode and exact provider ownership,
   assert.match(followup.request.message,/customer belongs/);
   assert.equal(followup.request.at,state.row.result_at);
   assert.equal(followup.account,undefined);
+  assert.equal(followup.canChangeEmail,true);
+  state.row={request_stage:"ownership",customer_code:"CUS_one"};
+  assert.equal((await refresh()).canChangeEmail,false);
+  state.row={deposit_email:"other@example.invalid",request_stage:null};
+  assert.equal((await refresh()).request,null);
+  assert.equal((await refresh()).depositEmail,"other@example.invalid");
   state.row={lease_until:"2099-01-01T00:00:00Z"};
   assert.equal((await refresh()).request.state,"Processing");
   state.row={consent_at:"2026-12-31"};

@@ -46,7 +46,7 @@ export async function POST(req: Request) {
   const html =
     "<p>" +
     escapeMail(data.name) +
-    ' invites you to apply for membership. Prepare a passport photograph, a selfie, photo ID, bank and next of kin details.</p><p><a href="' +
+    ' invites you to apply for membership. Prepare one recent headshot, photo ID, BVN, bank and next of kin details. You will need access to your email and phone.</p><p><a href="' +
     escapeMail(url) +
     '">Complete your application</a></p><p>Submit your details only through the secure form. Never send credentials by email. If you did not expect this invitation, you can ignore it.</p>';
   const failed: string[] = [];

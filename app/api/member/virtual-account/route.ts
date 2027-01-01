@@ -43,7 +43,7 @@ async function handle(req: Request) {
   const row = await db
     .from("member_deposit_accounts")
     .select(
-      "account_name,account_number,bank_name,request_stage,lease_until,result_at,consent_at",
+      "account_name,account_number,bank_name,request_stage,customer_code,deposit_email,lease_until,result_at,consent_at",
     )
     .eq("organization_id", org)
     .eq("member_id", id)
@@ -55,7 +55,11 @@ async function handle(req: Request) {
     const { account_number, account_name, bank_name } = row.data;
     return reply({ account: { account_number, account_name, bank_name } });
   }
-  const request = row.data ? depositRequest(row.data) : null;
+  const request =
+    row.data &&
+    (row.data.request_stage || row.data.lease_until || !row.data.deposit_email)
+      ? depositRequest(row.data)
+      : null;
   if (req.method === "GET") {
     if (!available) return reply({ available: false, request });
     const identity = await db.rpc("member_identity_current", {
@@ -67,7 +71,17 @@ async function handle(req: Request) {
         "Could not refresh identity status. Retry in a moment.",
         503,
       );
-    return reply({ available, request, verified: identity.data === true });
+    return reply({
+      available,
+      request,
+      canChangeEmail:
+        identity.data === true &&
+        row.data?.request_stage === "ownership" &&
+        !row.data.customer_code &&
+        !row.data.lease_until,
+      depositEmail: row.data?.deposit_email || null,
+      verified: identity.data === true,
+    });
   }
   if (
     !req.headers.get("origin") ||

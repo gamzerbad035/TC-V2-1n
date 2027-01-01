@@ -49,16 +49,12 @@ export function CollectionSettings({ org }: { org: string }) {
       active = false;
     };
   }, [revision, keyRevision]);
-  async function update(action: string, value?: boolean) {
+  async function update(action: string) {
     if (
       !window.confirm(
-        action === "bvn"
-          ? value
-            ? "Require an 11-digit BVN on new applications? Owners can reveal the full number."
-            : "Stop collecting BVNs on new applications? Existing submissions are unchanged."
-          : action === "cancel"
-            ? "Cancel this request?"
-            : "Send this request to the Administrative team? Your current connection will remain unchanged.",
+        action === "cancel"
+          ? "Cancel this request?"
+          : "Send this request to the Administrative team? Your current connection will remain unchanged.",
       )
     )
       return;
@@ -68,7 +64,7 @@ export function CollectionSettings({ org }: { org: string }) {
       const r = await fetch("/api/cooperative/enrolment", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ org, action, value, confirm: true }),
+        body: JSON.stringify({ org, action, confirm: true }),
       });
       const x = await r.json();
       if (!r.ok) throw Error(x.error);
@@ -251,21 +247,12 @@ export function CollectionSettings({ org }: { org: string }) {
             </Link>
           </section>
           <section className="rounded-2xl border bg-white p-5 text-sm">
-            <label className="flex items-center gap-3 font-semibold">
-              <input
-                type="checkbox"
-                className="size-4"
-                checked={policy.bvn}
-                disabled={saving}
-                onChange={(e) => update("bvn", e.target.checked)}
-              />
-              Require BVN on new membership applications
-            </label>
+            <h3 className="font-semibold">BVN required for new members</h3>
             <p className="mt-2 leading-6 text-slate-600">
-              Enable only when needed for membership checks. Members consent
-              before submission. The number is encrypted and owners can reveal
-              it in the full application. Each view is logged. This does not
-              validate a BVN with a bank.
+              Every applicant confirms their email and phone and provides an
+              11-digit BVN. It is encrypted. Only cooperative owners can reveal
+              the number during review. Each view is recorded. Collection alone
+              does not verify a BVN.
             </p>
           </section>
         </>

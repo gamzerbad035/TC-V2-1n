@@ -15,16 +15,15 @@ async function handle(req: Request) {
     const b = await req.json().catch(() => null);
     if (
       b?.org !== a.organizationId ||
-      !["bvn", "own", "managed", "cancel"].includes(b?.action) ||
-      b.confirm !== true ||
-      (b.action === "bvn" && typeof b.value !== "boolean")
+      !["own", "managed", "cancel"].includes(b?.action) ||
+      b.confirm !== true
     )
       return reply({ error: "Check your selection." }, 400);
     const { data, error } = await createAdminClient().rpc("set_enrolment", {
       p_org: a.organizationId,
       p_actor: a.userId,
       p_action: b.action,
-      p_value: b.action === "bvn" ? b.value : null,
+      p_value: null,
     });
     if (error || !data)
       return reply(

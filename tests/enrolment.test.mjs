@@ -191,6 +191,75 @@ test("Complete applications enforce the live gateway, scoped manual review and v
         ),
         false,
       );
+    await db.exec(
+      readFileSync(root + "scripts/verified_member_contacts.sql", "utf8"),
+    );
+    assert.equal((await policy()).bvn, true);
+    assert.equal(await configure("bvn", false), false);
+    assert.equal(
+      await get(
+        "select has_function_privilege('service_role','public.submit_membership(uuid,text,jsonb,text,text,text,text,text)','execute')",
+      ),
+      false,
+    );
+    assert.equal(
+      await get(
+        "select has_table_privilege('authenticated','public.member_contact_challenges','select')",
+      ),
+      false,
+    );
+    const next = {
+      ...form,
+      email: "new@example.invalid",
+      phone: "08000000008",
+    };
+    const apply = (input = next, bvn = "33333333333") =>
+      get(
+        "select submit_verified_membership($1,'REG123456',$2,'hash',repeat('p',110),repeat('a',64),repeat('d',110),$3)",
+        org,
+        input,
+        bvn,
+      );
+    await db.query(
+      "insert into member_contact_challenges(proof,target,stage,expires_at) values(repeat('a',64),encode(sha256(convert_to($1,'UTF8')),'hex'),'verified',now()+interval '1 minute')",
+      [org + ":" + next.email + ":" + next.phone],
+    );
+    await assert.rejects(apply(next, null), /BVN/);
+    await assert.rejects(apply({ ...next, phone: form.phone }), /Verify both/);
+    await assert.rejects(apply({ ...next, email: form.email }), /Verify both/);
+    const fresh = await apply();
+    await assert.rejects(apply(), /Verify both/);
+    const shown = await get(
+      "select open_application($1,$2,$3,false)",
+      org,
+      owner,
+      fresh.id,
+    );
+    assert.ok(
+      shown.verified &&
+        shown.phoneVerified &&
+        shown.hasBvn &&
+        shown.portrait &&
+        shown.document,
+    );
+    assert.equal(shown.selfie, null);
+    assert.equal(
+      await get(
+        "select decide_membership($1,$2,$3,true,null)",
+        org,
+        owner,
+        fresh.id,
+      ),
+      true,
+    );
+    assert.equal(
+      await get("select member_identity_current($1,$2)", org, fresh.id),
+      true,
+    );
+    assert.equal(
+      await get("select member_identity_current($1,$2)", org, record.id),
+      true,
+    );
   } finally {
     await db.close();
   }

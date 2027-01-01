@@ -1,10 +1,15 @@
 "use client";
 import { useState, useEffect } from "react";
+import { ContactCheck } from "@/components/member/contact-check";
 import { Landmark } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import Link from "@/components/shared/navigation-link";
 
+const action =
+  "my-2 inline-flex items-center rounded-xl border border-blue-200 bg-white px-4 py-2 font-medium text-blue-800 hover:bg-blue-50";
 type Status = {
+  canChangeEmail?: boolean;
+  depositEmail?: string;
   request?: { state: string; message: string; at?: string } | null;
   available?: boolean;
   enabled?: boolean;
@@ -23,7 +28,8 @@ export function MemberAccounts({
   const endpoint = owner
     ? "/api/cooperative/member-accounts"
     : "/api/member/virtual-account";
-  const [data, set] = useState<Status>(),
+  const [alt, edit] = useState(""),
+    [data, set] = useState<Status>(),
     [confirmed, check] = useState(false),
     [busy, wait] = useState(false),
     [message, say] = useState("");
@@ -75,7 +81,10 @@ export function MemberAccounts({
       });
       const d = await r.json();
       if (!r.ok) {
-        if (!owner) set(undefined);
+        if (!owner) {
+          check(false);
+          set(undefined);
+        }
         throw Error(d.error || "Refresh to check account status.");
       }
       set({ ...data, ...d });
@@ -107,7 +116,7 @@ export function MemberAccounts({
     <section className="my-5 space-y-3 rounded-2xl border border-slate-200 bg-white p-5 text-sm leading-6 text-slate-700">
       <h2 className="flex items-center gap-2 text-base font-semibold text-[#062363]">
         <Landmark size={19} />
-        {owner ? "Individual member accounts" : "Your personal deposit number"}
+        {owner ? "Individual member accounts" : "Your virtual account"}
       </h2>
       {!owner && data?.request && !account && (
         <div
@@ -116,8 +125,43 @@ export function MemberAccounts({
         >
           <strong>{data.request.state}</strong>{" "}
           {data.request.at && new Date(data.request.at).toLocaleString("en-NG")}
-          <p>{data.request.message}</p>
-          <Link href="/member/live-support" className="underline">
+          {data.canChangeEmail ? (
+            <div className="space-y-2">
+              <p>
+                We couldn’t match the Paystack customer to your membership. Use
+                another email you control for deposits, or contact your
+                cooperative. Your sign-in email stays the same.
+              </p>
+              <label className="block font-medium">
+                New deposit email
+                <input
+                  className="my-1 block w-full max-w-sm rounded-lg border bg-white p-3 text-slate-900"
+                  value={alt}
+                  placeholder="you@example.com"
+                  type="email"
+                  onChange={(e) => edit(e.target.value)}
+                />
+              </label>
+              {/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(alt.trim()) && (
+                <ContactCheck
+                  key={alt}
+                  email={alt.trim()}
+                  wallet
+                  onVerified={() => {
+                    edit("");
+                    set(undefined);
+                    check(false);
+                    say(
+                      "Email verified. Confirm your consent below to generate your account number.",
+                    );
+                  }}
+                />
+              )}
+            </div>
+          ) : (
+            <p>{data.request.message}</p>
+          )}
+          <Link href="/member/live-support" className={action}>
             Contact your cooperative
           </Link>
           <Button
@@ -188,11 +232,8 @@ export function MemberAccounts({
                 </label>
               )
             )}
-            <Link
-              className="block font-medium text-blue-700 underline"
-              href="/auth/cooperative/deposit-requests"
-            >
-              View member deposit requests
+            <Link className={action} href="/auth/cooperative/deposit-requests">
+              View virtual account requests
             </Link>
             {data.enabled && (
               <p>
@@ -215,20 +256,23 @@ export function MemberAccounts({
             )}
           </>
         ) : !data.available ||
+          data.canChangeEmail ||
           data.request?.state === "Processing" ? null : !data.verified ? (
           <p>
             Check{" "}
-            <Link className="text-blue-700 underline" href="/member/profile">
+            <Link className={action} href="/member/profile">
               your verification status
             </Link>{" "}
             in My profile. Once approved, you can request a personal account for
             bank transfers. Fund Wallet is separate.
           </p>
         ) : (
-          <details>
-            <summary className="cursor-pointer font-medium text-blue-700">
-              Set up bank transfers (optional)
-            </summary>
+          <>
+            {data.depositEmail && (
+              <p className="break-all font-medium">
+                Verified deposit email · {data.depositEmail}
+              </p>
+            )}
             <div className="mt-3 space-y-3">
               <p>
                 Identity verified. Paystack checks eligibility separately before
@@ -251,10 +295,10 @@ export function MemberAccounts({
                 disabled={busy || !confirmed}
                 onClick={save}
               >
-                {busy ? "Checking Paystack…" : "Request deposit number"}
+                {busy ? "Checking Paystack…" : "Generate Account Number"}
               </Button>
             </div>
-          </details>
+          </>
         ))}
       {message && (
         <p className="rounded-lg bg-slate-50 p-3" role="status">

@@ -86,7 +86,7 @@ export default function MemberApplicationsPage() {
           Applications could not be loaded
         </h1>
         <p className="mt-3">{error}</p>
-        <button className="mt-4 underline" onClick={fetchData}>
+        <button className="mr-2 mt-3 inline-flex items-center gap-2 rounded-xl border bg-white px-4 py-2 text-sm font-medium text-blue-800 hover:bg-blue-50" onClick={fetchData}>
           Try again
         </button>
       </main></div>
@@ -109,7 +109,7 @@ export default function MemberApplicationsPage() {
             Check the status of requests sent to your cooperative.
           </p>
           <WorkspaceLink
-            className="mt-2 inline-flex text-sm font-medium text-blue-700"
+            className="mr-2 mt-3 inline-flex items-center gap-2 rounded-xl border bg-white px-4 py-2 text-sm font-medium text-blue-800 hover:bg-blue-50"
             href="/member/services"
           >
             Services and savings →
@@ -122,7 +122,7 @@ export default function MemberApplicationsPage() {
             className="mb-5 rounded-xl border border-red-200 p-4 text-sm"
           >
             {error}{" "}
-            <button className="ml-3 underline" onClick={fetchData}>
+            <button className="mr-2 mt-3 inline-flex items-center gap-2 rounded-xl border bg-white px-4 py-2 text-sm font-medium text-blue-800 hover:bg-blue-50" onClick={fetchData}>
               Retry
             </button>
           </div>
@@ -249,7 +249,7 @@ function ApplicationsList({
                 )}
                 {app.type === "loan" && (
                   <WorkspaceLink
-                    className="mt-3 inline-flex text-sm font-medium text-blue-700"
+                    className="mr-2 mt-3 inline-flex items-center gap-2 rounded-xl border bg-white px-4 py-2 text-sm font-medium text-blue-800 hover:bg-blue-50"
                     href={"/member/loans?loan=" + encodeURIComponent(app.id)}
                   >
                     View loan details →

@@ -171,16 +171,17 @@ test("multipart application requires all details and consent, never returns sens
         "@/lib/turnstile": "export const guardTurnstile=async()=>null",
         "@/lib/activity-sms": "export const sendActivitySMS=async()=>{}",
         "@/lib/auth-actions":
-          "export const allowAuthRequest=async()=>true,sendMemberAction=async()=>{}",
+          "export const allowAuthRequest=async()=>true,tokenHash=v=>v,sendMemberAction=async()=>{}",
         "@/lib/credential-photo":
           "export async function photo(f){if(!f)throw Error();return f.name}",
         bcryptjs: 'export default {hash:async()=>"test-hash"}',
         "@/lib/supabase/server": `export function createAdminClient(){const s=globalThis.__application;return {
- from(table){const q={select:()=>q,eq:()=>q,maybeSingle:async()=>({data:table==="organizations"?{member_registration_id:"REG123456",subscription_end_date:"2099-01-01",subscription_status:"active",status:"active"}:null})};return q},
- rpc:async(n,args)=>{if(n==="enrolment_status")return {data:{ready:s.ready,bvn:s.bvn}};if(n!=="submit_membership")throw Error(n);s.writes.push(args);return {data:{id:"member",member_id:"TEST583204"}}}}}`,
+ from(table){const q={select:()=>q,eq:()=>q,gt:()=>q,maybeSingle:async()=>({data:table==="member_contact_challenges"?{}:table==="organizations"?{member_registration_id:"REG123456",subscription_end_date:"2099-01-01",subscription_status:"active",status:"active"}:null})};return q},
+ rpc:async(n,args)=>{if(n==="enrolment_status")return {data:{ready:s.ready,bvn:s.bvn}};if(n!=="submit_verified_membership")throw Error(n);s.writes.push(args);return {data:{id:"member",member_id:"TEST583204"}}}}}`,
       },
     );
     const form = {
+      contactProof: "a".repeat(64),
       organizationId: "one",
       registrationId: "REG123456",
       firstName: "Ada",
@@ -207,7 +208,7 @@ test("multipart application requires all details and consent, never returns sens
       const b = new FormData();
       for (const [k, v] of Object.entries({ ...form, ...overrides }))
         b.set(k, v);
-      for (const k of ["portrait", "selfie", "document"])
+      for (const k of ["portrait", "document"])
         if (k !== skip) b.append(k, new Blob(["fake"]), k);
       return POST(
         new Request("https://coop.invalid/api", {
@@ -219,7 +220,12 @@ test("multipart application requires all details and consent, never returns sens
     }
     assert.equal((await send({ organizationId: "two" })).status, 403);
     assert.equal((await send({ employer: "" })).status, 400);
-    assert.equal((await send({}, "document")).status, 400);
+    assert.equal((await send({ contactProof: "" })).status, 410);
+    assert.equal(
+      (await send({ bvn: "11111111111", bvnConsent: "yes" }, "document"))
+        .status,
+      400,
+    );
     assert.equal((await send({ bvn: "11111111111" })).status, 400);
     state.ready = false;
     assert.equal((await send()).status, 409);
@@ -237,4 +243,120 @@ test("multipart application requires all details and consent, never returns sens
   } finally {
     delete globalThis.__application;
   }
+});
+
+test("Contact codes stay tied to a single application or an unassigned wallet, with simulated deliveries", async (t) => {
+  const org = "10000000-0000-4000-8000-000000000001";
+  const state = (globalThis.__codes = {
+    org,
+    sms: 0,
+    rows: {
+      organizations: [
+        { id: org, name: "Test", member_registration_id: "REG123456" },
+      ],
+      member_contact_challenges: [],
+      member_deposit_accounts: [
+        {
+          id: "dep",
+          organization_id: org,
+          member_id: "m",
+          customer_code: null,
+          account_number: null,
+          lease: null,
+          request_stage: "ownership",
+        },
+      ],
+    },
+  });
+  t.after(() => {
+    delete globalThis.__codes;
+  });
+  const { POST } = await bundle(
+    'export {POST} from "./app/api/member/auth/contact/route"',
+    {
+      "@/lib/tenant-host":
+        "export const requestTenant=async()=>({id:globalThis.__codes.org})",
+      "@/lib/member-auth":
+        'export const getMemberSession=async()=>({organizationId:globalThis.__codes.org,memberId:"m",status:"active",email:"member@example.invalid"})',
+      "@/lib/session-secret": 'export const sessionSecret=()=>"fixture"',
+      "@/lib/turnstile": "export const guardTurnstile=async()=>null",
+      "@/lib/email-brand": 'export const brandedMail=()=>"",escapeMail=x=>x',
+      "@/lib/email":
+        'export const sendEmail=async({text})=>{globalThis.__codes.code=text.split(" ")[1];return {success:true}}',
+      "@/lib/sms":
+        'export const sendRegistrationPin=async()=>{globalThis.__codes.sms++;return "pinid"},verifyOTP=async({pin,pinId})=>({success:true,verified:pinId==="pinid"&&pin==="456123"})',
+      "@/lib/auth-actions":
+        'import {createHash} from "node:crypto";export const allowAuthRequest=async()=>!globalThis.__codes.limited,tokenHash=x=>createHash("sha256").update(x).digest("hex")',
+      "@/lib/supabase/server": `export function createAdminClient(){return {rpc:async()=>({data:{ready:true}}),from(table){
+ let rows=globalThis.__codes.rows[table],found=rows,patch,remove=false
+ function filter(f){found=found.filter(f);return q}
+ const q={select:()=>q,eq:(k,v)=>filter(r=>r[k]===v),gt:(k,v)=>filter(r=>r[k]>v),is:(k,v)=>filter(r=>r[k]===v),lt:(k,v)=>filter(r=>r[k]<v),insert:async r=>{rows.push({...r,sent_at:new Date().toISOString()});return {}},update:r=>{patch=r;return q},delete:()=>{remove=true;return q},maybeSingle:async()=>{if(patch)found.forEach(r=>Object.assign(r,patch));return {data:found[0]}},then(resolve){if(remove)globalThis.__codes.rows[table]=rows.filter(r=>!found.includes(r));resolve({})}}
+ return q
+ }}}`,
+    },
+  );
+  const base = {
+    org,
+    registration: "REG123456",
+    email: "ada@example.invalid",
+    phone: "08000000001",
+  };
+  const post = (action, change = {}) =>
+    POST(
+      new Request("https://coop.invalid/api", {
+        method: "POST",
+        headers: {
+          origin: "https://coop.invalid",
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({ ...base, action, ...change }),
+      }),
+    );
+  assert.equal(
+    (await post("email", { org: org.slice(0, -1) + "2" })).status,
+    403,
+  );
+  const sent = await (await post("email")).json();
+  assert.ok(sent.token);
+  base.token = sent.token;
+  assert.equal((await post("sms")).status, 410);
+  assert.equal((await post("confirmEmail", { code: "000000" })).status, 400);
+  const code = state.code;
+  for (const change of [
+    { email: "else@example.invalid" },
+    { phone: "08000000002" },
+    { purpose: "wallet" },
+  ])
+    assert.equal((await post("confirmEmail", { code, ...change })).status, 410);
+  assert.equal(
+    (await (await post("confirmEmail", { code })).json()).stage,
+    "sms_ready",
+  );
+  assert.equal((await post("sms")).status, 200);
+  assert.equal((await post("sms")).status, 429);
+  assert.equal(state.sms, 1);
+  assert.equal((await post("confirmSms", { code: "111111" })).status, 400);
+  assert.equal(
+    (await (await post("confirmSms", { code: "456123" })).json()).stage,
+    "verified",
+  );
+  assert.equal((await post("confirmSms", { code: "456123" })).status, 410);
+  assert.equal(state.rows.member_contact_challenges[0].pin_id, null);
+  base.purpose = "wallet";
+  base.token = (await (await post("email")).json()).token;
+  assert.equal((await post("confirmEmail", { code: state.code })).status, 200);
+  const dep = state.rows.member_deposit_accounts[0];
+  assert.equal(dep.deposit_email, base.email);
+  assert.equal(dep.request_stage, null);
+  assert.equal(dep.account_number, null);
+  dep.request_stage = "ownership";
+  dep.customer_code = "assigned";
+  assert.equal((await post("email")).status, 409);
+  delete base.purpose;
+  state.limited = true;
+  assert.equal((await post("email")).status, 429);
+  state.limited = false;
+  base.token = (await (await post("email")).json()).token;
+  state.rows.member_contact_challenges.at(-1).expires_at = "2020-01-01";
+  assert.equal((await post("confirmEmail", { code: state.code })).status, 410);
 });

@@ -8,6 +8,7 @@ type Application = {
   details: Record<string, string>;
   hasBvn: boolean;
   verified: boolean;
+  phoneVerified?: boolean;
 };
 export function ApplicationReview({
   id,
@@ -81,7 +82,7 @@ export function ApplicationReview({
           </h2>
           <p>
             {pending
-              ? "Compare all three photos, date of birth and personal information before deciding."
+              ? "Compare the submitted photos, date of birth and personal information before deciding."
               : "Access is restricted to cooperative owners and recorded."}
           </p>
         </div>
@@ -108,14 +109,48 @@ export function ApplicationReview({
       )}
       {data && (
         <>
-          <dl className="grid gap-4 rounded-xl bg-slate-50 p-4 sm:grid-cols-2 lg:grid-cols-3">
-            {Object.entries(data.details).map(([k, v]) => (
-              <div key={k}>
-                <dt className="text-xs text-slate-500">{k}</dt>
-                <dd className="break-words font-medium">{v}</dd>
-              </div>
-            ))}
-          </dl>
+          {[
+            [
+              "Personal details",
+              "Full name",
+              "Date of birth",
+              "Phone",
+              "Email",
+              "Address",
+            ],
+            ["Employment", "Occupation", "Employer", "Monthly income (NGN)"],
+            ["Bank details", "Bank", "Account name", "Account number"],
+            ["Next of kin", "Next of kin", "Relationship", "Next of kin phone"],
+          ].map(([title, ...keys]) => (
+            <section key={title} className="rounded-xl border p-4">
+              <h3 className="mb-3 font-semibold text-blue-950">{title}</h3>
+              <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {keys.map((k) => {
+                  const v = data.details[k];
+                  return (
+                    <div key={k}>
+                      <dt className="text-xs text-slate-500">{k}</dt>
+                      <dd className="break-words font-medium">
+                        {v == null || v === ""
+                          ? "—"
+                          : k === "Monthly income (NGN)"
+                            ? new Intl.NumberFormat("en-NG", {
+                                style: "currency",
+                                currency: "NGN",
+                              }).format(Number(v))
+                            : k === "Date of birth"
+                              ? new Date(v).toLocaleDateString("en-GB", {
+                                  dateStyle: "long",
+                                  timeZone: "UTC",
+                                })
+                              : v}
+                      </dd>
+                    </div>
+                  );
+                })}
+              </dl>
+            </section>
+          ))}
           {data.hasBvn && (
             <div className="flex flex-wrap items-center gap-3 rounded-xl border p-4">
               <strong>BVN</strong>
@@ -145,7 +180,13 @@ export function ApplicationReview({
               )}
             </div>
           )}
-          <div className="grid gap-4 md:grid-cols-3">
+          <div
+            className={
+              data.selfie
+                ? "grid gap-4 md:grid-cols-3"
+                : "grid gap-4 md:grid-cols-2"
+            }
+          >
             {(
               [
                 ["Passport photograph", data.portrait],
@@ -175,17 +216,19 @@ export function ApplicationReview({
                 className={data.verified ? "text-green-700" : "text-amber-800"}
               >
                 {data.verified
-                  ? "Email verified"
+                  ? data.phoneVerified
+                    ? "Email and phone verified"
+                    : "Email verified · Previous registration"
                   : "Waiting for email verification. Reopen this record after the member verifies."}
               </p>
               <label className="flex gap-3">
                 <input
                   type="checkbox"
-                  disabled={seen.length !== 3}
+                  disabled={seen.length !== (data.selfie ? 3 : 2)}
                   onChange={(e) => onReview(e.target.checked, data.verified)}
                 />
-                I have reviewed the full application, passport photograph,
-                selfie and ID. I will approve only if the details match.
+                I have reviewed the application, profile photograph and ID. I
+                will approve only if the details match.
               </label>
             </>
           )}
