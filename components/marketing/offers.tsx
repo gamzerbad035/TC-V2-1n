@@ -1,4 +1,5 @@
 "use client";
+import { usePublicMode } from "@/components/landing/public-mode";
 import { mailboxes } from "@/lib/platform-contact";
 import useSWR from "swr";
 import { useState, useEffect, useRef } from "react";
@@ -90,6 +91,7 @@ function remember(ad: Ad, user?: string) {
   } catch {}
 }
 
+
 export function Promotions({
   user,
   page = "home",
@@ -97,6 +99,7 @@ export function Promotions({
   user?: string;
   page?: "home" | "contact";
 }) {
+  const paused = usePublicMode() !== "open" && !user;
   const { data } = useOffers(!!user);
   const [shown, show] = useState<Ad | null>(null);
   const [hideBanner, hide] = useState(false);
@@ -189,10 +192,10 @@ export function Promotions({
       return (
         <Link
           className={actionStyle}
-          href={user ? "/auth/cooperative/subscription" : "/auth/register-org"}
+          href={user ? "/auth/cooperative/subscription" : paused ? "/auth/track-application" : "/auth/register-org"}
           onClick={close}
         >
-          View plans
+          {paused ? "Track application" : "View plans"}
         </Link>
       );
     return null;
