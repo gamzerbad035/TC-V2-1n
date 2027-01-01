@@ -1,4 +1,5 @@
 "use client";
+import { usePublicMode } from "@/components/landing/public-mode";
 import { Promotions } from "@/components/marketing/offers";
 
 import {
@@ -71,12 +72,13 @@ const channels = [
   },
 ];
 
-const faqs = [
+const questions = (open: boolean) => [
   {
     icon: HelpCircle,
     question: "How do I register my cooperative?",
-    answer:
-      'Click "Get Started" on the homepage, fill in your cooperative details and complete verification. You will be up and running in minutes.',
+    answer: open
+      ? 'Select “Get Started” on the homepage, enter your cooperative details and verify your email. Use “Track application” to check your progress.'
+      : 'New cooperative registrations are paused. If you have already started, select “Track application” above. Existing users can still sign in.',
   },
   {
     icon: MessageSquare,
@@ -88,11 +90,12 @@ const faqs = [
     icon: Building2,
     question: "Is my data secure?",
     answer:
-      "Yes. We use bank-grade encryption and every cooperative's data is completely isolated, in line with Nigerian data protection regulations.",
+      "Access depends on your cooperative and your role. Keep your password and verification codes private. If you notice unexpected activity, contact support.",
   },
 ];
 
 export default function ContactPage() {
+  const faqs = questions(usePublicMode() === "open");
   const [channel, setChannel] = useState<ContactChannel>("enquiry");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitSuccess, setSubmitSuccess] = useState(false);
