@@ -91,7 +91,7 @@ const member: Step[] = [
     "Choose Fund Wallet, select an available provider and enter at least ₦100. Complete checkout once and return to your wallet. Your deposit is linked to your membership. Check the verified credit and any fees before spending.",
     "/member/wallet?fund=1", Wallet],
   ["Generate Account Number",
-    "After approval, open Wallet, confirm consent and select Generate Account Number. If Paystack cannot match your details, follow the instructions to verify a separate deposit email. Your sign-in stays the same. Availability depends on your cooperative and Paystack. Confirm the name before transferring. This number is for repeated wallet deposits.",
+    "After approval, open Wallet, confirm consent and select Generate Account Number. If Paystack cannot match your details, follow the instructions to verify a separate deposit email. Your sign-in stays the same. Some Paystack merchants require an extra bank check. Review the BVN consent in Wallet before continuing. You can use Fund Wallet instead. Confirm the name before transferring. This number is for repeated wallet deposits.",
     "/member/wallet", Wallet],
   ["Pay by bank transfer",
     "If checkout offers transfer, use its exact amount and temporary details before expiry. Never reuse them. For repeat transfers, use only the personal number displayed in your own wallet.",

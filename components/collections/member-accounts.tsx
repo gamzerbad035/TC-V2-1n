@@ -8,6 +8,7 @@ import Link from "@/components/shared/navigation-link";
 const action =
   "my-2 inline-flex items-center rounded-xl border border-blue-200 bg-white px-4 py-2 font-medium text-blue-800 hover:bg-blue-50";
 type Status = {
+  validation?: "required" | "submitted" | null;
   canChangeEmail?: boolean;
   depositEmail?: string;
   request?: { state: string; message: string; at?: string } | null;
@@ -28,6 +29,7 @@ export function MemberAccounts({
   const endpoint = owner
     ? "/api/cooperative/member-accounts"
     : "/api/member/virtual-account";
+  const [allowBank, authorizeBank] = useState(false);
   const [alt, edit] = useState(""),
     [data, set] = useState<Status>(),
     [confirmed, check] = useState(false),
@@ -46,7 +48,8 @@ export function MemberAccounts({
           const d = await r.json();
           if (!signal.aborted) {
             set(d);
-            if (d.account || d.request || !d.available) say("");
+            if (d.account || !d.available) say("");
+            if (d.validation !== "required") authorizeBank(false);
           }
         })
         .catch(() => {
@@ -76,7 +79,10 @@ export function MemberAccounts({
         body: JSON.stringify(
           owner
             ? { revision: data.revision, enabled: !data.enabled, confirmed }
-            : { consent: confirmed },
+            : {
+                consent: confirmed,
+                validationConsent: data.validation === "required" && allowBank,
+              },
         ),
       });
       const d = await r.json();
@@ -85,9 +91,20 @@ export function MemberAccounts({
           check(false);
           set(undefined);
         }
+        if (
+          !owner &&
+          (d.code === "personal_account_ownership" ||
+            d.code === "personal_account_issue")
+        )
+          return;
         throw Error(d.error || "Refresh to check account status.");
       }
-      set({ ...data, ...d });
+      if (r.status === 202) {
+        set(undefined);
+        say(
+          "Bank check submitted. Wait a few minutes before generating your number.",
+        );
+      } else set({ ...data, ...d });
       check(false);
       onSaved?.();
       if (owner)
@@ -103,6 +120,7 @@ export function MemberAccounts({
           : "Check the wallet before trying again.",
       );
     } finally {
+      authorizeBank(false);
       wait(false);
     }
   }
@@ -159,7 +177,13 @@ export function MemberAccounts({
               )}
             </div>
           ) : (
-            <p>{data.request.message}</p>
+            <p>
+              {data.validation === "required"
+                ? "Paystack requires an additional bank check. Confirm below if you want to continue."
+                : data.validation === "submitted"
+                  ? "A bank check was requested recently. After Paystack confirms, use Generate Account Number again. Contact your cooperative if the check fails."
+                  : data.request.message}
+            </p>
           )}
           <Link href="/member/live-support" className={action}>
             Contact your cooperative
@@ -290,12 +314,34 @@ export function MemberAccounts({
                 membership reference with Paystack to create a dedicated deposit
                 account.
               </label>
+              {data.validation === "required" && (
+                <label className="flex items-start gap-2">
+                  <input
+                    className="mt-1.5"
+                    type="checkbox"
+                    checked={allowBank}
+                    disabled={busy}
+                    onChange={(e) => authorizeBank(e.target.checked)}
+                  />
+                  I authorise my cooperative to share my BVN, bank code, account
+                  number and name with Paystack for this account check. I can
+                  still use Fund Wallet without this check.
+                </label>
+              )}
               <Button
                 type="button"
-                disabled={busy || !confirmed}
+                disabled={
+                  busy ||
+                  !confirmed ||
+                  (data.validation === "required" && !allowBank)
+                }
                 onClick={save}
               >
-                {busy ? "Checking Paystack…" : "Generate Account Number"}
+                {busy
+                  ? "Checking Paystack…"
+                  : data.validation === "required"
+                    ? "Verify bank details"
+                    : "Generate Account Number"}
               </Button>
             </div>
           </>

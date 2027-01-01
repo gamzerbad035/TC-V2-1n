@@ -163,7 +163,7 @@ export function CollectionSettings({ org }: { org: string }) {
         </p>
         {policy.ready && (
           <Link
-            className="text-sm font-semibold underline"
+            className="inline-flex items-center gap-2 rounded-xl border border-blue-200 bg-white px-4 py-2 text-sm font-medium text-blue-800 hover:bg-blue-50"
             href="/auth/cooperative/invitations"
           >
             Invite members →
@@ -240,7 +240,7 @@ export function CollectionSettings({ org }: { org: string }) {
               </div>
             ) : null}
             <Link
-              className="inline-flex items-center text-blue-700"
+              className="inline-flex items-center gap-2 rounded-xl border border-blue-200 bg-white px-4 py-2 text-sm font-medium text-blue-800 hover:bg-blue-50"
               href="/auth/cooperative/support"
             >
               Get setup help <ChevronRight size={16} />
@@ -374,7 +374,7 @@ export function CollectionSettings({ org }: { org: string }) {
               href={info.site}
               target="_blank"
               rel="noreferrer"
-              className="font-medium text-blue-700 underline"
+              className="inline-flex items-center gap-2 rounded-xl border border-blue-200 bg-white px-4 py-2 text-sm font-medium text-blue-800 hover:bg-blue-50"
             >
               Provider instructions
             </a>

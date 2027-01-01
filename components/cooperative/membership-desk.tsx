@@ -212,16 +212,22 @@ export async function MembershipDesk({
                   <p className="text-sm leading-6">
                     {issued || progress.state === "Processing"
                       ? progress.message
-                      : row.request_stage === "ownership" && !row.customer_code
-                        ? "Customer details could not be matched. Ask the member to verify a different deposit email in Wallet. Never reassign an existing account."
-                        : row.deposit_email && !row.request_stage
-                          ? "Deposit email verified. The member can select Generate Account Number in Wallet."
-                          : progress.message
-                              .replace(
-                                "Ask the cooperative to confirm",
-                                "Confirm",
-                              )
-                              .replace("Ask the cooperative to check", "Check")}
+                      : row.request_stage === "validation"
+                        ? "Paystack needs bank validation. Ask the member to follow the instructions in Wallet. Check the result in Paystack before advising a retry. Never collect a BVN by message."
+                        : row.request_stage === "ownership" &&
+                            !row.customer_code
+                          ? "Customer details could not be matched. Ask the member to verify a different deposit email in Wallet. Never reassign an existing account."
+                          : row.deposit_email && !row.request_stage
+                            ? "Deposit email verified. The member can select Generate Account Number in Wallet."
+                            : progress.message
+                                .replace(
+                                  "Ask the cooperative to confirm",
+                                  "Confirm",
+                                )
+                                .replace(
+                                  "Ask the cooperative to check",
+                                  "Check",
+                                )}
                   </p>
                 )}
               </article>

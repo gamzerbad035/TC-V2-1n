@@ -43,7 +43,7 @@ async function handle(req: Request) {
   const row = await db
     .from("member_deposit_accounts")
     .select(
-      "account_name,account_number,bank_name,request_stage,customer_code,deposit_email,lease_until,result_at,consent_at",
+      "account_name,account_number,bank_name,request_stage,validation_consent_at,customer_code,deposit_email,lease_until,result_at,consent_at",
     )
     .eq("organization_id", org)
     .eq("member_id", id)
@@ -71,7 +71,15 @@ async function handle(req: Request) {
         "Could not refresh identity status. Retry in a moment.",
         503,
       );
+    const validation =
+      row.data?.request_stage === "validation" &&
+      !!row.data.customer_code &&
+      !row.data.lease_until;
+    const recent =
+      !!row.data?.validation_consent_at &&
+      Date.parse(row.data.validation_consent_at) > Date.now() - 86400000;
     return reply({
+      validation: validation ? (recent ? "submitted" : "required") : null,
       available,
       request,
       canChangeEmail:
@@ -83,11 +91,12 @@ async function handle(req: Request) {
       verified: identity.data === true,
     });
   }
+  const input = await req.json().catch(() => null);
   if (
     !req.headers.get("origin") ||
     !hasSameRequestOrigin(req) ||
     !available ||
-    (await req.json().catch(() => null))?.consent !== true
+    input?.consent !== true
   )
     return reject("Confirm your consent on the wallet page.", 403);
   if (!(await allowAuthRequest("member-account:" + org + ":" + id, 3)))
@@ -179,6 +188,59 @@ async function handle(req: Request) {
     )
       throw Error("Ownership review");
     if (!a.code) await save({ customer_code: code });
+    if (
+      !accounts.length &&
+      a.needs_validation &&
+      a.code === code &&
+      input.validationConsent === true
+    ) {
+      const release = () =>
+        save({
+          lease: null,
+          lease_until: null,
+          request_stage: "validation",
+          result_at: new Date().toISOString(),
+        });
+      stage = "issue";
+      const { data: bank, error: missing } = await db.rpc(
+        "member_bank_validation",
+        {
+          p_org: org,
+          p_member: id,
+          p_lease: lease,
+          p_code: code,
+          p_consent: true,
+        },
+      );
+      if (!bank || missing) {
+        await release();
+        return reject(
+          "Bank verification is unavailable. Ask your cooperative to check your registered bank details and BVN. Never send them in chat.",
+        );
+      }
+      try {
+        await provider(
+          "customer/" + encodeURIComponent(code) + "/identification",
+          key,
+          {
+            country: "NG",
+            type: "bank_account",
+            first_name: a.first_name,
+            last_name: a.last_name,
+            bank_code: bank.bank_code,
+            account_number: bank.account_number,
+            bvn: bank.bvn,
+          },
+        );
+      } catch {
+        await release();
+        return reject(
+          "Paystack did not confirm the bank check. Contact your cooperative before retrying.",
+        );
+      }
+      await release();
+      return reply({ validation: "submitted" }, 202);
+    }
     stage = "issue";
     const d =
       accounts[0] ||

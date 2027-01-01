@@ -260,6 +260,57 @@ test("Complete applications enforce the live gateway, scoped manual review and v
       await get("select member_identity_current($1,$2)", org, record.id),
       true,
     );
+    await db.query(
+      "update paystack_settings set member_accounts_enabled=true where organization_id=$1",
+      [org],
+    );
+    const lease = "40000000-0000-4000-8000-000000000001";
+    const reserve = () =>
+      get(
+        "select reserve_member_deposit($1,$2,encode(sha256(convert_to('sk_live_example','UTF8')),'hex'),$3)",
+        org,
+        fresh.id,
+        lease,
+      );
+    assert.equal((await reserve()).email, next.email);
+    await db.query(
+      "update member_deposit_accounts set lease=null,lease_until=null,deposit_email='verified@example.invalid' where member_id=$1",
+      [fresh.id],
+    );
+    assert.equal((await reserve()).email, "verified@example.invalid");
+    assert.equal(
+      await get("select email from members where id=$1", fresh.id),
+      next.email,
+    );
+    const bank = (allowed, customer = "CUS_test", tenant = org) =>
+      get(
+        "select member_bank_validation($1,$2,$3,$4,$5)",
+        tenant,
+        fresh.id,
+        lease,
+        customer,
+        allowed,
+      );
+    assert.equal(await bank(true), null);
+    await db.query(
+      "update member_deposit_accounts set customer_code='CUS_test',request_stage='validation' where member_id=$1",
+      [fresh.id],
+    );
+    assert.equal(await bank(false), null);
+    assert.equal(await bank(true, "CUS_another"), null);
+    assert.equal(await bank(true, "CUS_test", other), null);
+    assert.deepEqual(await bank(true), {
+      bank_code: next.bank_code,
+      account_number: next.bank_account_number,
+      bvn: "33333333333",
+    });
+    assert.equal(await bank(true), null);
+    assert.equal(
+      await get(
+        "select has_function_privilege('authenticated','public.member_bank_validation(uuid,uuid,uuid,text,boolean)','execute')",
+      ),
+      false,
+    );
   } finally {
     await db.close();
   }

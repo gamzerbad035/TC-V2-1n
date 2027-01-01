@@ -55,13 +55,16 @@ test("member numbers require consent, current mode and exact provider ownership,
     "@/lib/auth-actions":"export const allowAuthRequest=async()=>true",
     "@/lib/cooperative-receiving-account":"export const keyFingerprint=()=> 'fingerprint'",
     "@/lib/cooperative-wallet":`export const paymentSettings=async()=>({secret_key:'sk_live_fixture'}),findPaystackCustomer=async()=>null;
-      export async function provider(path){
-        if(path==='customer')return {id:1,customer_code:'CUS_one',email:'fixture@example.invalid',metadata:globalThis.__number.metadata};
+      export async function provider(path,key,body){
+        if(path.endsWith("/identification")){globalThis.__number.identification=body;return}
+        if(path==='customer'||path==='customer/CUS_one')return {id:1,customer_code:'CUS_one',email:'fixture@example.invalid',metadata:globalThis.__number.metadata};
         if(path.includes('?'))return [];
         return {id:2,active:true,assigned:true,currency:'NGN',account_number:'0123456789',account_name:'Test',bank:{name:'Fixture'},customer:{customer_code:globalThis.__number.code}}
       }`,
     "@/lib/supabase/server":`export function createAdminClient(){const s=globalThis.__number;return {
-      rpc:async(name,args)=>{if(name==="member_identity_current")return {data:true};s.calls++;s.args=args;return {data:{id:"reservation",email:"fixture@example.invalid",first_name:"Test",last_name:"Member"}}},
+      rpc:async(name,args)=>{if(name==="member_identity_current")return {data:true};
+        if(name==="member_bank_validation"){s.validationArgs=args;return {data:{bank_code:"044",account_number:"1111111111",bvn:"33333333333"}}}
+        s.calls++;s.args=args;return {data:{id:"reservation",code:s.validation?"CUS_one":null,needs_validation:s.validation,email:"fixture@example.invalid",first_name:"Test",last_name:"Member"}}},
       from(table){const q={select:()=>q,eq:()=>q,update(p){s.patches.push(p);return q},single:async()=>({data:{id:"reservation"}}),maybeSingle:async()=>({data:table==="paystack_settings"?{member_accounts_enabled:s.enabled}:s.row||null})};return q}
     }}`
   });
@@ -104,6 +107,17 @@ test("member numbers require consent, current mode and exact provider ownership,
   assert.equal((await res.json()).account.account_number,"0123456789");
   assert.equal(state.args.p_member,"member");
   assert.equal(state.args.p_org,"org");
+  state.validation=true;
+  state.row={request_stage:"validation",customer_code:"CUS_one"};
+  assert.equal((await refresh()).validation,"required");
+  assert.equal(state.identification,undefined);
+  const checked=await POST(post({consent:true,validationConsent:true,bvn:"99999999999"}))
+  assert.equal(checked.status,202)
+  assert.equal(state.identification.bvn,"33333333333")
+  assert.equal(state.validationArgs.p_member,"member")
+  assert.doesNotMatch(await checked.text(),/33333333333|1111111111/)
+  state.row.validation_consent_at=new Date().toISOString()
+  assert.equal((await refresh()).validation,"submitted");
 });
 test("a test screen or stale managed connection can never submit a live payout",async()=>{
   const {POST}=await bundle('export {POST} from "./app/api/cooperative/wallet/withdraw/route"',{

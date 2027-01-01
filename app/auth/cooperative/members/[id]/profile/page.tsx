@@ -163,7 +163,7 @@ async function History({
         <h2 className="text-lg font-semibold text-[#062363]">Member records</h2>
         {tab === "loans" && (
           <Link
-            className="text-sm font-medium text-blue-700"
+            className="inline-flex items-center gap-2 rounded-xl border border-blue-200 bg-white px-4 py-2 text-sm font-medium text-blue-800 hover:bg-blue-50"
             href="/auth/cooperative/loans"
           >
             Loan management
@@ -245,7 +245,7 @@ export default async function MemberProfile({
       />
       <main className="mx-auto space-y-5">
         <Link
-          className="inline-flex items-center gap-2 text-sm font-medium text-blue-700"
+          className="inline-flex items-center gap-2 rounded-xl border border-blue-200 bg-white px-4 py-2 text-sm font-medium text-blue-800 hover:bg-blue-50"
           href="/auth/cooperative/members"
         >
           <ArrowLeft size={16} />

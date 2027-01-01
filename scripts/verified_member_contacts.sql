@@ -8,7 +8,7 @@ create index member_contact_expiry on public.member_contact_challenges(expires_a
 alter table public.member_contact_challenges enable row level security;
 revoke all on public.member_contact_challenges from public,anon,authenticated;
 grant select,insert,update,delete on public.member_contact_challenges to service_role;
-alter table public.member_deposit_accounts add column deposit_email text;
+alter table public.member_deposit_accounts add column deposit_email text, add column validation_consent_at timestamptz;
 create or replace function public.enrolment_status(p_org uuid)
 returns jsonb language sql stable security invoker set search_path='' as $$
  with config as (
@@ -123,5 +123,28 @@ begin
  if a.key_fingerprint<>p_key and a.customer_code is not null then raise exception 'Your cooperative must reconcile the previous merchant.';end if;
  update public.member_deposit_accounts set lease=p_lease,lease_until=now()+interval '5 minutes',key_fingerprint=p_key,consent_at=now()
  where id=a.id;
- return jsonb_build_object('id',a.id,'code',a.customer_code,'first_name',trim(m.first_name),'last_name',trim(m.last_name),'phone',trim(m.phone),'email',coalesce(a.deposit_email,lower(trim(m.email))));
+ return jsonb_build_object('id',a.id,'code',a.customer_code,'needs_validation',a.request_stage='validation','first_name',trim(m.first_name),'last_name',trim(m.last_name),'phone',trim(m.phone),'email',coalesce(a.deposit_email,lower(trim(m.email))));
 end $$;
+
+-- Only after a provider validation response and separate member consent.
+-- A locked reservation protects against simultaneous disclosure and repeated retries.
+create function public.member_bank_validation(p_org uuid,p_member uuid,p_lease uuid,p_code text,p_consent boolean)
+returns jsonb language plpgsql security invoker set search_path='' as $$
+declare details jsonb;
+begin
+ if p_consent is not true or public.member_identity_current(p_org,p_member) is not true then return null; end if;
+ update public.member_deposit_accounts set validation_consent_at=now()
+ where organization_id=p_org and member_id=p_member and customer_code=p_code and account_number is null
+ and request_stage='validation' and lease=p_lease and lease_until>now()
+ and (validation_consent_at is null or validation_consent_at<now()-interval '24 hours');
+ if not found then return null; end if;
+ select jsonb_build_object('bvn',v.decrypted_secret,'account_number',m.bank_account_number,'bank_code',m.bank_code)
+ into details from public.members m join public.application_evidence a on (a.member_id=m.id and a.organization_id=m.organization_id)
+ join vault.decrypted_secrets v on v.id=a.bvn_key
+ where m.id=p_member and m.organization_id=p_org and m.status='active' and a.bvn_consent_at is not null
+ and v.decrypted_secret ~ '^[0-9]{11}$' and m.bank_account_number ~ '^[0-9]{10}$' and m.bank_code ~ '^[0-9]{2,9}$';
+ if details is null then raise exception 'Bank details unavailable'; end if;
+ return details;
+end $$;
+revoke all on function public.member_bank_validation(uuid,uuid,uuid,text,boolean) from public,anon,authenticated;
+grant execute on function public.member_bank_validation(uuid,uuid,uuid,text,boolean) to service_role;
