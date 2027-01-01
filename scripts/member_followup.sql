@@ -49,7 +49,7 @@ begin
    'public.update_contribution_requests_updated_at()',
    'public.update_super_admin_updated_at()',
    'public.auto_approve_trial_organizations()',
-   'public.log_super_admin_action(uuid,text,text,uuid,jsonb,text)',
+   'public.log_super_admin_action(uuid,text,text,text,jsonb,text)',
    'public.create_super_admin_from_auth_user(text,text,text,text)',
    'public.get_super_admin_by_email(text)',
    'public.update_updated_at_column()'
