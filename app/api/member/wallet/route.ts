@@ -7,7 +7,7 @@ import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/server";
 import { getMemberSession } from "@/lib/member-auth";
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
     const session = await getMemberSession();
 
@@ -41,32 +41,60 @@ export async function GET() {
       mode = snapshot.mode;
     if (!organization) throw Error("Cooperative information unavailable");
 
-    // Match the dashboard ledger. An internal transfer has two entries.
-    const { data: generalTransactions, error: txError } =
-      mode === "test" || !wallet.id
-        ? { data: [], error: null }
-        : await supabase
-            .from("transactions")
-            .select(
-              "id,transaction_type,amount,status,created_at,description,reference_number,balance_after,metadata",
-            )
-            .eq("wallet_id", wallet.id)
-            .eq("member_id", member.id)
-            .eq("organization_id", organizationId)
-            .order("created_at", { ascending: false })
-            .limit(20);
-
-    if (txError) throw Error("Wallet activity unavailable");
-    const transactions = generalTransactions || [];
-
-    // Get pending deposits to show as pending balance
-    const pendingDeposits = transactions.filter(
-      (tx) => tx.transaction_type === "deposit" && tx.status === "pending",
-    );
-    const pendingBalance = pendingDeposits.reduce(
-      (sum, tx) => sum + Number(tx.amount || 0),
-      0,
-    );
+    const params = new URL(request.url).searchParams;
+    const page = Number(params.get("page") || 1);
+    const reference = params.get("reference")?.trim() || "";
+    if (
+      !Number.isSafeInteger(page) ||
+      page < 1 ||
+      page > 1000000 ||
+      reference.length > 150
+    )
+      return NextResponse.json(
+        { error: "Check the page or reference." },
+        { status: 400 },
+      );
+    const start = (page - 1) * 20;
+    const history = async () => {
+      if (mode === "test")
+        return {
+          rows: snapshotTransactions(wallet)
+            .filter((t: any) => !reference || t.reference_number === reference)
+            .slice(start, start + 21),
+          pending: 0,
+        };
+      if (!wallet.id) return { rows: [], pending: 0 };
+      let q = supabase
+        .from("transactions")
+        .select(
+          "id,transaction_type,amount,status,created_at,description,reference_number,balance_after,metadata",
+        )
+        .eq("wallet_id", wallet.id)
+        .eq("member_id", member.id)
+        .eq("organization_id", organizationId);
+      if (reference) q = q.eq("reference_number", reference);
+      const [entries, total] = await Promise.all([
+        q
+          .order("created_at", { ascending: false })
+          .order("id", { ascending: false })
+          .range(start, start + 20),
+        supabase.rpc("member_pending_deposits", {
+          p_org: organizationId,
+          p_member: member.id,
+          p_wallet: wallet.id,
+        }),
+      ]);
+      if (
+        entries.error ||
+        !entries.data ||
+        total.error ||
+        total.data == null ||
+        !Number.isFinite(Number(total.data))
+      )
+        throw Error("Wallet activity unavailable");
+      return { rows: entries.data, pending: Number(total.data) };
+    };
+    const { rows, pending } = await history();
 
     // Get savings totals
     const { data: savingsPlans, error: savingsError } = await supabase
@@ -88,37 +116,40 @@ export async function GET() {
       .eq("organization_id", organizationId)
       .maybeSingle();
     const testWallet = mode === "test" ? wallet : null;
-    return NextResponse.json({
-      testWallet,
-      testWalletUnavailable: false,
-      paymentsEnabled: !!gateway?.is_enabled,
-      publicKey:
-        gateway?.is_enabled && !gateway.managed_by_platform
-          ? gateway.public_key
+    return NextResponse.json(
+      {
+        testWallet,
+        testWalletUnavailable: false,
+        paymentsEnabled: !!gateway?.is_enabled,
+        publicKey:
+          gateway?.is_enabled && !gateway.managed_by_platform
+            ? gateway.public_key
+            : null,
+        member: publicMember(member),
+        organization: organization
+          ? {
+              id: organization.id,
+              name: organization.name,
+              cooperative_id: organization.cooperative_id,
+              subscription_plan: organization.subscription_plan,
+            }
           : null,
-      member: publicMember(member),
-      organization: organization
-        ? {
-            id: organization.id,
-            name: organization.name,
-            cooperative_id: organization.cooperative_id,
-            subscription_plan: organization.subscription_plan,
-          }
-        : null,
-      wallet,
-      transactions:
-        mode === "test" ? snapshotTransactions(wallet) : transactions,
-      savingsBreakdown: {
-        personal: totals.personal_savings ?? null,
-        programme: totals.programme_savings ?? null,
+        wallet,
+        transactions: rows.slice(0, 20),
+        hasMore: rows.length > 20,
+        savingsBreakdown: {
+          personal: totals.personal_savings ?? null,
+          programme: totals.programme_savings ?? null,
+        },
+        totalSavings:
+          Number(totals.personal_savings || 0) +
+          Number(totals.programme_savings || 0),
+        activeSavingsPlans:
+          totals.active_personal_savings ?? savingsPlans?.length ?? 0,
+        pendingBalance: pending,
       },
-      totalSavings:
-        Number(totals.personal_savings || 0) +
-        Number(totals.programme_savings || 0),
-      activeSavingsPlans:
-        totals.active_personal_savings ?? savingsPlans?.length ?? 0,
-      pendingBalance: mode === "test" ? 0 : pendingBalance,
-    });
+      { headers: { "Cache-Control": "private, no-store" } },
+    );
   } catch (error) {
     console.error("Wallet API error:", error);
     return NextResponse.json(

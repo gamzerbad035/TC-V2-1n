@@ -16,6 +16,7 @@ import {
 import { cn } from "@/lib/utils";
 import { Logo } from "./logo";
 
+import {usePublicMode} from "./public-mode"
 const navLinks = [
   { label: "Features", href: "/#features" },
   { label: "How It Works", href: "/#how-it-works" },
@@ -29,6 +30,7 @@ export function SiteHeader({
   initialAccount,
   home = false,
 }: { initialAccount?: HeaderAccount; home?: boolean } = {}) {
+  const mode=usePublicMode()
   const [account, setAccount] = useState<HeaderAccount>(initialAccount ?? null);
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
@@ -65,6 +67,13 @@ export function SiteHeader({
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
+  if(mode!=="open")return <header className="border-b bg-white">
+    <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-4 px-5 py-4 text-sm">
+     <Link href="/" aria-label="CoovantaOS home"><Logo/></Link>
+     <Link href="/" className="mr-auto text-slate-600">{mode==="maintenance"?"Maintenance in progress":"Launch countdown"} · Registration paused</Link>
+     <Link href="/auth/track-application">Track application</Link>
+     <Link href={account?.href||"/find-cooperative"} className="font-semibold text-blue-700">{account?"Open account":"Sign in"}</Link>
+    </div></header>
   return (
     <>
       {!home && (

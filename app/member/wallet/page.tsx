@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useRef, useEffect, useState, useCallback } from "react";
 import { useCheckout } from "@/components/collections/checkout";
 import { useRouter } from "next/navigation";
 import { MemberNav, MemberPageLoading } from "@/components/member/member-nav";
@@ -64,11 +64,16 @@ export default function MemberWalletPage() {
     fetchWalletData();
   }, []);
 
-  const fetchWalletData = async () => {
+  const [page,setPage]=useState(1),[more,setMore]=useState(false),[query,setQuery]=useState(""),[reference,setReference]=useState(""),[updating,setUpdating]=useState(false)
+  const generation=useRef(0)
+  const fetchWalletData = async (target=1,ref="") => {
+    const ticket=++generation.current
+    setUpdating(true)
     setLoadError("");
     try {
-      const res = await fetch("/api/member/wallet", { credentials: "include" });
+      const res = await fetch("/api/member/wallet?"+new URLSearchParams({page:String(target),reference:ref}), {credentials:"include",cache:"no-store"});
 
+      if(ticket!==generation.current)return
       if (res.status === 401) {
         router.push("/member/login");
         return;
@@ -78,6 +83,11 @@ export default function MemberWalletPage() {
       if (!res.ok) throw Error(data.error || "Wallet could not be loaded");
       if (!data.member || !data.organization || !data.wallet)
         throw Error("Wallet unavailable");
+      if(ticket!==generation.current)return
+      setPage(target)
+      setMore(!!data.hasMore)
+      setReference(ref)
+      setQuery(ref)
       setMember(data.member);
       setOrganization(data.organization);
       setWallet(data.wallet);
@@ -89,12 +99,12 @@ export default function MemberWalletPage() {
       setPaymentsEnabled(!!data.paymentsEnabled);
       setTestMode(!!data.testWallet);
     } catch (error) {
-      console.error("Error fetching wallet:", error);
+      if(ticket!==generation.current)return
       setLoadError(
         "Your wallet could not be loaded. Please retry before making a payment.",
       );
     } finally {
-      setLoading(false);
+      if(ticket===generation.current){setLoading(false);setUpdating(false)}
     }
   };
 
@@ -200,13 +210,13 @@ export default function MemberWalletPage() {
 
   if (!member || loadError)
     return (
-      <main role="alert" className="mx-auto max-w-md p-8">
+      <div className="min-h-screen bg-slate-50"><MemberNav member={null}/><main role="alert" className="mx-auto max-w-md p-8">
         <h1 className="text-xl font-semibold">Wallet could not be loaded</h1>
         <p className="mt-3">{loadError}</p>
-        <Button className="mt-4" onClick={fetchWalletData}>
+        <Button className="mt-4" onClick={()=>fetchWalletData(page,reference)}>
           Try again
         </Button>
-      </main>
+      </main></div>
     );
 
   return (
@@ -398,17 +408,22 @@ export default function MemberWalletPage() {
               <div>
                 <CardTitle>Transaction History</CardTitle>
                 <CardDescription>
-                  All your wallet activities including deposits, withdrawals,
-                  and loan transactions
+                  {testMode?"Recent simulated entries":"Wallet entries, newest first"} · Page {page}
+                  {transactions.length>0 && <span className="block text-xs">{[transactions.at(-1),transactions[0]].map(t=>new Date(t.created_at).toLocaleDateString("en-NG",{day:"numeric",month:"short",year:"numeric",timeZone:"Africa/Lagos"})).join(" – ")} · WAT</span>}
                 </CardDescription>
               </div>
-              <Button variant="outline" size="sm" onClick={fetchWalletData}>
+              <Button variant="outline" size="sm" onClick={()=>fetchWalletData(page,reference)}>
                 <RefreshCw className="h-4 w-4 mr-1" />
                 Refresh
               </Button>
             </div>
           </CardHeader>
           <CardContent>
+            <form className="mb-4 flex flex-wrap gap-2" onSubmit={e=>{e.preventDefault();fetchWalletData(1,query.trim())}}>
+              <input aria-label="Transaction reference" className="min-w-0 flex-1 rounded-lg border px-3 text-sm" placeholder="Exact transaction reference" maxLength={150} value={query} onChange={e=>setQuery(e.target.value)}/>
+              <Button disabled={updating}>Search</Button>
+              {reference && <Button type="button" variant="outline" onClick={()=>fetchWalletData()}>Clear</Button>}
+            </form>
             {transactions.length > 0 ? (
               <div className="space-y-3">
                 {transactions.map((tx) => (
@@ -477,12 +492,17 @@ export default function MemberWalletPage() {
             ) : (
               <div className="text-center py-12">
                 <History className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-                <h3 className="text-lg font-medium">No transactions yet</h3>
+                <h3 className="text-lg font-medium">{reference?"No matching reference":page>1?"No older entries":"No transactions yet"}</h3>
                 <p className="text-sm text-muted-foreground mb-4">
-                  Fund your wallet or apply for a loan to see transactions here
+                  {reference?"Check the full reference, including capital letters.":"Refresh to see recent activity."}
                 </p>
               </div>
             )}
+            <div className="mt-4 flex justify-between" aria-live="polite">
+              <div>{page>1 && <Button variant="outline" disabled={updating} onClick={()=>fetchWalletData(page-1,reference)}>Newer</Button>}</div>
+              {updating && "Updating…"}
+              {more && <Button variant="outline" disabled={updating} onClick={()=>fetchWalletData(page+1,reference)}>Older</Button>}
+            </div>
           </CardContent>
         </Card>
       </main>

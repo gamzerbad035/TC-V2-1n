@@ -1,3 +1,4 @@
+import {staffSubscriptionActive} from "@/lib/staff-permissions"
 import { Suspense } from "react";
 import { AppLoading } from "@/components/shared/page-loading";
 import { BackToTop } from "@/components/shared/back-to-top";
@@ -86,7 +87,7 @@ export default async function RootLayout({
               ? {
                   name: tenant.name,
                   cooperativeId: tenant.cooperative_id,
-                  registrationId: tenant.member_registration_id,
+                  registrationId: tenant.member_registration_id,advanced:staffSubscriptionActive(tenant),
                 }
               : undefined
           }

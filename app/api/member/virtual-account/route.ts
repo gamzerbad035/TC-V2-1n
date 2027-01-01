@@ -1,3 +1,4 @@
+import { depositRequest } from "@/lib/deposit-request";
 import { randomUUID } from "node:crypto";
 import { getMemberSession } from "@/lib/member-auth";
 import { hasSameRequestOrigin } from "@/lib/request-origin";
@@ -41,16 +42,22 @@ async function handle(req: Request) {
   const hash = keyFingerprint(key);
   const row = await db
     .from("member_deposit_accounts")
-    .select("account_name,account_number,bank_name")
+    .select(
+      "account_name,account_number,bank_name,request_stage,lease_until,result_at,consent_at",
+    )
     .eq("organization_id", org)
     .eq("member_id", id)
     .eq("key_fingerprint", hash)
     .maybeSingle();
   if (row.error)
     return reject("Account details unavailable. Refresh your wallet.", 503);
-  if (row.data?.account_number) return reply({ account: row.data });
+  if (row.data?.account_number) {
+    const { account_number, account_name, bank_name } = row.data;
+    return reply({ account: { account_number, account_name, bank_name } });
+  }
+  const request = row.data ? depositRequest(row.data) : null;
   if (req.method === "GET") {
-    if (!available) return reply({ available: false });
+    if (!available) return reply({ available: false, request });
     const identity = await db.rpc("member_identity_current", {
       p_org: org,
       p_member: id,
@@ -60,7 +67,7 @@ async function handle(req: Request) {
         "Could not refresh identity status. Retry in a moment.",
         503,
       );
-    return reply({ available, verified: identity.data === true });
+    return reply({ available, request, verified: identity.data === true });
   }
   if (
     !req.headers.get("origin") ||
@@ -186,12 +193,25 @@ async function handle(req: Request) {
     await save({
       ...account,
       provider_account_id: String(d.id),
+      request_stage: null,
+      result_at: new Date().toISOString(),
       lease: null,
       lease_until: null,
     });
     return reply({ account });
   } catch (cause) {
-    await save({ lease: null, lease_until: null }).catch(() => {});
+    const category =
+      stage === "issue" &&
+      cause instanceof Error &&
+      cause.message.startsWith("Paystack requires customer validation")
+        ? "validation"
+        : stage;
+    await save({
+      lease: null,
+      lease_until: null,
+      request_stage: category,
+      result_at: new Date().toISOString(),
+    }).catch(() => {});
     const message = {
       customer:
         "Paystack could not confirm your customer profile. Ask your cooperative to check the payment connection and your registered details.",

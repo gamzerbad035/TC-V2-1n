@@ -81,7 +81,7 @@ export default function MemberApplicationsPage() {
 
   if (!member)
     return (
-      <main role="alert" className="mx-auto max-w-md p-8">
+      <div className="min-h-screen bg-slate-50"><MemberNav member={null}/><main role="alert" className="mx-auto max-w-md p-8">
         <h1 className="text-xl font-semibold">
           Applications could not be loaded
         </h1>
@@ -89,7 +89,7 @@ export default function MemberApplicationsPage() {
         <button className="mt-4 underline" onClick={fetchData}>
           Try again
         </button>
-      </main>
+      </main></div>
     );
 
   const pendingApps = applications.filter((a) => a.status === "pending");

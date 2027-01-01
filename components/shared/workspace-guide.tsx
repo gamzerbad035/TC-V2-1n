@@ -19,7 +19,7 @@ import {
 import { Button } from "@/components/ui/button";
 import Link from "@/components/shared/navigation-link";
 
-type Step = [string, string, string, typeof Compass];
+type Step = [string, string, string, typeof Compass, "advanced"?];
 const cooperative: Step[] = [
   ["Set up your cooperative",
     "Check the registered name and portal address. Update notification contacts under Contact. Ask Account support for corrections to protected details. Review Security before inviting anyone.",
@@ -30,6 +30,10 @@ const cooperative: Step[] = [
   ["Test and enable deposits",
     "For a new Paystack connection, use matching keys and enable checkout. Copy the webhook URL into the same merchant’s dashboard. Test keys switch all wallets to simulation. For the other providers, test in Sandbox, then save and enable Live separately.",
     "/settings?tab=payment", Wallet],
+  ["Invite members","Copy your registration link and send it to prospective members. An invitation never grants automatic approval.","/invitations",Users],
+  ["Approve membership","Check the application and contact details, then open the member profile to approve or reject.","/membership-approvals",Users],
+  ["Review KYC","Review identity evidence separately from the membership decision. Check a member profile for a completed decision.","/identity-reviews",Users],
+  ["Follow up on deposit numbers","Check unresolved requests against Paystack before advising a retry. A member should only use a confirmed personal number.","/deposit-requests",Wallet],
   ["Register or import members",
     "Share your registration link or add members directly. For a batch, use the import template. Leave member IDs out so the system generates them. Check the preview for duplicates and review membership status before sharing access.",
     "/members", Users],
@@ -50,16 +54,16 @@ const cooperative: Step[] = [
     "/member-savings", PiggyBank],
   ["Set loan rules and review applications",
     "Review Policies under Settings, then open Lending rules. Set the eligible amount, term and cost. Review savings, identity requirements and guarantors before following the approval stages. Confirm funding separately and track the agreed schedule.",
-    "/loans", Landmark],
+    "/loans", Landmark,"advanced"],
   ["Track repayments",
     "Open the loan to review balances, instalments and arrears. Match repayments to the correct loan. Use automatic deductions only with recorded authorisation and an agreed schedule. Investigate a missing entry before repeating it.",
     "/loans", Landmark],
   ["Manage shares and contributions",
-    "Record paid shares against the right member. Review compulsory contributions by period. Check consent and reconcile payroll receipts before posting deductions. Review welfare claims against available funds.",
+    "Record paid shares against the right member. Review compulsory contributions by period. On Standard or Premium, reconcile approved payroll and review welfare claims.",
     "/operations", Landmark],
   ["Prepare dividends and an AGM",
     "Reconcile the accounts and review the proposed surplus allocation. Confirm eligible members and the voting window before opening the meeting. Check attendance, close voting and review the result before acting on a resolution.",
-    "/operations", Landmark],
+    "/operations", Landmark,"advanced"],
   ["Handle requests and messages",
     "Use Member services for requests. Review the member’s details before recording a decision. Check Inbox for notices, Member conversations for direct enquiries and Account support for platform issues.",
     "/applications", Users],
@@ -103,16 +107,16 @@ const member: Step[] = [
     "/member/savings", PiggyBank],
   ["Apply for a loan",
     "Review eligibility, interest, fees, total repayment and instalment dates. Complete any identity and guarantor steps. Submit once and follow the decision. Check your wallet after disbursement.",
-    "/member/loans", Landmark],
+    "/member/loans", Landmark,"advanced"],
   ["Repay a loan",
     "Open the active loan and check the next amount due. Review scheduled deductions before paying manually. Funding your wallet alone is a deposit. Confirm the repayment against your loan balance.",
     "/member/loans", Landmark],
-  ["Review shares, payroll and welfare",
-    "Check shares and contributions by period. Review the amount and month before authorising payroll. Follow welfare requests here and report discrepancies to your cooperative.",
+  ["Review shares and contributions",
+    "Check shares and contributions by period. On Standard or Premium, review payroll consent and follow welfare requests.",
     "/member/operations", Users],
   ["Participate in an AGM",
     "Open the meeting, check in if eligible and read the motion. Review your choice before submitting a vote during the voting window. Check the published decision when available.",
-    "/member/operations", Users],
+    "/member/operations", Users,"advanced"],
   ["Use cooperative services",
     "Review an offer and its terms before applying. Follow your request in Applications. Check My loans for loan decisions and repayment schedules.",
     "/member/services", Compass],
@@ -122,6 +126,11 @@ const member: Step[] = [
 ];
 const plus = new Set(["/reports", "/staff", "/staff-monitoring", "/broadcasts", "/sms"]);
 const tips: Record<string, [string, string, string]> = {
+  "/invitations":["Invite members","Share your registration link and check new applications.","/membership-approvals"],
+  "/membership-approvals":["Membership approvals","Approve or reject applications before identity review.","/members"],
+  "/identity-reviews":["Identity reviews","Review each submission against the member record.","/members"],
+  "/deposit-requests":["Deposit requests","Review incomplete requests and confirm the connected merchant.","/settings?tab=payment"],
+  "/monthly-summary":["Monthly summary","Compare posted activity for a calendar month.","/deposits"],
   "/premium": ["Premium tools", "Review branches and membership assignments before running a branch report.", "/members"],
   "/members": [
     "Members",
@@ -286,12 +295,14 @@ export function WorkspaceGuide({
   home,
   path,
   paid,
+  basic,
   premium,
 }: {
   role: "member" | "cooperative";
   account?: string;
   home: boolean;
   path: string;
+  basic?:boolean;
   paid?: boolean;
   premium?: boolean;
 }) {
@@ -320,8 +331,9 @@ export function WorkspaceGuide({
         .join("/")
     ];
   const allowed = (url: string) => (!plus.has(url) || paid) && (url !== "/premium" || premium);
-  const steps = role === "member" ? member : cooperative.filter(([, , url]) => allowed(url));
-  const pages: Step[] = !home && tip && allowed(tip[2]) ? [[...tip, Compass], ...steps] : steps;
+  const steps = (role==="member"?member:cooperative).filter(([, ,url,,tier])=>allowed(url)&&(tier!=="advanced"||paid))
+  if(basic&&role==="cooperative")steps.push(["Monthly financial summary","Choose a month to see completed deposits, loan repayments and savings activity.","/monthly-summary",ChartColumn])
+  const pages: Step[] = !home && tip && (paid||!["/operations","/member/operations"].includes(route)) && allowed(tip[2]) ? [[...tip, Compass], ...steps] : steps;
   const index = step < pages.length ? step : 0;
   const [title, body, target, Icon] = pages[index];
   const topic = target.split(/[?#]/)[0];

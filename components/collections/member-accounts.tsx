@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import Link from "@/components/shared/navigation-link";
 
 type Status = {
+  request?: { state: string; message: string; at?: string } | null;
   available?: boolean;
   enabled?: boolean;
   revision?: string;
@@ -39,13 +40,15 @@ export function MemberAccounts({
           const d = await r.json();
           if (!signal.aborted) {
             set(d);
-            if (d.account || !d.available || !data) say("");
+            if (d.account || d.request || !d.available) say("");
           }
         })
         .catch(() => {
           if (!signal.aborted) {
-            if (!owner) set({available:false});
-            say("Could not check deposit numbers. Refresh the wallet before making a bank transfer.");
+            if (!owner) set({ available: false });
+            say(
+              "Could not check deposit numbers. Refresh the wallet before making a bank transfer.",
+            );
           }
         });
     };
@@ -71,7 +74,10 @@ export function MemberAccounts({
         ),
       });
       const d = await r.json();
-      if (!r.ok) throw Error(d.error || "Refresh to check account status.");
+      if (!r.ok) {
+        if (!owner) set(undefined);
+        throw Error(d.error || "Refresh to check account status.");
+      }
       set({ ...data, ...d });
       check(false);
       onSaved?.();
@@ -91,7 +97,10 @@ export function MemberAccounts({
       wait(false);
     }
   }
-  if (!message && (!data || (!owner && !data.account && !data.available)))
+  if (
+    !message &&
+    (!data || (!owner && !data.account && !data.request && !data.available))
+  )
     return null;
   const account = data?.account;
   return (
@@ -100,6 +109,26 @@ export function MemberAccounts({
         <Landmark size={19} />
         {owner ? "Individual member accounts" : "Your personal deposit number"}
       </h2>
+      {!owner && data?.request && !account && (
+        <div
+          role="status"
+          className="rounded-xl bg-amber-50 p-3 text-amber-950"
+        >
+          <strong>{data.request.state}</strong>{" "}
+          {data.request.at && new Date(data.request.at).toLocaleString("en-NG")}
+          <p>{data.request.message}</p>
+          <Link href="/member/live-support" className="underline">
+            Contact your cooperative
+          </Link>
+          <Button
+            variant="ghost"
+            disabled={busy}
+            onClick={() => set(undefined)}
+          >
+            Refresh status
+          </Button>
+        </div>
+      )}
       {data &&
         (account ? (
           <>
@@ -159,6 +188,12 @@ export function MemberAccounts({
                 </label>
               )
             )}
+            <Link
+              className="block font-medium text-blue-700 underline"
+              href="/auth/cooperative/deposit-requests"
+            >
+              View member deposit requests
+            </Link>
             {data.enabled && (
               <p>
                 Pausing new requests leaves issued numbers and verified payments
@@ -179,7 +214,8 @@ export function MemberAccounts({
               </Button>
             )}
           </>
-        ) : !data.verified ? (
+        ) : !data.available ||
+          data.request?.state === "Processing" ? null : !data.verified ? (
           <p>
             Check{" "}
             <Link className="text-blue-700 underline" href="/member/profile">

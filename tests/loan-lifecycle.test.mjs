@@ -40,6 +40,7 @@ test("loan life cycle, agreement, collection safety, recovery and clearance", as
   await db.exec(read("scripts/ninja_member_identity.sql"));
   await db.exec(read("scripts/remote_identity_and_member_accounts.sql"));
   await db.exec(read("scripts/member_removal.sql"));
+  await db.exec(read("scripts/member_followup.sql"));
   const ids = Array.from({ length: 12 }, () => crypto.randomUUID());
   const [
     org,

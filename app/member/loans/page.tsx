@@ -100,7 +100,7 @@ export default function MemberLoansPage() {
 
   if (!member)
     return (
-      <main className="mx-auto max-w-md p-8">
+      <div className="min-h-screen bg-slate-50"><MemberNav member={null}/><main className="mx-auto max-w-md p-8">
         <h1 className="text-xl font-semibold">Loans could not be loaded</h1>
         <p className="mt-3 text-sm text-slate-500">
           {error || "Refresh your account information to continue."}
@@ -108,7 +108,7 @@ export default function MemberLoansPage() {
         <Button onClick={fetchData} className="mt-4">
           Try again
         </Button>
-      </main>
+      </main></div>
     );
 
   return (

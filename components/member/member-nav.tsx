@@ -70,6 +70,7 @@ export function MemberNav({
   member: any;
   organization?: any;
 }) {
+  const portal=useCooperativePortal()
   const path = useApplicationPathname();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -80,7 +81,7 @@ export function MemberNav({
     [member?.first_name, member?.last_name].filter(Boolean).join(" ") ||
     "Member";
   const cooperative =
-    organization?.name || member?.organizations?.name || "Your cooperative";
+    organization?.name || member?.organizations?.name || portal?.name || "Your cooperative";
   async function signOut() {
     if (!(await confirmSignOut())) return;
     setBusy(true);
@@ -185,7 +186,7 @@ export function MemberNav({
           </div>
           <div className="flex items-center gap-1">
             <WorkspaceGuide
-              role="member"
+              role="member" paid={portal?.advanced===true}
               path={path}
               account={member?.member_id}
               home={path === "/member/dashboard"}

@@ -202,7 +202,7 @@ test("member dashboard and wallet API use the same scoped balance and selected t
     "@/lib/cooperative-wallet-snapshot": `export async function memberWalletSnapshot(org,member){const s=globalThis.__memberSnapshot;s.scope.push([org,member]);if(s.failed)throw Error('Unavailable');return {mode:s.mode,wallet:{id:'wallet',balance:s.balance,transactions:[{id:'entry',reference:'selected-ref',amount:5,transaction_type:'deposit',status:'completed',direction:'credit'}]}}}export const snapshotTransactions=w=>w.transactions.map(x=>({...x,reference_number:x.reference,metadata:{direction:x.direction}}));`,
     "@/lib/member-auth": `export async function getMemberSession(){return {memberId:'member-a',organizationId:'org-a'}}`,
     "@/lib/console/server": `export async function visibleAnnouncements(){return []}`,
-    "@/lib/supabase/server": `export function createAdminClient(){return {rpc:async()=>({data:{personal_savings:0,programme_savings:0},error:null}),from(table){const data=table==='members'?{id:'member-a',organization_id:'org-a',full_name:'Member'}:table==='organizations'?{id:'org-a',name:'Cooperative'}:table==='paystack_settings'?{is_enabled:true,managed_by_platform:true}:[];const q={select:()=>q,eq:()=>q,in:()=>q,order:()=>q,limit:()=>q,single:async()=>({data,error:null}),maybeSingle:async()=>({data,error:null}),then:resolve=>resolve({data,error:null})};return q}}}`,
+    "@/lib/supabase/server": `export function createAdminClient(){return {rpc:async(name)=>({data:name==="member_pending_deposits"?5000:{personal_savings:0,programme_savings:0},error:null}),from(table){const data=table==='members'?{id:'member-a',organization_id:'org-a',full_name:'Member'}:table==='organizations'?{id:'org-a',name:'Cooperative'}:table==='paystack_settings'?{is_enabled:true,managed_by_platform:true}:table==='transactions'?Array.from({length:21},(_,i)=>({status:i===20?'pending':'completed',reference_number:'ref'+i,amount:5000,transaction_type:'deposit'})):[];let rows=data;const q={select:()=>q,eq:(k,v)=>{if(k==='reference_number')rows=rows.filter(t=>t.reference_number===v);return q},in:()=>q,order:()=>q,range:(a,b)=>{rows=rows.slice(a,b+1);return q},limit:()=>q,single:async()=>({data,error:null}),maybeSingle:async()=>({data,error:null}),then:resolve=>resolve({data:rows,error:null})};return q}}}`,
     "next/server": `export const NextResponse={json:(b,o)=>Response.json(b,o)}`,
   };
   try {
@@ -215,7 +215,7 @@ test("member dashboard and wallet API use the same scoped balance and selected t
         mocks,
       );
     let d = await (await dashboard.GET()).json(),
-      w = await (await wallet.GET()).json();
+      w = await (await wallet.GET(new Request("https://example.test/api/member/wallet"))).json();
     assert.equal(d.wallet.balance, 567.89);
     assert.equal(w.wallet.balance, d.wallet.balance);
     assert.equal(d.transactions[0].reference_number, "selected-ref");
@@ -225,15 +225,25 @@ test("member dashboard and wallet API use the same scoped balance and selected t
     s.mode = "live";
     s.balance = 10;
     d = await (await dashboard.GET()).json();
-    w = await (await wallet.GET()).json();
+    w = await (await wallet.GET(new Request("https://example.test/api/member/wallet"))).json();
     assert.equal(d.wallet.balance, 10);
     assert.equal(w.wallet.balance, 10);
+    assert.equal(w.transactions.length,20);
+    assert.equal(w.hasMore,true);
+    assert.equal(w.pendingBalance,5000);
+    for(const suffix of ["?page=2","?reference=ref20"]){
+      const page=await (await wallet.GET(new Request("https://example.test/api/member/wallet"+suffix))).json();
+      assert.equal(page.transactions.length,1);
+      assert.equal(page.transactions[0].status,"pending");
+      assert.equal(page.hasMore,false);
+      assert.equal(page.pendingBalance,5000);
+    }
     s.failed = true;
     d = await (await dashboard.GET()).json();
     assert.equal(d.wallet, null);
     assert.equal(d.sections.wallet, false);
     assert.equal(d.partialError, true);
-    assert.equal((await wallet.GET()).status, 500);
+    assert.equal((await wallet.GET(new Request("https://example.test/api/member/wallet"))).status, 500);
   } finally {
     delete globalThis.__memberSnapshot;
   }

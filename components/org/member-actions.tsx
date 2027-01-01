@@ -29,6 +29,7 @@ const decisions = {
     "This activates the membership and may send an approval notification.",
   ],
   reject: ["Reject", "This will mark the application as rejected."],
+  reactivate:["Reactivate","Restore member sign-in. Previous sessions remain closed. The member may need to verify their identity again."],
   suspend: ["Suspend", "This will block account access until reactivation."],
   archive: [
     "Archive",
@@ -59,9 +60,11 @@ export function MemberActions({
     [refreshing, transition] = useTransition();
   const [error, setError] = useState("");
   const disabled = busy || refreshing;
+  const [reason,setReason]=useState("")
+  const changeAccess=action==="suspend"||action==="reactivate"
   function ask(next: Decision | null) {
     setError("");
-    select(next);
+    setReason("");select(next);
   }
   async function confirm() {
     if (!action || disabled) return;
@@ -74,7 +77,7 @@ export function MemberActions({
         {
           method: remove ? "DELETE" : "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ organizationId, ...(remove ? {archive:action==="archive"} : {}) }),
+          body: JSON.stringify({ organizationId,...(changeAccess?{reason:reason.trim()}:{}), ...(remove ? {archive:action==="archive"} : {}) }),
         },
       );
       const data = await response.json();
@@ -113,6 +116,11 @@ export function MemberActions({
           </Button>
         </div>
       )}
+      {status === "suspended" && (
+        <Button disabled={disabled} onClick={() => ask("reactivate")}>
+          Reactivate member
+        </Button>
+      )}
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button variant="outline" className="ml-auto" disabled={disabled}>
@@ -135,7 +143,8 @@ export function MemberActions({
             Send password reset
           </DropdownMenuItem>
           <DropdownMenuSeparator />
-          {status !== "suspended" && status !== "inactive" && (
+
+          {["active","approved"].includes(status) && (
             <DropdownMenuItem onSelect={() => ask("suspend")}>
               <UserX size={16} />
               Suspend member
@@ -173,6 +182,7 @@ export function MemberActions({
                 {decisions[action][1]}
               </AlertDialogDescription>
             </AlertDialogHeader>
+            {changeAccess && <label className="grid gap-2 text-sm">Reason for this change<textarea className="rounded-lg border p-3" maxLength={400} placeholder="Enter at least 5 characters. Omit sensitive details." value={reason} onChange={e=>setReason(e.target.value)}/></label>}
             {error && (
               <p role="alert" className="text-sm text-red-700">
                 {error}
@@ -181,8 +191,8 @@ export function MemberActions({
             <AlertDialogFooter>
               <AlertDialogCancel disabled={disabled}>Cancel</AlertDialogCancel>
               <Button
-                disabled={disabled}
-                variant={action === "approve" ? "default" : "destructive"}
+                disabled={disabled || (changeAccess && reason.trim().length<5)}
+                variant={action === "approve" || action==="reactivate" ? "default" : "destructive"}
                 onClick={confirm}
               >
                 {disabled ? "Saving…" : decisions[action][0]}

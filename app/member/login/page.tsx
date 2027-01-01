@@ -180,7 +180,7 @@ export default function MemberLoginPage() {
             </Label>
             <Input
               id="memberId"
-              placeholder="e.g., KABYTE583204"
+              placeholder="Enter your assigned member ID"
               value={formData.memberId}
               onChange={(e) =>
                 setFormData({ ...formData, memberId: e.target.value })
