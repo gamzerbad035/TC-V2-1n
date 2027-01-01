@@ -1,5 +1,5 @@
-import {NewMemberForm} from "./new-member-form"
-import {enrolment,blocked} from "@/lib/enrolment"
+import { NewMemberForm } from "./new-member-form";
+import { enrolment, blocked } from "@/lib/enrolment";
 import { redirect } from "next/navigation";
 import { staffOwner } from "@/lib/staff-owner";
 import { createAdminClient } from "@/lib/supabase/server";
@@ -23,8 +23,8 @@ const areas = {
     "Open a member’s full application to compare their information and photos. Approval records manual verification and activates membership.",
   ],
   "deposit-requests": [
-    "Deposit requests",
-    "Check unresolved requests against the connected Paystack dashboard before advising a member to retry. Never ask for a password, PIN or ID in chat.",
+    "Virtual account requests",
+    "Approved members generate personal account numbers in Wallet. Check the connected Paystack dashboard for requests that need attention.",
   ],
 };
 export async function MembershipDesk({
@@ -45,11 +45,25 @@ export async function MembershipDesk({
   const url = (n: number) =>
     base + "?page=" + n + (issued ? "&view=issued" : "");
   const style = "rounded-xl border bg-white p-5";
-  const action = "font-medium text-blue-700 hover:underline";
+  const action =
+    "inline-flex min-h-10 items-center justify-center rounded-xl border border-blue-200 bg-white px-4 py-2 text-sm font-medium text-blue-800 hover:bg-blue-50";
+  const active =
+    "inline-flex min-h-10 items-center rounded-xl bg-blue-700 px-4 py-2 text-sm font-medium text-white";
   async function content() {
     if (area === "identity-reviews") return <Identity owner />;
     if (area === "invitations") {
-      if(!(await enrolment(org))?.ready)return <div className={style}>{blocked} <Link className={action} href="/auth/cooperative/settings?tab=payment">Open payment setup →</Link></div>
+      if (!(await enrolment(org))?.ready)
+        return (
+          <div className={style}>
+            {blocked}{" "}
+            <Link
+              className={action}
+              href="/auth/cooperative/settings?tab=payment"
+            >
+              Open payment setup →
+            </Link>
+          </div>
+        );
       const { data, error } = await db
         .from("organizations")
         .select("name,cooperative_id,member_registration_id")
@@ -68,7 +82,7 @@ export async function MembershipDesk({
               cooperativeId={data.cooperative_id}
             />
           )}
-          {data?.member_registration_id&&<NewMemberForm org={org}/>}
+          {data?.member_registration_id && <NewMemberForm org={org} />}
           <div className="mt-5 flex flex-wrap gap-5">
             <Link
               className={action}
@@ -87,7 +101,7 @@ export async function MembershipDesk({
     const query = db
       .from("member_deposit_accounts")
       .select(
-        "id,member_id,consent_at,request_stage,result_at,lease_until,members!inner(member_id,full_name,organization_id)",
+        "id,member_id,customer_code,deposit_email,consent_at,request_stage,result_at,lease_until,members!inner(member_id,full_name,organization_id)",
       )
       .eq("organization_id", org)
       .eq("members.organization_id", org);
@@ -111,13 +125,18 @@ export async function MembershipDesk({
     return (
       <>
         {deposits && (
-          <div className="flex flex-wrap gap-4 text-sm">
-            <Link href={base} className={issued ? action : "font-bold"}>
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <Link
+              href={base}
+              aria-current={!issued ? "page" : undefined}
+              className={issued ? action : active}
+            >
               Unresolved
             </Link>
             <Link
               href={base + "?view=issued"}
-              className={!issued ? action : "font-bold"}
+              aria-current={issued ? "page" : undefined}
+              className={!issued ? action : active}
             >
               Issued
             </Link>
@@ -125,7 +144,7 @@ export async function MembershipDesk({
               href="/auth/cooperative/settings?tab=payment"
               className={action}
             >
-              Payment settings →
+              Payment settings
             </Link>
           </div>
         )}
@@ -153,19 +172,34 @@ export async function MembershipDesk({
             return (
               <article key={row.id} className={style}>
                 <div className="flex flex-wrap justify-between gap-3">
-                  <Link
-                    className={action}
-                    href={
-                      "/auth/cooperative/members/" +
-                      (deposits ? row.member_id : m.id) +
-                      "/profile"
-                    }
-                  >
-                    {m.full_name} · {m.member_id} →
-                  </Link>
-                  <span className="text-sm font-semibold">
-                    {progress?.state || "Pending review"}
-                  </span>
+                  <div>
+                    <h2 className="font-semibold text-blue-950">
+                      {m.full_name}
+                    </h2>
+                    <p className="text-xs text-slate-600">{m.member_id}</p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <span
+                      className={
+                        "rounded-full px-3 py-1 text-xs font-semibold " +
+                        (issued
+                          ? "bg-emerald-50 text-emerald-800"
+                          : "bg-amber-50 text-amber-900")
+                      }
+                    >
+                      {progress?.state || "Pending review"}
+                    </span>
+                    <Link
+                      className={action}
+                      href={
+                        "/auth/cooperative/members/" +
+                        (deposits ? row.member_id : m.id) +
+                        "/profile"
+                      }
+                    >
+                      {deposits ? "View member" : "Review application"}
+                    </Link>
+                  </div>
                 </div>
                 <p className="my-1 text-xs text-slate-500">
                   {new Date(progress?.at || row.created_at).toLocaleString(
@@ -175,7 +209,26 @@ export async function MembershipDesk({
                   WAT
                 </p>
                 {progress && (
-                  <p className="text-sm leading-6">{progress.message}</p>
+                  <p className="text-sm leading-6">
+                    {issued || progress.state === "Processing"
+                      ? progress.message
+                      : row.request_stage === "validation"
+                        ? "Paystack needs bank validation. Ask the member to follow the instructions in Wallet. Check the result in Paystack before advising a retry. Never collect a BVN by message."
+                        : row.request_stage === "ownership" &&
+                            !row.customer_code
+                          ? "Customer details could not be matched. Ask the member to verify a different deposit email in Wallet. Never reassign an existing account."
+                          : row.deposit_email && !row.request_stage
+                            ? "Deposit email verified. The member can select Generate Account Number in Wallet."
+                            : progress.message
+                                .replace(
+                                  "Ask the cooperative to confirm",
+                                  "Confirm",
+                                )
+                                .replace(
+                                  "Ask the cooperative to check",
+                                  "Check",
+                                )}
+                  </p>
                 )}
               </article>
             );

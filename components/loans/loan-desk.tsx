@@ -403,7 +403,7 @@ export function LoanDesk({
             )}
             <Link
               href="/auth/cooperative/reports"
-              className="inline-flex items-center gap-1"
+              className="inline-flex items-center gap-2 rounded-xl border bg-white px-4 py-2 text-sm font-medium text-blue-800 hover:bg-blue-50"
             >
               Reports
               <ArrowUpRight className="size-4" />
@@ -433,7 +433,7 @@ export function LoanDesk({
           </Link>
         </div>
       )}
-      {owner ? <Identity owner /> : <details className="rounded-2xl border bg-white p-4" open={intake==="open" || data.guarantees.length>0}><summary className="cursor-pointer text-sm font-semibold">Member verification · {identityReady?"Verified":"Check status or verify"}</summary><div className="mt-3"><Identity onReady={setIdentityReady} /></div></details>}
+    {!owner && <Identity summary onReady={setIdentityReady} />}
       {data.guarantees.length > 0 && (
         <section className="space-y-3 rounded-2xl border border-blue-200 bg-blue-50 p-4">
           <h2 className="flex items-center gap-2 font-semibold">
@@ -1129,7 +1129,7 @@ function LoanPanel({
                   <Input
                     className="mt-2 max-w-xs"
                     type="number"
-                    step="0.01"
+                    step="0.01" placeholder="Amount in naira, e.g. 5000"
                     value={amount}
                     onChange={(e) => setAmount(e.target.value)}
                   />
@@ -1289,7 +1289,7 @@ function LoanPanel({
                       Shift unpaid dates by months (1–12)
                       <Input
                         className="mt-1 max-w-32"
-                        value={months}
+                        value={months} placeholder="1 to 12"
                         onChange={(e) => setMonths(e.target.value)}
                         type="number"
                         min={1}

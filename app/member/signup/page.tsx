@@ -3,7 +3,7 @@ import { Suspense, useState, useEffect, useRef } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "@/components/shared/navigation-link";
 import { useCooperativePortal } from "@/components/auth/portal-host";
-import { useTurnstile } from "@/components/auth/turnstile";
+import { ContactCheck } from "@/components/member/contact-check";
 import { applicationForm } from "@/lib/membership-form";
 import { validPassword } from "@/lib/auth-input";
 import { Button } from "@/components/ui/button";
@@ -14,7 +14,7 @@ const sections = [
   "Work and bank",
   "Next of kin",
   "Credentials",
-  "Review",
+  "Review and verify",
 ];
 const labels: Record<string, string> = {
   password: "Password",
@@ -40,13 +40,8 @@ const labels: Record<string, string> = {
 const photos = [
   [
     "portrait",
-    "Passport photograph",
-    "A recent headshot for your profile icon.",
-  ],
-  [
-    "selfie",
-    "Current selfie",
-    "Take a fresh photo of your face in good light.",
+    "Passport photograph or selfie",
+    "Use a clear, recent photo of your face. This will also be your profile picture.",
   ],
   [
     "document",
@@ -59,22 +54,61 @@ const field =
 const frame =
   "mx-auto max-w-3xl rounded-2xl border bg-white p-5 shadow-sm sm:p-8";
 type Bank = { code: string; name: string };
-function Verify({ busy }: { busy: boolean }) {
-  const bot = useTurnstile("signup");
-  return (
-    <>
-      {bot.field}
-      <input type="hidden" name="turnstileToken" value={bot.token || ""} />
-      <Button
-        className="h-11 rounded-xl"
-        disabled={busy || !bot.ready}
-        type="submit"
-      >
-        {busy ? "Submitting…" : "Submit application"}
-      </Button>
-    </>
-  );
-}
+const hints: Record<string, string> = {
+  firstName: "As shown on your ID",
+  lastName: "Surname on your ID",
+  email: "name@example.com",
+  phone: "08012345678",
+  date_of_birth: "Use the date on your photo ID",
+  address: "House number, street, area and city",
+  password: "Create a secure password",
+  confirm: "Repeat your password",
+  employer: "Business name, self-employed or not applicable",
+  monthly_income: "Exact amount before deductions, e.g. 150000",
+  bank_name: "Name of financial institution",
+  bank_code: "Bank code, e.g. 044",
+  bank_account_name: "Full name as shown by your bank",
+  bank_account_number: "10-digit personal bank account",
+  next_of_kin_name: "First name and surname",
+  next_of_kin_phone: "08012345678",
+  bvn: "11 digits, without spaces",
+};
+const occupations = {
+  Employment: [
+    "Civil servant",
+    "Private sector employee",
+    "Teacher or lecturer",
+    "Health professional",
+    "Uniformed services",
+  ],
+  "Business and trade": [
+    "Self-employed",
+    "Business owner",
+    "Trader",
+    "Artisan",
+    "Farmer",
+    "Freelancer or consultant",
+  ],
+  "Other circumstances": [
+    "Student",
+    "Retired",
+    "Homemaker",
+    "Not employed",
+    "Other",
+  ],
+};
+const relationships = [
+  "Spouse",
+  "Parent",
+  "Brother",
+  "Sister",
+  "Child",
+  "Guardian",
+  "Other relative",
+  "Other",
+];
+const secondary =
+  "inline-flex min-h-10 items-center justify-center rounded-xl border border-slate-300 bg-white px-4 text-sm font-medium text-blue-800 hover:bg-slate-50";
 function Application() {
   const q = useSearchParams(),
     portal = useCooperativePortal();
@@ -90,7 +124,6 @@ function Application() {
   const [org, setOrg] = useState<{
       id: string;
       name: string;
-      collectBvn: boolean;
     }>(),
     [banks, setBanks] = useState<Bank[]>([]),
     [loading, load] = useState(true),
@@ -142,9 +175,13 @@ function Application() {
     return () => ctrl.abort();
   }, [code, retry]);
   const [bank, choose] = useState("");
-  const [captcha, reset] = useState(0);
+  const [captcha, reset] = useState(0),
+    [proof, verify] = useState(""),
+    [occupation, selectOccupation] = useState(""),
+    [relationship, selectRelationship] = useState("");
   function change(n: number) {
     warn("");
+    verify("");
     go(n);
     window.scrollTo({ top: 0, behavior: "instant" });
   }
@@ -157,6 +194,7 @@ function Application() {
       <label key={name} className="block min-w-0 text-sm font-medium">
         {labels[name] || name}
         <input
+          placeholder={hints[name]}
           name={name}
           required
           className={field}
@@ -165,6 +203,11 @@ function Application() {
           maxLength={120}
           {...options}
         />
+        {name === "date_of_birth" && (
+          <span className="text-xs font-normal text-slate-500">
+            {hints[name]}
+          </span>
+        )}
       </label>
     );
   }
@@ -220,6 +263,8 @@ function Application() {
       change(stage + 1);
       return;
     }
+    if (!proof) return warn("Verify your email and phone before submitting.");
+    f.set("contactProof", proof);
     f.set("organizationId", org.id);
     f.set("registrationId", code);
     f.delete("confirm");
@@ -230,6 +275,10 @@ function Application() {
         body: f,
       });
       const d = await res.json();
+      if (res.status === 410) {
+        verify("");
+        reset((x) => x + 1);
+      }
       if (!res.ok)
         throw Error(d.error || "Check the application and try again.");
       done(d);
@@ -237,9 +286,10 @@ function Application() {
       form.current?.reset();
     } catch (e) {
       warn(
-        e instanceof Error ? e.message : "Check your email before retrying.",
+        e instanceof Error
+          ? e.message
+          : "Check your connection before retrying.",
       );
-      reset((x) => x + 1);
     } finally {
       wait(false);
     }
@@ -263,7 +313,9 @@ function Application() {
           {error}
         </p>
         <Button onClick={() => inc((x) => x + 1)}>Check again</Button>{" "}
-        <Link href="/member/login">Member sign-in</Link>
+        <Link className={secondary} href="/member/login">
+          Member sign-in
+        </Link>
       </div>
     );
   if (created)
@@ -275,13 +327,10 @@ function Application() {
           Member ID · <strong>{created.memberId}</strong>
         </p>
         <p>
-          {created.verificationEmailSent
-            ? "Verify your email using the link we sent."
-            : "Request a fresh verification link at member sign-in."}{" "}
-          {org.name} will review your form and credentials before activating
-          your account.
+          Email and phone verified. Keep your member ID for sign-in. {org.name}{" "}
+          will review your form and credentials before activating your account.
         </p>
-        <Link className="mt-5 inline-block text-blue-700" href="/member/login">
+        <Link className={secondary + " mt-5"} href="/member/login">
           Continue to member sign-in →
         </Link>
       </section>
@@ -335,15 +384,47 @@ function Application() {
       </fieldset>
       <fieldset hidden={stage !== 1}>
         <div className="grid gap-4 sm:grid-cols-2">
-          {input("occupation")}
+          <label className="text-sm font-medium">
+            Occupation
+            <select
+              className={field}
+              name={occupation === "Other" ? undefined : "occupation"}
+              value={occupation}
+              onChange={(e) => selectOccupation(e.target.value)}
+              required
+            >
+              <option value="">Choose your occupation</option>
+              {Object.entries(occupations).map(([group, items]) => (
+                <optgroup key={group} label={group}>
+                  {items.map((item) => (
+                    <option key={item}>{item}</option>
+                  ))}
+                </optgroup>
+              ))}
+            </select>
+          </label>
+          {occupation === "Other" &&
+            input("occupation", "text", {
+              placeholder: "Describe your occupation",
+            })}
           {input("employer", "text", {
             placeholder: "Company, self-employed or not employed",
           })}
           {input("monthly_income", "number", {
             min: 0,
             step: "0.01",
-            placeholder: "Enter 0 if none",
+            list: "monthly-income",
+            placeholder: "Enter your income or 0 if none",
           })}
+          <datalist id="monthly-income">
+            {[0, 50000, 100000, 150000, 200000, 300000, 500000, 1000000].map(
+              (n) => (
+                <option key={n} value={n}>
+                  ₦{n.toLocaleString("en-NG")}
+                </option>
+              ),
+            )}
+          </datalist>
           <label className="text-sm font-medium">
             Bank
             <select
@@ -378,10 +459,10 @@ function Application() {
           {input("bank_account_name")}
         </div>
         <p className="my-4 text-sm text-slate-600">
-          Use your personal bank details. A wallet deposit number is issued
-          separately after approval where available.
+          Use your personal bank details here. After approval, open Wallet to
+          generate a separate virtual account if your cooperative offers one.
         </p>
-        {org.collectBvn && (
+        {
           <div className="space-y-3 rounded-xl bg-blue-50 p-4 text-sm">
             {input("bvn", "password", {
               pattern: "[0-9]{11}",
@@ -403,18 +484,40 @@ function Application() {
               removed on rejection.
             </label>
           </div>
-        )}
+        }
       </fieldset>
       <fieldset hidden={stage !== 2}>
         <div className="grid gap-4 sm:grid-cols-2">
           {input("next_of_kin_name")}
           {input("next_of_kin_phone", "tel", phone)}
-          {input("next_of_kin_relationship")}
+          <label className="text-sm font-medium">
+            Relationship
+            <select
+              required
+              className={field}
+              name={
+                relationship === "Other"
+                  ? undefined
+                  : "next_of_kin_relationship"
+              }
+              value={relationship}
+              onChange={(e) => selectRelationship(e.target.value)}
+            >
+              <option value="">Select your relationship</option>
+              {relationships.map((value) => (
+                <option key={value}>{value}</option>
+              ))}
+            </select>
+          </label>
+          {relationship === "Other" &&
+            input("next_of_kin_relationship", "text", {
+              placeholder: "How are you related?",
+            })}
         </div>
       </fieldset>
       <fieldset hidden={stage !== 3}>
         <p className="mb-4 text-sm">
-          Upload three different images in JPEG, PNG or WebP. Minimum 240 pixels
+          Upload two different images in JPEG, PNG or WebP. Minimum 240 pixels
           per side, up to 2 MB each and 4 MB combined.
         </p>
         {photos.map(([key, title, hint]) => (
@@ -425,9 +528,8 @@ function Application() {
               name={key}
               required
               type="file"
-              capture={key === "selfie" ? "user" : undefined}
               accept="image/jpeg,image/png,image/webp"
-              className="mt-3 block w-full min-w-0"
+              className="mt-3 block w-full min-w-0 text-xs file:mr-3 file:cursor-pointer file:rounded-lg file:border-0 file:bg-blue-50 file:px-4 file:py-3 file:font-semibold file:text-blue-800"
               onChange={(e) => {
                 if (key === "portrait")
                   setPreview(
@@ -461,14 +563,28 @@ function Application() {
                 .map(([k, v]) => (
                   <div key={k}>
                     <dt className="text-slate-500">{labels[k] || "Bank"}</dt>
-                    <dd className="break-words font-medium">{v}</dd>
+                    <dd className="break-words font-medium">
+                      {k === "monthly_income"
+                        ? new Intl.NumberFormat("en-NG", {
+                            style: "currency",
+                            currency: "NGN",
+                          }).format(Number(v))
+                        : v}
+                    </dd>
                   </div>
                 ))}
             </dl>
             <p className="mb-3 text-sm">
-              Passport photograph, selfie and ID attached.{" "}
-              {org.collectBvn ? "BVN supplied." : ""}
+              Profile photograph and ID attached. BVN supplied.
             </p>
+            <ContactCheck
+              key={captcha}
+              org={org.id}
+              email={summary.email}
+              phone={summary.phone}
+              registration={code}
+              onVerified={verify}
+            />
             <label className="flex items-start gap-3 text-sm leading-6">
               <input
                 type="checkbox"
@@ -479,8 +595,8 @@ function Application() {
               />
               I confirm these details are correct and consent to manual review
               by {org.name}. My profile photograph stays with my membership. My
-              selfie and ID photos are removed after the decision. I understand
-              submitted fields are locked.
+              ID photo is removed after the decision. I understand submitted
+              fields are locked.
             </label>
           </>
         )}
@@ -504,12 +620,14 @@ function Application() {
             Back
           </Button>
         ) : (
-          <Link href="/member/login" className="text-sm text-blue-700">
+          <Link href="/member/login" className={secondary}>
             Member sign-in
           </Link>
         )}
         {stage === 4 ? (
-          <Verify key={captcha} busy={busy} />
+          <Button type="submit" disabled={busy || !proof}>
+            {busy ? "Submitting…" : "Submit application"}
+          </Button>
         ) : (
           <Button type="submit">
             {stage === 3 ? "Review application" : "Continue →"}
@@ -518,8 +636,8 @@ function Application() {
       </div>
       <p className="mt-5 flex gap-2 text-xs text-slate-500">
         <ShieldCheck size={16} />
-        Your cooperative will review the application after you verify your
-        email.
+        Verify your email and phone in the final step. Your cooperative will
+        review your completed application.
       </p>
     </form>
   );

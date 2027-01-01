@@ -401,7 +401,7 @@ export function Identity({
           </p>
         ) : summary ? (
           <Link
-            className="font-medium text-blue-700 underline"
+            className="inline-flex items-center gap-2 rounded-xl border bg-white px-4 py-2 text-sm font-medium text-blue-800 hover:bg-blue-50"
             href="/member/profile"
           >
             {next} in My profile

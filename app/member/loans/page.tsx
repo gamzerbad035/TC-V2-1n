@@ -125,7 +125,7 @@ export default function MemberLoansPage() {
               Check decisions, payment dates and outstanding balances.
             </p>
             <WorkspaceLink
-              className="mt-2 inline-flex text-sm font-medium text-blue-700"
+              className="mr-2 mt-3 inline-flex items-center gap-2 rounded-xl border bg-white px-4 py-2 text-sm font-medium text-blue-800 hover:bg-blue-50"
               href="/member/wallet"
             >
               Check wallet balance →

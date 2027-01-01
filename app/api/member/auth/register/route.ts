@@ -3,8 +3,8 @@ import { photo } from "@/lib/credential-photo";
 import { applicationForm } from "@/lib/membership-form";
 import { hasSameRequestOrigin } from "@/lib/request-origin";
 import { requestTenant } from "@/lib/tenant-host";
-import { guardTurnstile } from "@/lib/turnstile";
-import { allowAuthRequest, sendMemberAction } from "@/lib/auth-actions";
+
+import { allowAuthRequest, tokenHash } from "@/lib/auth-actions";
 import { normalizeEmail, validPassword } from "@/lib/auth-input";
 import { type NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/server";
@@ -27,7 +27,7 @@ export async function POST(request: NextRequest) {
       return reply(
         {
           error:
-            "Complete the new application and attach all three photos. The total limit is 4 MB.",
+            "Complete the new application and attach both photos. The total limit is 4 MB.",
         },
         400,
       );
@@ -49,12 +49,11 @@ export async function POST(request: NextRequest) {
         { error: "Please confirm the application and manual identity review." },
         400,
       );
-    const botError = await guardTurnstile(
-      request,
-      body.turnstileToken,
-      "signup",
-    );
-    if (botError) return botError;
+    if (
+      typeof body.contactProof !== "string" ||
+      !/^[0-9a-f]{64}$/.test(body.contactProof)
+    )
+      return reply({ error: "Verify email and phone before submitting." }, 410);
     const {
       organizationId,
       registrationId,
@@ -162,19 +161,42 @@ export async function POST(request: NextRequest) {
     const policy = await enrolment(organizationId);
     if (!policy?.ready) return reply({ error: blocked }, 409);
     if (
-      policy.bvn
-        ? body.bvnConsent !== "yes" ||
-          typeof body.bvn !== "string" ||
-          !/^\d{11}$/.test(body.bvn)
-        : form.has("bvn")
+      body.bvnConsent !== "yes" ||
+      typeof body.bvn !== "string" ||
+      !/^\d{11}$/.test(body.bvn)
     )
       return reply(
-        { error: "Check the current BVN requirement and consent." },
+        { error: "Enter your 11-digit BVN and confirm consent." },
         400,
       );
-    let portrait, selfie, document;
+    const proof = tokenHash(body.contactProof);
+    const target = tokenHash(
+      organizationId + ":" + parsed.data.email + ":" + parsed.data.phone,
+    );
+    const challenge = await supabase
+      .from("member_contact_challenges")
+      .select("proof")
+      .eq("proof", proof)
+      .eq("target", target)
+      .eq("stage", "verified")
+      .gt("expires_at", new Date().toISOString())
+      .maybeSingle();
+    if (challenge.error)
+      return reply(
+        { error: "Could not check your contact verification. Retry shortly." },
+        503,
+      );
+    if (!challenge.data)
+      return reply(
+        {
+          error:
+            "Verification has expired or your details changed. Verify both contacts again.",
+        },
+        410,
+      );
+    let portrait, document;
     try {
-      const photos = ["portrait", "selfie", "document"].map((k) => form.get(k));
+      const photos = ["portrait", "document"].map((k) => form.get(k));
       if (
         photos.reduce(
           (a, x) => a + (x && typeof x !== "string" ? x.size : 0),
@@ -183,17 +205,11 @@ export async function POST(request: NextRequest) {
       )
         throw Error();
       portrait = await photo(photos[0], true);
-      selfie = await photo(photos[1]);
-      document = await photo(photos[2]);
-      if (
-        selfie === document ||
-        (await photo(photos[2], true)) === portrait ||
-        (await photo(photos[1], true)) === portrait
-      )
+      document = await photo(photos[1]);
+      if ((await photo(photos[1], true)) === portrait)
         return reply(
           {
-            error:
-              "Use three different photos for your portrait, selfie and ID.",
+            error: "Upload your headshot and a separate government-issued ID.",
           },
           400,
         );
@@ -201,22 +217,22 @@ export async function POST(request: NextRequest) {
       return reply(
         {
           error:
-            "Choose three clear JPG, PNG or WebP images at least 240 pixels on each side. Maximum 2 MB each and 4 MB combined.",
+            "Choose two clear JPG, PNG or WebP images at least 240 pixels on each side. Maximum 2 MB each and 4 MB combined.",
         },
         400,
       );
     }
     const { data: member, error: memberError } = await supabase.rpc(
-      "submit_membership",
+      "submit_verified_membership",
       {
         p_org: organizationId,
         p_registration: registrationId.trim().toUpperCase(),
         p_form: parsed.data,
         p_hash: await bcrypt.hash(password, 12),
         p_portrait: portrait,
-        p_selfie: selfie,
+        p_proof: proof,
         p_document: document,
-        p_bvn: policy.bvn ? body.bvn : null,
+        p_bvn: body.bvn,
       },
     );
     if (
@@ -227,19 +243,13 @@ export async function POST(request: NextRequest) {
         { error: memberError.message, upgradeRequired: true },
         { status: 403 },
       );
+    if (memberError?.message === "Verify both contact details again.")
+      return reply({ error: memberError.message }, 410);
     if (memberError || !member?.id) {
       return NextResponse.json(
         { error: "Failed to create account. Please try again." },
         { status: 500 },
       );
-    }
-
-    let verificationEmailSent = false;
-    try {
-      await sendMemberAction(member, "verify");
-      verificationEmailSent = true;
-    } catch {
-      console.error("Member verification email could not be delivered");
     }
 
     await sendActivitySMS({
@@ -250,14 +260,12 @@ export async function POST(request: NextRequest) {
     }).catch(() => {});
     return NextResponse.json({
       success: true,
-      verificationEmailSent,
       memberId: member.member_id,
-      message: verificationEmailSent
-        ? "Verify your email, then wait for admin approval."
-        : "Account created, but email delivery failed. Request a new verification link using your Member ID.",
+      message:
+        "Email and phone verified. Your application is waiting for cooperative review.",
     });
   } catch (error) {
-    console.error("Registration error:", error);
+    console.error("Membership submission failed");
     return NextResponse.json(
       { error: "An error occurred during registration" },
       { status: 500 },

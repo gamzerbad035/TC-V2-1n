@@ -107,12 +107,12 @@ export default function MemberServicesPage() {
             Review membership services and savings terms. Find borrowing options under My loans.
           </p>
           <WorkspaceLink
-            className="mt-2 inline-flex text-sm font-medium text-blue-700"
+            className="mr-2 mt-3 inline-flex items-center gap-2 rounded-xl border bg-white px-4 py-2 text-sm font-medium text-blue-800 hover:bg-blue-50"
             href="/member/applications"
           >
             Track applications →
           </WorkspaceLink>
-          <WorkspaceLink className="ml-4 text-sm font-medium text-blue-700" href="/member/loans">My loans →</WorkspaceLink>
+          <WorkspaceLink className="mr-2 mt-3 inline-flex items-center gap-2 rounded-xl border bg-white px-4 py-2 text-sm font-medium text-blue-800 hover:bg-blue-50" href="/member/loans">My loans →</WorkspaceLink>
         </div>
 
         {error && (

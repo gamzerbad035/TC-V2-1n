@@ -72,7 +72,7 @@ const links = [
   },
   {path:"/membership-approvals",label:"Membership approvals",folder:"Membership",group:"Workspace",icon:Users},
   {path:"/identity-reviews",label:"Identity reviews (KYC)",folder:"Membership",group:"Workspace",icon:Users},
-  {path:"/deposit-requests",label:"Deposit requests",folder:"Membership",group:"Workspace",icon:CreditCard},
+  {path:"/deposit-requests",label:"Virtual accounts",folder:"Wallet & payments",group:"Finance",icon:CreditCard},
   {
     path: "/applications",
     label: "Member services",

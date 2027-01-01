@@ -191,6 +191,126 @@ test("Complete applications enforce the live gateway, scoped manual review and v
         ),
         false,
       );
+    await db.exec(
+      readFileSync(root + "scripts/verified_member_contacts.sql", "utf8"),
+    );
+    assert.equal((await policy()).bvn, true);
+    assert.equal(await configure("bvn", false), false);
+    assert.equal(
+      await get(
+        "select has_function_privilege('service_role','public.submit_membership(uuid,text,jsonb,text,text,text,text,text)','execute')",
+      ),
+      false,
+    );
+    assert.equal(
+      await get(
+        "select has_table_privilege('authenticated','public.member_contact_challenges','select')",
+      ),
+      false,
+    );
+    const next = {
+      ...form,
+      email: "new@example.invalid",
+      phone: "08000000008",
+    };
+    const apply = (input = next, bvn = "33333333333") =>
+      get(
+        "select submit_verified_membership($1,'REG123456',$2,'hash',repeat('p',110),repeat('a',64),repeat('d',110),$3)",
+        org,
+        input,
+        bvn,
+      );
+    await db.query(
+      "insert into member_contact_challenges(proof,target,stage,expires_at) values(repeat('a',64),encode(sha256(convert_to($1,'UTF8')),'hex'),'verified',now()+interval '1 minute')",
+      [org + ":" + next.email + ":" + next.phone],
+    );
+    await assert.rejects(apply(next, null), /BVN/);
+    await assert.rejects(apply({ ...next, phone: form.phone }), /Verify both/);
+    await assert.rejects(apply({ ...next, email: form.email }), /Verify both/);
+    const fresh = await apply();
+    await assert.rejects(apply(), /Verify both/);
+    const shown = await get(
+      "select open_application($1,$2,$3,false)",
+      org,
+      owner,
+      fresh.id,
+    );
+    assert.ok(
+      shown.verified &&
+        shown.phoneVerified &&
+        shown.hasBvn &&
+        shown.portrait &&
+        shown.document,
+    );
+    assert.equal(shown.selfie, null);
+    assert.equal(
+      await get(
+        "select decide_membership($1,$2,$3,true,null)",
+        org,
+        owner,
+        fresh.id,
+      ),
+      true,
+    );
+    assert.equal(
+      await get("select member_identity_current($1,$2)", org, fresh.id),
+      true,
+    );
+    assert.equal(
+      await get("select member_identity_current($1,$2)", org, record.id),
+      true,
+    );
+    await db.query(
+      "update paystack_settings set member_accounts_enabled=true where organization_id=$1",
+      [org],
+    );
+    const lease = "40000000-0000-4000-8000-000000000001";
+    const reserve = () =>
+      get(
+        "select reserve_member_deposit($1,$2,encode(sha256(convert_to('sk_live_example','UTF8')),'hex'),$3)",
+        org,
+        fresh.id,
+        lease,
+      );
+    assert.equal((await reserve()).email, next.email);
+    await db.query(
+      "update member_deposit_accounts set lease=null,lease_until=null,deposit_email='verified@example.invalid' where member_id=$1",
+      [fresh.id],
+    );
+    assert.equal((await reserve()).email, "verified@example.invalid");
+    assert.equal(
+      await get("select email from members where id=$1", fresh.id),
+      next.email,
+    );
+    const bank = (allowed, customer = "CUS_test", tenant = org) =>
+      get(
+        "select member_bank_validation($1,$2,$3,$4,$5)",
+        tenant,
+        fresh.id,
+        lease,
+        customer,
+        allowed,
+      );
+    assert.equal(await bank(true), null);
+    await db.query(
+      "update member_deposit_accounts set customer_code='CUS_test',request_stage='validation' where member_id=$1",
+      [fresh.id],
+    );
+    assert.equal(await bank(false), null);
+    assert.equal(await bank(true, "CUS_another"), null);
+    assert.equal(await bank(true, "CUS_test", other), null);
+    assert.deepEqual(await bank(true), {
+      bank_code: next.bank_code,
+      account_number: next.bank_account_number,
+      bvn: "33333333333",
+    });
+    assert.equal(await bank(true), null);
+    assert.equal(
+      await get(
+        "select has_function_privilege('authenticated','public.member_bank_validation(uuid,uuid,uuid,text,boolean)','execute')",
+      ),
+      false,
+    );
   } finally {
     await db.close();
   }
