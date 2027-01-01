@@ -116,6 +116,11 @@ export function MemberActions({
           </Button>
         </div>
       )}
+      {status === "suspended" && (
+        <Button disabled={disabled} onClick={() => ask("reactivate")}>
+          Reactivate member
+        </Button>
+      )}
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button variant="outline" className="ml-auto" disabled={disabled}>
@@ -138,7 +143,7 @@ export function MemberActions({
             Send password reset
           </DropdownMenuItem>
           <DropdownMenuSeparator />
-          {status==="suspended" && <DropdownMenuItem onSelect={()=>ask("reactivate")}>Reactivate member</DropdownMenuItem>}
+
           {["active","approved"].includes(status) && (
             <DropdownMenuItem onSelect={() => ask("suspend")}>
               <UserX size={16} />

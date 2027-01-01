@@ -37,3 +37,28 @@ begin
 end $$;
 revoke all on function public.change_member_access(uuid,uuid,uuid,text,text),public.member_pending_deposits(uuid,uuid,uuid) from public,anon,authenticated;
 grant execute on function public.change_member_access(uuid,uuid,uuid,text,text),public.member_pending_deposits(uuid,uuid,uuid) to service_role;
+
+-- Pin name resolution on existing invoker routines. Older installations
+-- may not include every routine. Preserve the trigger and its owner.
+do $hardening$
+declare signature text;
+begin
+ foreach signature in array array[
+   'public.update_subscription_tier()',
+   'public.update_savings_updated_at()',
+   'public.update_contribution_requests_updated_at()',
+   'public.update_super_admin_updated_at()',
+   'public.auto_approve_trial_organizations()',
+   'public.log_super_admin_action(uuid,text,text,uuid,jsonb,text)',
+   'public.create_super_admin_from_auth_user(text,text,text,text)',
+   'public.get_super_admin_by_email(text)',
+   'public.update_updated_at_column()'
+ ] loop
+   if to_regprocedure(signature) is not null then
+     execute format('alter function %s set search_path = pg_catalog, public, pg_temp', signature);
+   end if;
+ end loop;
+ if to_regprocedure('public.rls_auto_enable()') is not null then
+   revoke execute on function public.rls_auto_enable() from public, anon, authenticated;
+ end if;
+end $hardening$;

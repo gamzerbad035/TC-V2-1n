@@ -10,7 +10,7 @@ export default async function MonthlySummary({
   searchParams: Promise<{ month?: string }>;
 }) {
   const actor = await staffOwner();
-  if (!actor) redirect("/auth/login");
+  if (!actor) redirect("/auth/cooperative");
   const org = actor.organization;
   if (
     !/^basic_(monthly|annual)$/.test(org.subscription_plan) ||
@@ -30,7 +30,7 @@ export default async function MonthlySummary({
     month + "-01",
     month === current ? today : day(Date.UTC(year, num, 0)),
   );
-  const report = await loadRecords(actor.organizationId, { loans: true })
+  const report = await loadRecords(actor.organizationId, { loans: false })
     .then((data) => summary(data, range, today))
     .catch(() => null);
   return (

@@ -35,7 +35,7 @@ export async function MembershipDesk({
   issued?: boolean;
 }) {
   const actor = await staffOwner();
-  if (!actor) redirect("/auth/login");
+  if (!actor) redirect("/auth/cooperative/members");
   const db = createAdminClient(),
     org = actor.organizationId;
   const start = (page - 1) * 25;

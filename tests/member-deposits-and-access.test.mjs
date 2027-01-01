@@ -50,7 +50,7 @@ test("member numbers require consent, current mode and exact provider ownership,
   const state=globalThis.__number={enabled:true,calls:0,code:"CUS_other",patches:[]};
   t.after(()=>{delete globalThis.__number;if(prior===undefined)delete process.env.VERCEL_ENV;else process.env.VERCEL_ENV=prior});
   process.env.VERCEL_ENV="production";
-  const {POST}=await bundle('export {POST} from "./app/api/member/virtual-account/route"',{
+  const {GET,POST}=await bundle('export {GET,POST} from "./app/api/member/virtual-account/route"',{
     "@/lib/member-auth":"export const getMemberSession=async()=>({organizationId:'org',memberId:'member',status:'active'})",
     "@/lib/auth-actions":"export const allowAuthRequest=async()=>true",
     "@/lib/cooperative-receiving-account":"export const keyFingerprint=()=> 'fingerprint'",
@@ -61,8 +61,8 @@ test("member numbers require consent, current mode and exact provider ownership,
         return {id:2,active:true,assigned:true,currency:'NGN',account_number:'0123456789',account_name:'Test',bank:{name:'Fixture'},customer:{customer_code:globalThis.__number.code}}
       }`,
     "@/lib/supabase/server":`export function createAdminClient(){const s=globalThis.__number;return {
-      rpc:async(name,args)=>{s.calls++;s.args=args;return {data:{id:"reservation",email:"fixture@example.invalid",first_name:"Test",last_name:"Member"}}},
-      from(table){const q={select:()=>q,eq:()=>q,update(p){s.patches.push(p);return q},single:async()=>({data:{id:"reservation"}}),maybeSingle:async()=>({data:table==="paystack_settings"?{member_accounts_enabled:s.enabled}:null})};return q}
+      rpc:async(name,args)=>{if(name==="member_identity_current")return {data:true};s.calls++;s.args=args;return {data:{id:"reservation",email:"fixture@example.invalid",first_name:"Test",last_name:"Member"}}},
+      from(table){const q={select:()=>q,eq:()=>q,update(p){s.patches.push(p);return q},single:async()=>({data:{id:"reservation"}}),maybeSingle:async()=>({data:table==="paystack_settings"?{member_accounts_enabled:s.enabled}:s.row||null})};return q}
     }}`
   });
   assert.equal((await POST(post({consent:false}))).status,403);
@@ -80,6 +80,19 @@ test("member numbers require consent, current mode and exact provider ownership,
   const mismatch=await POST(post({consent:true}));
   assert.equal((await mismatch.json()).code,"personal_account_ownership");
   assert.equal(state.patches.some(p=>p.account_number),false);
+  state.row=state.patches.at(-1);
+  assert.equal(state.row.request_stage,"ownership");
+  assert.ok(Number.isFinite(Date.parse(state.row.result_at)));
+  const refresh=async()=> (await GET(new Request("https://example.test/api"))).json();
+  const followup=await refresh();
+  assert.equal(followup.request.state,"Needs review");
+  assert.match(followup.request.message,/customer belongs/);
+  assert.equal(followup.request.at,state.row.result_at);
+  assert.equal(followup.account,undefined);
+  state.row={lease_until:"2099-01-01T00:00:00Z"};
+  assert.equal((await refresh()).request.state,"Processing");
+  state.row={consent_at:"2026-12-31"};
+  assert.equal((await refresh()).request.state,"Needs review");
   state.metadata=JSON.stringify({trustcoop_cooperative_id:"org",trustcoop_member_id:"member"});
   const res=await POST(post({consent:true,memberId:"forged",org:"wrong"}));
   assert.equal((await res.json()).account.account_number,"0123456789");
