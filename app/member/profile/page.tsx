@@ -137,7 +137,7 @@ export default function MemberProfilePage() {
 
   if (loading) return <MemberPageLoading label="Loading profile" />;
 
-  if (!member) return <main role="alert" className="mx-auto max-w-md p-8"><h1 className="text-xl font-semibold">Profile could not be loaded</h1><p className="mt-3">{error}</p><Button className="mt-4" onClick={fetchProfile}>Try again</Button></main>
+  if (!member) return <div className="min-h-screen bg-slate-50"><MemberNav member={null}/><main role="alert" className="mx-auto max-w-md p-8"><h1 className="text-xl font-semibold">Profile could not be loaded</h1><p className="mt-3">{error}</p><Button className="mt-4" onClick={fetchProfile}>Try again</Button></main></div>
 
   return (
     <div className="min-h-screen bg-background">

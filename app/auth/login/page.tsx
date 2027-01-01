@@ -20,7 +20,9 @@ import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { ResendMemberVerification } from "@/components/auth/resend-member-verification";
 import { Eye, EyeOff } from "lucide-react";
+import {usePublicMode} from "@/components/landing/public-mode"
 export default function LoginPage() {
+ const mode=usePublicMode()
   const bot = useTurnstile("login");
   const router = useRouter();
   const portalHref = usePortalHref();
@@ -170,10 +172,10 @@ export default function LoginPage() {
         </Button>
       </form>
       <p className="mt-5 text-center text-sm text-slate-600">
-        New cooperative?{" "}
+        {mode==="open"?<>New cooperative?{" "}
         <Link href="/auth/register-org" className="text-blue-700">
           Register here
-        </Link>
+        </Link></>:<Link href="https://coovantaos.com.ng/auth/track-application" className="text-blue-700">Track your cooperative application</Link>}
       </p>
       <ResendMemberVerification admin />
     </AuthLayout>

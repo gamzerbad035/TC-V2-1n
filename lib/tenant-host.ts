@@ -58,7 +58,7 @@ export const resolveHostTenant = cache(async (host: string) => {
   const { data, error } = await createAdminClient()
     .from("organizations")
     .select(
-      "id,name,cooperative_id,member_registration_id,portal_subdomain,status",
+      "id,name,cooperative_id,member_registration_id,portal_subdomain,status,subscription_status,subscription_end_date,subscription_plan",
     )
     .eq("portal_subdomain", subdomain)
     .maybeSingle();
@@ -74,6 +74,7 @@ export const resolveHostTenant = cache(async (host: string) => {
     name: string;
     cooperative_id: string;
     member_registration_id?: string;
+    subscription_status?:string; subscription_plan?:string; subscription_end_date?:string|null;
     portal_subdomain: string;
     status: string;
   };

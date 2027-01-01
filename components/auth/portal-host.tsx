@@ -5,7 +5,7 @@ import { applicationPathname, portalHref } from "@/lib/portal-domains";
 type CooperativePortal = {
   name: string;
   cooperativeId: string;
-  registrationId?: string;
+  registrationId?: string; advanced?:boolean;
 };
 const PortalHost = createContext<{
   host: string;

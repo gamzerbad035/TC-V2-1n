@@ -273,7 +273,7 @@ export default async function MemberProfile({
             </div>
           </div>
           {canEdit && (
-            <span className="rounded-xl bg-white/10 px-4 py-2.5 text-sm font-medium">{verdict}</span>
+            <Link className="rounded-xl bg-white/10 px-4 py-2.5 text-sm font-medium underline" href="/auth/cooperative/identity-reviews">{verdict} · Identity reviews</Link>
           )}
         </header>
         {canEdit && <MemberActions

@@ -108,7 +108,7 @@ export default function MemberDashboardPage() {
     return <MemberPageLoading label="Opening member dashboard" />;
   if (!data)
     return (
-      <main className="flex min-h-screen items-center justify-center bg-[#f4f6fa] p-6">
+      <div className="min-h-screen bg-slate-50"><MemberNav member={null}/><main className="flex min-h-screen items-center justify-center bg-[#f4f6fa] p-6">
         <div className="w-full max-w-sm rounded-3xl border bg-white p-9 text-center">
           <Layers className="mx-auto mb-5 h-9 w-9 text-blue-700" />
           <h1 className="text-lg font-semibold">
@@ -123,7 +123,7 @@ export default function MemberDashboardPage() {
             </Button>
           )}
         </div>
-      </main>
+      </main></div>
     );
   const available = data.wallet?.balance;
   const payable = data.loans.filter((l) => loanIsPayable(l.status));

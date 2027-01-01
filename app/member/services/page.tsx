@@ -79,7 +79,7 @@ export default function MemberServicesPage() {
 
   if (!member)
     return (
-      <main className="mx-auto max-w-md p-8" role="alert">
+      <div className="min-h-screen bg-slate-50"><MemberNav member={null}/><main className="mx-auto max-w-md p-8" role="alert">
         <h1 className="text-xl font-semibold">
           Cooperative offers could not be loaded
         </h1>
@@ -89,7 +89,7 @@ export default function MemberServicesPage() {
         <Button className="mt-4" onClick={fetchData}>
           Try again
         </Button>
-      </main>
+      </main></div>
     );
 
   const totalItems = services.length + savingsPrograms.length;

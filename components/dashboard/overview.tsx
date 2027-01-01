@@ -109,7 +109,7 @@ export function CooperativeOverview({
     {
       label: "Member approvals",
       count: s.pendingMembers,
-      href: "/members",
+      href: "/membership-approvals",
       icon: UserCheck,
     },
     {

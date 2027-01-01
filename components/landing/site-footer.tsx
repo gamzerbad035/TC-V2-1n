@@ -1,3 +1,5 @@
+"use client"
+import {usePublicMode} from "./public-mode"
 import {
   address,
   mailboxes,
@@ -37,6 +39,10 @@ const inboxes = [
 ] as const;
 
 export function SiteFooter() {
+ const mode=usePublicMode()
+ const visibleColumns=mode==="open"?columns:[
+ {title:"CoovantaOS",links:[[mode==="maintenance"?"Maintenance":"Launch countdown","/"],["Contact us","/contact"]]},
+ {title:"Help & access",links:[["Track application","/auth/track-application"],["Find your cooperative","/find-cooperative"]]}]
   return (
     <footer className="border-t border-[#dce6f5] bg-[#f5f8fd] text-sm text-slate-600">
       <div className="mx-auto max-w-7xl px-5 pt-12 pb-24 sm:px-8 sm:pt-14">
@@ -73,7 +79,7 @@ export function SiteFooter() {
               </a>
             </div>
           </div>
-          {columns.map(({ title, links }) => (
+          {visibleColumns.map(({ title, links }) => (
             <nav key={title} aria-label={title}>
               <h3 className="font-semibold text-[#092353]">{title}</h3>
               <ul className="mt-4 space-y-3 text-[13px] leading-5">

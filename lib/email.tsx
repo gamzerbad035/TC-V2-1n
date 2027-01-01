@@ -194,7 +194,7 @@ export const emailTemplates = {
       <p style="margin: 20px 0;">You will receive your login credentials in a separate email shortly. Use your email address and Cooperative ID to log in to your dashboard.</p>
       
       <div style="margin-top: 30px; text-align: center;">
-        <a href="https://${BRAND_DOMAIN}/auth/cooperative" style="display: inline-block; background: ${BRAND_COLOR}; color: white; padding: 14px 28px; text-decoration: none; border-radius: 8px; font-weight: 600;">Go to Login Page</a>
+        <a href="https://${BRAND_DOMAIN}/find-cooperative" style="display: inline-block; background: ${BRAND_COLOR}; color: white; padding: 14px 28px; text-decoration: none; border-radius: 8px; font-weight: 600;">Find your cooperative and sign in</a>
       </div>
     `,
       "Registration Successful!",
@@ -236,7 +236,7 @@ export const emailTemplates = {
       </table>
       
       <div style="margin-top: 30px; text-align: center;">
-        <a href="https://${BRAND_DOMAIN}/auth/cooperative/members" style="display: inline-block; background: ${BRAND_COLOR}; color: white; padding: 14px 28px; text-decoration: none; border-radius: 8px; font-weight: 600;">Review & Approve Member</a>
+        <a href="https://${BRAND_DOMAIN}/find-cooperative" style="display: inline-block; background: ${BRAND_COLOR}; color: white; padding: 14px 28px; text-decoration: none; border-radius: 8px; font-weight: 600;">Find your cooperative and sign in</a>
       </div>
     `,
       "New Member Registration",
@@ -351,7 +351,7 @@ export const emailTemplates = {
       </table>
       
       <div style="margin-top: 30px; text-align: center;">
-        <a href="https://${BRAND_DOMAIN}/staff/loan-management" style="display: inline-block; background: ${BRAND_COLOR}; color: white; padding: 14px 28px; text-decoration: none; border-radius: 8px; font-weight: 600;">Review Loan Application</a>
+        <a href="https://${BRAND_DOMAIN}/find-cooperative" style="display: inline-block; background: ${BRAND_COLOR}; color: white; padding: 14px 28px; text-decoration: none; border-radius: 8px; font-weight: 600;">Find your cooperative and sign in</a>
       </div>
     `,
       "New Loan Application",
@@ -400,7 +400,7 @@ export const emailTemplates = {
       <p style="margin: 20px 0;">Your loan will be disbursed to your registered account shortly. You will receive another notification once the disbursement is complete.</p>
       
       <div style="margin-top: 30px; text-align: center;">
-        <a href="https://${BRAND_DOMAIN}/member/loans" style="display: inline-block; background: ${BRAND_COLOR}; color: white; padding: 14px 28px; text-decoration: none; border-radius: 8px; font-weight: 600;">View Loan Details</a>
+        <a href="https://${BRAND_DOMAIN}/find-cooperative" style="display: inline-block; background: ${BRAND_COLOR}; color: white; padding: 14px 28px; text-decoration: none; border-radius: 8px; font-weight: 600;">Find your cooperative and sign in</a>
       </div>
     `,
       "Loan Approved! 🎉",
@@ -430,7 +430,7 @@ export const emailTemplates = {
       <p style="margin: 20px 0;">Please ensure timely repayment of your monthly installments to maintain a good credit standing with ${data.cooperativeName}.</p>
       
       <div style="margin-top: 30px; text-align: center;">
-        <a href="https://${BRAND_DOMAIN}/member/loans" style="display: inline-block; background: ${BRAND_COLOR}; color: white; padding: 14px 28px; text-decoration: none; border-radius: 8px; font-weight: 600;">View Repayment Schedule</a>
+        <a href="https://${BRAND_DOMAIN}/find-cooperative" style="display: inline-block; background: ${BRAND_COLOR}; color: white; padding: 14px 28px; text-decoration: none; border-radius: 8px; font-weight: 600;">Find your cooperative and sign in</a>
       </div>
     `,
       "Loan Disbursed",
@@ -504,7 +504,7 @@ export const emailTemplates = {
       </div>
       
       <div style="margin-top: 30px; text-align: center;">
-        <a href="https://${BRAND_DOMAIN}/member/wallet" style="display: inline-block; background: ${BRAND_COLOR}; color: white; padding: 14px 28px; text-decoration: none; border-radius: 8px; font-weight: 600;">View Wallet</a>
+        <a href="https://${BRAND_DOMAIN}/find-cooperative" style="display: inline-block; background: ${BRAND_COLOR}; color: white; padding: 14px 28px; text-decoration: none; border-radius: 8px; font-weight: 600;">Find your cooperative and sign in</a>
       </div>
     `,
       "Deposit Confirmed ✅",
@@ -816,7 +816,7 @@ export const emailTemplates = {
       </p>
       
       <div style="margin-top: 30px; text-align: center;">
-        <a href="${process.env.NEXT_PUBLIC_SITE_URL}/member/finance" style="display: inline-block; background: ${BRAND_COLOR}; color: white; padding: 14px 28px; text-decoration: none; border-radius: 8px; font-weight: 600;">View Loan Details</a>
+        <a href="https://${BRAND_DOMAIN}/find-cooperative" style="display: inline-block; background: ${BRAND_COLOR}; color: white; padding: 14px 28px; text-decoration: none; border-radius: 8px; font-weight: 600;">Find your cooperative and sign in</a>
       </div>
     `,
       `Repayment ${data.daysUntilDue <= 0 ? "Overdue" : "Reminder"}`,

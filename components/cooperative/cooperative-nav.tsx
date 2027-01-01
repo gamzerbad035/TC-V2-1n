@@ -68,6 +68,12 @@ const links = [
     group: "Workspace",
   },
   {
+    path:"/invitations",label:"Invite members",folder:"Membership",group:"Workspace",icon:Users,
+  },
+  {path:"/membership-approvals",label:"Membership approvals",folder:"Membership",group:"Workspace",icon:Users},
+  {path:"/identity-reviews",label:"Identity reviews (KYC)",folder:"Membership",group:"Workspace",icon:Users},
+  {path:"/deposit-requests",label:"Deposit requests",folder:"Membership",group:"Workspace",icon:CreditCard},
+  {
     path: "/applications",
     label: "Member services",
     folder: "Membership",
@@ -105,6 +111,9 @@ const links = [
     label: "Cooperative operations",
     icon: Landmark,
     group: "Finance",
+  },
+  {
+    path:"/monthly-summary",label:"Monthly summary",icon:FileText,group:"Management",
   },
   {
     path: "/reports",
@@ -239,9 +248,9 @@ export function CooperativeNav({
       window.removeEventListener("focus", refresh);
     };
   }, []);
-  const matches = links.filter((l) =>
+  const matches = links.filter(l=>l.path!=="/monthly-summary"||plan?.tier==="basic").filter((l) =>
     (
-      l.label +
+      l.label + (l.path==="/deposit-requests"?" virtual account account requests personal deposit numbers paystack":l.path==="/identity-reviews"?" verification KYC reviews documents":l.path==="/invitations"?" invitation link registration signup":l.path==="/settings"?" payment gateway keys policies":l.path==="/membership-approvals"?" pending applications":"") +
       " " +
       (l.folder || "") + (l.path === "/premium" ? " branches custom reports logo branding API integrations" : "") +
       (l.path === "/operations"
@@ -261,10 +270,11 @@ export function CooperativeNav({
       .toLowerCase()
       .includes(filter.trim().toLowerCase()),
   );
-  const permitted = (l: (typeof links)[number]) =>
+  const basic=plan?.tier==="basic" && organization?.subscription_status==="active" && Date.parse(organization.subscription_end_date||"")>Date.now()
+  const permitted = (l: (typeof links)[number]) =>l.path==="/monthly-summary"?basic:
     !l.paid || (paid && (l.path !== "/premium" || plan?.tier === "premium"));
   const visible = links.filter(permitted),
-    locked = links.filter((l) => !permitted(l));
+    locked = links.filter((l) => l.path!=="/monthly-summary"&&!permitted(l));
   type Item = (typeof links)[number];
   const sections = Array.from(
     new Set(visible.map((l) => l.group)),
@@ -561,7 +571,7 @@ export function CooperativeNav({
               path={currentPath}
               account={user?.id}
               home={dashboard}
-              paid={paid}
+              paid={paid} basic={basic}
               premium={paid && plan?.tier === "premium"}
             />
             <InboxButton
