@@ -54,7 +54,7 @@ export function CooperativePaymentEditor({
       });
       const d = await r.json();
       if (!r.ok) throw Error(d.error);
-      setSecret("");
+      setPublic("");setSecret("");
       if (d.setup.status !== "unchanged") setStatus(d.setup.status);
       else { setAccount(null); setStatus("refresh_to_check"); }
       setAuthorized(false);
@@ -95,7 +95,7 @@ export function CooperativePaymentEditor({
       </div>
       <details className="rounded-xl border bg-white p-4" onToggle={e=>{if(!e.currentTarget.open){setSecret("");setAuthorized(false);setReason("")}}}>
         <summary className="cursor-pointer font-medium">Manage Paystack connection</summary>
-        <p className="my-3 text-sm text-slate-600">Saving transfers payment configuration to CoovantaOS. The cooperative will need support for future changes.</p>
+        <p className="my-3 text-sm text-slate-600">Use one dedicated merchant per cooperative. Enter a matching key pair. Saved keys are never displayed. Reconcile all outstanding payments before changing a connection.</p>
         <fieldset disabled={busy} className="min-w-0 space-y-4">
       <div className="space-y-2">
         <Label htmlFor="managed-public">Paystack public key</Label>
@@ -114,7 +114,7 @@ export function CooperativePaymentEditor({
           value={secret}
           onChange={(e) => setSecret(e.target.value)}
           autoComplete="new-password"
-          placeholder="Leave blank to keep the saved secret"
+          placeholder="Enter the matching secret"
         />
       </div>
       <label className="flex gap-2 text-sm">

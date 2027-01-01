@@ -139,6 +139,7 @@ export async function POST(request: Request) {
         400,
       );
     const rows = parseImport(body.csv);
+    if(rows.some(row=>!row.error&&!row.cells[1]?.trim()))return json({error:"Historical records need an existing member ID. Use Invite members for new applications."},400);
     const source = tokenHash(
       JSON.stringify([actor.organizationId, body.asOf, body.csv]),
     );

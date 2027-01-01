@@ -90,7 +90,7 @@ test("profiles are direct tenant links, with scoped member and loan queries and 
   const profile = source("app/auth/cooperative/members/[id]/profile/page.tsx");
   assert.equal(profile.match(/\.eq\("organization_id", org\)/g)?.length, 2);
   assert.match(profile, /\.eq\("member_id", id\)/);
-  assert.match(profile, /canEdit && \(\s*<Suspense/);
+  assert.match(profile, /canEdit && status!=="pending" && \(\s*<Suspense/);
   assert.doesNotMatch(profile, /password_hash|bank_account_number/);
 });
 test("cooperative sidebar groups authorised pages only and opens current section", () => {
@@ -116,6 +116,8 @@ test("account changes reject unrelated cooperatives before accessing member reco
  export {POST as suspend} from "./app/api/cooperative/members/[id]/suspend/route";
  `,
     {
+      "@/lib/auth-actions":"export const allowAuthRequest=async()=>true",
+      "@/lib/activity-sms":"export const sendActivitySMS=async()=>{}",
       "next/server": "export const NextResponse=Response",
       "@/lib/console/server": "export const cooperativeActor=" + actor,
       "@/lib/staff-owner": "export const staffOwner=" + actor,
@@ -130,7 +132,7 @@ test("account changes reject unrelated cooperatives before accessing member reco
   );
   for (const fn of Object.values(api)) {
     const response = await fn(
-      { json: async () => ({ organizationId: "elsewhere" }) },
+      { headers:new Headers({origin:"https://coop.invalid"}),url:"https://coop.invalid/api/test", json: async () => ({ organizationId: "elsewhere" }) },
       { params: Promise.resolve({ id: "a" }) },
     );
     assert.equal(response.status, 403);

@@ -1,3 +1,5 @@
+import {NewMemberForm} from "./new-member-form"
+import {enrolment,blocked} from "@/lib/enrolment"
 import { redirect } from "next/navigation";
 import { staffOwner } from "@/lib/staff-owner";
 import { createAdminClient } from "@/lib/supabase/server";
@@ -18,7 +20,7 @@ const areas = {
   ],
   "membership-approvals": [
     "Membership approvals",
-    "Review each application before activating membership. Identity verification is a separate step.",
+    "Open a member’s full application to compare their information and photos. Approval records manual verification and activates membership.",
   ],
   "deposit-requests": [
     "Deposit requests",
@@ -47,6 +49,7 @@ export async function MembershipDesk({
   async function content() {
     if (area === "identity-reviews") return <Identity owner />;
     if (area === "invitations") {
+      if(!(await enrolment(org))?.ready)return <div className={style}>{blocked} <Link className={action} href="/auth/cooperative/settings?tab=payment">Open payment setup →</Link></div>
       const { data, error } = await db
         .from("organizations")
         .select("name,cooperative_id,member_registration_id")
@@ -65,6 +68,7 @@ export async function MembershipDesk({
               cooperativeId={data.cooperative_id}
             />
           )}
+          {data?.member_registration_id&&<NewMemberForm org={org}/>}
           <div className="mt-5 flex flex-wrap gap-5">
             <Link
               className={action}
@@ -73,7 +77,7 @@ export async function MembershipDesk({
               Review applications →
             </Link>
             <Link className={action} href="/auth/cooperative/members/import">
-              Import members →
+              Import existing records →
             </Link>
           </div>
         </div>

@@ -3,23 +3,18 @@ import { useEffect, useState, useCallback, useRef } from "react";
 import { ShieldCheck, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import Link from "@/components/shared/navigation-link";
-import { ninjaLink } from "@/lib/ninja-url.mjs";
 type Review = {
   id: string;
   name: string;
   number: string;
   requested: string;
   method: string;
-  reference?: string;
 };
 type Status = {
   method?: string;
   state?: string;
   preview?: boolean;
-  checking?: boolean;
   needsPhotos?: boolean;
-  cooldown?: string;
-  live?: boolean;
   expires?: string;
   reviews?: Review[];
 };
@@ -44,7 +39,6 @@ export function Identity({
     [busy, working] = useState(false),
     [error, warn] = useState(""),
     [notice, say] = useState(""),
-    [url, link] = useState(""),
     [selected, pick] = useState(""),
     [consent, agree] = useState(false);
   const [photos, setPhotos] = useState(false);
@@ -123,7 +117,6 @@ export function Identity({
         );
       setPhotos(false);
       agree(false);
-      link("");
       say("Submitted. Checking the review status…");
       await load();
     } catch (e) {
@@ -132,7 +125,6 @@ export function Identity({
       working(false);
     }
   }
-  const opened = useRef(false);
   const sequence = useRef(0);
   const endpoint = owner
     ? "/api/cooperative/loan-identity"
@@ -148,7 +140,6 @@ export function Identity({
         set(state);
         if (!owner && (state.state === "verified" || state.state === "pending"))
           say("");
-        if (!state.checking) link("");
         onReady?.(state.state === "verified");
         warn("");
       } catch {
@@ -170,7 +161,7 @@ export function Identity({
     if (owner || busy) return;
     const ctrl = new AbortController();
     const refresh = () => {
-      if (document.visibilityState === "visible" && !opened.current)
+      if (document.visibilityState === "visible" )
         void load(ctrl.signal);
     };
     const timer = pending ? window.setInterval(refresh, 30000) : undefined;
@@ -200,31 +191,6 @@ export function Identity({
       });
       const r = await res.json();
       if (!res.ok) throw Error(r.error || "Please try again.");
-      if (r.url) {
-        opened.current = false;
-        link(ninjaLink(r.url));
-        await load();
-        return;
-      }
-      if (r.outcome) {
-        if (r.outcome === "pending") {
-          say(
-            "Your check is still in progress. Finish on Ninja and check again.",
-          );
-          return;
-        }
-        link("");
-        agree(false);
-        say(
-          r.outcome === "failed"
-            ? "Ninja could not confirm your identity. Contact your cooperative or submit photos."
-            : r.outcome === "review"
-              ? "More evidence is needed. Please submit a selfie and ID photo below."
-              : "Ninja confirmed the match. Your cooperative will review it.",
-        );
-        await load();
-        return;
-      }
       say(
         action === "retry"
           ? "The member can now submit a fresh check."
@@ -235,7 +201,6 @@ export function Identity({
       pick("");
       setView(undefined);
       agree(false);
-      link("");
       await load();
     } catch (e) {
       warn(
@@ -247,28 +212,9 @@ export function Identity({
       working(false);
     }
   }
-  // A return to the tab is only a cue to fetch the server's own result.
-  // Never read an outcome or verification ID from a redirect URL.
-  useEffect(() => {
-    if (owner || !consent || busy || !data?.checking || !url) return;
-    const resume = () => {
-      if (!opened.current || document.visibilityState !== "visible") return;
-      opened.current = false;
-      void act("status");
-    };
-    window.addEventListener("focus", resume);
-    document.addEventListener("visibilitychange", resume);
-    return () => {
-      window.removeEventListener("focus", resume);
-      document.removeEventListener("visibilitychange", resume);
-    };
-  });
   const ok = data?.state === "verified";
-  const online = data?.live;
   const rows = data?.reviews || [];
-  const next = data?.checking
-    ? "Finish your Ninja check"
-    : data?.needsPhotos
+    const next = data?.needsPhotos
       ? "Send your photos"
       : data?.state === "expired"
         ? "Renew verification"
@@ -337,9 +283,7 @@ export function Identity({
                   </p>
                   <p className="text-xs text-slate-600">
                     {date(r.requested)} ·{" "}
-                    {r.method === "ninja"
-                      ? "Ninja · matched"
-                      : r.method === "documents"
+                      {r.method === "documents"
                         ? "Selfie and photo ID"
                         : "New photos required"}
                   </p>
@@ -360,10 +304,7 @@ export function Identity({
               {selected === r.id && (
                 <div className="mt-3 space-y-3 rounded-xl bg-slate-50 p-4">
                   <p>
-                    {r.method === "ninja"
-                      ? "Ninja matched the member’s registered names, birth date, NIN record, face and liveness. Check this member against your register before confirming. Reference " +
-                        r.reference
-                      : r.method === "documents"
+                      {r.method === "documents"
                         ? "Compare the selfie, photo ID, registered name and birth date. Request another check if anything is unclear."
                         : "This request needs photos. Ask the member to submit them from My profile."}
                   </p>
@@ -423,7 +364,6 @@ export function Identity({
                         busy ||
                         data.preview ||
                         !(
-                          r.method === "ninja" ||
                           (r.method === "documents" && view?.review === r.id)
                         )
                       }
@@ -455,9 +395,7 @@ export function Identity({
           </p>
         ) : pending ? (
           <p className="mt-2" role="status">
-            {data.method === "ninja"
-              ? "Ninja confirmed a match."
-              : "Photos received."}{" "}
+              Photos received.{" "}
             Your cooperative will review your submission. This status updates
             automatically.
           </p>
@@ -481,18 +419,11 @@ export function Identity({
             )}
             <p>
               Verify once for loans, guarantees and personal deposit numbers.
-              Choose one method. Your cooperative makes the final decision.
+              Your cooperative checks your photos and makes the final decision.
             </p>
             {data.needsPhotos && (
               <p className="rounded-lg bg-amber-50 p-3">
                 Submit photos to complete your review remotely.
-              </p>
-            )}
-            {online && !data.needsPhotos && (
-              <p>
-                Ninja checks your registered names and birth date against your
-                NIN and a live camera check. Enter your NIN only on Ninja. Your
-                cooperative reviews the result.
               </p>
             )}
             <p>
@@ -501,20 +432,6 @@ export function Identity({
               removed on decision or invalidation. Pending photos expire after
               seven days and are cleared in the daily cleanup.
             </p>
-            {data.checking && (
-              <p role="status">
-                An online check is open. Finish it in the Ninja tab and check
-                the result here within one hour. Submitting photos replaces this
-                check.
-              </p>
-            )}
-            {!data.checking && data.cooldown && (
-              <p>
-                Another online check is available after{" "}
-                {new Date(data.cooldown).toLocaleString("en-NG")}. You can still
-                submit photos for review.
-              </p>
-            )}
             <label className="flex items-start gap-2">
               <input
                 type="checkbox"
@@ -522,7 +439,7 @@ export function Identity({
                 checked={consent}
                 onChange={(e) => agree(e.target.checked)}
               />
-              I consent to sharing the details above for my chosen identity
+              I consent to sharing the details above for manual identity
               check.
             </label>
             <div className="flex flex-wrap gap-2">
@@ -535,46 +452,6 @@ export function Identity({
                 >
                   {photos ? "Close photo form" : "Submit photos for review"}
                 </Button>
-              )}
-              {online &&
-                !photos &&
-                !data.needsPhotos &&
-                !data.checking &&
-                !data.cooldown &&
-                !url && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    disabled={busy || !consent}
-                    onClick={() => act("start")}
-                  >
-                    Verify with Ninja
-                  </Button>
-                )}
-              {online && (url || data.checking) && consent && (
-                <>
-                  {url && (
-                    <a
-                      className="self-center font-semibold text-blue-700 underline"
-                      href={url}
-                      onClick={() => {
-                        opened.current = true;
-                      }}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      Open Ninja
-                    </a>
-                  )}
-                  <Button
-                    type="button"
-                    variant="outline"
-                    disabled={busy}
-                    onClick={() => act("status")}
-                  >
-                    Check result
-                  </Button>
-                </>
               )}
             </div>
             {photos && !data.preview && (

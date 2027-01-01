@@ -101,104 +101,140 @@ test("auth feedback survives document navigation, is scoped to the destination, 
   }
 });
 
-test("owner member creation preserves the verified cooperative, reports email/wallet failures after creation and never returns a password", async () => {
-  const s = {
-    actor: {
-      userId: "owner",
-      email: "owner@example.invalid",
-      kind: "cooperative",
-      organizationId: "org-a",
-    },
-    writes: [],
-    events: [],
-    emailFailure: false,
-    walletFailure: false,
-    duplicate: false,
-  };
-  globalThis.__onboarding = s;
-  const { POST } = await bundle(
-    'export {POST} from "./app/api/cooperative/members/create/route";',
-    {
-      "next/server": `export const NextResponse={json:(data,init)=>new Response(JSON.stringify(data),{...init,headers:{'content-type':'application/json'}})}`,
-      "@/lib/activity-sms": `export async function sendActivitySMS(){}`,
-      "@/lib/staff-owner": `export async function staffOwner(){return globalThis.__onboarding.actor}`,
-      "@/lib/auth-actions": `export async function sendMemberAction(member,purpose,setup){globalThis.__onboarding.invitation={purpose,setup};if(globalThis.__onboarding.emailFailure)throw Error('fixture email outage')}`,
-      "@/lib/console/server": `export async function recordAdminEvent(request,actor,event,outcome,details){globalThis.__onboarding.events.push({actor,event,outcome,details});return true}`,
-      bcryptjs: `export default {hash:async()=>"fixture-hash"}`,
-      "@/lib/supabase/server": `export function createAdminClient(){return {from(table){let row;const filters=[];const q={select:()=>q,eq:(k,v)=>{filters.push([k,v]);return q},insert:value=>{row=value;globalThis.__onboarding.writes.push({table,row});return q},maybeSingle:async()=>({data:table==='organizations'?{id:'org-a',status:'active'}:globalThis.__onboarding.duplicate&&filters.some(([k])=>k==='email')?{id:'existing'}:null,error:null}),single:async()=>({data:{id:'member-a',member_id:'KABYTE583204',...row},error:null}),then:resolve=>resolve({error:table==='member_wallets'&&globalThis.__onboarding.walletFailure?{code:'fixture_failure'}:null})};return q}}}`,
-    },
-  );
-  const body = {
-    organizationId: "org-a",
-    firstName: "Ada",
-    lastName: "Member",
-    email: "ada@example.invalid",
-    phone: "+2348012345678",
-  };
-  const request = (data = body) =>
-    new Request("https://example.invalid/api/cooperative/members/create", {
-      method: "POST",
-      body: JSON.stringify(data),
-    });
+test("invites deduplicate emails, require the owner and an enabled gateway, and never insert memberships", async () => {
+  const state = (globalThis.__inv = { emails: [], ready: false });
   try {
-    let response = await POST(request({ ...body, organizationId: "org-b" }));
-    assert.equal(response.status, 403);
-    assert.equal(s.writes.length, 0);
-    response = await POST(request());
-    let data = await response.json();
-    assert.equal(response.status, 200);
-    assert.equal(data.verificationEmailSent, true);
-    assert.equal(data.walletReady, true);
-    assert.equal(data.password, undefined);
-    assert.equal(s.writes[0].row.organization_id, "org-a");
-    assert.equal(s.writes[0].row.status, "active");
-    assert.equal(s.writes[0].row.password_changed, false);
-    assert.equal(s.writes[0].row.approved_by, "owner");
-    assert.equal(s.invitation.purpose, "reset");
-    assert.equal(s.writes[0].row.member_id, undefined);
-    assert.equal(data.memberId, "KABYTE583204");
-    assert.equal(s.invitation.setup.memberId, data.memberId);
-    assert.equal(s.writes[0].row.email_verified, false);
-    assert.equal(s.writes[1].row.balance, 0);
-    assert.equal(s.events[0].event, "member.created");
-    assert.equal(JSON.stringify(s.events).includes("fixture-hash"), false);
-    s.emailFailure = true;
-    s.walletFailure = true;
-    response = await POST(request());
-    data = await response.json();
-    assert.equal(response.status, 200);
-    assert.equal(data.success, true);
-    assert.equal(data.verificationEmailSent, false);
-    assert.equal(data.walletReady, false);
-    s.actor = null;
-    const writes = s.writes.length;
-    assert.equal((await POST(request())).status, 403);
-    assert.equal(s.writes.length, writes);
+    const { POST } = await bundle(
+      'export {POST} from "./app/api/cooperative/members/create/route"',
+      {
+        "@/lib/staff-owner":
+          'export const staffOwner=async()=>({organizationId:"one"})',
+        "@/lib/cooperative-portal-url":
+          'export const cooperativePortalUrl=async(_,url)=>"https://coop.invalid"+url',
+        "@/lib/auth-actions":
+          "export const allowAuthRequest=async()=>true,tokenHash=x=>x",
+        "@/lib/email":
+          "export const sendEmail=async x=>{globalThis.__inv.emails.push(x);return {success:true}}",
+        "@/lib/email-brand": "export const escapeMail=x=>x",
+        "@/lib/supabase/server":
+          'export function createAdminClient(){const q={select:()=>q,eq:()=>q,single:async()=>({data:{name:"Coop",member_registration_id:"REG123456"}})};return {rpc:async()=>({data:{ready:globalThis.__inv.ready}}),from:name=>{if(name!=="organizations")throw Error(name);return q}}}',
+      },
+    );
+    const submit = (org, confirm = true) =>
+      POST(
+        new Request("https://coop.invalid/api", {
+          method: "POST",
+          headers: { origin: "https://coop.invalid" },
+          body: JSON.stringify({
+            org,
+            confirm,
+            emails: ["a@example.org", "A@example.org"],
+          }),
+        }),
+      );
+    assert.equal((await submit("two")).status, 403);
+    assert.equal((await submit("one", false)).status, 400);
+    assert.equal((await submit("one")).status, 409);
+    assert.equal(state.emails.length, 0);
+    state.ready = true;
+    assert.equal((await submit("one")).status, 200);
+    assert.equal(state.emails.length, 1);
+    assert.match(state.emails[0].html, /member.signup[?]reg_id=REG123456/);
   } finally {
-    delete globalThis.__onboarding;
+    delete globalThis.__inv;
   }
 });
-
-test("new-member form renders accessible dashboard sections and an initial review step", async () => {
+test("invitation preview has no owner-created password or activation control", async () => {
   const { NewMemberForm } = await bundle(
-    'export {NewMemberForm} from "./components/cooperative/new-member-form";',
-    {
-      "next/link": `import React from 'react';export function useLinkStatus(){return {pending:false}};export default function Link({href,children,...props}){return React.createElement('a',{href,...props},children)}`,
-      sonner: `export const toast={success(){},error(){}}`,
-    },
+    'export {NewMemberForm} from "./components/cooperative/new-member-form"',
+    { "@/components/ui/button": 'export const Button="button"' },
   );
   const html = renderToStaticMarkup(
-    React.createElement(NewMemberForm, { organizationId: "org-a" }),
+    React.createElement(NewMemberForm, { org: "one" }),
   );
-  assert.match(html, /Member details/);
-  assert.match(html, /Review details/);
-  assert.match(html, /Membership onboarding/);
-  assert.match(html, /autoComplete="given-name"/);
-  assert.match(html, /autoComplete="email"/);
-  assert.match(html, /email invitation/i);
-  assert.doesNotMatch(
-    html,
-    /Set a password manually|Pending approval|Review and approve membership/,
-  );
-  assert.doesNotMatch(html, /Temporary Password|alert\(/);
+  assert.match(html, /Review invitations/);
+  assert.doesNotMatch(html, /password|Activate/);
+});
+
+test("multipart application requires all details and consent, never returns sensitive fields or accepts a client-supplied review", async () => {
+  const state = (globalThis.__application = {
+    writes: [],
+    ready: true,
+    bvn: false,
+  });
+  try {
+    const { POST } = await bundle(
+      'export {POST} from "./app/api/member/auth/register/route"',
+      {
+        "next/server": "export const NextResponse=Response",
+        "@/lib/tenant-host": 'export const requestTenant=async()=>({id:"one"})',
+        "@/lib/turnstile": "export const guardTurnstile=async()=>null",
+        "@/lib/activity-sms": "export const sendActivitySMS=async()=>{}",
+        "@/lib/auth-actions":
+          "export const allowAuthRequest=async()=>true,sendMemberAction=async()=>{}",
+        "@/lib/credential-photo":
+          "export async function photo(f){if(!f)throw Error();return f.name}",
+        bcryptjs: 'export default {hash:async()=>"test-hash"}',
+        "@/lib/supabase/server": `export function createAdminClient(){const s=globalThis.__application;return {
+ from(table){const q={select:()=>q,eq:()=>q,maybeSingle:async()=>({data:table==="organizations"?{member_registration_id:"REG123456",subscription_end_date:"2099-01-01",subscription_status:"active",status:"active"}:null})};return q},
+ rpc:async(n,args)=>{if(n==="enrolment_status")return {data:{ready:s.ready,bvn:s.bvn}};if(n!=="submit_membership")throw Error(n);s.writes.push(args);return {data:{id:"member",member_id:"TEST583204"}}}}}`,
+      },
+    );
+    const form = {
+      organizationId: "one",
+      registrationId: "REG123456",
+      firstName: "Ada",
+      lastName: "Test",
+      email: "ada@example.invalid",
+      phone: "08000000001",
+      date_of_birth: "1994-06-01",
+      address: "Example Street",
+      occupation: "Driver",
+      employer: "Self-employed",
+      monthly_income: "123000",
+      bank_name: "Example Bank",
+      bank_code: "234",
+      bank_account_name: "Ada Test",
+      bank_account_number: "0123456789",
+      next_of_kin_name: "Test B",
+      next_of_kin_relationship: "Sibling",
+      next_of_kin_phone: "08000000002",
+      password: "Example1!",
+      consent: "yes",
+      status: "active",
+    };
+    async function send(overrides = {}, skip = "") {
+      const b = new FormData();
+      for (const [k, v] of Object.entries({ ...form, ...overrides }))
+        b.set(k, v);
+      for (const k of ["portrait", "selfie", "document"])
+        if (k !== skip) b.append(k, new Blob(["fake"]), k);
+      return POST(
+        new Request("https://coop.invalid/api", {
+          method: "POST",
+          headers: { origin: "https://coop.invalid" },
+          body: b,
+        }),
+      );
+    }
+    assert.equal((await send({ organizationId: "two" })).status, 403);
+    assert.equal((await send({ employer: "" })).status, 400);
+    assert.equal((await send({}, "document")).status, 400);
+    assert.equal((await send({ bvn: "11111111111" })).status, 400);
+    state.ready = false;
+    assert.equal((await send()).status, 409);
+    state.ready = true;
+    state.bvn = true;
+    assert.equal((await send({ bvn: "11111111111" })).status, 400);
+    assert.equal(state.writes.length, 0);
+    const accepted = await send({ bvn: "11111111111", bvnConsent: "yes" });
+    assert.equal(accepted.status, 200);
+    assert.doesNotMatch(await accepted.text(), /11111111111|Example1!|hash/);
+    assert.equal(state.writes.length, 1);
+    assert.equal(state.writes[0].p_form.status, undefined);
+    assert.equal(state.writes[0].p_form.bvn, undefined);
+    assert.equal(state.writes[0].p_bvn, "11111111111");
+  } finally {
+    delete globalThis.__application;
+  }
 });

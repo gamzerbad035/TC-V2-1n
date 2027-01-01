@@ -368,6 +368,7 @@ test("payment settings GET omits secrets and blank saves retain stored keys whil
   const state = { writes: [] };
   globalThis.__gatewayTest = state;
   const mocks = {
+    "@/lib/enrolment": "export const enrolment=async()=>({approved:true,managed:globalThis.__gatewayTest.managed})",
     "next/server": `export const NextResponse={json:(b,o)=>Response.json(b,o)}`,
     "@/lib/staff-owner": `export const staffOwner=async()=>({userId:'actor',organizationId:'own-org',email:'admin@example.invalid'})`,
     "@/lib/console/server": `export const recordAdminEvent=async()=>{}`,
@@ -418,6 +419,9 @@ test("payment settings GET omits secrets and blank saves retain stored keys whil
     ).status,
     400,
   );
+  state.managed=true;
+  assert.equal((await POST(request({ publicKey:"pk_test_existing",secretKey:"",isEnabled:true }))).status,403);
+  assert.equal(state.writes.length,1);
   delete globalThis.__gatewayTest;
 });
 

@@ -154,6 +154,7 @@ test("cooperative owners cannot take over managed payments or replace a linked l
   const s=globalThis.__psGuard={owner:null,managed:true};
   t.after(()=>delete globalThis.__psGuard);
   const {POST}=await bundle('export {POST} from "./app/api/cooperative/paystack-settings/route"',{
+    "@/lib/enrolment":"export const enrolment=async()=>({approved:true})",
     "next/server":next,
     "@/lib/staff-owner":"export const staffOwner=async()=>globalThis.__psGuard.owner",
     "@/lib/console/server":"export const recordAdminEvent=async()=>{}",
@@ -175,6 +176,7 @@ test("an unfinished test claim never triggers generation or prevents live checko
   const s=globalThis.__modeOwner={writes:0,allow:true};
   t.after(()=>delete globalThis.__modeOwner);
   const {POST}=await bundle('export {POST} from "./app/api/cooperative/paystack-settings/route"',{
+    "@/lib/enrolment":"export const enrolment=async()=>({approved:true})",
     "next/server":next,
     "@/lib/staff-owner":"export const staffOwner=async()=>({userId:'owner',organizationId:'org'})",
     "@/lib/console/server":"export const recordAdminEvent=async()=>true",

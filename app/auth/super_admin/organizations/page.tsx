@@ -1,3 +1,4 @@
+import Link from "@/components/shared/navigation-link"
 import { requirePlatformActor } from "@/lib/console/page-access";
 import { PageHeading } from "@/components/console/page-heading";
 import { createAdminClient } from "@/lib/supabase/server";
@@ -26,6 +27,7 @@ export default async function OrganizationsPage() {
       .gt("expires_at",new Date().toISOString()).order("updated_at",{ascending:false}).limit(100),
   ]);
   if (orgs.error) throw Error("Unable to load cooperatives. Please retry.");
+  const requests=await db.from("enrolment_settings").select("organization_id,request_kind,requested_at").not("request_kind","is",null).order("requested_at")
   const receipt = registrationReceipts(payments, billingMode);
   const now = Date.now();
   const rows = orgs.data.map((o) => ({
@@ -41,6 +43,7 @@ export default async function OrganizationsPage() {
           title="Cooperatives"
           description="Manage cooperative profiles, portal access and member capacity."
         />
+        {requests.error?<p role="alert">Payment requests unavailable. Refresh to retry.</p>:!!requests.data?.length&&<section className="rounded-2xl border bg-white p-5 text-sm"><h2 className="mb-3 font-semibold">Payment requests · {requests.data.length}</h2>{requests.data.map(x=><Link key={x.organization_id} className="flex flex-wrap justify-between gap-2 border-t py-3 text-blue-800" href={"/auth/super_admin/organizations/"+x.organization_id}><strong>{rows.find(o=>o.id===x.organization_id)?.name}</strong><span>{x.request_kind==="managed"?"Managed setup":"Move to own gateway"} · Review →</span></Link>)}</section>}
         {usage.error && (
           <p role="alert" className="text-sm text-amber-800">
             Member usage could not be loaded. Refresh to retry.

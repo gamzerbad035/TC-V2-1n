@@ -1,4 +1,5 @@
 "use client";
+import {Portrait} from "@/components/member/portrait"
 import {PortalMark} from "@/components/shared/portal-mark";
 import { WorkspaceGuide } from "@/components/shared/workspace-guide";
 import { PageLoading } from '@/components/shared/page-loading';
@@ -199,7 +200,7 @@ export function MemberNav({
                   className="h-auto gap-2 px-2"
                 >
                   <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#062363] font-semibold text-white">
-                    {name.charAt(0).toUpperCase()}
+                    <Portrait name={name}/>
                   </span>
                   <span className="hidden max-w-40 text-left sm:block">
                     <span className="block truncate text-xs font-semibold">

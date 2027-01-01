@@ -65,12 +65,12 @@ export default async function MembersPage() {
             {canExport && (
               <ExportButton type="members" title="Export members" />
             )}
-            <Button asChild>
-              <Link href="/auth/cooperative/members/new">
+            {owner&&<Button asChild>
+              <Link href="/auth/cooperative/invitations">
                 <PlusCircle className="mr-1 size-4" />
-                Add member
+                Invite members
               </Link>
-            </Button>
+            </Button>}
           </div>
         </header>
         <MembersList members={members} limit={plan?.maxMembers} />

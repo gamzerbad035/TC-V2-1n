@@ -188,10 +188,10 @@ export function CooperativeOverview({
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Link href={root + "/members/new"} className="fy-primary">
+          {invite&&<Link href={root + "/invitations"} className="fy-primary">
             <Plus size={18} />
-            Add member
-          </Link>
+            Invite members
+          </Link>}
           {invite}
         </div>
       </header>

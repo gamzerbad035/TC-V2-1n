@@ -1,3 +1,4 @@
+import {enrolment,blocked} from "@/lib/enrolment";
 import { requestTenant } from "@/lib/tenant-host";
 import { type NextRequest, NextResponse } from "next/server"
 import { createAdminClient } from "@/lib/supabase/server"
@@ -135,9 +136,12 @@ export async function GET(request: NextRequest) {
       }, { status: 403 })
     }
 
+    const terms=registrationId?await enrolment(organization.id):null
+    if(registrationId&&!terms?.ready)return NextResponse.json({error:blocked},{status:409})
     return NextResponse.json({
       success: true,
       organization: {
+        collectBvn:!!terms?.bvn,
         id: organization.id,
         name: organization.name,
         slug: organization.slug,

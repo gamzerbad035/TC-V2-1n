@@ -1471,18 +1471,17 @@ export default function RegisterOrgPage() {
               {currentStep === 5 && verified && (preview || phoneDone) && (
                 <section className="mx-auto mt-5 max-w-xl rounded-2xl border bg-slate-50 p-5 text-sm leading-6 text-slate-700">
                   <h3 className="font-semibold text-[#062363]">
-                    Payment setup is optional
+                    Connect payments before inviting members
                   </h3>
                   <p className="mt-1">
-                    Already have keys? After registration, sign in as the owner
+                    After Administrative approval, sign in as the owner
                     and open <strong>Settings → Payment</strong> to connect
                     Paystack, Flutterwave, Monnify or Interswitch.
                   </p>
                   <p className="mt-2">
-                    No keys yet? Finish registration now and follow the setup
-                    guide later. Subscription fees are separate.
+                    No keys yet? Request managed setup under Payment. A live connection is required for membership applications. Subscription fees are separate.
                   </p>
-                  <p className="mt-2">Members can deposit through checkout. A shared bank account is optional and can be requested separately under Payment.</p>
+                  <p className="mt-2">Approved members can fund their wallets through checkout. Eligible Paystack connections can also offer personal deposit numbers.</p>
                 </section>
               )}
               {currentStep === 5 && (!verified||preview||phoneDone) && bot.field}
