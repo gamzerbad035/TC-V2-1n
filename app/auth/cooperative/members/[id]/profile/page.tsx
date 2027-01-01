@@ -272,7 +272,7 @@ export default async function MemberProfile({
               </p>
             </div>
           </div>
-          {canEdit && (
+          {canEdit && status!=="pending" && (
             <Link className="rounded-xl bg-white/10 px-4 py-2.5 text-sm font-medium underline" href="/auth/cooperative/identity-reviews">{verdict} · Identity reviews</Link>
           )}
         </header>
@@ -282,7 +282,7 @@ export default async function MemberProfile({
           status={status}
           organizationId={org}
         />}
-        {canEdit && (
+        {canEdit && status!=="pending" && (
           <Suspense
             fallback={
               <p role="status" className={panel}>
@@ -293,7 +293,7 @@ export default async function MemberProfile({
             <Savings id={id} org={org} />
           </Suspense>
         )}
-        {canEdit && (
+        {canEdit && status!=="pending" && (
           <Suspense
             fallback={
               <p role="status" className={panel}>

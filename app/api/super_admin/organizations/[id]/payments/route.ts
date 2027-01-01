@@ -1,3 +1,5 @@
+import {hasSameRequestOrigin} from "@/lib/request-origin"
+import {enrolment} from "@/lib/enrolment"
 import { provider } from "@/lib/cooperative-wallet";
 import { NextResponse } from "next/server";
 import { platformActor, recordAdminEvent } from "@/lib/console/server";
@@ -8,6 +10,7 @@ export async function POST(
   context: { params: Promise<{ id: string }> },
 ) {
   try {
+    if(!request.headers.get("origin")||!hasSameRequestOrigin(request)||process.env.VERCEL_ENV==="preview")return NextResponse.json({error:"Open the Administrative portal."},{status:403});
     const actor = await platformActor();
     if (!actor)
       return NextResponse.json(
@@ -44,6 +47,9 @@ export async function POST(
       );
     if(!["configure","retry"].includes(body.action))
       return NextResponse.json({error:"Choose a payment action."},{status:400});
+    const policy=await enrolment(id)
+    if(!policy?.approved||policy.request==="own"||(!policy.managed&&(policy.request!=="managed"||policy.checkout||policy.paystack)))return NextResponse.json({error:"An approved cooperative must request managed setup first. Reconcile any active merchant connection before switching."},{status:409})
+    if(body.action==="retry"&&!policy.managed)return NextResponse.json({error:"Configure managed payments first."},{status:409})
     if (body.action !== "retry") {
       const { public_key, secret_key, is_enabled } = body;
       if (
@@ -62,7 +68,7 @@ export async function POST(
         .eq("organization_id", id)
         .maybeSingle();
       if (error) throw error;
-      const secret = secret_key || old?.secret_key;
+      const secret = secret_key;
       if (!secret || public_key.split("_")[1] !== secret.split("_")[1])
         return NextResponse.json(
           { error: "A matching secret key is required." },
@@ -109,6 +115,10 @@ export async function POST(
         ? await db.from("paystack_settings").update(values).eq("id", old.id)
         : await db.from("paystack_settings").insert(values);
       if (saved.error) throw saved.error;
+      if(is_enabled&&secret.startsWith("sk_live_")){
+       const cleared=await db.from("enrolment_settings").update({request_kind:null,requested_by:null,requested_at:null}).eq("organization_id",id).eq("request_kind","managed")
+       if(cleared.error)throw cleared.error
+      }
     }
     if (body.authorized === true) {
       const saved = await db

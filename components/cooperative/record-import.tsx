@@ -1,4 +1,5 @@
 "use client";
+import Link from "@/components/shared/navigation-link"
 import { useEffect, useState } from "react";
 import {
   AlertCircle,
@@ -15,7 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   columns,
-  templateColumns,
+
   csvText,
   maxBytes,
   nigeriaToday,
@@ -382,9 +383,10 @@ function ImportHistory() {
   );
 }
 
+const templateColumns=columns.slice(1)
 const examples = [
   "COOP-001",
-  "Leave blank for new",
+  "KABYTE583204",
   "Amina",
   "Usman",
   "amina@example.org",
@@ -469,8 +471,7 @@ export function RecordImport() {
           <strong>Historical records only</strong>
           <p>
             These amounts stay separate from wallets, live savings,
-            contributions and loan repayments. No money moves. New profiles need
-            approval. Existing profiles stay unchanged.
+            contributions and loan repayments. No money moves. Use existing member IDs. Profiles stay unchanged.
           </p>
         </div>
       </div>
@@ -501,10 +502,10 @@ export function RecordImport() {
                 </Button>
                 <div className="space-y-3 text-sm leading-6 text-slate-600">
                   <p>
-                    <b>New members</b> · Enter first name, last name, email and phone. No IDs are required. Each new profile gets a unique cooperative ID when you confirm the import. Download the ID list from the results or import history.
+                    <b>New members</b> · <Link className="text-blue-700 underline" href="/auth/cooperative/invitations">Invite by link or paste email addresses</Link>. Each applicant gets an ID automatically. Wait for approval before importing history.
                   </p>
                   <p>
-                    <b>Existing profiles</b> · To attach historical records, add a member_id column with the current ID. Name, email and phone must match. You may include a legacy_id column for previous references.
+                    <b>Existing profiles</b> · To attach historical records, fill in member_id with the current ID. Name, email and phone must match. You may include a legacy_id column for previous references.
                   </p>
                   <p>
                     <b>Amounts</b> · Use naira without currency signs or commas.
@@ -522,7 +523,7 @@ export function RecordImport() {
                         className="flex flex-wrap justify-between gap-1"
                       >
                         <dt className="font-mono">{c}</dt>
-                        <dd>{examples[i + 2]}</dd>
+                        <dd>{examples[i + 1]}</dd>
                       </div>
                     ))}
                   </dl>
@@ -654,8 +655,7 @@ export function RecordImport() {
                         className="mt-1 size-4 shrink-0"
                       />
                       I reviewed the {ready.length} ready records. Save them as
-                      historical figures only and create {added} pending
-                      profiles.
+                      historical figures only.
                     </label>
                     <Button
                       disabled={!ack || busy}

@@ -1,3 +1,4 @@
+import {enrolment} from "@/lib/enrolment"
 import { BusinessSummary } from "@/components/owner/business-summary";
 import { CacReview } from "@/components/owner/cac-review";
 import { CooperativePortalEditor } from "@/components/owner/cooperative-portal-editor";
@@ -41,6 +42,7 @@ export default async function CooperativeAdministration({
     db.from("cooperative_branches").select("id",{count:"exact",head:true}).eq("organization_id",id).eq("active",true),
     db.from("organization_admins").select("id",{count:"exact",head:true}).eq("organization_id",id).eq("status","active"),
   ]);
+  const policy=await enrolment(id);
   const mode = settings.data?.public_key?.split("_")[1];
   const account = { data: accounts.data?.find(a => a.mode === mode), error: accounts.error };
   const receivingStatus = account.data?.status === "active" ? "active"
@@ -102,7 +104,7 @@ export default async function CooperativeAdministration({
           {owners.count===0&&<p className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
             No active administrator is linked to this cooperative. Check the registration and account history before making changes.
           </p>}
-          <Tabs defaultValue="overview" className="gap-5">
+          <Tabs defaultValue={policy?.request?"payments":"overview"} className="gap-5">
             <TabsList aria-label="Cooperative details" className="grid h-auto w-full grid-cols-2 gap-1 rounded-xl border bg-white p-1 sm:grid-cols-4">
               <TabsTrigger value="overview" className={trigger}><LayoutGrid/>Overview</TabsTrigger>
               <TabsTrigger value="profile" className={trigger}><Files/>Registration</TabsTrigger>
@@ -137,7 +139,8 @@ export default async function CooperativeAdministration({
               <CooperativePortalEditor id={id} subdomain={record.portal_subdomain} status={record.status} />
             </TabsContent>
             <TabsContent value="payments">
-              <CooperativePaymentEditor id={id} settings={settings.data}
+              {policy?.request&&<p className="mb-4 rounded-xl border bg-blue-50 p-4 text-sm">{policy.request==="managed"?"Managed setup requested. Confirm the approved cooperative and its dedicated merchant before enabling live payments.":"Move to own gateway requested. Reconcile outstanding transfers, member accounts and merchant settlements before handover. Do not replace credentials here."}</p>}
+              <CooperativePaymentEditor id={id} settings={settings.data?{...settings.data,public_key:""}:null}
                 setup={receivingStatus}
                 account={account.data?.status==="active"?account.data:null} />
             </TabsContent>

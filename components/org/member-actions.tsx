@@ -1,4 +1,5 @@
 "use client";
+import {ApplicationReview} from "./application-review"
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronDown, Mail, Trash2, UserX } from "lucide-react";
@@ -26,7 +27,7 @@ import {
 const decisions = {
   approve: [
     "Approve",
-    "This activates the membership and may send an approval notification.",
+    "This records your manual identity approval and activates membership. The member can then request a personal deposit number if eligible.",
   ],
   reject: ["Reject", "This will mark the application as rejected."],
   reactivate:["Reactivate","Restore member sign-in. Previous sessions remain closed. The member may need to verify their identity again."],
@@ -61,7 +62,8 @@ export function MemberActions({
   const [error, setError] = useState("");
   const disabled = busy || refreshing;
   const [reason,setReason]=useState("")
-  const changeAccess=action==="suspend"||action==="reactivate"
+  const [reviewed,setReviewed]=useState(false),[verified,setVerified]=useState(false)
+  const changeAccess=action==="reject"||action==="suspend"||action==="reactivate"
   function ask(next: Decision | null) {
     setError("");
     setReason("");select(next);
@@ -77,7 +79,7 @@ export function MemberActions({
         {
           method: remove ? "DELETE" : "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ organizationId,...(changeAccess?{reason:reason.trim()}:{}), ...(remove ? {archive:action==="archive"} : {}) }),
+          body: JSON.stringify({ organizationId,reviewed,...(changeAccess?{reason:reason.trim()}:{}), ...(remove ? {archive:action==="archive"} : {}) }),
         },
       );
       const data = await response.json();
@@ -102,14 +104,15 @@ export function MemberActions({
   }
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
+      {["pending","active","suspended"].includes(status)&&<ApplicationReview key={member.id} id={member.id} org={organizationId} pending={status==="pending"} onReview={(ok,done)=>{setReviewed(ok);setVerified(done)}}/>}
       {status === "pending" && (
         <div className="flex flex-wrap items-center gap-2">
-          <Button disabled={disabled} onClick={() => ask("approve")}>
+          <Button disabled={disabled||!reviewed||!verified} onClick={() => ask("approve")}>
             Approve member
           </Button>
           <Button
             variant="outline"
-            disabled={disabled}
+            disabled={disabled||!reviewed}
             onClick={() => ask("reject")}
           >
             Reject

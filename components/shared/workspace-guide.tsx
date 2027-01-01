@@ -25,17 +25,17 @@ const cooperative: Step[] = [
     "Check the registered name and portal address. Update notification contacts under Contact. Ask Account support for corrections to protected details. Review Security before inviting anyone.",
     "/settings", Compass],
   ["Connect a payment provider",
-    "Open Payment as the owner. Choose Paystack, Flutterwave, Monnify or Interswitch. Use the cooperative’s merchant credentials. Without keys, finish setup later or contact Account support. Your subscription is billed separately.",
+    "Open Payment as the owner. Choose Paystack, Flutterwave, Monnify or Interswitch. Use the cooperative’s merchant credentials. Without keys, request managed setup here. After Administrative approval a live connection is required to enrol members. Your subscription is billed separately.",
     "/settings?tab=payment", Wallet],
   ["Test and enable deposits",
     "For a new Paystack connection, use matching keys and enable checkout. Copy the webhook URL into the same merchant’s dashboard. Test keys switch all wallets to simulation. For the other providers, test in Sandbox, then save and enable Live separately.",
     "/settings?tab=payment", Wallet],
   ["Invite members","Copy your registration link and send it to prospective members. An invitation never grants automatic approval.","/invitations",Users],
-  ["Approve membership","Check the application and contact details, then open the member profile to approve or reject.","/membership-approvals",Users],
-  ["Review KYC","Review identity evidence separately from the membership decision. Check a member profile for a completed decision.","/identity-reviews",Users],
+  ["Approve membership","Open the full application. Check the passport photo, selfie and ID, confirm the bank details and compare the date of birth. Approval after email verification also records manual identity verification.","/membership-approvals",Users],
+  ["Review KYC","Use this queue for renewals and existing members who need a manual check. Check a member profile for a completed decision.","/identity-reviews",Users],
   ["Follow up on deposit numbers","Check unresolved requests against Paystack before advising a retry. A member should only use a confirmed personal number.","/deposit-requests",Wallet],
-  ["Register or import members",
-    "Share your registration link or add members directly. For a batch, use the import template. Leave member IDs out so the system generates them. Check the preview for duplicates and review membership status before sharing access.",
+  ["Invite a group or import history",
+    "Paste up to 20 email addresses into Invite members. Each applicant receives a unique ID automatically. Use Import records for historical figures against existing IDs.",
     "/members", Users],
   ["Check a member deposit",
     "Ask the member to use My Wallet → Fund Wallet. Find the verified deposit by reference or member ID. Check fees and the amount credited before recording any further action. Never add a second credit for the same payment.",
@@ -85,7 +85,7 @@ const cooperative: Step[] = [
 ];
 const member: Step[] = [
   ["Check your membership",
-    "Confirm the cooperative name, member ID, email and phone. Use Ninja when available or submit a selfie, photo ID and date of birth for your cooperative to review. Saved details are read-only. Check your verification status in Overview or My profile.",
+    "Confirm the cooperative name, member ID, email and phone. Your passport photo becomes your profile picture. If a new check is needed, submit a selfie, photo ID and date of birth. Saved details are read-only. Check your verification status in Overview or My profile.",
     "/member/profile", Users],
   ["Fund your wallet",
     "Choose Fund Wallet, select an available provider and enter at least ₦100. Complete checkout once and return to your wallet. Your deposit is linked to your membership. Check the verified credit and any fees before spending.",
@@ -127,7 +127,7 @@ const member: Step[] = [
 const plus = new Set(["/reports", "/staff", "/staff-monitoring", "/broadcasts", "/sms"]);
 const tips: Record<string, [string, string, string]> = {
   "/invitations":["Invite members","Share your registration link and check new applications.","/membership-approvals"],
-  "/membership-approvals":["Membership approvals","Approve or reject applications before identity review.","/members"],
+  "/membership-approvals":["Membership approvals","Check documents and the full application together before deciding.","/members"],
   "/identity-reviews":["Identity reviews","Review each submission against the member record.","/members"],
   "/deposit-requests":["Deposit requests","Review incomplete requests and confirm the connected merchant.","/settings?tab=payment"],
   "/monthly-summary":["Monthly summary","Compare posted activity for a calendar month.","/deposits"],
@@ -138,8 +138,8 @@ const tips: Record<string, [string, string, string]> = {
     "/deposits",
   ],
   "/members/new": [
-    "Add a member",
-    "Check contact details before creating the profile. Return to Members to track its status.",
+    "Invite members",
+    "Share the registration link or send invitations by email. Open Membership approvals to review completed applications.",
     "/members",
   ],
   "/inbox": [

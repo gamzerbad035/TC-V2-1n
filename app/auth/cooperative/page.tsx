@@ -1,3 +1,5 @@
+import {enrolment} from "@/lib/enrolment"
+import {PayoutActivity} from "@/components/cooperative/payout-activity"
 import Link from "@/components/shared/navigation-link";
 import { savingsQueue, loanQueue } from "@/lib/cooperative-work-queue";
 import { personalSavings } from "@/lib/reporting/load";
@@ -66,8 +68,7 @@ export default async function CooperativeDashboardPage() {
     series,
     withdrawals,
     lending,
-    connection,
-    alternatives,
+    policy,
     owner,
   ] = await Promise.all([
     admin
@@ -113,17 +114,7 @@ export default async function CooperativeDashboardPage() {
       .catch(() => null)
       .then((mode) => savingsQueue(admin, org.id, mode)),
     loanQueue(admin, org.id),
-    admin
-      .from("paystack_settings")
-      .select("is_enabled")
-      .eq("organization_id", org.id)
-      .maybeSingle(),
-    admin
-      .from("collection_connections")
-      .select("id")
-      .eq("organization_id", org.id)
-      .eq("enabled", true)
-      .limit(1),
+    enrolment(org.id),
     admin
       .from("organization_admins")
       .select("user_id")
@@ -132,6 +123,7 @@ export default async function CooperativeDashboardPage() {
       .eq("status", "active")
       .maybeSingle(),
   ]);
+  if(owner.data&&policy?.approved&&policy.subscribed&&!policy.ready&&members.count===0)redirect("/auth/cooperative/settings?tab=payment")
   const initialNotices = await loadCooperativeNotices();
 
   return (
@@ -144,7 +136,7 @@ export default async function CooperativeDashboardPage() {
       <CooperativeOverview
         series={series}
         invite={
-          org.member_registration_id && (
+          owner.data && policy?.ready && org.member_registration_id && (
             <RegistrationLinkDisplay
               memberRegistrationId={org.member_registration_id}
               cooperativeId={org.cooperative_id}
@@ -154,19 +146,14 @@ export default async function CooperativeDashboardPage() {
         }
         notices={
           <>
-            {owner.data &&
-              !connection.error &&
-              !connection.data?.is_enabled &&
-              !alternatives.error &&
-              !alternatives.data?.length && (
+            {owner.data && !policy?.ready && (
                 <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-blue-100 bg-blue-50 p-4 text-sm">
                   <div>
                     <p className="font-semibold text-[#062363]">
-                      Set up wallet deposits
+                      Membership applications paused
                     </p>
                     <p className="mt-1 text-slate-600">
-                      Connect a merchant account when you’re ready. You can
-                      continue using the workspace without keys.
+                      After approval, connect live payments or request managed setup before inviting members. Existing members keep access.
                     </p>
                   </div>
                   <Link
@@ -177,6 +164,7 @@ export default async function CooperativeDashboardPage() {
                   </Link>
                 </div>
               )}
+            {owner.data&&wallet.mode&&<PayoutActivity org={org.id} mode={wallet.mode} managed={!!policy?.managed}/>}
             <Promotions user={user.id} />
             <ServiceNotices
               organizationId={org.id}

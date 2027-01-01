@@ -323,7 +323,7 @@ test("only the current owner can save the reviewed file and date, excluding fail
     );
     const origin = "https://unity.coovantaos.com.ng";
     const source = {
-      csv: csvText([columns, one, two.slice(0, 5)]),
+      csv: csvText([columns, [one[0],"MEM445566",...one.slice(2)], two.slice(0, 5)]),
       asOf: "2025-01-01",
     };
     const send = (overrides = {}, from = origin) =>
@@ -347,6 +347,7 @@ test("only the current owner can save the reviewed file and date, excluding fail
       (await send({}, "https://other.coovantaos.com.ng")).status,
       403,
     );
+    assert.equal((await send({csv:csvText([columns,one])})).status,400);
     const preview = await send();
     assert.equal(preview.status, 200);
     const { review, rows } = await preview.json();

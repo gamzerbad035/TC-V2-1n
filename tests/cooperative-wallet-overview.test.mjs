@@ -141,7 +141,8 @@ test("overview displays the current wallet amount and marks failed financial rea
   );
   assert.match(html, /78,901,450\.35/);
   assert.match(html, /Member registrations/);
-  assert.match(html, /auth\/cooperative\/members\/new/);
+  assert.doesNotMatch(html, /auth\/cooperative\/(members\/new|invitations)/);
+  assert.match(renderToStaticMarkup(React.createElement(CooperativeOverview,{...props,invite:"Link ready"})),/auth\/cooperative\/invitations/);
   assert.doesNotMatch(html, /super_admin|auth\/cooperative\/(staff|reports)/);
   const paid=renderToStaticMarkup(React.createElement(CooperativeOverview, {
     ...props,organization:{...props.organization,status:"active",subscription_plan:"standard_monthly",subscription_end_date:"2099-01-01"},
@@ -172,6 +173,7 @@ test("overview page passes the shared balance through and preserves wallet failu
         "@/lib/admin-auth": `export async function getAdminSession(){return {organizationId:'org-a',userId:'owner'}}`,
         "@/lib/supabase/server": `export async function createClient(){return {auth:{getUser:async()=>({data:{user:{id:'owner'}}})}}}export function createAdminClient(){return {from(table){globalThis.__overviewBalance.tables.push(table);const q={select:()=>q,eq:(col,v)=>{if(col==="organization_id"&&v!=="org-a")throw Error("Incorrect scope");return q},gte:()=>q,range:()=>q,or:()=>q,in:()=>q,order:()=>q,limit:()=>q,maybeSingle:async()=>({data:{id:'org-a',name:'Cooperative'},error:null}),then:resolve=>resolve({data:[],count:3,error:null})};return q}}}`,
         "@/lib/cooperative-notices": `export async function loadCooperativeNotices(){return {announcements:[],failed:false}}`,
+        "@/components/cooperative/payout-activity": `export function PayoutActivity(){return null}`,
         "@/components/marketing/offers": `export function Promotions(){return null}`,
         "@/components/cooperative/service-notices": `export function ServiceNotices(){return null}`,
         "@/components/cooperative/registration-link-display": `export function RegistrationLinkDisplay(){return null}`,

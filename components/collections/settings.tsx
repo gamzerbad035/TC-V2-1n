@@ -1,4 +1,5 @@
 "use client";
+import type { Policy } from "@/lib/enrolment";
 import { useEffect, useState } from "react";
 import {
   gateways,
@@ -27,6 +28,57 @@ export function CollectionSettings({ org }: { org: string }) {
   const [fields, setFields] = useState<Record<string, string>>({});
   const [loaded, ready] = useState(false),
     [revision, reset] = useState(0);
+  const [policy, setPolicy] = useState<Policy>(),
+    [warning, setWarning] = useState(""),
+    [saving, save] = useState(false);
+  useEffect(() => {
+    let active = true;
+    fetch("/api/cooperative/enrolment", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((x) => {
+        if (active) {
+          setPolicy(x.policy);
+          setWarning(x.error || "");
+        }
+      })
+      .catch(() => {
+        if (active)
+          setWarning("Could not load payment status. Refresh this page.");
+      });
+    return () => {
+      active = false;
+    };
+  }, [revision, keyRevision]);
+  async function update(action: string, value?: boolean) {
+    if (
+      !window.confirm(
+        action === "bvn"
+          ? value
+            ? "Require an 11-digit BVN on new applications? Owners can reveal the full number."
+            : "Stop collecting BVNs on new applications? Existing submissions are unchanged."
+          : action === "cancel"
+            ? "Cancel this request?"
+            : "Send this request to the Administrative team? Your current connection will remain unchanged.",
+      )
+    )
+      return;
+    save(true);
+    setWarning("");
+    try {
+      const r = await fetch("/api/cooperative/enrolment", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ org, action, value, confirm: true }),
+      });
+      const x = await r.json();
+      if (!r.ok) throw Error(x.error);
+      setPolicy(x.policy);
+    } catch (e) {
+      setWarning(e instanceof Error ? e.message : "Check your connection.");
+    } finally {
+      save(false);
+    }
+  }
   const sandbox = useCheckout("sandbox", false, () => {});
   useEffect(() => {
     let active = true;
@@ -84,47 +136,154 @@ export function CollectionSettings({ org }: { org: string }) {
     }
   }
   const info = chosen === "paystack" ? null : gateways[chosen];
-  return (
-    <div className="space-y-5">
-      <section className="rounded-2xl bg-[#062363] p-5 text-white sm:p-7">
-        <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-cyan-200">
+  if (!policy)
+    return (
+      <p role="status" className="rounded-xl border p-5">
+        {warning || "Checking payment setup…"}
+      </p>
+    );
+  const guide = (
+    <div className="space-y-4">
+      <section className="rounded-2xl bg-[#062363] p-6 text-white">
+        <div className="flex items-center gap-2 text-xs uppercase tracking-wide text-cyan-200">
           <CreditCard size={18} />
-          Wallet deposits
+          Step after cooperative approval
         </div>
         <h2 className="mt-3 text-xl font-semibold">
-          Connect a payment provider
+          {policy.ready
+            ? "Ready to invite members"
+            : !policy.approved
+              ? "Awaiting Administrative approval"
+              : !policy.subscribed
+                ? "Renew your subscription"
+                : policy.simulated
+                  ? "Test mode · enrolment paused"
+                  : "Connect live payments to invite members"}
         </h2>
-        <p className="mt-2 max-w-2xl text-sm leading-6 text-blue-100">
-          Enable a provider for your cooperative. Members choose My Wallet → Fund Wallet,
-          enter an amount and pay. Each checkout identifies the member automatically.
-          No shared bank account is required.
+        <p className="my-2 text-sm leading-6 text-blue-100">
+          {policy.ready
+            ? "Members can now apply. Review each full application under Membership approvals."
+            : "New applications, invitations and approvals are paused. Existing members keep their access."}
         </p>
-        <details className="mt-4 rounded-xl bg-white/10 p-4 text-sm">
-          <summary className="cursor-pointer font-medium">
-            No merchant account or keys yet?
-          </summary>
-          <ol className="ml-4 mt-3 list-decimal space-y-2 leading-6">
-            <li>
-              You can continue using the cooperative workspace and return here
-              later.
-            </li>
-            <li>
-              Open a merchant account in the cooperative’s name and complete the
-              provider’s verification.
-            </li>
-            <li>
-              Use your own credentials in Settings → Payment. Test before going live. If payments are already live, avoid replacing live keys to run a test. Never share a
-              secret in chat.
-            </li>
-          </ol>
+        {policy.ready && (
           <Link
-            className="mt-3 inline-flex items-center gap-1 underline"
-            href="/auth/cooperative/support"
+            className="text-sm font-semibold underline"
+            href="/auth/cooperative/invitations"
           >
-            Get setup help <ChevronRight size={16} />
+            Invite members →
           </Link>
-        </details>
+        )}
       </section>
+      {warning && (
+        <p role="alert" className="text-sm text-red-700">
+          {warning}
+        </p>
+      )}
+      {policy.approved && (
+        <>
+          <section className="grid gap-3 rounded-2xl border bg-white p-5 text-sm leading-6 text-slate-700">
+            <h3 className="text-base font-semibold text-blue-950">
+              {policy.managed ? "Managed payments" : "Payment setup"}
+            </h3>
+            {policy.managed ? (
+              <p>
+                Your connection is managed by the Administrative team. You can
+                request a move to your own gateway. Keep using the current setup
+                until settlement and existing deposit numbers have been checked.
+              </p>
+            ) : (
+              <ol className="ml-5 list-decimal space-y-2">
+                <li>
+                  Choose a provider below. Complete merchant verification in
+                  your cooperative’s name.
+                </li>
+                <li>
+                  Copy matching keys from your provider’s developer settings
+                  into the secure fields. Follow the provider instructions below
+                  for callbacks. Never send keys by chat or email.
+                </li>
+                <li>
+                  Test before launch, then save and enable live credentials.
+                  Test keys cannot unlock enrolment. Keep live wallets out of
+                  test mode.
+                </li>
+              </ol>
+            )}
+            <p>
+              Paystack supports withdrawals and eligible personal deposit
+              numbers. Connect the webhook and enable individual accounts.
+              Flutterwave, Monnify and Interswitch support checkout only.
+            </p>
+            {policy.request ? (
+              <div className="rounded-lg bg-amber-50 p-3">
+                <p role="status">
+                  {policy.request === "own"
+                    ? "Switch to own gateway"
+                    : "Managed setup"}{" "}
+                  requested · Awaiting Administrative review
+                </p>
+                <Button
+                  variant="link"
+                  disabled={saving}
+                  onClick={() => update("cancel")}
+                >
+                  Cancel request
+                </Button>
+              </div>
+            ) : policy.managed || (!policy.paystack && !policy.checkout) ? (
+              <div>
+                <Button
+                  disabled={saving}
+                  variant="outline"
+                  onClick={() => update(policy.managed ? "own" : "managed")}
+                >
+                  {policy.managed
+                    ? "Request my own gateway"
+                    : "No keys? Request managed setup"}
+                </Button>
+              </div>
+            ) : null}
+            <Link
+              className="inline-flex items-center text-blue-700"
+              href="/auth/cooperative/support"
+            >
+              Get setup help <ChevronRight size={16} />
+            </Link>
+          </section>
+          <section className="rounded-2xl border bg-white p-5 text-sm">
+            <label className="flex items-center gap-3 font-semibold">
+              <input
+                type="checkbox"
+                className="size-4"
+                checked={policy.bvn}
+                disabled={saving}
+                onChange={(e) => update("bvn", e.target.checked)}
+              />
+              Require BVN on new membership applications
+            </label>
+            <p className="mt-2 leading-6 text-slate-600">
+              Enable only when needed for membership checks. Members consent
+              before submission. The number is encrypted and owners can reveal
+              it in the full application. Each view is logged. This does not
+              validate a BVN with a bank.
+            </p>
+          </section>
+        </>
+      )}
+    </div>
+  );
+  if (!policy.approved || policy.managed || policy.request === "managed")
+    return (
+      <div className="space-y-5">
+        {guide}
+        {policy.managed && policy.paystack && (
+          <MemberAccounts owner onSaved={() => refreshKeys((n) => n + 1)} />
+        )}
+      </div>
+    );
+  return (
+    <div className="space-y-5">
+      {guide}
       <div className="grid grid-cols-2 gap-2 xl:grid-cols-4">
         {(["paystack", "flutterwave", "monnify", "interswitch"] as const).map(
           (g) => {
@@ -182,12 +341,23 @@ export function CollectionSettings({ org }: { org: string }) {
       )}
       {!info ? (
         <>
-          <PaystackSettingsForm key={keyRevision} organizationId={org} onSaved={() => {
-            refreshBank(n => n + 1);
-            reset(n => n + 1);
-          }} />
-          <MemberAccounts owner key={"accounts"+bankRevision} onSaved={()=>refreshKeys(n=>n+1)}/>
-          <CooperativeReceivingAccount key={bankRevision} organizationId={org} />
+          <PaystackSettingsForm
+            key={keyRevision}
+            organizationId={org}
+            onSaved={() => {
+              refreshBank((n) => n + 1);
+              reset((n) => n + 1);
+            }}
+          />
+          <MemberAccounts
+            owner
+            key={"accounts" + bankRevision}
+            onSaved={() => refreshKeys((n) => n + 1)}
+          />
+          <CooperativeReceivingAccount
+            key={bankRevision}
+            organizationId={org}
+          />
         </>
       ) : (
         <section className="space-y-4 rounded-2xl border bg-white p-5 text-sm">
@@ -333,7 +503,10 @@ export function CollectionSettings({ org }: { org: string }) {
         </section>
       )}
       <p className="text-xs leading-5 text-slate-600">
-        Bank withdrawals use only the Paystack connection assigned to this cooperative. Flutterwave, Monnify and Interswitch settle deposits with their own merchants. Check settlement and available payout funds separately. Subscription billing is independent.
+        Bank withdrawals use only the Paystack connection assigned to this
+        cooperative. Flutterwave, Monnify and Interswitch settle deposits with
+        their own merchants. Check settlement and available payout funds
+        separately. Subscription billing is independent.
       </p>
     </div>
   );

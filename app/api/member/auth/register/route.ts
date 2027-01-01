@@ -1,3 +1,7 @@
+import { enrolment, blocked, reply } from "@/lib/enrolment";
+import { photo } from "@/lib/credential-photo";
+import { applicationForm } from "@/lib/membership-form";
+import { hasSameRequestOrigin } from "@/lib/request-origin";
 import { requestTenant } from "@/lib/tenant-host";
 import { guardTurnstile } from "@/lib/turnstile";
 import { allowAuthRequest, sendMemberAction } from "@/lib/auth-actions";
@@ -10,7 +14,41 @@ import { sendActivitySMS } from "@/lib/activity-sms";
 export async function POST(request: NextRequest) {
   try {
     const tenant = await requestTenant(request);
-    const body = await request.json();
+    if (
+      !request.headers.get("origin") ||
+      !hasSameRequestOrigin(request) ||
+      process.env.VERCEL_ENV === "preview"
+    )
+      return reply({ error: "Submit on your cooperative’s live portal." }, 403);
+    if (
+      !request.headers.get("content-type")?.startsWith("multipart/form-data") ||
+      Number(request.headers.get("content-length")) > 4250000
+    )
+      return reply(
+        {
+          error:
+            "Complete the new application and attach all three photos. The total limit is 4 MB.",
+        },
+        400,
+      );
+    const form = await request.formData();
+    const body = Object.fromEntries(form.entries()) as Record<string, any>;
+    const parsed = applicationForm.safeParse(body);
+    if (!parsed.success)
+      return reply(
+        {
+          error:
+            "Check " +
+            parsed.error.issues[0].path.join(" ").replaceAll("_", " ") +
+            " and complete every required field.",
+        },
+        400,
+      );
+    if (body.consent !== "yes")
+      return reply(
+        { error: "Please confirm the application and manual identity review." },
+        400,
+      );
     const botError = await guardTurnstile(
       request,
       body.turnstileToken,
@@ -121,28 +159,66 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Hash password
-    const passwordHash = await bcrypt.hash(password, 12);
-
-    // The database assigns the public member number on insert.
-    const { data: member, error: memberError } = await supabase
-      .from("members")
-      .insert({
-        organization_id: organizationId,
-        first_name: firstName.trim(),
-        last_name: lastName.trim(),
-        full_name: `${firstName.trim()} ${lastName.trim()}`,
-        email: email.toLowerCase().trim(),
-        phone: phone.trim(),
-        password_hash: passwordHash,
-        password_changed: true,
-        email_verified: false,
-        status: "pending",
-        join_date: new Date().toISOString(),
-      })
-      .select()
-      .single();
-
+    const policy = await enrolment(organizationId);
+    if (!policy?.ready) return reply({ error: blocked }, 409);
+    if (
+      policy.bvn
+        ? body.bvnConsent !== "yes" ||
+          typeof body.bvn !== "string" ||
+          !/^\d{11}$/.test(body.bvn)
+        : form.has("bvn")
+    )
+      return reply(
+        { error: "Check the current BVN requirement and consent." },
+        400,
+      );
+    let portrait, selfie, document;
+    try {
+      const photos = ["portrait", "selfie", "document"].map((k) => form.get(k));
+      if (
+        photos.reduce(
+          (a, x) => a + (x && typeof x !== "string" ? x.size : 0),
+          0,
+        ) > 4000000
+      )
+        throw Error();
+      portrait = await photo(photos[0], true);
+      selfie = await photo(photos[1]);
+      document = await photo(photos[2]);
+      if (
+        selfie === document ||
+        (await photo(photos[2], true)) === portrait ||
+        (await photo(photos[1], true)) === portrait
+      )
+        return reply(
+          {
+            error:
+              "Use three different photos for your portrait, selfie and ID.",
+          },
+          400,
+        );
+    } catch {
+      return reply(
+        {
+          error:
+            "Choose three clear JPG, PNG or WebP images at least 240 pixels on each side. Maximum 2 MB each and 4 MB combined.",
+        },
+        400,
+      );
+    }
+    const { data: member, error: memberError } = await supabase.rpc(
+      "submit_membership",
+      {
+        p_org: organizationId,
+        p_registration: registrationId.trim().toUpperCase(),
+        p_form: parsed.data,
+        p_hash: await bcrypt.hash(password, 12),
+        p_portrait: portrait,
+        p_selfie: selfie,
+        p_document: document,
+        p_bvn: policy.bvn ? body.bvn : null,
+      },
+    );
     if (
       memberError?.code === "P0001" &&
       /free trial includes|Member limit reached/.test(memberError.message)
@@ -151,21 +227,12 @@ export async function POST(request: NextRequest) {
         { error: memberError.message, upgradeRequired: true },
         { status: 403 },
       );
-    if (memberError) {
+    if (memberError || !member?.id) {
       return NextResponse.json(
         { error: "Failed to create account. Please try again." },
         { status: 500 },
       );
     }
-
-    // Create wallet for member
-    await supabase.from("member_wallets").insert({
-      member_id: member.id,
-      organization_id: organizationId,
-      balance: 0,
-      total_deposits: 0,
-      total_withdrawals: 0,
-    });
 
     let verificationEmailSent = false;
     try {
@@ -180,7 +247,7 @@ export async function POST(request: NextRequest) {
       member: member.id,
       event: "member.registration_review",
       reference: member.member_id,
-    });
+    }).catch(() => {});
     return NextResponse.json({
       success: true,
       verificationEmailSent,

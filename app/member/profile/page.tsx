@@ -1,5 +1,6 @@
 "use client"
 
+import {Portrait} from "@/components/member/portrait"
 import {PhoneCheck} from "@/components/member/phone-check"
 import {Identity} from "@/components/loans/identity"
 import {filled, profileSections, additions} from "@/lib/member-profile-fields"
@@ -188,7 +189,7 @@ export default function MemberProfilePage() {
           <CardContent className="p-6">
             <div className="flex items-center gap-4">
               <div className="w-16 h-16 bg-[#0055E7] rounded-full flex items-center justify-center text-2xl font-bold text-white">
-                {member.first_name?.charAt(0) || member.full_name?.charAt(0) || "M"}
+                <Portrait name={member.first_name||member.full_name||"M"}/>
               </div>
               <div>
                 <h2 className="text-xl font-bold">{member.full_name || `${member.first_name} ${member.last_name}`}</h2>

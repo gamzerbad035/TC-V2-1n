@@ -1,198 +1,74 @@
-import { sendActivitySMS } from "@/lib/activity-sms";
 import { staffOwner } from "@/lib/staff-owner";
-import { recordAdminEvent } from "@/lib/console/server";
-import { sendMemberAction } from "@/lib/auth-actions";
-import { generateMemberPassword } from "@/lib/member-onboarding";
-import { normalizeEmail } from "@/lib/auth-input";
-import { type NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/server";
-import bcrypt from "bcryptjs";
-
-export async function POST(request: NextRequest) {
-  try {
-    const actor = await staffOwner();
-    if (!actor)
-      return NextResponse.json(
-        { error: "Cooperative owner access required" },
-        { status: 403 },
-      );
-    const adminClient = createAdminClient();
-
-    const {
-      organizationId,
-      firstName,
-      lastName,
-      email,
-      phone,
-      address,
-      customFields,
-    } = await request.json();
-
-    if (
-      !organizationId ||
-      typeof firstName !== "string" ||
-      !firstName.trim() ||
-      firstName.trim().length > 80 ||
-      typeof lastName !== "string" ||
-      !lastName.trim() ||
-      lastName.trim().length > 80 ||
-      !normalizeEmail(email) ||
-      typeof phone !== "string" ||
-      !/^\+?[0-9 ()-]{10,30}$/.test(phone) ||
-      phone.replace(/\D/g, "").length < 10 ||
-      phone.replace(/\D/g, "").length > 15 ||
-      (address !== undefined &&
-        (typeof address !== "string" || address.length > 1000))
-    ) {
-      return NextResponse.json(
-        { error: "Missing required fields" },
-        { status: 400 },
-      );
-    }
-
-    if (organizationId !== actor.organizationId) {
-      return NextResponse.json(
-        { error: "Unauthorized: Organization mismatch" },
-        { status: 403 },
-      );
-    }
-
-    // Verify organization exists and is active
-    const { data: org, error: orgError } = await adminClient
-      .from("organizations")
-      .select("id, name, cooperative_id, status")
-      .eq("id", organizationId)
-      .maybeSingle();
-
-    if (orgError)
-      return NextResponse.json(
-        {
-          error:
-            "Cooperative details are temporarily unavailable. Please retry.",
-        },
-        { status: 503 },
-      );
-    if (!org) {
-      return NextResponse.json(
-        { error: "Organization not found" },
-        { status: 404 },
-      );
-    }
-
-    if (org.status !== "active" && org.status !== "approved") {
-      return NextResponse.json(
-        { error: "Organization is not active" },
-        { status: 400 },
-      );
-    }
-
-    // Check if email already exists in this organization
-    const { data: existingMember, error: duplicateError } = await adminClient
-      .from("members")
-      .select("id")
-      .eq("organization_id", organizationId)
-      .eq("email", normalizeEmail(email))
-      .maybeSingle();
-
-    if (duplicateError)
-      return NextResponse.json(
-        {
-          error: "Membership lookup is temporarily unavailable. Please retry.",
-        },
-        { status: 503 },
-      );
-    if (existingMember) {
-      return NextResponse.json(
-        { error: "This email is already registered" },
-        { status: 400 },
-      );
-    }
-
-    // Hash password
-    const passwordHash = await bcrypt.hash(generateMemberPassword(), 12);
-
-    const { data: member, error: memberError } = await adminClient
-      .from("members")
-      .insert({
-        organization_id: organizationId,
-        first_name: firstName.trim(),
-        last_name: lastName.trim(),
-        full_name: `${firstName.trim()} ${lastName.trim()}`,
-        email: email.trim().toLowerCase(),
-        phone: phone.trim(),
-        address: address || null,
-        password_hash: passwordHash,
-        password_changed: false,
-        status: "active",
-        approved_at: new Date().toISOString(),
-        approved_by: actor.userId,
-        email_verified: false,
-        custom_data:
-          customFields && typeof customFields === "object" ? customFields : {},
-      })
-      .select()
-      .single();
-    if (memberError?.code === "P0001" && /free trial includes|Member limit reached/.test(memberError.message))
-      return NextResponse.json({ error: memberError.message, upgradeRequired: true }, { status: 403 });
-    if (memberError || !member)
-      return NextResponse.json(
-        { error: "Unable to create member" },
-        { status: 400 },
-      );
-    let verificationEmailSent = false;
-    let emailMessageId: string | null = null;
-    try {
-      const delivery = await sendMemberAction(member, "reset", {
-        cooperativeName: org.name,
-        memberId: member.member_id,
-      });
-      verificationEmailSent = true;
-      emailMessageId = delivery?.messageId || null;
-    } catch {
-      console.error("Member verification email could not be delivered");
-    }
-
-    await sendActivitySMS({
-      org: organizationId,
-      member: member.id,
-      event: "member.created",
-      reference: member.member_id,
-    });
-
-    // Create wallet for member
-    const { error: walletError } = await adminClient
-      .from("member_wallets")
-      .insert({
-        member_id: member.id,
-        organization_id: organizationId,
-        balance: 0,
-        total_deposits: 0,
-        total_withdrawals: 0,
-      });
-
-    await recordAdminEvent(request, actor, "member.created", "success", {
-      member_id: member.id,
-      verification_email_sent: verificationEmailSent,
-      email_message_id: emailMessageId,
-      wallet_ready: !walletError,
-    });
-    return NextResponse.json({
-      success: true,
-      walletReady: !walletError,
-      verificationEmailSent,
-      memberId: member.member_id,
-      message: "Member created successfully",
-    });
-  } catch (error) {
-    console.error("Member creation unavailable", {
-      code:
-        error && typeof error === "object" && "code" in error
-          ? String(error.code)
-          : "UNKNOWN",
-    });
-    return NextResponse.json(
-      { error: "An error occurred during member creation" },
-      { status: 500 },
+import { hasSameRequestOrigin } from "@/lib/request-origin";
+import { enrolment, blocked, reply } from "@/lib/enrolment";
+import { cooperativePortalUrl } from "@/lib/cooperative-portal-url";
+import { allowAuthRequest, tokenHash } from "@/lib/auth-actions";
+import { sendEmail } from "@/lib/email";
+import { escapeMail } from "@/lib/email-brand";
+import { z } from "zod";
+export async function POST(req: Request) {
+  if (
+    !req.headers.get("origin") ||
+    !hasSameRequestOrigin(req) ||
+    process.env.VERCEL_ENV === "preview"
+  )
+    return reply({ error: "Use your cooperative portal." }, 403);
+  const owner = await staffOwner(),
+    body = await req.json().catch(() => null);
+  if (!owner || body?.org !== owner.organizationId)
+    return reply({ error: "Only an owner can invite members." }, 403);
+  const addresses = z
+    .array(z.string().trim().email().max(254).toLowerCase())
+    .min(1)
+    .max(20)
+    .safeParse(body.emails);
+  if (!addresses.success || body.confirm !== true)
+    return reply(
+      { error: "Review up to 20 valid email addresses first." },
+      400,
     );
+  if (!(await enrolment(owner.organizationId))?.ready)
+    return reply({ error: blocked }, 409);
+  if (!(await allowAuthRequest("member-invites:" + owner.organizationId, 5)))
+    return reply({ error: "Invitation limit reached. Please try later." }, 429);
+  const { data } = await createAdminClient()
+    .from("organizations")
+    .select("name,member_registration_id")
+    .eq("id", owner.organizationId)
+    .single();
+  if (!data?.member_registration_id)
+    return reply({ error: "Registration link unavailable." }, 409);
+  const url = await cooperativePortalUrl(
+    owner.organizationId,
+    "/member/signup?reg_id=" + encodeURIComponent(data.member_registration_id),
+  );
+  const html =
+    "<p>" +
+    escapeMail(data.name) +
+    ' invites you to apply for membership. Prepare a passport photograph, a selfie, photo ID, bank and next of kin details.</p><p><a href="' +
+    escapeMail(url) +
+    '">Complete your application</a></p><p>Submit your details only through the secure form. Never send credentials by email. If you did not expect this invitation, you can ignore it.</p>';
+  const failed: string[] = [];
+  for (const to of new Set(addresses.data)) {
+    const key = tokenHash(owner.organizationId + ":" + to);
+    try {
+      if (
+        !(await allowAuthRequest("member-invite:" + key, 2)) ||
+        !(
+          await sendEmail({
+            to,
+            subject: "Invitation to apply for cooperative membership",
+            html,
+            idempotencyKey:
+              "invite-" + key + "-" + Math.floor(Date.now() / 600000),
+          })
+        ).success
+      )
+        failed.push(to);
+    } catch {
+      failed.push(to);
+    }
   }
+  return reply({ failed });
 }

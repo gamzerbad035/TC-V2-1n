@@ -33,12 +33,11 @@ export async function memberIdentityState(
       : data?.state || "new";
   return {
     state,
-    method: data?.method,
+    method: data?.method === "documents" ? "documents" : undefined,
     expires: data?.expires_at,
     needsPhotos:
       !!data &&
       state === "pending" &&
-      data.method !== "ninja" &&
       (data.method !== "documents" ||
         Date.parse(data.requested_at) + 604800000 <= Date.now()),
   };

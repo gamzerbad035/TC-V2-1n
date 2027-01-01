@@ -1,3 +1,4 @@
+import {enrolment} from "@/lib/enrolment"
 import { financeHold } from "@/lib/cac-registration";
 import { createHash } from "node:crypto";
 import { provider } from "@/lib/cooperative-wallet";
@@ -60,6 +61,8 @@ export async function POST(request: Request) {
       { status: 400 },
     );
   const admin = createAdminClient();
+  const policy=await enrolment(session.organizationId);
+  if(!policy?.approved||policy.managed||policy.request==="managed")return NextResponse.json({error:"Check administrative approval and payment management status."},{status:403});
   if (is_enabled && public_key.startsWith("pk_live_")) {
     const { data: org, error } = await admin
       .from("organizations")

@@ -1,3 +1,4 @@
+import {enrolment} from "@/lib/enrolment"
 import { staffOwner } from "@/lib/staff-owner";
 import { createAdminClient } from "@/lib/supabase/server";
 import { validGateway, parseKeys } from "@/lib/collections/provider";
@@ -29,6 +30,8 @@ export async function POST(req: Request) {
   if (!a) return reply({ error: "Owner required." }, 403);
   const db = createAdminClient(),
     org = a.organizationId;
+  const policy=await enrolment(org);
+  if(!policy?.approved||policy.managed||policy.request==="managed")return reply({error:"Check administrative approval and payment management status."},403);
   try {
     const { gateway, environment, action, keys, id, confirm } =
       await req.json();
