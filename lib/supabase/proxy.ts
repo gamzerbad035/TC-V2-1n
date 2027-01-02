@@ -104,11 +104,19 @@ export async function updateSession(request: NextRequest) {
     if (!hasSameRequestOrigin(request))
       return deny("Invalid request origin", 403);
   }
+  // Contact checks serve both applicants and existing wallet holders. Only
+  // explicit signup requests belong to the signed-out registration flow.
+  const signupContact =
+    path === "/api/member/auth/contact" &&
+    request.method === "POST" &&
+    request.headers.get("content-type")?.startsWith("application/json") &&
+    (await request.clone().json().catch(() => null))?.purpose === "signup";
   // Refuse a second sign-in before any endpoint replaces native or portal cookies.
   if (
     request.method === "POST" &&
     (Object.hasOwn(loginPortals, path) ||
       registrationApis.has(path) ||
+      signupContact ||
       path === "/api/staff/setup")
   ) {
     try {
@@ -144,7 +152,7 @@ export async function updateSession(request: NextRequest) {
   }
   const memberArea =
     (path.startsWith("/member/") && !publicMemberPages.has(path)) ||
-    (path.startsWith("/api/member/") && !publicMemberApis.has(path));
+    (path.startsWith("/api/member/") && !publicMemberApis.has(path) && !signupContact);
   const requestedPortal = memberArea
     ? "member"
     : (path.startsWith("/staff/") &&
