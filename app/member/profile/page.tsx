@@ -330,7 +330,7 @@ export default function MemberProfilePage() {
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <Building2 className="h-5 w-5" />
-                  Bank Account Details
+                  Personal bank account
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
@@ -338,8 +338,8 @@ export default function MemberProfilePage() {
                   <AlertTriangle className="h-4 w-4" />
                   <AlertTitle>Important</AlertTitle>
                   <AlertDescription>
-                    These are your personal bank details. Check that the account
-                    name matches your registered name.
+                    Use a bank account in your own name. To deposit into your member wallet, use the deposit account shown in Wallet.
+                    <Button type="button" className="mt-3 block" variant="outline" onClick={()=>router.push("/member/wallet")}>Open wallet</Button>
                   </AlertDescription>
                 </Alert>
 

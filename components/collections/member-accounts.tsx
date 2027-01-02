@@ -26,6 +26,31 @@ export function MemberAccounts({
   owner?: boolean;
   onSaved?: () => void;
 }) {
+  const [checking, setChecking] = useState(false);
+  const [transfer, setTransfer] = useState("");
+  async function checkTransfer() {
+    if (checking || owner) return;
+    setChecking(true);
+    setTransfer("");
+    try {
+      const r = await fetch("/api/member/wallet/check-bank-transfer", {
+        method: "POST",
+        credentials: "same-origin",
+        cache: "no-store",
+      });
+      const x = await r.json();
+      setTransfer(
+        x.message || "Could not confirm the payment. Do not transfer again.",
+      );
+    } catch {
+      setTransfer(
+        "The check was interrupted. Refresh your wallet before retrying. Do not send money again.",
+      );
+    } finally {
+      setChecking(false);
+      onSaved?.();
+    }
+  }
   const endpoint = owner
     ? "/api/cooperative/member-accounts"
     : "/api/member/virtual-account";
@@ -134,7 +159,7 @@ export function MemberAccounts({
     <section className="my-5 space-y-3 rounded-2xl border border-slate-200 bg-white p-5 text-sm leading-6 text-slate-700">
       <h2 className="flex items-center gap-2 text-base font-semibold text-[#062363]">
         <Landmark size={19} />
-        {owner ? "Individual member accounts" : "Your virtual account"}
+        {owner ? "Individual member accounts" : "Your wallet deposit account"}
       </h2>
       {!owner && data?.request && !account && (
         <div
@@ -201,7 +226,9 @@ export function MemberAccounts({
         (account ? (
           <>
             <div className="rounded-xl bg-blue-50 p-4">
-              <p>{account.bank_name}</p>
+              <p className="font-semibold">
+                {account.bank_name} · Bank transfers to your wallet
+              </p>
               <p className="text-2xl font-semibold tracking-wider">
                 {account.account_number}
               </p>
@@ -223,10 +250,40 @@ export function MemberAccounts({
               </Button>
             </div>
             <p>
-              Check the name before sending. Verified transfers credit your
-              member wallet after fees. Use Savings or My loans separately to
-              apply the funds.
+              Use this number to fund your wallet. Your personal bank account in
+              My profile is separate. After fees, you can use your wallet
+              balance for savings or loan repayments.
             </p>
+            <div className="rounded-xl border border-slate-200 p-4">
+              <h3 className="font-semibold text-blue-950">
+                Already transferred?
+              </h3>
+              <p className="mt-1">
+                Check that your receipt shows {account.bank_name} ending in{" "}
+                <strong>{account.account_number.slice(-4)}</strong> as the
+                beneficiary. If you were debited, do not pay again.
+              </p>
+              <Button
+                type="button"
+                className="my-3"
+                disabled={checking}
+                onClick={checkTransfer}
+              >
+                {checking ? "Checking Paystack…" : "Check bank transfer"}
+              </Button>
+              <p className="text-xs text-slate-600">
+                Checks recent transfers in the past 48 hours. Only verified
+                transfers can credit this wallet.
+              </p>
+              {transfer && (
+                <p
+                  role="status"
+                  className="mt-3 rounded-lg bg-blue-50 p-3 text-blue-950"
+                >
+                  {transfer}
+                </p>
+              )}
+            </div>
           </>
         ) : owner ? (
           <>

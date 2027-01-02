@@ -278,3 +278,60 @@ test("profile writes fill only missing values and reject concurrent or alternate
   assert.equal((await api.PUT(post({address:"Replace"}))).status,409);
   assert.equal(st.writes,1);
 });
+
+test("Bank transfer check reconciles only a verified dedicated transfer for the signed-in membership",async t=>{
+ const old=process.env.VERCEL_ENV
+ t.after(()=>{delete globalThis.__checkDva;if(old===undefined)delete process.env.VERCEL_ENV;else process.env.VERCEL_ENV=old})
+ const now=Date.now()
+ const account={account_number:"0123456789",customer_code:"CUS_one",provider_account_id:"2345",result_at:new Date(now-70000).toISOString(),id:"link"}
+ const customer={customer_code:"CUS_one",id:123}
+ const trx={channel:"dedicated_nuban",currency:"NGN",status:"success",domain:"live",amount:20000,fees:200,id:6789,reference:"mock-ref",paid_at:new Date(now-10000).toISOString(),created_at:new Date(now-11000).toISOString(),customer,authorization:{receiver_bank_account_number:account.account_number}}
+ const s=globalThis.__checkDva={active:true,allowed:true,account,dva:{id:2345,customer,active:true,assigned:true,currency:"NGN",account_number:account.account_number,bank:{slug:"test-bank"}},list:[],verified:trx,posted:[],calls:[],writes:[]}
+ const {POST}=await bundle('export {POST} from "./app/api/member/wallet/check-bank-transfer/route"',{
+  "next/server":"export const NextResponse=Response",
+  "@/lib/member-auth":'export const getMemberSession=async()=>globalThis.__checkDva.active?{organizationId:"org",memberId:"member",status:"active"}:null',
+  "@/lib/activity-sms":"export const sendActivitySMS=async()=>{throw Error()}",
+  "@/lib/paystack-checkout-settlement":"export const settleVerifiedCheckout=()=>{throw Error()}",
+  "@/lib/auth-actions":"export const allowAuthRequest=async()=>globalThis.__checkDva.allowed",
+  "@/lib/cooperative-receiving-account":"export const keyFingerprint=()=> 'merchant'",
+  "@/lib/cooperative-wallet":`export const paymentSettings=async()=>({secret_key:globalThis.__checkDva.test?"sk_test_fixture":"sk_live_fixture"})
+    export async function provider(path){
+     const s=globalThis.__checkDva;s.calls.push(path);
+     if(path==="dedicated_account/2345")return s.dva;
+     if(path.startsWith("transaction?customer=123&"))return s.list;
+     if(path==="transaction/verify/mock-ref")return s.verified;
+     if(path.startsWith("dedicated_account/requery?"))return null;
+     throw Error("unexpected request")
+    }`,
+  "@/lib/supabase/server":`export function createAdminClient(){const s=globalThis.__checkDva;return {
+    from(name){const f={};const q={select:()=>q,eq(k,v){f[k]=v;return q},is:()=>q,gte:async()=>({data:s.posted}),maybeSingle:async()=>{
+      if(f.member_id!=="member"||f.organization_id!=="org")return {error:true};
+      if(name==="member_deposit_accounts"&&f.key_fingerprint==="merchant")return {data:s.account}
+      if(name==="paystack_bank_receipts")return {data:s.posted.find(p=>p.provider_id===f.provider_id&&p.reference===f.reference&&p.id===f.id)}
+      return {error:true}
+    }};return q},
+    rpc:async(n,a)=>{if(n!=="record_paystack_receipt")throw Error();s.writes.push(a);s.posted.push({id:"receipt",provider_id:a.p_provider,reference:a.p_reference});return {data:"receipt"}}
+  }}`
+ })
+ const run=()=>POST(post({memberId:"someone",account_number:"9999999999",amount:200000,reference:"forged"}))
+ process.env.VERCEL_ENV="preview"
+ assert.equal((await run()).status,403)
+ process.env.VERCEL_ENV="production"
+ s.active=false;assert.equal((await run()).status,403);s.active=true
+ s.test=true;assert.equal((await run()).status,409);s.test=false
+ s.allowed=false;assert.equal((await run()).status,429);s.allowed=true
+ assert.equal(s.calls.length,0)
+ s.dva.assigned=false;assert.equal((await run()).status,409);s.dva.assigned=true
+ assert.match((await (await run()).json()).message,/No new confirmed/)
+ assert.match(s.calls.at(-1),/^dedicated_account\/requery\?account_number=0123456789&provider_slug=test-bank&date=/)
+ s.list=[trx]
+ for(const patch of [{id:7890},{status:"failed"},{channel:"card"},{fees:null},{domain:"test"},{currency:"USD"},{amount:20100},{customer:{...customer,customer_code:"CUS_another"}},{authorization:{receiver_bank_account_number:"9999999999"}},{reference:"invalid"},{paid_at:new Date(now-80000).toISOString()}]){
+  s.verified={...trx,...patch}
+  assert.equal((await run()).status,409)
+ }
+ assert.equal(s.writes.length,0)
+ s.verified=trx
+ assert.match((await (await run()).json()).message,/198.00/)
+ assert.deepEqual(s.writes,[{p_org:"org",p_member:"member",p_account:null,p_reference:"mock-ref",p_provider:"6789",p_amount:200,p_fee:2,p_mode:"live"}])
+ await run();assert.equal(s.writes.length,1)
+})

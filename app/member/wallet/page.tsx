@@ -401,7 +401,7 @@ export default function MemberWalletPage() {
           </Card>
         </div>
 
-        {!testMode && member?.status === "active" && <MemberAccounts key={member.id} />}
+        {!testMode && member?.status === "active" && <MemberAccounts key={member.id} onSaved={()=>void fetchWalletData()} />}
         <Card>
           <CardHeader>
             <div className="flex items-center justify-between">
