@@ -141,7 +141,7 @@ test("verified dedicated deposits credit only the provider-confirmed member and 
    "@/lib/paystack-checkout-settlement":"export const settleVerifiedCheckout=()=>{throw Error()}",
    "@/lib/paystack-signature":"export const validPaystackSignature=()=>true",
    "@/lib/cooperative-receiving-account":"export const keyFingerprint=()=> 'merchant'",
-   "@/lib/cooperative-wallet":`export async function provider(path){
+   "@/lib/cooperative-wallet":`export const paymentSettings=async()=>{throw Error("unexpected legacy routing")}; export async function provider(path){
      if(path.startsWith("transaction")) return {channel:"dedicated_nuban",status:"success",domain:"live",currency:"NGN",amount:500000,fees:2500,id:45,reference:"reference",authorization:{receiver_bank_account_number:"0123456789"},customer:{customer_code:"CUS_one"}};
      if(path.startsWith("customer")) return {id:1};
      return [{id:globalThis.__deposit.dva,currency:"NGN",assigned:true,active:true,account_number:"0123456789",customer:{customer_code:"CUS_one"}}];
@@ -335,3 +335,169 @@ test("Bank transfer check reconciles only a verified dedicated transfer for the 
  assert.deepEqual(s.writes,[{p_org:"org",p_member:"member",p_account:null,p_reference:"mock-ref",p_provider:"6789",p_amount:200,p_fee:2,p_mode:"live"}])
  await run();assert.equal(s.writes.length,1)
 })
+
+test("old platform URL recovers only a signed, verified transfer to a unique live member account", async (t) => {
+  const { createHmac, createHash } = await import("node:crypto");
+  const before = process.env.VERCEL_ENV;
+  t.after(() => {
+    if (before === undefined) delete process.env.VERCEL_ENV;
+    else process.env.VERCEL_ENV = before;
+    delete globalThis.__oldPaystack;
+  });
+  process.env.VERCEL_ENV = "production";
+  const key = "sk_live_fixture_only",
+    receiver = "0123456789",
+    customer = { customer_code: "CUS_example", id: 2 };
+  const link = {
+    id: "link",
+    organization_id: "coop",
+    member_id: "owner",
+    provider_account_id: "42",
+    account_number: receiver,
+    customer_code: customer.customer_code,
+    result_at: "2025-01-01T00:00:00Z",
+    key_fingerprint: createHash("sha256").update(key).digest("hex"),
+  };
+  const data = {
+    id: 1234,
+    reference: "test-payment",
+    status: "success",
+    domain: "live",
+    currency: "NGN",
+    amount: 20000,
+    fees: 200,
+    customer,
+    channel: "dedicated_nuban",
+    authorization: { receiver_bank_account_number: receiver },
+    paid_at: "2025-01-01T00:01:00Z",
+    metadata: { member_id: "forged", organization_id: "fake" },
+  };
+  const s = (globalThis.__oldPaystack = {
+    key,
+    link,
+    verified: data,
+    settings: { secret_key: key, managed_by_platform: false },
+    account: {
+      id: 42,
+      account_number: receiver,
+      currency: "NGN",
+      customer,
+      active: true,
+      assigned: true,
+    },
+    calls: [],
+    writes: [],
+    platform: null,
+  });
+  const { POST } = await bundle(
+    'export {POST} from "./app/api/webhooks/paystack/route"',
+    {
+      "next/server": "export const NextResponse=Response",
+      "@/lib/subscription-webhook":
+        "export const subscriptionWebhook=()=>{throw Error()}",
+      "@/lib/activity-sms": "export const sendActivitySMS=async()=>{}",
+      "@/lib/paystack-checkout-settlement":
+        "export const settleVerifiedCheckout=()=>{throw Error()}",
+      "@/lib/cooperative-receiving-account": `import {createHash} from "node:crypto";export const keyFingerprint=k=>createHash("sha256").update(k).digest("hex")`,
+      "@/lib/cooperative-wallet": `
+      const s=globalThis.__oldPaystack;
+      export async function paymentSettings(org){if(org!=="coop")throw Error();return s.settings}
+      export async function provider(path,key){
+        s.calls.push(path)
+        if(key!==s.key)throw Error()
+        if(path==="transaction/verify/test-payment")return s.verified
+        if(path==="dedicated_account/42")return s.account
+        throw Error()
+      }`,
+      "@/lib/supabase/server": `export function createAdminClient(){
+      const s=globalThis.__oldPaystack
+      return {rpc:async(n,a)=>{if(n!=="record_paystack_receipt")throw Error();s.writes.push(a);return {data:"receipt"}},
+      from(table){
+        const f={},q={select:()=>q,eq(k,v){f[k]=v;return q},is(k,v){f[k]=v;return q},async maybeSingle(){
+          if(table==="paystack_settings"&&f.organization_id===null)return {data:s.platform}
+          if(table==="member_deposit_accounts"){
+            if(s.ambiguous)return {error:true}
+            if(!f.customer_code||!f.account_number||Object.keys(f).some(k=>s.link[k]!==f[k]))return {data:null}
+            if(f.organization_id&&s.changed)return {data:{...s.link,member_id:"other"}}
+            return {data:s.link}
+          }
+          if(f.organization_id!=="coop")throw Error()
+          if(table==="cooperative_receiving_accounts")return {data:s.collision?{id:"shared"}:null}
+          if(table==="members"&&f.id==="owner")return {data:{id:"owner",organization_id:"coop",status:"active"}}
+          throw Error()
+        }};return q
+      }}
+    }`,
+    },
+  );
+  const send = (patch = {}, secret = key) => {
+    const body = JSON.stringify({
+      event: "charge.success",
+      data: { ...data, ...patch },
+    });
+    return POST(
+      new Request("https://coovantaos.com.ng/api/webhooks/paystack", {
+        method: "POST",
+        body,
+        headers: {
+          "x-paystack-signature": createHmac("sha512", secret)
+            .update(body)
+            .digest("hex"),
+        },
+      }),
+    );
+  };
+  assert.equal((await send({}, "wrong")).status, 503);
+  s.platform = { secret_key: "sk_live_some-other-key" };
+  assert.equal((await send()).status, 401);
+  s.platform = null;
+  s.ambiguous = true;
+  assert.equal((await send()).status, 503);
+  s.ambiguous = false;
+  s.settings.managed_by_platform = true;
+  assert.equal((await send()).status, 503);
+  s.settings.managed_by_platform = false;
+  for (const patch of [
+    { domain: "test" },
+    { channel: "card" },
+    { customer: { customer_code: "CUS_other" } },
+    { authorization: { receiver_bank_account_number: "1111111111" } },
+  ])
+    assert.equal((await send(patch)).status, 503);
+  assert.deepEqual(s.calls, []);
+  for (const patch of [
+    { paid_at: "2024-12-31T23:59:59Z" },
+    { amount: 20001 },
+    { id: 11 },
+    { customer: { customer_code: "CUS_other" } },
+    { channel: "card" },
+    { authorization: { receiver_bank_account_number: "1111111111" } },
+  ]) {
+    s.verified = { ...data, ...patch };
+    assert.equal((await send()).status, 503);
+  }
+  s.verified = data;
+  s.changed = true;
+  assert.equal((await send()).status, 503);
+  s.changed = false;
+  s.collision = true;
+  assert.equal((await send()).status, 503);
+  s.collision = false;
+  s.account.assigned = false;
+  assert.equal((await send()).status, 503);
+  s.account.assigned = true;
+  assert.equal(s.writes.length, 0);
+  assert.equal((await send()).status, 200);
+  assert.deepEqual(s.writes, [
+    {
+      p_org: "coop",
+      p_account: null,
+      p_member: "owner",
+      p_provider: "1234",
+      p_reference: "test-payment",
+      p_mode: "live",
+      p_amount: 200,
+      p_fee: 2,
+    },
+  ]);
+});
