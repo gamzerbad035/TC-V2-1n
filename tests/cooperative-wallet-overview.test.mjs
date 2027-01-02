@@ -142,7 +142,9 @@ test("overview displays the current wallet amount and marks failed financial rea
   assert.match(html, /78,901,450\.35/);
   assert.match(html, /Member registrations/);
   assert.doesNotMatch(html, /auth\/cooperative\/(members\/new|invitations)/);
-  assert.match(renderToStaticMarkup(React.createElement(CooperativeOverview,{...props,invite:"Link ready"})),/auth\/cooperative\/invitations/);
+  const owner = renderToStaticMarkup(React.createElement(CooperativeOverview, { ...props, canInvite: true }));
+  assert.equal(owner.match(/Invite members/g)?.length, 1);
+  assert.equal(owner.match(/auth\/cooperative\/invitations/g)?.length, 1);
   assert.doesNotMatch(html, /super_admin|auth\/cooperative\/(staff|reports)/);
   const paid=renderToStaticMarkup(React.createElement(CooperativeOverview, {
     ...props,organization:{...props.organization,status:"active",subscription_plan:"standard_monthly",subscription_end_date:"2099-01-01"},
@@ -488,4 +490,33 @@ test("dashboard shows member credit, fee and operating money separately without 
     html.indexOf("Recent member deposits") <
       html.indexOf("Member registrations"),
   );
+});
+
+test("cooperative preview filters before limiting, keeps open messages visible and excludes archived mail", async () => {
+  const { PreviewMessages } = await bundle(
+    'export {PreviewMessages} from "./components/cooperative/inbox-preview"',
+    { "@/components/shared/navigation-link": "export default function Link(){return null}" },
+  );
+  const message = { date: "2027-01-02T07:15:00Z", category: "Security", body: "Message body" };
+  const items = [
+    { ...message, key: "hidden", archived: true, title: "Archived message" },
+    ...Array.from({ length: 6 }, (_, i) => ({ ...message, key: String(i), title: "Read item " + i, seen: true })),
+    { ...message, key: "new", title: "New sign-in" },
+  ];
+  const render = (props = {}) => renderToStaticMarkup(React.createElement(PreviewMessages, {
+    items, onlyUnread: false, selected: "", onRead() {}, ...props,
+  }));
+  const all = render();
+  assert.equal(all.match(/aria-expanded=/g)?.length, 6);
+  assert.doesNotMatch(all, /Archived message|New sign-in/);
+  const unread = render({ onlyUnread: true });
+  assert.match(unread, /New sign-in/);
+  assert.match(unread, /08:15 WAT/);
+  assert.doesNotMatch(unread, /Archived message|Read item/);
+  const read = items.map(m => ({ ...m, seen: true }));
+  const expanded = render({ onlyUnread: true, items: read, selected: "new" });
+  assert.match(expanded, /aria-expanded="true"/);
+  assert.match(expanded, /New sign-in/);
+  assert.match(render({ onlyUnread: true, items: read }), /caught up/);
+  assert.match(render({ items: [] }), /No messages yet/);
 });

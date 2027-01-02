@@ -249,6 +249,21 @@ test("HTTP middleware refuses login/registration overwrites and cross-portal acc
     (await updateSession(request("/api/member/auth/login"))).status,
     200,
   );
+  const contact = "/api/member/auth/contact";
+  for (const action of ["email", "confirmEmail", "sms", "confirmSms"]) {
+    const signup = request(contact, { purpose: "signup", action });
+    assert.equal((await updateSession(signup)).status, 200, action);
+    assert.equal((await signup.json()).action, action);
+  }
+  for (const purpose of ["wallet", "unknown", undefined]) {
+    assert.equal((await updateSession(request(contact, { purpose }))).status, 401);
+  }
+  const foreign = request(contact, { purpose: "signup" });
+  foreign.headers.set("origin", "https://other.example");
+  assert.equal((await updateSession(foreign)).status, 403);
+  s.account = { portal: "member", ready: true, href: "/member/dashboard" };
+  assert.equal((await updateSession(request(contact, { purpose: "signup" }))).status, 409);
+  s.account = null;
   s.error = true;
   assert.equal(
     (await updateSession(request("/api/member/auth/login"))).status,

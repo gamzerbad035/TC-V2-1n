@@ -186,15 +186,15 @@ export default function MemberProfilePage() {
         <div className="mb-5"><Identity key={member.updated_at}/></div>
         {/* Profile Header */}
         <Card className="mb-6">
-          <CardContent className="p-6">
-            <div className="flex items-center gap-4">
-              <div className="w-16 h-16 bg-[#0055E7] rounded-full flex items-center justify-center text-2xl font-bold text-white">
+          <CardContent className="min-w-0 px-4 sm:px-6">
+            <div className="flex items-center gap-3 sm:gap-4">
+              <div className="size-14 shrink-0 sm:size-16 bg-[#0055E7] rounded-full flex items-center justify-center text-2xl font-bold text-white">
                 <Portrait name={member.first_name||member.full_name||"M"}/>
               </div>
-              <div>
-                <h2 className="text-xl font-bold">{member.full_name || `${member.first_name} ${member.last_name}`}</h2>
-                <p className="text-muted-foreground">{member.email}</p>
-                <div className="flex items-center gap-2 mt-1">
+              <div className="min-w-0 [overflow-wrap:anywhere]">
+                <h2 className="text-lg font-bold sm:text-xl">{member.full_name || `${member.first_name} ${member.last_name}`}</h2>
+                <p className="text-sm text-muted-foreground sm:text-base">{member.email}</p>
+                <div className="mt-2 flex flex-wrap items-center gap-1.5">
                   <Badge variant="outline">{member.member_id}</Badge>
                   <Badge
                     className={
@@ -214,13 +214,26 @@ export default function MemberProfilePage() {
           </CardContent>
         </Card>
 
-        <Tabs defaultValue="personal">
-          <TabsList className="mb-4 h-auto max-w-full flex-wrap justify-start gap-1">
-            <TabsTrigger value="personal">Personal Info</TabsTrigger>
-            <TabsTrigger value="bank">Bank Account</TabsTrigger>
-            <TabsTrigger value="employment">Employment</TabsTrigger>
-            <TabsTrigger value="nextofkin">Next of Kin</TabsTrigger>
-            <TabsTrigger value="security">Security</TabsTrigger>
+        <Tabs defaultValue="personal" className="min-w-0">
+          <TabsList
+            aria-label="Profile sections"
+            className="mb-4 grid h-auto w-full grid-cols-2 gap-1 rounded-xl p-1 md:grid-cols-5"
+          >
+            {[
+              ["personal", "Personal Info"],
+              ["bank", "Bank Account"],
+              ["employment", "Employment"],
+              ["nextofkin", "Next of Kin"],
+              ["security", "Security"],
+            ].map(([value, label]) => (
+              <TabsTrigger
+                key={value}
+                value={value}
+                className="h-auto min-h-11 min-w-0 rounded-lg px-1 text-center whitespace-normal [overflow-wrap:anywhere] last:col-span-2 data-[state=active]:bg-white data-[state=active]:text-blue-700 md:last:col-span-1"
+              >
+                {label}
+              </TabsTrigger>
+            ))}
           </TabsList>
 
           <TabsContent value="personal">

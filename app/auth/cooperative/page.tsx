@@ -8,7 +8,6 @@ import { Promotions } from "@/components/marketing/offers";
 import { cooperativeWalletSnapshot } from "@/lib/cooperative-wallet-snapshot";
 import { loadCooperativeNotices } from "@/lib/cooperative-notices";
 import { ServiceNotices } from "@/components/cooperative/service-notices";
-import { RegistrationLinkDisplay } from "@/components/cooperative/registration-link-display";
 import { redirect } from "next/navigation";
 import { createClient, createAdminClient } from "@/lib/supabase/server";
 import { getAdminSession } from "@/lib/admin-auth";
@@ -139,15 +138,7 @@ export default async function CooperativeDashboardPage() {
       <CooperativeOverview
         funds={funds}
         series={series}
-        invite={
-          owner.data && policy?.ready && org.member_registration_id && (
-            <RegistrationLinkDisplay
-              memberRegistrationId={org.member_registration_id}
-              cooperativeId={org.cooperative_id}
-              cooperativeName={org.name}
-            />
-          )
-        }
+        canInvite={Boolean(owner.data && policy?.ready && org.member_registration_id)}
         notices={
           <>
             {owner.data && !policy?.ready && (

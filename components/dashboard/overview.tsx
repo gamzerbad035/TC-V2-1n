@@ -9,7 +9,7 @@ import {
   ArrowRight,
   FileText,
   UserCheck,
-  Plus,
+  UserPlus,
   Wallet,
   Settings2,
   Inbox,
@@ -95,7 +95,7 @@ export interface CooperativeOverviewProps {
   error?: boolean;
   series?: RegistrationSeries | null;
   notices?: ReactNode;
-  invite?: ReactNode;
+  canInvite?: boolean;
   funds?: MemberFunds;
 }
 export function CooperativeOverview({
@@ -105,7 +105,7 @@ export function CooperativeOverview({
   error,
   series,
   notices,
-  invite,
+  canInvite,
   funds,
 }: CooperativeOverviewProps) {
   const plan = SUBSCRIPTION_PLANS[org.subscription_plan as SubscriptionPlan];
@@ -191,13 +191,12 @@ export function CooperativeOverview({
             {org.name} · {org.cooperative_id}
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          {invite&&<Link href={root + "/invitations"} className="fy-primary">
-            <Plus size={18} />
+        {canInvite && (
+          <Link href={root + "/invitations"} className="fy-primary">
+            <UserPlus size={18} aria-hidden="true" />
             Invite members
-          </Link>}
-          {invite}
-        </div>
+          </Link>
+        )}
       </header>
       {notices}
       {error && (
