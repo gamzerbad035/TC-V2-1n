@@ -1,7 +1,8 @@
 "use client";
 import { useState, useEffect } from "react";
 import { ContactCheck } from "@/components/member/contact-check";
-import { Landmark } from "lucide-react";
+import { Copy, Landmark, RefreshCw } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import Link from "@/components/shared/navigation-link";
 
@@ -149,6 +150,10 @@ export function MemberAccounts({
       wait(false);
     }
   }
+  if (!owner && !data && !message)
+    return <div role="status" aria-label="Loading virtual account" className="min-w-0 flex-[1.3_1_21rem] space-y-4 p-6 motion-safe:animate-pulse">
+      <div className="h-4 w-32 rounded bg-slate-100"/><div className="h-8 w-44 rounded bg-slate-100"/><div className="h-4 w-40 rounded bg-slate-100"/>
+    </div>;
   if (
     !message &&
     (!data || (!owner && !data.account && !data.request && !data.available))
@@ -156,11 +161,21 @@ export function MemberAccounts({
     return null;
   const account = data?.account;
   return (
-    <section className="my-5 space-y-3 rounded-2xl border border-slate-200 bg-white p-5 text-sm leading-6 text-slate-700">
+    <section className={owner ? "my-5 space-y-3 rounded-2xl border border-slate-200 bg-white p-5 text-sm leading-6 text-slate-700" : "flex min-w-0 flex-[1.3_1_21rem] flex-col justify-center gap-3 p-5 text-sm leading-6 text-slate-700 sm:p-6"}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
       <h2 className="flex items-center gap-2 text-base font-semibold text-[#062363]">
         <Landmark size={19} />
-        {owner ? "Individual member accounts" : "Your wallet deposit account"}
+        {owner ? "Individual member accounts" : "Virtual account"}
       </h2>
+      {!owner && account && (
+        <Button type="button" variant="ghost" size="sm" disabled={checking} onClick={checkTransfer}
+          className="h-9 rounded-lg px-2 text-xs font-medium text-blue-700 hover:bg-blue-50 hover:text-blue-800"
+          title="Check incoming bank transfers from the last 48 hours">
+          <RefreshCw aria-hidden size={14} className={checking?"animate-spin":""}/>
+          {checking ? "Checking…" : "Refresh deposits"}
+        </Button>
+      )}
+      </div>
       {!owner && data?.request && !account && (
         <div
           role="status"
@@ -225,65 +240,32 @@ export function MemberAccounts({
       {data &&
         (account ? (
           <>
-            <div className="rounded-xl bg-blue-50 p-4">
-              <p className="font-semibold">
-                {account.bank_name} · Bank transfers to your wallet
-              </p>
-              <p className="text-2xl font-semibold tracking-wider">
-                {account.account_number}
-              </p>
-              <p>{account.account_name}</p>
-              <Button
-                type="button"
-                className="mt-3"
-                variant="outline"
-                onClick={async () => {
-                  try {
-                    await navigator.clipboard.writeText(account.account_number);
-                    say("Copied.");
-                  } catch {
-                    say("Select the number above to copy it.");
-                  }
-                }}
-              >
-                Copy number
-              </Button>
-            </div>
-            <p>
-              Use this number to fund your wallet. Your personal bank account in
-              My profile is separate. After fees, you can use your wallet
-              balance for savings or loan repayments.
-            </p>
-            <div className="rounded-xl border border-slate-200 p-4">
-              <h3 className="font-semibold text-blue-950">
-                Already transferred?
-              </h3>
-              <p className="mt-1">
-                Check that your receipt shows {account.bank_name} ending in{" "}
-                <strong>{account.account_number.slice(-4)}</strong> as the
-                beneficiary. If you were debited, do not pay again.
-              </p>
-              <Button
-                type="button"
-                className="my-3"
-                disabled={checking}
-                onClick={checkTransfer}
-              >
-                {checking ? "Checking Paystack…" : "Check bank transfer"}
-              </Button>
-              <p className="text-xs text-slate-600">
-                Checks recent transfers in the past 48 hours. Only verified
-                transfers can credit this wallet.
-              </p>
-              {transfer && (
-                <p
-                  role="status"
-                  className="mt-3 rounded-lg bg-blue-50 p-3 text-blue-950"
+            <div className="min-w-0">
+              <p className="text-sm font-medium text-slate-600">{account.bank_name}</p>
+              <div className="my-1 flex flex-wrap items-center gap-3">
+                <p className="select-all text-[1.7rem] font-semibold tracking-[.055em] text-[#09245c] tabular-nums sm:text-3xl">{account.account_number}</p>
+                <Button
+                  type="button"
+                  size="icon"
+                  variant="ghost"
+                  aria-label="Copy account number"
+                  title="Copy account number"
+                  className="size-9 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100"
+                  onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(account.account_number);
+                      toast.success("Account number copied");
+                    } catch {
+                      say("Select the account number to copy it.");
+                    }
+                  }}
                 >
-                  {transfer}
-                </p>
-              )}
+                  <Copy size={17} aria-hidden/>
+                </Button>
+              </div>
+              <p className="text-sm text-slate-600 [overflow-wrap:anywhere]">{account.account_name}</p>
             </div>
+            {transfer && <p role="status" className="rounded-lg bg-blue-50 p-3 text-sm text-blue-950">{transfer}</p>}
           </>
         ) : owner ? (
           <>

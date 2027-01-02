@@ -322,3 +322,170 @@ test("member overview keeps CoovantaOS and cooperative identity, personal saving
     delete globalThis.__memberOverview;
   }
 });
+
+test("dashboard member deposits isolate live wallet credits and calculate test fees once", async () => {
+  const { memberFunds } = await bundle(
+    'export {memberFunds} from "./lib/dashboard-member-deposits"',
+  );
+  const date = "2027-01-02T07:18:00Z";
+  const common = {
+    member_id: "m1",
+    organization_id: "coop",
+    created_at: date,
+    amount: "198.00",
+    provider_fee: "2.00",
+    wallet_id: "w1",
+    status: "completed",
+    transaction_type: "deposit",
+  };
+  const entries = {
+    member_wallets: [{ id: "w1", member_id: "m1", organization_id: "coop" }],
+    members: [
+      {
+        organization_id: "coop",
+        id: "m1",
+        full_name: "Sample member",
+        member_id: "DEMO321456",
+      },
+    ],
+    transactions: [
+      { ...common, status: "pending" },
+      { ...common, transaction_type: "transfer" },
+      { ...common, wallet_id: "operating" },
+      { ...common, organization_id: "other" },
+      common,
+    ],
+    test_wallet_entries: [{ ...common, amount: 102, provider_fee: 2 }],
+  };
+  const reads = [];
+  const db = {
+    rpc(name, args) {
+      assert.equal(name, "cooperative_funds_summary");
+      assert.equal(args.p_org, "coop");
+      return { data: { member_wallet_funds: 198 } };
+    },
+    from(table) {
+      reads.push(table);
+      let rows = entries[table];
+      const q = {
+        select: () => q,
+        eq(k, v) {
+          rows = rows.filter((r) => r[k] === v);
+          return q;
+        },
+        not(k) {
+          rows = rows.filter((r) => r[k] != null);
+          return q;
+        },
+        in(k, v) {
+          rows = rows.filter((r) => v.includes(r[k]));
+          return q;
+        },
+        order: () => q,
+        limit(n) {
+          rows = rows.slice(0, n);
+          return q;
+        },
+        then(resolve) {
+          resolve({ data: rows });
+        },
+      };
+      return q;
+    },
+  };
+  const live = await memberFunds(db, "coop", {
+    mode: "live",
+    wallet: { balance: 0 },
+  });
+  assert.deepEqual(live, {
+    balance: 198,
+    deposits: [
+      { name: "Sample member", code: "DEMO321456", date, net: 198, fee: 2 },
+    ],
+  });
+  assert.ok(!reads.includes("test_wallet_entries"));
+  reads.length = 0;
+  const test = await memberFunds(db, "coop", {
+    mode: "test",
+    wallet: { member_wallet_funds: 100 },
+  });
+  assert.equal(test.balance, 100);
+  assert.equal(test.deposits[0].net, 100);
+  assert.deepEqual(reads, ["test_wallet_entries", "members"]);
+  entries.transactions = Array(5).fill(common);
+  assert.equal(
+    (await memberFunds(db, "coop", { mode: "live", wallet: {} })).deposits
+      .length,
+    3,
+  );
+  const failed = await memberFunds(
+    {
+      ...db,
+      rpc() {
+        throw Error();
+      },
+      from() {
+        throw Error();
+      },
+    },
+    "coop",
+    { mode: "live", wallet: {} },
+  );
+  assert.deepEqual(failed, { balance: null, deposits: null });
+});
+
+test("dashboard shows member credit, fee and operating money separately without navigation", async () => {
+  const { CooperativeOverview } = await bundle(
+    'export {CooperativeOverview} from "./components/dashboard/overview"',
+    {
+      "next/link": `import React from 'react';export const useLinkStatus=()=>({pending:false});export default function Link(p){return React.createElement('a',{href:p.href},p.children)}`,
+    },
+  );
+  const html = renderToStaticMarkup(
+    React.createElement(CooperativeOverview, {
+      organization: {
+        name: "Demo",
+        cooperative_id: "DEMO",
+        subscription_status: "active",
+      },
+      stats: {
+        totalMembers: 1,
+        activeLoans: 0,
+        totalSavings: 0,
+        pendingMembers: 0,
+        pendingApplications: 0,
+        walletBalance: 0,
+      },
+      funds: {
+        balance: 198,
+        deposits: [
+          {
+            name: "Sample member",
+            code: "DEMO321456",
+            date: "2027-01-02T07:18:00Z",
+            net: 198,
+            fee: 2,
+          },
+        ],
+      },
+      recentMembers: [],
+    }),
+  );
+  for (const term of [
+    "Member wallets",
+    "Recent member deposits",
+    "Sample member",
+    "DEMO321456",
+    "08:18 WAT",
+    "+₦198.00",
+    "₦200.00 paid · ₦2.00 fee",
+    "Operating balance",
+    "₦0.00",
+    "/auth/cooperative/deposits",
+  ])
+    assert.ok(html.includes(term), term);
+  assert.ok(
+    html.indexOf("Recent member deposits") <
+      html.indexOf("Member registrations"),
+  );
+});

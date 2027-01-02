@@ -1,3 +1,5 @@
+import type { MemberFunds } from "@/lib/dashboard-member-deposits";
+import { ArrowDownLeft } from "lucide-react";
 import { InboxButton } from "@/components/cooperative/inbox-preview";
 import Link from "@/components/shared/navigation-link";
 import {
@@ -94,6 +96,7 @@ export interface CooperativeOverviewProps {
   series?: RegistrationSeries | null;
   notices?: ReactNode;
   invite?: ReactNode;
+  funds?: MemberFunds;
 }
 export function CooperativeOverview({
   organization: org,
@@ -103,6 +106,7 @@ export function CooperativeOverview({
   series,
   notices,
   invite,
+  funds,
 }: CooperativeOverviewProps) {
   const plan = SUBSCRIPTION_PLANS[org.subscription_plan as SubscriptionPlan];
   const queue = [
@@ -204,13 +208,49 @@ export function CooperativeOverview({
           Some data could not be loaded. Refresh to try again.
         </p>
       )}
+      {funds && (
+        <section aria-label="Member wallets" className="mb-4 grid min-w-0 overflow-hidden rounded-[20px] border border-slate-200 bg-white md:grid-cols-[minmax(0,1fr)_minmax(0,2.3fr)]">
+          <div className="flex flex-col justify-center gap-2 border-b border-blue-100 bg-blue-50/70 px-5 py-4 md:border-r md:border-b-0">
+            <h2 className="flex items-center gap-2 text-sm font-medium text-blue-900">
+              <Wallet size={17} aria-hidden/> {s.testMode ? "Test member wallets" : "Member wallets"}
+            </h2>
+            <strong className="text-2xl font-semibold tracking-tight tabular-nums text-[#092560] [overflow-wrap:anywhere] xl:text-3xl">{money(funds.balance)}</strong>
+            <p className="text-xs text-slate-600">{s.testMode ? "Simulated balance" : "Combined member balance"}</p>
+          </div>
+          <div className="min-w-0 px-4 py-3 sm:px-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-[15px] font-semibold">{s.testMode ? "Simulated deposits" : "Recent member deposits"}</h2>
+              <Link href={root+"/deposits"} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium text-blue-700 hover:bg-blue-50">
+                All transactions <ArrowRight size={14} aria-hidden/>
+              </Link>
+            </div>
+            {funds.deposits === null ? <p role="status" className="py-4 text-sm text-amber-800">Deposit history unavailable. Refresh to try again.</p>
+              : !funds.deposits.length ? <p className="py-4 text-sm text-slate-500">No completed member deposits yet.</p>
+              : <ul className="mt-1 divide-y divide-slate-100">
+                {funds.deposits.map((row,index)=>(
+                  <li key={index} className="flex items-center gap-3 py-2.5 last:pb-1">
+                    <span className="hidden size-9 shrink-0 place-items-center rounded-full bg-emerald-50 text-emerald-700 sm:grid"><ArrowDownLeft size={18} aria-hidden/></span>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-semibold [overflow-wrap:anywhere]">{row.name}</p>
+                      <p className="mt-1 text-xs text-slate-500">{row.code} · <time dateTime={row.date}>{new Date(row.date).toLocaleString("en-GB",{day:"numeric",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit",timeZone:"Africa/Lagos"})} WAT</time></p>
+                    </div>
+                    <div className="max-w-[48%] text-right tabular-nums [overflow-wrap:anywhere]">
+                      <p className="text-sm font-semibold text-emerald-700 sm:text-base">+{money(row.net)}</p>
+                      <p className="mt-1 text-xs text-slate-500">{row.fee ? money(row.net+row.fee)+" paid · "+money(row.fee)+" fee" : "Credited"}</p>
+                    </div>
+                  </li>
+                ))}
+              </ul>}
+          </div>
+        </section>
+      )}
       <div className="fy-grid" aria-label="Cooperative overview">
         <StatCard
           area="s1"
-          label="Wallet balance"
+          label="Operating balance"
           value={money(s.walletBalance)}
           note={
-            s.testMode ? "Test wallet · Simulated funds" : "Cooperative wallet"
+            s.testMode ? "Test wallet · Simulated funds" : "Cooperative funds only"
           }
           href={root + "/wallet"}
           hero
