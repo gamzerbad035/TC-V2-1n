@@ -26,6 +26,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   Wallet,
+  PiggyBank,
+  ChevronRight,
   ArrowUpRight,
   ArrowDownLeft,
   History,
@@ -226,11 +228,8 @@ export default function MemberWalletPage() {
       <main className="container mx-auto px-4 py-6 md:py-8">
         <div className="mb-6 md:mb-8">
           <h1 className="text-2xl font-bold text-foreground md:text-3xl">
-            My Wallet
+            My wallet
           </h1>
-          <p className="text-sm text-muted-foreground">
-            Manage your account balance and transactions
-          </p>
         </div>
 
         {testMode && (
@@ -251,42 +250,31 @@ export default function MemberWalletPage() {
           </Alert>
         )}
         {checkout.feedback}
-        {checkout.available && (
-          <p className="mb-5 text-sm text-slate-600">
-            Choose Fund Wallet to make a deposit linked to your member ID. Your wallet updates after verification. Processing fees depend on the provider.
-          </p>
-        )}
-        {/* Balance Cards */}
-        <div className="fy-root grid grid-cols-1 gap-4 mb-6 sm:grid-cols-2 lg:grid-cols-4 md:mb-8 [&>[data-slot=card]]:rounded-[20px] [&_[data-slot=card-title]]:min-w-0 [&_[data-slot=card-title]]:text-[clamp(1rem,11cqi,1.7rem)] [&_[data-slot=card-title]]:tracking-tight [&_[data-slot=card-title]]:tabular-nums [&_[data-slot=card-title]]:[overflow-wrap:anywhere]">
-          <Card className="fy-hero relative border-0 text-white">
-            <CardHeader className="pb-2">
-              <CardDescription className="flex items-center gap-2 text-blue-100">
-                <Wallet size={16} />
-                Available Balance
-              </CardDescription>
-              <CardTitle>{formatCurrency(wallet?.balance || 0)}</CardTitle>
-              {pendingBalance > 0 && (
-                <p className="text-sm text-yellow-300 mt-1">
-                  + {formatCurrency(pendingBalance)} pending
-                </p>
-              )}
-            </CardHeader>
-            <CardContent>
+        <div className="fy-root mb-4 flex min-w-0 flex-wrap overflow-hidden rounded-[22px] border border-slate-200 bg-white shadow-sm">
+          <section aria-label="Wallet balance" className="fy-hero relative isolate flex min-w-0 flex-[1_1_19rem] flex-col items-start justify-center overflow-hidden p-5 sm:p-6">
+            <div aria-hidden className="pointer-events-none absolute -right-24 -bottom-36 -z-10 size-80 rounded-full border border-white/15 ring-[24px] ring-white/5 outline-[26px] outline-offset-[48px] outline-white/5" />
+            <h2 className="flex items-center gap-2 text-sm font-medium text-blue-50">
+              <Wallet size={17} aria-hidden/> Available balance
+            </h2>
+            <p className="mt-2 max-w-full text-3xl font-semibold tracking-tight text-white tabular-nums [overflow-wrap:anywhere] sm:text-4xl">{formatCurrency(wallet?.balance || 0)}</p>
+            {pendingBalance > 0 && (
+              <p className="mt-1 text-sm text-blue-50">{formatCurrency(pendingBalance)} pending</p>
+            )}
               <Dialog
                 open={depositDialogOpen}
                 onOpenChange={setDepositDialogOpen}
               >
                 <DialogTrigger asChild>
-                  <Button variant="secondary" size="sm" className="mt-2">
+                  <Button className="mt-5 h-10 rounded-xl bg-white px-5 font-semibold text-[#063c9e] hover:bg-blue-50">
                     <Plus className="h-4 w-4 mr-1" />
-                    Fund Wallet
+                    Fund wallet
                   </Button>
                 </DialogTrigger>
                 <DialogContent>
                   <DialogHeader>
                     <DialogTitle>Fund Your Wallet</DialogTitle>
                     <DialogDescription>
-                      Enter the amount and continue to your provider. If you choose bank transfer at checkout, use only the details for this payment before they expire.
+                      Choose a payment method and enter the amount. Provider fees may apply. Transfer details shown at checkout are for this payment only.
                     </DialogDescription>
                   </DialogHeader>
                   <div className="space-y-4 pt-4">
@@ -305,7 +293,7 @@ export default function MemberWalletPage() {
                       <Label>Amount (NGN)</Label>
                       <Input
                         type="number"
-                        placeholder="Enter amount"
+                        placeholder="e.g. 5000"
                         value={depositAmount}
                         onChange={(e) => setDepositAmount(e.target.value)}
                         min={100}
@@ -347,66 +335,31 @@ export default function MemberWalletPage() {
                   </div>
                 </DialogContent>
               </Dialog>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className="pb-2">
-              <CardDescription>Total Deposits</CardDescription>
-              <CardTitle className="text-emerald-700">
-                {formatCurrency(wallet?.total_deposits || 0)}
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-xs text-muted-foreground">
-                Verified wallet deposits
-              </p>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className="pb-2">
-              <CardDescription>Total Withdrawals</CardDescription>
-              <CardTitle className="text-red-700">
-                {formatCurrency(wallet?.total_withdrawals || 0)}
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-xs text-muted-foreground">
-                Recorded withdrawals
-              </p>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className="pb-2">
-              <CardDescription>Total Savings</CardDescription>
-              <CardTitle className="text-[#062363]">
-                {formatCurrency(totalSavings)}
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-xs text-muted-foreground">
-                Personal goals and cooperative programmes
-              </p>
-              <Button
-                variant="link"
-                size="sm"
-                className="p-0 h-auto text-[#0055e7]"
-                onClick={() => router.push("/member/savings")}
-              >
-                Manage Savings
-              </Button>
-            </CardContent>
-          </Card>
+          </section>
+          {!testMode && member?.status === "active" && <MemberAccounts key={member.id} onSaved={()=>void fetchWalletData()} />}
         </div>
+        <dl className="mb-6 grid min-w-0 gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-4 sm:grid-cols-3 sm:gap-0 sm:divide-x sm:divide-slate-200 sm:px-0">
+          {[
+            {label:"Total deposits",value:wallet?.total_deposits,icon:ArrowDownLeft,color:"text-emerald-700"},
+            {label:"Total withdrawals",value:wallet?.total_withdrawals,icon:ArrowUpRight,color:"text-slate-700"},
+            {label:"Total savings",value:totalSavings,icon:PiggyBank,color:"text-blue-700"}
+          ].map(({label,value,icon: Icon,color})=>(
+            <div key={label} className="flex min-w-0 flex-wrap items-center justify-between gap-2 sm:flex-col sm:items-start sm:px-5">
+              <dt className="flex items-center gap-2 text-sm text-slate-600">
+                <Icon size={16} className={color} aria-hidden />{label}
+              </dt>
+              <dd className="max-w-full text-lg font-semibold tabular-nums text-[#08275c] [overflow-wrap:anywhere] sm:text-xl">
+                {label==="Total savings" ? <button type="button" className="flex max-w-full cursor-pointer items-center gap-1 rounded-md hover:text-blue-700" onClick={()=>router.push("/member/savings")} aria-label={"Manage savings, "+formatCurrency(value || 0)}>{formatCurrency(value || 0)}<ChevronRight size={17} className="shrink-0 text-blue-600" aria-hidden/></button> :formatCurrency(value || 0)}
+              </dd>
+            </div>
+          ))}
+        </dl>
 
-        {!testMode && member?.status === "active" && <MemberAccounts key={member.id} onSaved={()=>void fetchWalletData()} />}
         <Card>
           <CardHeader>
             <div className="flex items-center justify-between">
               <div>
-                <CardTitle>Transaction History</CardTitle>
+                <CardTitle>Transaction history</CardTitle>
                 <CardDescription>
                   {testMode?"Recent simulated entries":"Wallet entries, newest first"} · Page {page}
                   {transactions.length>0 && <span className="block text-xs">{[transactions.at(-1),transactions[0]].map(t=>new Date(t.created_at).toLocaleDateString("en-NG",{day:"numeric",month:"short",year:"numeric",timeZone:"Africa/Lagos"})).join(" – ")} · WAT</span>}

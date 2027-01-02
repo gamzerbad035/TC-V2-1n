@@ -1,3 +1,4 @@
+import { memberFunds } from "@/lib/dashboard-member-deposits";
 import {enrolment} from "@/lib/enrolment"
 import {PayoutActivity} from "@/components/cooperative/payout-activity"
 import Link from "@/components/shared/navigation-link";
@@ -70,6 +71,7 @@ export default async function CooperativeDashboardPage() {
     lending,
     policy,
     owner,
+    funds,
   ] = await Promise.all([
     admin
       .from("members")
@@ -122,6 +124,7 @@ export default async function CooperativeDashboardPage() {
       .eq("user_id", session.userId)
       .eq("status", "active")
       .maybeSingle(),
+    snapshot.then(s => memberFunds(admin, org.id, s)).catch(() => ({balance:null,deposits:null})),
   ]);
   if(owner.data&&policy?.approved&&policy.subscribed&&!policy.ready&&members.count===0)redirect("/auth/cooperative/settings?tab=payment")
   const initialNotices = await loadCooperativeNotices();
@@ -134,6 +137,7 @@ export default async function CooperativeDashboardPage() {
         pendingCount={pending.count || 0}
       />
       <CooperativeOverview
+        funds={funds}
         series={series}
         invite={
           owner.data && policy?.ready && org.member_registration_id && (
