@@ -97,7 +97,7 @@ const member: Step[] = [
     "If checkout offers transfer, use its exact amount and temporary details before expiry. Never reuse them. For repeat transfers, use only the personal number displayed in your own wallet.",
     "/member/wallet", Wallet],
   ["Find a missing payment",
-    "If debited, avoid paying again. Check wallet history and use Check payment where available. If still missing, send Live help the date, amount, provider and reference. Never share a password, PIN or one-time code.",
+    "If debited, avoid paying again. For a transfer to your wallet number, check the beneficiary bank and last four digits, then choose Check bank transfer in Wallet. For checkout, use Check payment. If still missing, send Live help the date, amount, provider and reference. Never share a password, PIN or one-time code.",
     "/member/wallet", Compass],
   ["Start saving",
     "Choose a personal goal or join a cooperative programme. Read the minimum, schedule and withdrawal conditions. Fund your wallet first, then contribute to the selected goal. Check that the savings balance changed.",
